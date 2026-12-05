@@ -369,10 +369,9 @@ function updateCameras(){
  window.nauticBindCamera42?.();
 }
 updateCameras();
-const appearanceDefaults={theme:'nautic',dashboardTransparency:70,waterTimer:true,waterAmplitude:100,waterSpeed:100,waterTransparencyAmplitude:10,chartLinked:true,background:'seabed',buttons:'rounded',labels:'both',scale:100,accent:'#31b9e9',panel:'#09283e',layout:'navigation',order:[]};
+const appearanceDefaults={theme:'nautic',dashboardTransparency:70,buttonGap:6,waterTimer:true,waterAmplitude:100,waterSpeed:100,waterTransparencyAmplitude:10,chartLinked:true,background:'seabed',buttons:'rounded',labels:'both',scale:100,accent:'#31b9e9',panel:'#09283e',layout:'navigation',order:[]};
 state.appearance=Object.assign({},appearanceDefaults,state.appearance||{});
-// Each opening starts at the requested resting transparency.
-state.appearance.dashboardTransparency=70;
+// Restore the saved 703 value; 70% is only the first-use default.
 window.nauticWaterSettings=()=>state.appearance;
 window.nauticSetDashboardTransparency=(value,save=false)=>{
  const n=Math.round(Math.max(0,Math.min(80,Number(value)||0)));
@@ -435,6 +434,7 @@ function applyAppearance(){
  const a=state.appearance,app=get('app');
  if(!app)return;
  window.nauticSetDashboardTransparency(a.dashboardTransparency??70);
+ document.documentElement.style.setProperty('--nautic-button-gap',Math.max(0,Math.min(24,Number(a.buttonGap) || 0))+'px');
  document.documentElement.style.setProperty('--nautic-accent',a.accent);
  document.documentElement.style.setProperty('--nautic-panel',a.panel);
  document.documentElement.style.setProperty('--nautic-radius',a.buttons==='square'?'0px':a.buttons==='round'?'30px':'12px');
@@ -523,8 +523,14 @@ function settingsDialog(){
  <label>Vitesse du mouvement : <output id="settingWaterSpeedValue">${state.appearance.waterSpeed} %</output><input type="range" id="settingWaterSpeed" min="25" max="300" step="5" value="${state.appearance.waterSpeed}"></label>
  <label>Variation de transparence : <output id="settingWaterTransparencyAmplitudeValue">±${state.appearance.waterTransparencyAmplitude} % de la valeur choisie</output><input type="range" id="settingWaterTransparencyAmplitude" min="0" max="30" step="1" value="${state.appearance.waterTransparencyAmplitude}"></label>
  <label><input type="checkbox" id="settingChartLinked" ${state.appearance.chartLinked?'checked':''}> Carte liée au 703 : 15 points d’opacité supplémentaires (désactivé : carte opaque)</label>
+ <label>Écartement des boutons : <output id="settingButtonGapValue">${state.appearance.buttonGap} px</output><input type="range" id="settingButtonGap" min="0" max="24" step="1" value="${state.appearance.buttonGap}"></label>
  <label>Taille générale : <output id="settingScaleValue">${state.appearance.scale}%</output><input type="range" id="settingScale" min="80" max="130" step="5" value="${state.appearance.scale}"></label>
  <h3>Tableau de bord</h3>${dashboardButtons.map(([id,label])=>`<label class="settingRow"><input type="checkbox" data-button="${id}" ${state.buttons[id]===false?'':'checked'}><span>${label}</span></label>`).join('')}
+ <h3>Mon Bateau · localisation</h3>
+ <label>Position utilisée pour la météo et les informations locales<select id="settingBoatLocation" class="nautic-select"><option value="chatillon" ${(state.boatLocation?.mode||'chatillon')==='chatillon'?'selected':''}>Châtillon-sur-Loire</option><option value="gps" ${state.boatLocation?.mode==='gps'?'selected':''}>GPS actuel</option><option value="saved" ${state.boatLocation?.mode==='saved'?'selected':''}>Point GPS mémorisé</option></select></label>
+ ${field('Latitude mémorisée (de −90 à 90)','settingBoatLat',state.boatLocation?.lat??'')}
+ ${field('Longitude mémorisée (de −180 à 180)','settingBoatLon',state.boatLocation?.lon??'')}
+ <button type="button" id="settingBoatRemember">Mémoriser ma position actuelle</button><p class="muted" id="settingBoatLocationStatus">La photo du port et les données du bief sont affichées seulement avec le choix Châtillon.</p>
  <h3>Navigation</h3>${field('Seuil de déplacement confirmé (m)','settingMove',state.moveThreshold,'number')}${field('Arrêt prolongé (minutes)','settingStop',state.stopMinutes,'number')}
  <h3>Carte et ouvrages fluviaux</h3>
  <label>Base partagée de navigation (adresse HTTPS, facultative)<input type="url" id="settingNavigationBase" value="${esc(native?.readSetting('nautic-data-base-url')||'')}" placeholder="https://…/navigation"></label>
@@ -644,7 +650,17 @@ function settingsDialog(){
   get(id).onchange=()=>persist();
  }
  for(const [id,key] of [['settingWaterTimer','waterTimer'],['settingChartLinked','chartLinked']])get(id).onchange=e=>{state.appearance[key]=e.target.checked;window.nauticWater?.configure(state.appearance);persist();};
- get('settingScale').addEventListener('input',e=>get('settingScaleValue').textContent=e.target.value+'%');
+ get('settingButtonGap').oninput=e=>{state.appearance.buttonGap=Number(e.target.value);get('settingButtonGapValue').textContent=e.target.value+' px';applyAppearance();};
+ get('settingButtonGap').onchange=()=>persist();
+ get('settingBoatRemember').onclick=()=>{
+  const status=get('settingBoatLocationStatus');status.textContent='Recherche GPS…';
+  navigator.geolocation.getCurrentPosition(p=>{
+   get('settingBoatLat').value=p.coords.latitude.toFixed(6);get('settingBoatLon').value=p.coords.longitude.toFixed(6);
+   get('settingBoatLocation').value='saved';status.textContent='Position prête à enregistrer.';
+   get('settingBoatLat').dispatchEvent(new Event('input',{bubbles:true}));
+  },()=>{status.textContent='Position GPS indisponible. Tu peux saisir les coordonnées.';},{enableHighAccuracy:true,maximumAge:60000,timeout:15000});
+ };
+ get('settingScale').addEventListener('input' ,e=>get('settingScaleValue').textContent=e.target.value+'%');
  get('settingTheme').addEventListener('change',()=>{
   const t=get('settingTheme').value,colors=themeColors[t];
   if(colors){get('settingAccent').value=colors[0];get('settingPanel').value=colors[1]}
@@ -682,6 +698,9 @@ function settingsDialog(){
   state.alertSounds={};dialog.querySelectorAll('[data-alert-sound]').forEach(e=>{state.alertSounds[e.dataset.alertSound]=e.value;});
   state.alertTypes={};
   dialog.querySelectorAll('[data-alert-watch]').forEach(e=>{const id=e.dataset.alertWatch;if(!state.alertTypes[id])state.alertTypes[id]={};state.alertTypes[id][e.dataset.alertType]=e.checked;});
+  const boatMode=get('settingBoatLocation').value,boatLat=Number(get('settingBoatLat').value.trim().replace(',','.')),boatLon=Number(get('settingBoatLon').value.trim().replace(',','.'));
+  if(boatMode==='saved'&&(!get('settingBoatLat').value.trim()||!get('settingBoatLon').value.trim()||!Number.isFinite(boatLat)||!Number.isFinite(boatLon)||Math.abs(boatLat)>90||Math.abs(boatLon)>180)){alert('Saisis une latitude et une longitude valides pour le point mémorisé.');return;}
+  state.boatLocation={mode:boatMode,lat:get('settingBoatLat').value.trim()?boatLat:null,lon:get('settingBoatLon').value.trim()?boatLon:null};
   state.moveThreshold=Math.max(3,Number(get('settingMove').value)||8);
   state.stopMinutes=Math.max(1,Number(get('settingStop').value)||20);
   state.boatName=get('settingBoat').value.trim();
@@ -694,7 +713,7 @@ function settingsDialog(){
    layout:get('settingLayout').value,theme:get('settingTheme').value,
    accent:get('settingAccent').value,panel:get('settingPanel').value,
    background:get('settingBackground').value,buttons:get('settingButtons').value,
-   scale:Number(get('settingScale').value),dashboardTransparency:Number(get('settingDashboardTransparency').value)};
+   scale:Number(get('settingScale').value),buttonGap:Number(get('settingButtonGap').value),dashboardTransparency:Number(get('settingDashboardTransparency').value)};
   if(!persist()){Object.assign(state,JSON.parse(previous));Object.assign(cfg,JSON.parse(previousCfg));return}
   try{
     saveCfg();

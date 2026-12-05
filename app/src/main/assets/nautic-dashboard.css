@@ -358,3 +358,8 @@ body::before{content:"";position:fixed;inset:-3%;z-index:-1;pointer-events:none;
  transform:scale(1.02);will-change:transform}
 body::before{transform:var(--nautic-water-transform,scale(1.02))}
 #mapWrap .sondeur-tools{opacity:var(--nautic-dashboard-opacity,.3)}
+
+/* User spacing applies to dashboard groups and tool buttons, without resizing their tap targets. */
+#app :is(.layout,.left,.right,.gauges,#nauticHeaderControls,.sondeur-tools),
+#mapWrap :is(.leaflet-control-zoom,.maplibregl-ctrl-group){gap:var(--nautic-button-gap,6px)!important}
+#mapCameraAxis{bottom:calc(54px + var(--nautic-button-gap,6px))!important}

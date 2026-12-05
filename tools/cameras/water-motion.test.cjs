@@ -65,3 +65,14 @@ window.nauticWater.measure();window.nauticUserActivity('0');advance(60000);
 assert.match(reports[1],/interrompue/);
 assert.equal(saved['nautic-timer-measurement'],complete,'cancelled run preserves last complete result');
 console.log('PASS: three comparison phases, saved report and touch cancellation');
+// A cold launch restores 703, including 0, rather than resetting it to 70.
+for(const selected of [0,43,80]){
+ const bootValues={};
+ const bootDoc={hidden:false,documentElement:{style:{setProperty:(k,v)=>bootValues[k]=Number(v)},classList:{add(){},remove(){}}},addEventListener(){}};
+ const bootWindow={nauticWaterSettings:()=>({dashboardTransparency:selected,waterTimer:false})};
+ vm.runInNewContext(readFileSync('app/src/main/assets/nautic-water-motion.js','utf8'),{document:bootDoc,window:bootWindow,setTimeout:()=>0,clearTimeout(){},requestAnimationFrame:()=>0,cancelAnimationFrame(){}});
+ assert(Math.abs(bootValues['--nautic-dashboard-opacity']-(1-selected/100))<1e-10);
+ bootWindow.nauticWater.start();
+ assert(Math.abs(bootValues['--nautic-dashboard-opacity']-(1-selected/100))<1e-10,'layout readiness preserves 703');
+}
+console.log('PASS: saved 703 restored on cold launch and after layout readiness');

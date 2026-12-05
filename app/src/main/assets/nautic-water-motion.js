@@ -107,6 +107,9 @@
   };
   phase();
  };
- window.nauticWater.configure(window.nauticWaterSettings?.()||options);
+ const initial=window.nauticWaterSettings?.()||options;
+ const savedTransparency=Number(initial.dashboardTransparency??70);
+ base=Number.isFinite(savedTransparency)?clamp(savedTransparency):70;
+ window.nauticWater.configure(initial);
  paint(base);
 })();
