@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
   batteryGauge=new TextView(this);batteryGauge.setTextSize(10);batteryGauge.setPadding((int)(4*density),0,(int)(3*density),0);
   android.widget.LinearLayout batteryBox=new android.widget.LinearLayout(this);
   batteryBox.setGravity(Gravity.CENTER_VERTICAL);batteryBox.setPadding(0,0,0,0);batteryBox.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-  batteryNumber=new TextView(this);batteryNumber.setText("12");batteryNumber.setTextSize(7);batteryNumber.setTextColor(0xff9ad5e2);batteryNumber.setPadding(0,0,(int)(3*density),0);
+  batteryNumber=new TextView(this);batteryNumber.setText("12");batteryNumber.setTextSize(9);batteryNumber.setTypeface(null,android.graphics.Typeface.BOLD);batteryNumber.setTextColor(0xff071d2f);batteryNumber.setBackgroundColor(0xffffe24b);batteryNumber.setPadding((int)(2*density),0,(int)(2*density),0);
   batteryBox.addView(batteryNumber);updateBatteryNumber();
   batteryLevel=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
   batteryLevel.setMax(100);batteryLevel.setIndeterminate(false);

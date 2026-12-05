@@ -377,3 +377,35 @@ body::before{transform:var(--nautic-water-transform,scale(1.02))}
  padding:1px!important;margin:0!important;font-size:19px!important;border-radius:10px!important;
 }
 #app header #nauticExitButton svg{width:21px!important;height:21px!important}
+
+/* Keep 20/21 centred vertically in the header, independently of screen orientation. */
+#app header #nauticHeaderControls{
+ top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;
+}
+
+/* Landscape uses the complete seabed image, stretched to the screen if needed. */
+@media (orientation:landscape){
+ html,body,body::before{background-size:100% 100%!important;background-position:center!important}
+}
+
+/* Battery 12 has its own top strip; 20/21 are centred in the remaining header area. */
+#app header #nauticHeaderControls{
+ top:16px!important;bottom:3px!important;height:auto!important;transform:none!important;
+}
+
+/* A common row height balances dashboard buttons and camera panels in portrait. */
+@media (orientation:portrait){
+ #app{--nautic-row-height:clamp(66px,11dvh,112px)}
+ #app .layout{grid-template-rows:var(--nautic-row-height) minmax(0,1fr) var(--nautic-row-height)!important}
+ #app .center{grid-template-rows:minmax(0,1fr) var(--nautic-row-height)!important}
+ #app :is(.left,.right,.gauges){align-items:stretch!important;align-content:center!important}
+}
+@media (orientation:portrait) and (max-width:480px){
+ #app .layout{grid-template-rows:calc(2 * var(--nautic-row-height) + var(--nautic-button-gap,6px)) minmax(0,1fr) var(--nautic-row-height)!important}
+}
+#app .left>.dashboard-symbol,#app .left>#nauticCallsSlot{align-items:center!important;justify-content:center!important}
+
+/* Parameter captions, fields and explanations each occupy their own line. */
+#dialog.nautic-settings #dialogContent label:not(.settingRow){display:block;box-sizing:border-box;width:100%;margin:12px 0;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+#dialog.nautic-settings #dialogContent label:not(.settingRow)>:is(input,select,textarea){display:block;box-sizing:border-box;width:100%;margin-top:5px}
+#dialog.nautic-settings #dialogContent :is(p,h3){white-space:normal;overflow-wrap:anywhere}
