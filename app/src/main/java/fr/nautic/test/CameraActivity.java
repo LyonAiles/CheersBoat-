@@ -476,4 +476,8 @@ public class CameraActivity extends Activity {
  @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);if(controls!=null)controls.close();if(!settingsOnly&&!discovering&&root!=null&&views[0]!=null)buildViews();}
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);int lens=mobileOnly?1:0;if(root!=null&&!settingsOnly&&!discovering&&views[lens]!=null&&players[lens]==null)buildViews();}
  @Override protected void onStop(){if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}if(controls!=null)controls.close();release();releasePreviews();super.onStop();}
+ @Override public void onWindowFocusChanged(boolean hasFocus){
+  super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.apply(this);
+ }
+
 }

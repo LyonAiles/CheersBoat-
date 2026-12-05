@@ -409,3 +409,32 @@ body::before{transform:var(--nautic-water-transform,scale(1.02))}
 #dialog.nautic-settings #dialogContent label:not(.settingRow){display:block;box-sizing:border-box;width:100%;margin:12px 0;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
 #dialog.nautic-settings #dialogContent label:not(.settingRow)>:is(input,select,textarea){display:block;box-sizing:border-box;width:100%;margin-top:5px}
 #dialog.nautic-settings #dialogContent :is(p,h3){white-space:normal;overflow-wrap:anywhere}
+
+/* 44 keeps its normal frame while selected; actual alerts retain their red warning. */
+#app #trematageCard:not(.trematage-alert){border-color:#658398!important;box-shadow:none!important;outline:none!important;animation:none!important}
+
+
+/* A smaller header preserves the dedicated battery strip above 20/21. */
+#app{grid-template-rows:42px minmax(0,1fr) 0!important}
+#app header{height:42px!important}
+#app header #nauticHeaderControls :is(#nauticSettingsButton,#nauticExitButton){height:22px!important;min-height:22px!important;max-height:22px!important}
+#app header #nauticExitButton svg{height:19px!important}
+body>#clock{top:6px!important;height:28px!important;line-height:28px!important;font-size:20px!important}
+
+/* Portrait: the chart and sonar share the largest, central track.
+   Flatten only the layout wrapper: all control IDs and DOM parents remain intact. */
+@media (orientation:portrait){
+ #app .layout{
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-areas:"upper" "navigation" "instruments" "cameras"!important;
+  grid-template-rows:minmax(0,1fr) minmax(0,3fr) minmax(0,.5fr) minmax(0,.5fr)!important;
+  align-content:stretch!important;min-height:0!important;
+ }
+ #app .center{display:contents!important}
+ #app .left{grid-area:upper!important;height:100%!important;min-height:0!important}
+ #app #mapWrap{grid-area:navigation!important;height:100%!important;min-height:0!important}
+ #app .gauges{grid-area:instruments!important;height:100%!important;min-height:0!important}
+ #app .right{grid-area:cameras!important;height:100%!important;min-height:0!important}
+ #app :is(.left,.right,.gauges){align-content:stretch!important;align-items:stretch!important}
+ #app :is(.left>.card,.right>.camCard,.gauges>.gauge,.gauges>.camCard){min-height:0!important;align-self:stretch!important}
+}

@@ -56,4 +56,8 @@ public class BoatActivity extends Activity {
  }
  @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
  @Override protected void onDestroy(){locationCallback=null;web.destroy();super.onDestroy();}
+ @Override public void onWindowFocusChanged(boolean hasFocus){
+  super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.apply(this);
+ }
+
 }

@@ -49,4 +49,8 @@ public class CameraMosaicActivity extends Activity {
  @Override protected void onPause(){release();super.onPause();}
  @Override protected void onStop(){release();super.onStop();}
  @Override protected void onDestroy(){release();super.onDestroy();}
+ @Override public void onWindowFocusChanged(boolean hasFocus){
+  super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.apply(this);
+ }
+
 }
