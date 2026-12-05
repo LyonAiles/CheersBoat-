@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
   }catch(RuntimeException ignored){}
  });}
  private TimerPerformance timerPerformance;
- private TextView batteryGauge;
+ private TextView batteryGauge,batteryNumber;
  private android.widget.ProgressBar batteryLevel;
  private android.content.BroadcastReceiver batteryReceiver;
  private void showBattery(Intent status){
@@ -71,9 +71,15 @@ public class MainActivity extends Activity {
   batteryGauge.setVisibility(View.VISIBLE);
   batteryLevel.setProgress(percent);
   batteryLevel.setProgressTintList(android.content.res.ColorStateList.valueOf(percent<=15?0xffff7676:0xff65dfaa));
-  batteryGauge.setText((plugged?"⚡ ":"▰ ")+percent+" %");
+  batteryGauge.setText(percent+" %");
   batteryGauge.setTextColor(percent<=15?0xffff7676:0xffe6f5ff);
   batteryGauge.setContentDescription("Batterie de l’appareil : "+percent+" pour cent"+(plugged?", branché":""));
+ }
+ private void updateBatteryNumber(){
+  if(batteryNumber==null)return;
+  boolean numbered=true;
+  try{numbered=new JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}")).optBoolean("objectNumbers",true);}catch(Exception ignored){}
+  batteryNumber.setVisibility(numbered?View.VISIBLE:View.GONE);
  }
  private long lastTouchSignal;
  @Override public boolean dispatchTouchEvent(MotionEvent event){
@@ -142,15 +148,18 @@ public class MainActivity extends Activity {
   });
   android.widget.FrameLayout dashboard=new android.widget.FrameLayout(this);dashboard.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
   dashboardLayer=new android.widget.FrameLayout(this);dashboard.addView(dashboardLayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
-  batteryGauge=new TextView(this);batteryGauge.setTextSize(12);batteryGauge.setPadding(8,3,8,3);
+  float density=getResources().getDisplayMetrics().density;
+  batteryGauge=new TextView(this);batteryGauge.setTextSize(10);batteryGauge.setPadding((int)(4*density),0,(int)(3*density),0);
   android.widget.LinearLayout batteryBox=new android.widget.LinearLayout(this);
-  batteryBox.setGravity(Gravity.CENTER_VERTICAL);batteryBox.setPadding(6,0,0,0);batteryBox.setBackgroundColor(0xb0071d2f);
+  batteryBox.setGravity(Gravity.CENTER_VERTICAL);batteryBox.setPadding(0,0,0,0);batteryBox.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+  batteryNumber=new TextView(this);batteryNumber.setText("12");batteryNumber.setTextSize(7);batteryNumber.setTextColor(0xff9ad5e2);batteryNumber.setPadding(0,0,(int)(3*density),0);
+  batteryBox.addView(batteryNumber);updateBatteryNumber();
   batteryLevel=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
   batteryLevel.setMax(100);batteryLevel.setIndeterminate(false);
-  float density=getResources().getDisplayMetrics().density;
-  batteryBox.addView(batteryLevel,new android.widget.LinearLayout.LayoutParams((int)(30*density),(int)(10*density)));
+  batteryBox.addView(batteryLevel,new android.widget.LinearLayout.LayoutParams((int)(24*density),(int)(6*density)));
   batteryBox.addView(batteryGauge);
   android.widget.FrameLayout.LayoutParams batteryLayout=new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT);
+  batteryLayout.rightMargin=(int)(3*density);batteryLayout.topMargin=(int)density;
   dashboard.addView(batteryBox,batteryLayout);
   batteryReceiver=new android.content.BroadcastReceiver(){@Override public void onReceive(android.content.Context context,Intent intent){showBattery(intent);}};
   showBattery(registerReceiver(batteryReceiver,new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
@@ -424,7 +433,9 @@ public class MainActivity extends Activity {
    return getSharedPreferences("nautic_settings",MODE_PRIVATE).getString(key,"");
   }
   @JavascriptInterface public boolean writeSetting(String key,String value){
-   return getSharedPreferences("nautic_settings",MODE_PRIVATE).edit().putString(key,value).commit();
+   boolean saved=getSharedPreferences("nautic_settings",MODE_PRIVATE).edit().putString(key,value).commit();
+   if(saved&&"nautic-extensions".equals(key))runOnUiThread(()->updateBatteryNumber());
+   return saved;
   }
   @JavascriptInterface public String versionName(){
    try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
