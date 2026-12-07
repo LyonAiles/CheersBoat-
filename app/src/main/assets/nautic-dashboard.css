@@ -438,3 +438,10 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
  #app :is(.left,.right,.gauges){align-content:stretch!important;align-items:stretch!important}
  #app :is(.left>.card,.right>.camCard,.gauges>.gauge,.gauges>.camCard){min-height:0!important;align-self:stretch!important}
 }
+
+/* North remains a small diamond, independent of map zoom and pitch. */
+#app #mapWrap #compass{width:24px!important;height:38px!important;right:13px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;transform-origin:50% 50%}
+#app #mapWrap #compass svg{display:block;filter:drop-shadow(0 1px 2px #09283e)}
+.sondeur-tools .sondeur-gps-refresh{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:0;padding:0;min-width:0;font-size:10px;line-height:14px}
+.sondeur-gps-refresh>span{min-width:62px;white-space:nowrap}
+.sondeur-gps-refresh input{flex:1;min-width:0;width:100%;height:14px;margin:0;accent-color:#66dcea;padding:0;touch-action:pan-x}

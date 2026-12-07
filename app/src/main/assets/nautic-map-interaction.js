@@ -1,6 +1,7 @@
 /* Pause dashboard work, not map gesture processing or camera event surveillance. */
 (()=>{
  const root=window,bridge=root.NauticAndroid;let releaseTimer=null,watchdog=null,pointers=new Set(),waiters=[];
+ Object.defineProperty(root,'nauticMapPointerCount',{configurable:true,get:()=>pointers.size});
  root.nauticMapInteracting=false;root.nauticQuietMode=false;
  // All camera moves (drag, city search, route overview) use the same free-pan flag.
  // Boat weather remains valid for the boat, never for a remotely explored location.

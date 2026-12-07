@@ -19,6 +19,7 @@
         <button type="button" id="sondeurPlay" aria-label="Démarrer la simulation">▶</button>
         <button type="button" id="sondeurOptions" aria-label="Réglages du sondeur" aria-expanded="false">⚙</button>
       </div>
+      <label class="sondeur-gps-refresh" title="Cadence d’affichage de la position sur la carte, selon les relevés GPS disponibles"><span>GPS <output id="gpsMapRefreshValue">1 s</output></span><input id="gpsMapRefresh" type="range" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
     </div>
     <div class="sondeur-settings" id="sondeurSettings" hidden>
       <h3>Profondeur et seuils</h3>
@@ -105,6 +106,11 @@
   mapVeil.setAttribute('aria-hidden', 'true');
   map.append(mapVeil, panel);
   const toolbar = panel.querySelector('.sondeur-tools');
+  const gpsSteps=[250,500,1000,2000,5000];
+  const gpsSlider=document.getElementById('gpsMapRefresh'),gpsValue=document.getElementById('gpsMapRefreshValue');
+  const labelGps=ms=>gpsValue.textContent=(ms/1000).toLocaleString('fr-FR')+' s';
+  gpsSlider.value=String(Math.max(0,gpsSteps.indexOf(window.nauticGpsRefresh?.()||1000)));labelGps(gpsSteps[Number(gpsSlider.value)]);
+  gpsSlider.oninput=()=>{const ms=gpsSteps[Number(gpsSlider.value)];labelGps(ms);window.nauticSetGpsRefresh?.(ms);};
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
       map.style.setProperty('--sondeur-toolbar-height', toolbar.offsetHeight + 'px');
