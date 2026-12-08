@@ -63,3 +63,9 @@ firmware filtering. No commands are sent until Apply (or the existing beam
 selector) is used. New options are validated before replacing preferences.
 
     node tools/sonarphone/controls.test.cjs
+
+Startup regression test: install jsdom@26.1.0 outside the project, then run
+`NODE_PATH=<installation>/node_modules node tools/sonarphone/startup.test.cjs`.
+The full module is executed against a real DOM, including the dialog mounted
+outside the sonar panel. Native ready/connect, options and incoming samples
+are exercised. This check is mandatory before the APK build.

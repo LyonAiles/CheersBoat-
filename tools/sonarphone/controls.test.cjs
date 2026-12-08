@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8');
 const nodes=new Map();const get=id=>{if(!nodes.has(id))nodes.set(id,{value:'',checked:false,disabled:false,textContent:''});return nodes.get(id);};
-const calls=[],dialog={showModal(){this.open=true;},close(){this.open=false;}};
+const calls=[],dialog={querySelector:s=>get(s.slice(1)),showModal(){this.open=true;},close(){this.open=false;}};
 const c={get,document:{createElement:()=>dialog,body:{append(){}}},window:{NauticAndroid:{sonarPhoneOptions:s=>calls.push(JSON.parse(s))}}};
 vm.createContext(c);vm.runInContext(src.slice(src.indexOf('  let sonarOptions ='),src.indexOf('  const sonarStatus =')),c);
 get('sonarPhoneControls').onclick();assert(dialog.open);assert.equal(get('sonarDeviceMin').disabled,true);

@@ -1139,29 +1139,30 @@
     <p id="sonarDeviceMessage" role="status"></p>
     <div><button type="button" id="sonarDeviceApply">Appliquer les commandes</button><button type="button" id="sonarDeviceClose">Fermer</button></div>`;
   document.body.append(deviceDialog);
+  const deviceGet = id => deviceDialog.querySelector('#' + id);
   const renderSonarMetrics = () => {
     const m = sonarMetrics;
-    get('sonarDeviceMetrics').textContent = 'Trames reçues : ' + (m.packets || 0) + ' · relevés transmis : ' + (m.delivered || 0) + '\nDébit réseau observé : ' + (m.receivedHz || 0).toLocaleString('fr-FR') + ' trames/s · limite Nautic : ' + sonarOptions.displayHz + '/s' +
+    deviceGet('sonarDeviceMetrics').textContent = 'Trames reçues : ' + (m.packets || 0) + ' · relevés transmis : ' + (m.delivered || 0) + '\nDébit réseau observé : ' + (m.receivedHz || 0).toLocaleString('fr-FR') + ' trames/s · limite Nautic : ' + sonarOptions.displayHz + '/s' +
       (Number.isFinite(m.battery) ? '\nBoîtier : ' + m.battery.toLocaleString('fr-FR') + ' V · température : ' + m.temperature + ' °C' : '');
   };
   const rangeControls = () => {
-    const autoRange = get('sonarDeviceAuto').checked;
-    get('sonarDeviceMin').disabled = autoRange;get('sonarDeviceMax').disabled = autoRange;
+    const autoRange = deviceGet('sonarDeviceAuto').checked;
+    deviceGet('sonarDeviceMin').disabled = autoRange;deviceGet('sonarDeviceMax').disabled = autoRange;
   };
   get('sonarPhoneControls').onclick = () => {
-    get('sonarDeviceBeam').value = String(sonarOptions.beam);
-    get('sonarDeviceAuto').checked = sonarOptions.maximum === 0;
-    get('sonarDeviceMin').value = String(sonarOptions.minimum);
-    get('sonarDeviceMax').value = String(sonarOptions.maximum || 10);
-    get('sonarDeviceHz').value = String(sonarOptions.displayHz);
-    get('sonarDeviceMessage').textContent = '';rangeControls();renderSonarMetrics();deviceDialog.showModal();
+    deviceGet('sonarDeviceBeam').value = String(sonarOptions.beam);
+    deviceGet('sonarDeviceAuto').checked = sonarOptions.maximum === 0;
+    deviceGet('sonarDeviceMin').value = String(sonarOptions.minimum);
+    deviceGet('sonarDeviceMax').value = String(sonarOptions.maximum || 10);
+    deviceGet('sonarDeviceHz').value = String(sonarOptions.displayHz);
+    deviceGet('sonarDeviceMessage').textContent = '';rangeControls();renderSonarMetrics();deviceDialog.showModal();
   };
-  get('sonarDeviceAuto').onchange = rangeControls;
-  get('sonarDeviceClose').onclick = () => deviceDialog.close();
-  get('sonarDeviceApply').onclick = () => {
-    const automatic = get('sonarDeviceAuto').checked;
-    const config = {beam:Number(get('sonarDeviceBeam').value),minimum:automatic?0:Number(get('sonarDeviceMin').value),maximum:automatic?0:Number(get('sonarDeviceMax').value),displayHz:Number(get('sonarDeviceHz').value)};
-    const message = get('sonarDeviceMessage');
+  deviceGet('sonarDeviceAuto').onchange = rangeControls;
+  deviceGet('sonarDeviceClose').onclick = () => deviceDialog.close();
+  deviceGet('sonarDeviceApply').onclick = () => {
+    const automatic = deviceGet('sonarDeviceAuto').checked;
+    const config = {beam:Number(deviceGet('sonarDeviceBeam').value),minimum:automatic?0:Number(deviceGet('sonarDeviceMin').value),maximum:automatic?0:Number(deviceGet('sonarDeviceMax').value),displayHz:Number(deviceGet('sonarDeviceHz').value)};
+    const message = deviceGet('sonarDeviceMessage');
     if (!automatic && (!Number.isInteger(config.minimum) || !Number.isInteger(config.maximum) || config.minimum < 0 || config.minimum >= config.maximum || config.maximum > 73)) { message.textContent = 'Portée invalide : 0 ≤ début < fin ≤ 73 m, en mètres entiers.'; return; }
     if (!window.NauticAndroid?.sonarPhoneOptions) { message.textContent = 'Commandes disponibles avec la prochaine version Android Nautic.'; return; }
     sonarPending = config;message.textContent = 'Envoi des commandes…';window.NauticAndroid.sonarPhoneOptions(JSON.stringify(config));
@@ -1174,8 +1175,8 @@
     for (const key of ['beam','minimum','maximum','displayHz']) if (Number.isFinite(event[key])) sonarOptions[key] = event[key];
     if (deviceDialog.open) renderSonarMetrics();
     if (deviceDialog.open && sonarPending && event.state !== 'PAUSED') {
-      if (event.state === 'OPTIONS') { get('sonarDeviceMessage').textContent = 'Réglages refusés.'; sonarPending = null; }
-      else if (Object.keys(sonarPending).every(key => sonarPending[key] === event[key])) { get('sonarDeviceMessage').textContent = 'Réglages mémorisés dans Nautic ; application au boîtier pendant la connexion.'; sonarPending = null; }
+      if (event.state === 'OPTIONS') { deviceGet('sonarDeviceMessage').textContent = 'Réglages refusés.'; sonarPending = null; }
+      else if (Object.keys(sonarPending).every(key => sonarPending[key] === event[key])) { deviceGet('sonarDeviceMessage').textContent = 'Réglages mémorisés dans Nautic ; application au boîtier pendant la connexion.'; sonarPending = null; }
     }
     window.nauticSonarPhoneEnabled = event.enabled === true;
     sonarConnect.textContent = event.enabled ? 'Déconnecter le SP200A' : 'Connecter le SP200A';
