@@ -25,10 +25,11 @@
       <output id="sonarPhoneStatus" role="status">Liaison arrêtée</output>
       <label>Faisceau <select id="sonarPhoneBeam"><option value="8">20° · étroit</option><option value="2">40° · large</option></select></label>
       <button type="button" id="sonarPhoneConnect">Connecter le SP200A</button>
+      <button type="button" id="sonarPhoneControls">Commandes et trames du SP200A…</button>
       <p>Rester connecté au Wi-Fi SonarPhone. Mesure reçue sous la sonde, sans correction d’inclinaison ni d’immersion.</p>
       <h3>Profondeur et seuils</h3>
-      <label>Profondeur max. <input id="sondeurMax" type="number" min="0.5" max="30" step="0.1"> m</label>
-      <label>Seuil de prudence <input id="sondeurCaution" type="number" min="0.1" max="30" step="0.01"> m</label>
+      <label>Échelle graphique · profondeur maximale <input id="sondeurMax" type="number" min="0.5" max="30" step="0.1"> m</label>
+      <label>Prudence · seuil de notification <input id="sondeurCaution" type="number" min="0.1" max="30" step="0.01"> m</label>
       <label>Tirant d’eau <input id="sondeurDraft" type="number" min="0.1" max="30" step="0.01"> m</label>
       <label>Seuil d’alerte <input id="sondeurAlert" type="number" min="0.1" max="2" step="0.01"> m</label>
       <label><input id="sondeurAuto" type="checkbox"> Fond automatique au seuil de prudence</label>
@@ -60,8 +61,8 @@
       <label class="sondeur-slider">Vitesse de simulation <output id="sondeurSimulationRateValue"></output><input id="sondeurSimulationRate" type="range" min="0.25" max="4" step="0.25"></label>
       <label><input id="sondeurLiveSmooth" type="checkbox"> Lisser les transitions du graphique réel</label>
       <label>Défilement <select id="sondeurScrollSteps"><option value="1">Direct</option><option value="4">Lissé</option></select></label>
-      <label>Cadence <select id="sondeurTempoMode"><option value="auto">Automatique</option><option value="manual">Manuelle</option></select></label>
-      <label>Intervalle <input id="sondeurPeriod" type="number" min="0.1" max="60" step="0.01"> s</label>
+      <label>Pas de temps graphique <select id="sondeurTempoMode"><option value="auto">Selon la réception</option><option value="manual">Fixé</option></select></label>
+      <label>Pas temporel <input id="sondeurPeriod" type="number" min="0.1" max="60" step="0.01"> s</label>
       <output id="sondeurTempoStatus"></output>
       <h3>Alertes sur la carte</h3>
       <label class="sondeur-wide-setting">Courriel de test <input id="sondeurTestEmail" type="email" placeholder="Ton adresse"></label>
@@ -516,7 +517,7 @@
     // Project the longitudinal position and the measured vertical depth separately.
     const rows = 22;
     const center = width / 2;
-    const maxDepth = Math.max(5, settings.max, settings.caution, settings.draft);
+    const maxDepth = settings.max;
     const waterSpace = .12 * settings.waterSpace / 100;
     const verticalScale = (1 - waterSpace) / .88;
     const project = (age, depth) => {
@@ -620,6 +621,7 @@
       [settings.alert, '#ff5267'],
       [settings.draft, '#70d7dc']
     ]) {
+      if (depth > maxDepth) continue;
       const row = Math.round(project(0, depth));
       if (!marksByRow.has(row)) marksByRow.set(row, []);
       marksByRow.get(row).push(color);
@@ -795,16 +797,16 @@
   function refreshTempo() {
     const manual = settings.tempoMode === 'manual';
     inputs.period.disabled = !manual;
-    const period = manual ? settings.period * 1000 : estimatedPeriod();
-    get('sondeurTempoStatus').textContent = period
-      ? format.format(60000 / period) + ' relevés/min'
+    const received = estimatedPeriod();
+    get('sondeurTempoStatus').textContent = received
+      ? format.format(60000 / received) + ' relevés/min affichables' + (manual ? ' · pas graphique ' + format.format(settings.period) + ' s' : '')
       : 'Cadence en attente de relevés';
   }
 
   function watchForMissingReading() {
     clearTimeout(missingTimer);
     if (lastArrival === null) return;
-    const period = settings.tempoMode === 'manual' ? settings.period * 1000 : estimatedPeriod();
+    const period = estimatedPeriod();
     if (!period) return;
     function markMissing() {
       append(null);
@@ -1050,7 +1052,7 @@
     map.classList.toggle('sondeur-deployed', !plot.hidden);
     toggle.setAttribute('aria-expanded', String(!plot.hidden));
     reading.textContent = Number.isFinite(latest) ? format.format(latest) + (missing ? '*' : '') : '—';
-    reading.title = missing ? 'Sans écho · dernière valeur connue' : '';
+    reading.title = missing ? 'Sans écho · dernière valeur connue' : Number.isFinite(latest) && latest > settings.max ? 'Mesure hors de l’échelle graphique (' + settings.max + ' m)' : '';
     const level = !Number.isFinite(latest) ? '' : latest < settings.alert ? 'alert' : latest < settings.caution ? 'caution' : '';
     reading.dataset.level = missing ? 'missing' : level;
     plot.dataset.level = level;
@@ -1114,10 +1116,67 @@
       return append(depth);
     }
   };
+  let sonarOptions = {beam:8, minimum:0, maximum:0, displayHz:5};
+  let sonarMetrics = {};
+  let sonarPending = null;
+  const deviceDialog = document.createElement('dialog');
+  deviceDialog.id = 'sonarDeviceDialog';
+  deviceDialog.innerHTML = `
+    <h3>SP200A · commandes disponibles</h3>
+    <h4>Envoyé au boîtier</h4>
+    <label>Faisceau<select id="sonarDeviceBeam"><option value="8">20° · étroit</option><option value="2">40° · large</option></select></label>
+    <label><input id="sonarDeviceAuto" type="checkbox"> Portée automatique</label>
+    <label>Début de portée<input id="sonarDeviceMin" type="number" min="0" max="72" step="1"> m</label>
+    <label>Fin de portée<input id="sonarDeviceMax" type="number" min="1" max="73" step="1"> m</label>
+    <p>La portée envoyée au boîtier est indépendante de l’échelle graphique et des seuils Nautic. Une portée commençant au-dessus de 0 m masque une partie des faibles profondeurs.</p>
+    <h4>Traitement dans Nautic</h4>
+    <label>Cadence maximale vers le graphique<select id="sonarDeviceHz"><option value="1">1 relevé/s</option><option value="2">2 relevés/s</option><option value="5">5 relevés/s</option><option value="10">10 relevés/s</option><option value="20">20 relevés/s</option></select></label>
+    <p>Chaque relevé transmis au graphique ajoute une barre. La réception réseau continue à sa propre cadence ; ce réglage ne commande pas la fréquence d’émission acoustique.</p>
+    <output id="sonarDeviceMetrics"></output>
+    <h4>Autres réglages</h4>
+    <p>Dans les réglages Nautic : Barres / Relief, échelle graphique, prudence, alerte, tirant d’eau, lissage et décors.</p>
+    <p>Unités du flux : mètres. Gain, puissance, fréquence des impulsions et filtrage du boîtier ne sont pas commandés par cette liaison. Inclinaison et immersion : à intégrer séparément.</p>
+    <p id="sonarDeviceMessage" role="status"></p>
+    <div><button type="button" id="sonarDeviceApply">Appliquer les commandes</button><button type="button" id="sonarDeviceClose">Fermer</button></div>`;
+  document.body.append(deviceDialog);
+  const renderSonarMetrics = () => {
+    const m = sonarMetrics;
+    get('sonarDeviceMetrics').textContent = 'Trames reçues : ' + (m.packets || 0) + ' · relevés transmis : ' + (m.delivered || 0) + '\nDébit réseau observé : ' + (m.receivedHz || 0).toLocaleString('fr-FR') + ' trames/s · limite Nautic : ' + sonarOptions.displayHz + '/s' +
+      (Number.isFinite(m.battery) ? '\nBoîtier : ' + m.battery.toLocaleString('fr-FR') + ' V · température : ' + m.temperature + ' °C' : '');
+  };
+  const rangeControls = () => {
+    const autoRange = get('sonarDeviceAuto').checked;
+    get('sonarDeviceMin').disabled = autoRange;get('sonarDeviceMax').disabled = autoRange;
+  };
+  get('sonarPhoneControls').onclick = () => {
+    get('sonarDeviceBeam').value = String(sonarOptions.beam);
+    get('sonarDeviceAuto').checked = sonarOptions.maximum === 0;
+    get('sonarDeviceMin').value = String(sonarOptions.minimum);
+    get('sonarDeviceMax').value = String(sonarOptions.maximum || 10);
+    get('sonarDeviceHz').value = String(sonarOptions.displayHz);
+    get('sonarDeviceMessage').textContent = '';rangeControls();renderSonarMetrics();deviceDialog.showModal();
+  };
+  get('sonarDeviceAuto').onchange = rangeControls;
+  get('sonarDeviceClose').onclick = () => deviceDialog.close();
+  get('sonarDeviceApply').onclick = () => {
+    const automatic = get('sonarDeviceAuto').checked;
+    const config = {beam:Number(get('sonarDeviceBeam').value),minimum:automatic?0:Number(get('sonarDeviceMin').value),maximum:automatic?0:Number(get('sonarDeviceMax').value),displayHz:Number(get('sonarDeviceHz').value)};
+    const message = get('sonarDeviceMessage');
+    if (!automatic && (!Number.isInteger(config.minimum) || !Number.isInteger(config.maximum) || config.minimum < 0 || config.minimum >= config.maximum || config.maximum > 73)) { message.textContent = 'Portée invalide : 0 ≤ début < fin ≤ 73 m, en mètres entiers.'; return; }
+    if (!window.NauticAndroid?.sonarPhoneOptions) { message.textContent = 'Commandes disponibles avec la prochaine version Android Nautic.'; return; }
+    sonarPending = config;message.textContent = 'Envoi des commandes…';window.NauticAndroid.sonarPhoneOptions(JSON.stringify(config));
+  };
   const sonarStatus = get('sonarPhoneStatus'), sonarConnect = get('sonarPhoneConnect'), sonarBeam = get('sonarPhoneBeam');
-  const sonarLabels = {OFF:'Liaison arrêtée', PAUSED:'Liaison en pause · Nautic en arrière-plan', WIFI:'Connecter le téléphone au Wi-Fi SonarPhone', SEARCH:'Recherche du SP200A…', WAIT:'SP200A reconnu · attente des mesures…', MASTER:'Initialiser le mode Maître dans l’application SonarPhone, puis réessayer', LIVE:'SP200A · réception active', NO_ECHO:'SP200A connecté · sans écho exploitable', LOST:'Mesures interrompues · reconnexion…', RETRY:'Liaison indisponible · nouvelle tentative…', FORMAT:'Réponse reçue · format non reconnu'};
+  const sonarLabels = {OFF:'Liaison arrêtée', PAUSED:'Liaison en pause · Nautic en arrière-plan', WIFI:'Connecter le téléphone au Wi-Fi SonarPhone', SEARCH:'Recherche du SP200A…', WAIT:'SP200A reconnu · attente des mesures…', MASTER:'Initialiser le mode Maître dans l’application SonarPhone, puis réessayer', LIVE:'SP200A · réception active', NO_ECHO:'SP200A connecté · sans écho exploitable', LOST:'Mesures interrompues · reconnexion…', RETRY:'Liaison indisponible · nouvelle tentative…', FORMAT:'Réponse reçue · format non reconnu', OPTIONS:'Réglages refusés · vérifier les valeurs'};
   window.nauticSonarPhoneEvent = value => {
     let event; try { event = JSON.parse(value); } catch (_) { return; }
+    sonarMetrics = {...sonarMetrics, ...event};
+    for (const key of ['beam','minimum','maximum','displayHz']) if (Number.isFinite(event[key])) sonarOptions[key] = event[key];
+    if (deviceDialog.open) renderSonarMetrics();
+    if (deviceDialog.open && sonarPending && event.state !== 'PAUSED') {
+      if (event.state === 'OPTIONS') { get('sonarDeviceMessage').textContent = 'Réglages refusés.'; sonarPending = null; }
+      else if (Object.keys(sonarPending).every(key => sonarPending[key] === event[key])) { get('sonarDeviceMessage').textContent = 'Réglages mémorisés dans Nautic ; application au boîtier pendant la connexion.'; sonarPending = null; }
+    }
     window.nauticSonarPhoneEnabled = event.enabled === true;
     sonarConnect.textContent = event.enabled ? 'Déconnecter le SP200A' : 'Connecter le SP200A';
     sonarBeam.value = event.beam === 2 ? '2' : '8';

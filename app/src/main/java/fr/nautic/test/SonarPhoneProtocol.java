@@ -19,10 +19,13 @@ final class SonarPhoneProtocol {
   boolean unset=true;for(byte v:mac)if((v&255)!=17)unset=false;
   return unset?null:mac;
  }
- static byte[] request(byte[] mac,int beam){
+ static byte[] request(byte[] mac,int beam){return request(mac,beam,0,0);}
+ static byte[] request(byte[] mac,int beam,int minimum,int maximum){
+  if(minimum<0||maximum<0||maximum>73||(maximum==0?minimum!=0:minimum>=maximum))throw new IllegalArgumentException("SP200A range");
   if(mac==null||mac.length!=6||(beam!=8&&beam!=2))throw new IllegalArgumentException("SP200A configuration");
   byte[] b=new byte[29];b[0]=70;b[1]=67;b[2]=21;b[4]=(byte)244;b[5]=2;
-  // Auto range, metres, explicit user-selected beam; do not modify device pairing.
+  // Range in metres; maximum zero selects auto range. Pairing is unchanged.
+  b[6]=(byte)minimum;b[7]=(byte)(minimum>>8);b[8]=(byte)maximum;b[9]=(byte)(maximum>>8);
   b[13]=(byte)beam;System.arraycopy(mac,0,b,21,6);
   int sum=0;for(int i=0;i<19;i++)sum+=u(b,i);b[19]=(byte)sum;b[20]=(byte)(sum>>8);return b;
  }

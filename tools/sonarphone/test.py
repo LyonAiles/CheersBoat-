@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory() as temp:
     tmp=Path(temp)
     source=(root/'app/src/unitTests/java/fr/nautic/test/SonarPhoneProtocolTest.java').read_text()
     source=source.replace('import org.junit.Test;','').replace('import static org.junit.Assert.*;','').replace('@Test ','')
-    methods=['decodesMetresAndFeet','zeroAndOutOfRangeAreMissing','rejectsTruncatedAndUnknownPackets','discoveryMasterAndRequest']
+    methods=['decodesMetresAndFeet','zeroAndOutOfRangeAreMissing','rejectsTruncatedAndUnknownPackets','discoveryMasterAndRequest','manualRangeAndBounds']
     helpers='''
  static void assertTrue(boolean b){if(!b)throw new AssertionError();}
  static void assertFalse(boolean b){assertTrue(!b);}

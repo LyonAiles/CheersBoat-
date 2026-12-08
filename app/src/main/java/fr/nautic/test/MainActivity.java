@@ -285,6 +285,7 @@ public class MainActivity extends Activity {
 
  public class Bridge {
   @JavascriptInterface public void sonarPhoneReady(){runOnUiThread(()->{if(sonarPhone==null)sonarPhone=new SonarPhoneLink(MainActivity.this,value->{if(!isDestroyed())js("nauticSonarPhoneEvent",value);});sonarPhone.snapshot();sonarPhone.start();});}
+  @JavascriptInterface public void sonarPhoneOptions(String options){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.options(options);});}
   @JavascriptInterface public void sonarPhoneConnect(boolean enabled,int beam){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.configure(enabled,beam);});}
   @JavascriptInterface public void composeSondeurMail(String recipient, String subject, String body, double x, double y, double width, double height, double scale) {
    runOnUiThread(() -> captureSondeurMap(recipient, subject, body, x, y, width, height, scale));

@@ -189,3 +189,11 @@
 .sondeur-live-fill {position:absolute;inset:0;display:block;background:var(--sondeur-uniform-bar-color,#000)}
 .sondeur-bars span.shallow .sondeur-live-fill {background:var(--sondeur-uniform-bar-color,#43091b)}
 .sondeur-bars span.caution .sondeur-live-fill {background:var(--sondeur-uniform-bar-color,#5a2404)}
+
+#sonarDeviceDialog {width:min(90vw,540px);max-height:85vh;overflow:auto;background:#103746;color:#e3f5fc;border:1px solid #6ab4c4;border-radius:14px;padding:16px;box-sizing:border-box}
+#sonarDeviceDialog::backdrop {background:#00131ac0}
+#sonarDeviceDialog label {display:block;margin:10px 0}
+#sonarDeviceDialog select,#sonarDeviceDialog input[type="number"] {display:block;max-width:100%;margin-top:5px}
+#sonarDeviceDialog p {font-size:12px;line-height:1.45}
+#sonarDeviceDialog button {margin:5px;padding:9px}
+#sonarDeviceMetrics {display:block;white-space:pre-line;font-size:12px;line-height:1.5}

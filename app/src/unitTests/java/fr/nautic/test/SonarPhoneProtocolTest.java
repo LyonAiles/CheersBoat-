@@ -35,4 +35,12 @@ public class SonarPhoneProtocolTest {
   int sum=0;for(int i=0;i<19;i++)sum+=SonarPhoneProtocol.u(request,i);
   assertEquals(sum,SonarPhoneProtocol.word(request,19));assertEquals(8,request[13]);assertEquals(0,request[11]);assertEquals(0,request[8]);
  }
+ @Test public void manualRangeAndBounds(){
+  byte[] request=SonarPhoneProtocol.request(new byte[6],2,1,12);
+  assertEquals(1,SonarPhoneProtocol.word(request,6));assertEquals(12,SonarPhoneProtocol.word(request,8));assertEquals(2,request[13]);
+  int sum=0;for(int i=0;i<19;i++)sum+=SonarPhoneProtocol.u(request,i);assertEquals(sum,SonarPhoneProtocol.word(request,19));
+  for(int[] bounds:new int[][]{{1,0},{-1,12},{12,12},{0,74}}){
+   boolean rejected=false;try{SonarPhoneProtocol.request(new byte[6],8,bounds[0],bounds[1]);}catch(IllegalArgumentException expected){rejected=true;}assertTrue(rejected);
+  }
+ }
 }

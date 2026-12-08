@@ -1,0 +1,14 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8');
+const nodes=new Map();const get=id=>{if(!nodes.has(id))nodes.set(id,{value:'',checked:false,disabled:false,textContent:''});return nodes.get(id);};
+const calls=[],dialog={showModal(){this.open=true;},close(){this.open=false;}};
+const c={get,document:{createElement:()=>dialog,body:{append(){}}},window:{NauticAndroid:{sonarPhoneOptions:s=>calls.push(JSON.parse(s))}}};
+vm.createContext(c);vm.runInContext(src.slice(src.indexOf('  let sonarOptions ='),src.indexOf('  const sonarStatus =')),c);
+get('sonarPhoneControls').onclick();assert(dialog.open);assert.equal(get('sonarDeviceMin').disabled,true);
+get('sonarDeviceAuto').checked=false;get('sonarDeviceAuto').onchange();assert.equal(get('sonarDeviceMin').disabled,false);
+get('sonarDeviceMin').value='2';get('sonarDeviceMax').value='2';get('sonarDeviceApply').onclick();assert.equal(calls.length,0);
+get('sonarDeviceMax').value='12';get('sonarDeviceHz').value='10';get('sonarDeviceApply').onclick();assert.deepEqual(calls[0],{beam:8,minimum:2,maximum:12,displayHz:10});
+get('sonarDeviceAuto').checked=true;get('sonarDeviceApply').onclick();assert.equal(calls[1].maximum,0);assert.equal(calls[1].minimum,0);
+assert(src.includes('const maxDepth = settings.max;'),'relief scale does not depend on caution or draft');
+assert(src.includes('latest < settings.caution'),'automatic prudence still compares its own threshold');
+console.log('PASS: popup controls, automatic/manual range validation, configurable Nautic cadence and independent graphic scale');

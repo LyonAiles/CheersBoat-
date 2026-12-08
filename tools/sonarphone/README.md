@@ -12,15 +12,15 @@ it does not embed the ESP32 / SeaTalk code. Hardware validation remains required
 FX discovers the established master; FC uses that device-provided identity to
 request the stream. Initial master registration must already have been made in
 the official SonarPhone app. No new pairing, password change or factory reset.
-FC explicitly selects metres, auto range and the beam shown in Nautic (20° by
-default). Repeated every 10 seconds, as the documented stream lasts at least 30s.
+FC explicitly selects metres, the automatic or manual range from the device
+controls popup, and the beam shown in Nautic (20° by default). Repeated every 10 seconds, as the documented stream lasts at least 30s.
 
 Only complete REDYFC frames with valid magic, declared size, units and fractions
 are decoded. Feet are converted to metres. Zero, out-of-range values and lost
 frames become missing readings; missing readings never re-trigger the last
 shallow-water sound. Last known values remain marked as missing by the existing
 sonar UI. Hardware packets continue to be received at full speed; UI updates
-are capped at five per second. Counts and state transitions only are exposed;
+have a user-selected limit of 1, 2, 5, 10 or 20 per second (default five). Counts and state transitions only are exposed;
 no credentials, master MAC, serial number or per-frame log is stored.
 
 Displayed value is the numerical distance reported by the SP200A, with no
@@ -48,3 +48,18 @@ Additional checks:
     node tools/sonarphone/scroll.test.cjs
     node tools/sonarphone/bridge.test.cjs
     node tools/sonarphone/render.test.cjs
+
+## Device controls popup
+
+Opens from sonar settings: beam, automatic/manual range in whole metres, and
+Nautic delivery limit. Range encoding is documented but new manual-range
+controls still require SP200A hardware validation. This is separate from the
+graphical depth maximum, which never changes hardware range or prudence.
+
+The counters distinguish decoded network frames and delivered samples, with an
+observed network frame rate. Neither the cumulative counter nor the hardware
+ping rate is a user setting. The popup does not claim support for gain, power or
+firmware filtering. No commands are sent until Apply (or the existing beam
+selector) is used. New options are validated before replacing preferences.
+
+    node tools/sonarphone/controls.test.cjs
