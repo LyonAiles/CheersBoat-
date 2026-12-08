@@ -525,6 +525,9 @@ function settingsDialog(){
  <label><input type="checkbox" id="settingChartLinked" ${state.appearance.chartLinked?'checked':''}> Carte liée au 703 : 15 points d’opacité supplémentaires (désactivé : carte opaque)</label>
  <label>Écartement des boutons : <output id="settingButtonGapValue">${state.appearance.buttonGap} px</output><input type="range" id="settingButtonGap" min="0" max="24" step="1" value="${state.appearance.buttonGap}"></label>
  <label>Taille générale : <output id="settingScaleValue">${state.appearance.scale}%</output><input type="range" id="settingScale" min="80" max="130" step="5" value="${state.appearance.scale}"></label>
+ <h3>Carte · GPS</h3>
+ <label>Rafraîchissement du point GPS : <output id="gpsMapRefreshValue">1 s</output><input type="range" id="gpsMapRefresh" data-object-number="714" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
+ <p class="muted">Cadence d’affichage de la position sur la carte, selon les relevés GPS disponibles.</p>
  <h3>Tableau de bord</h3>${dashboardButtons.map(([id,label])=>`<label class="settingRow"><input type="checkbox" data-button="${id}" ${state.buttons[id]===false?'':'checked'}><span>${label}</span></label>`).join('')}
  <h3>Mon Bateau · localisation</h3>
  <label>Position utilisée pour la météo et les informations locales<select id="settingBoatLocation" class="nautic-select"><option value="chatillon" ${(state.boatLocation?.mode||'chatillon')==='chatillon'?'selected':''}>Châtillon-sur-Loire</option><option value="gps" ${state.boatLocation?.mode==='gps'?'selected':''}>GPS actuel</option><option value="saved" ${state.boatLocation?.mode==='saved'?'selected':''}>Point GPS mémorisé</option></select></label>
@@ -652,6 +655,13 @@ function settingsDialog(){
  for(const [id,key] of [['settingWaterTimer','waterTimer'],['settingChartLinked','chartLinked']])get(id).onchange=e=>{state.appearance[key]=e.target.checked;window.nauticWater?.configure(state.appearance);persist();};
  get('settingButtonGap').oninput=e=>{state.appearance.buttonGap=Number(e.target.value);get('settingButtonGapValue').textContent=e.target.value+' px';applyAppearance();};
  get('settingButtonGap').onchange=()=>persist();
+ const gpsSteps=[250,500,1000,2000,5000];
+ const gpsSlider=get('gpsMapRefresh'),gpsValue=get('gpsMapRefreshValue');
+ const labelGps=ms=>gpsValue.textContent=(ms/1000).toLocaleString('fr-FR')+' s';
+ gpsSlider.value=String(Math.max(0,gpsSteps.indexOf(window.nauticGpsRefresh?.()||1000)));
+ labelGps(gpsSteps[Number(gpsSlider.value)]);
+ gpsSlider.oninput=()=>{const ms=gpsSteps[Number(gpsSlider.value)];labelGps(ms);window.nauticSetGpsRefresh?.(ms);};
+
  get('settingBoatRemember').onclick=()=>{
   const status=get('settingBoatLocationStatus');status.textContent='Recherche GPS…';
   navigator.geolocation.getCurrentPosition(p=>{

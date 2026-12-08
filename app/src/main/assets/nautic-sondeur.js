@@ -19,7 +19,6 @@
         <button type="button" id="sondeurPlay" aria-label="Démarrer la simulation">▶</button>
         <button type="button" id="sondeurOptions" aria-label="Réglages du sondeur" aria-expanded="false">⚙</button>
       </div>
-      <label class="sondeur-gps-refresh" title="Cadence d’affichage de la position sur la carte, selon les relevés GPS disponibles"><span>GPS <output id="gpsMapRefreshValue">1 s</output></span><input id="gpsMapRefresh" type="range" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
     </div>
     <div class="sondeur-settings" id="sondeurSettings" hidden>
       <h3>Liaison SonarPhone SP200A</h3>
@@ -111,11 +110,6 @@
   mapVeil.setAttribute('aria-hidden', 'true');
   map.append(mapVeil, panel);
   const toolbar = panel.querySelector('.sondeur-tools');
-  const gpsSteps=[250,500,1000,2000,5000];
-  const gpsSlider=document.getElementById('gpsMapRefresh'),gpsValue=document.getElementById('gpsMapRefreshValue');
-  const labelGps=ms=>gpsValue.textContent=(ms/1000).toLocaleString('fr-FR')+' s';
-  gpsSlider.value=String(Math.max(0,gpsSteps.indexOf(window.nauticGpsRefresh?.()||1000)));labelGps(gpsSteps[Number(gpsSlider.value)]);
-  gpsSlider.oninput=()=>{const ms=gpsSteps[Number(gpsSlider.value)];labelGps(ms);window.nauticSetGpsRefresh?.(ms);};
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
       map.style.setProperty('--sondeur-toolbar-height', toolbar.offsetHeight + 'px');
@@ -695,29 +689,18 @@
     ], {duration: Math.max(16, Math.min(1000, interval * .95)), easing: 'linear'});
   }
 
-  let distanceRemainder = 0;
   function append(depth, asperity) {
     if (depth !== null && (!Number.isFinite(depth) || depth < 0)) return false;
     const entry = record(depth, asperity);
     if (replay) return true;
     const previous = history.at(-1);
     const wasVisible = !plot.hidden;
-    const elapsed = previous ? Math.max(0, (entry.time - previous.time) / 1000) : 0;
-    const boatSpeed = typeof speed === 'number' && Number.isFinite(speed) ? Math.max(0, speed) : 0;
-    if (!entry.simulated) {
-      distanceRemainder = boatSpeed > 0 ? distanceRemainder + boatSpeed / 3.6 * Math.min(elapsed, 2) : 0;
-    }
-    const advance = entry.simulated || !previous || distanceRemainder >= .5;
-    if (advance) {
-      distanceRemainder %= .5;
-      history.push(entry);
-    } else {
-      history[history.length - 1] = entry;
-    }
+    // Each received reading advances time, even at rest or without a GPS fix.
+    history.push(entry);
     if (history.length > historyLimit) history.shift();
     if (depth >= settings.caution) autoSuppressed = false;
     refreshView();
-    if (advance && wasVisible && !plot.hidden && previous) animateScroll(entry.time - previous.time);
+    if (wasVisible && !plot.hidden && previous) animateScroll(entry.time - previous.time);
     updateSound(entry.missing ? null : entry.depth);
     return true;
   }
@@ -873,7 +856,6 @@
     intervals.length = 0;
     refreshTempo();
     alertRecorded = false;
-    distanceRemainder = 0;
     delete get('sondeurTitle').dataset.live;
     manualPlot = settings.demo === 'relief' || !settings.auto;
     autoSuppressed = false;
