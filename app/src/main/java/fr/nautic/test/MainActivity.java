@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
   }catch(RuntimeException ignored){}
  });}
  private TimerPerformance timerPerformance;
+ private SonarPhoneLink sonarPhone;
  private TextView batteryGauge,batteryNumber;
  private android.widget.ProgressBar batteryLevel;
  private android.content.BroadcastReceiver batteryReceiver;
@@ -101,7 +102,7 @@ public class MainActivity extends Activity {
  private NotesPad notesPad;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
- @Override protected void onPause(){mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
+ @Override protected void onPause(){if(sonarPhone!=null)sonarPhone.stop();mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -283,6 +284,8 @@ public class MainActivity extends Activity {
  }
 
  public class Bridge {
+  @JavascriptInterface public void sonarPhoneReady(){runOnUiThread(()->{if(sonarPhone==null)sonarPhone=new SonarPhoneLink(MainActivity.this,value->{if(!isDestroyed())js("nauticSonarPhoneEvent",value);});sonarPhone.snapshot();sonarPhone.start();});}
+  @JavascriptInterface public void sonarPhoneConnect(boolean enabled,int beam){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.configure(enabled,beam);});}
   @JavascriptInterface public void composeSondeurMail(String recipient, String subject, String body, double x, double y, double width, double height, double scale) {
    runOnUiThread(() -> captureSondeurMap(recipient, subject, body, x, y, width, height, scale));
   }
@@ -552,7 +555,7 @@ public class MainActivity extends Activity {
   });}
  }
  @Override protected void onResume(){
-  super.onResume();dashboardVisible=true;js("nauticWaterForeground","true");
+  super.onResume();if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");
   if(reducedWithButton){reducedWithButton=false;NauticUpdates.check(this);}
@@ -672,7 +675,7 @@ public class MainActivity extends Activity {
     r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
  }
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){if(sonarPhone!=null)sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
   super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.apply(this);
  }

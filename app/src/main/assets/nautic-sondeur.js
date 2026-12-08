@@ -13,7 +13,7 @@
   panel.setAttribute('aria-label', 'Sondeur');
   panel.innerHTML = `
     <div class="sondeur-tools">
-      <div class="sondeur-title"><strong id="sondeurTitle">Sondeur</strong></div>
+      <div class="sondeur-title"><strong id="sondeurTitle">Sondeur</strong><small id="sonarPhoneBadge" hidden></small></div>
       <output class="sondeur-reading" aria-label="Profondeur">—</output>
       <div class="sondeur-actions">
         <button type="button" id="sondeurPlay" aria-label="Démarrer la simulation">▶</button>
@@ -22,6 +22,11 @@
       <label class="sondeur-gps-refresh" title="Cadence d’affichage de la position sur la carte, selon les relevés GPS disponibles"><span>GPS <output id="gpsMapRefreshValue">1 s</output></span><input id="gpsMapRefresh" type="range" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
     </div>
     <div class="sondeur-settings" id="sondeurSettings" hidden>
+      <h3>Liaison SonarPhone SP200A</h3>
+      <output id="sonarPhoneStatus" role="status">Liaison arrêtée</output>
+      <label>Faisceau <select id="sonarPhoneBeam"><option value="8">20° · étroit</option><option value="2">40° · large</option></select></label>
+      <button type="button" id="sonarPhoneConnect">Connecter le SP200A</button>
+      <p>Rester connecté au Wi-Fi SonarPhone. Mesure reçue sous la sonde, sans correction d’inclinaison ni d’immersion.</p>
       <h3>Profondeur et seuils</h3>
       <label>Profondeur max. <input id="sondeurMax" type="number" min="0.5" max="30" step="0.1"> m</label>
       <label>Seuil de prudence <input id="sondeurCaution" type="number" min="0.1" max="30" step="0.01"> m</label>
@@ -713,7 +718,7 @@
     if (depth >= settings.caution) autoSuppressed = false;
     refreshView();
     if (advance && wasVisible && !plot.hidden && previous) animateScroll(entry.time - previous.time);
-    updateSound(entry.depth);
+    updateSound(entry.missing ? null : entry.depth);
     return true;
   }
 
@@ -853,6 +858,11 @@
 
   function play() {
     endReplay();
+    // Simulation is explicit: stop the hardware adapter before replacing live data.
+    if (window.nauticSonarPhoneEnabled) {
+      window.nauticSonarPhoneEnabled = false;
+      window.NauticAndroid?.sonarPhoneConnect?.(false, Number(get('sonarPhoneBeam').value));
+    }
     if (timer !== null) { stop(); return; }
     if (get('sondeurTitle').dataset.live) {
       next = 0;
@@ -886,7 +896,7 @@
       }
       saveSettings();
       refreshView();
-      if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.depth);
+      if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
     });
   }
 
@@ -1023,7 +1033,7 @@
   refreshView();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) updateSound();
-    else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.depth);
+    else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
   });
   playButton.onclick = play;
   function positionSettings() {
@@ -1036,7 +1046,7 @@
     options.hidden = !options.hidden;
     get('sondeurOptions').setAttribute('aria-expanded', String(!options.hidden));
   };
-  // Entry point for a future sensor adapter. Depth is expressed in metres.
+  // Sensor adapter entry point. Distance is expressed in metres below the transducer.
   window.nauticSondeur = {
     addReading(depth) {
       if (depth !== null && (!Number.isFinite(depth) || depth < 0)) return false;
@@ -1061,4 +1071,36 @@
       return append(depth);
     }
   };
+  const sonarStatus = get('sonarPhoneStatus'), sonarConnect = get('sonarPhoneConnect'), sonarBeam = get('sonarPhoneBeam');
+  const sonarLabels = {OFF:'Liaison arrêtée', PAUSED:'Liaison en pause · Nautic en arrière-plan', WIFI:'Connecter le téléphone au Wi-Fi SonarPhone', SEARCH:'Recherche du SP200A…', WAIT:'SP200A reconnu · attente des mesures…', MASTER:'Initialiser le mode Maître dans l’application SonarPhone, puis réessayer', LIVE:'SP200A · réception active', NO_ECHO:'SP200A connecté · sans écho exploitable', LOST:'Mesures interrompues · reconnexion…', RETRY:'Liaison indisponible · nouvelle tentative…', FORMAT:'Réponse reçue · format non reconnu'};
+  window.nauticSonarPhoneEvent = value => {
+    let event; try { event = JSON.parse(value); } catch (_) { return; }
+    window.nauticSonarPhoneEnabled = event.enabled === true;
+    sonarConnect.textContent = event.enabled ? 'Déconnecter le SP200A' : 'Connecter le SP200A';
+    sonarBeam.value = event.beam === 2 ? '2' : '8';
+    sonarStatus.textContent = (sonarLabels[event.state] || 'État inconnu') + (event.packets ? ' · ' + event.packets + ' trames' : '');
+    get('sondeurTitle').title = sonarStatus.textContent;
+    const badge = get('sonarPhoneBadge');
+    badge.hidden = !event.enabled;
+    badge.textContent = event.state === 'LIVE' ? 'SP ✓' : 'SP !';
+    badge.dataset.live = event.state === 'LIVE' ? 'true' : 'false';
+    badge.title = sonarStatus.textContent;
+    if (event.sample === true && event.enabled) {
+      if (event.depth !== null && (!Number.isFinite(event.depth) || event.depth < .6 || event.depth > 73.2)) return;
+      window.nauticSondeur.addReading(event.depth);
+    } else if (get('sondeurTitle').dataset.live && ['OFF','PAUSED','WIFI','SEARCH','MASTER','LOST','RETRY','FORMAT','NO_ECHO'].includes(event.state)) {
+      clearTimeout(missingTimer);
+      window.nauticSondeur.addReading(null);
+      if (event.state === 'OFF' || event.state === 'PAUSED') { clearTimeout(missingTimer); lastArrival = null; }
+    }
+  };
+  const connectSonar = enabled => {
+    if (!window.NauticAndroid?.sonarPhoneConnect) { sonarStatus.textContent = 'Liaison disponible dans l’application Android Nautic'; return; }
+    if (enabled) { endReplay(); stop(); }
+    window.NauticAndroid.sonarPhoneConnect(enabled, Number(sonarBeam.value));
+  };
+  sonarConnect.onclick = () => connectSonar(!window.nauticSonarPhoneEnabled);
+  sonarBeam.onchange = () => { if (window.nauticSonarPhoneEnabled) connectSonar(true); };
+  window.NauticAndroid?.sonarPhoneReady?.();
+
 })();
