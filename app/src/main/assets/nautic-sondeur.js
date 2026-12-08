@@ -51,13 +51,14 @@
       <label>Voile d’ondes sur la carte <select id="sondeurWaveBackground"><option value="none">Désactivé</option><option value="fine">Ondes fines</option><option value="wide">Ondes larges</option><option value="green">Vert diffus</option><option value="turquoise">Turquoise diffus</option><option value="deep-blue">Bleu profond</option><option value="blue-waves">Vagues bleues</option><option value="graphite">Relief graphite</option><option value="relief-1">Ruban gris</option><option value="relief-2">Entonnoir gris</option><option value="relief-3">Tunnel vers une gorge</option><option value="relief-4">Tunnel plein cadre</option><option value="relief-5">Tunnel accentué</option><option value="relief-6">Tunnel gris progressif</option><option value="relief-7">Tranche au loin</option><option value="relief-8">Historique des reliefs</option></select></label>
       <label><input type="checkbox" id="sondeurSunRays"> Rayons du soleil</label>
       <label><input type="checkbox" id="sondeurShimmer"> Scintillement du fond</label>
-      <h3>Cadence et simulation</h3>
-      <label>Démo <select id="sondeurDemo"><option value="bars">Barres</option><option value="relief">Relief</option></select></label>
+      <h3>Vue et cadence</h3>
+      <label>Vue · démo et sonde réelle <select id="sondeurDemo"><option value="bars">Barres</option><option value="relief">Relief</option></select></label>
       <label><input type="checkbox" id="sondeurWideMarks"> Repères sur toute la largeur</label>
       <label class="sondeur-slider">Espace d’eau <output id="sondeurWaterSpaceValue"></output><input id="sondeurWaterSpace" type="range" min="100" max="200" step="5"></label>
       <label>Couleur des ondes <select id="sondeurWaveColor"><option value="graphite">Graphite</option><option value="pearl">Blanc perle</option><option value="blue">Bleu</option><option value="turquoise">Turquoise</option><option value="green">Vert</option><option value="purple">Violet</option></select></label>
       <label class="sondeur-slider">Épaisseur des ondes <output id="sondeurWaveThicknessValue"></output><input id="sondeurWaveThickness" type="range" min="50" max="250" step="5"></label>
       <label class="sondeur-slider">Vitesse de simulation <output id="sondeurSimulationRateValue"></output><input id="sondeurSimulationRate" type="range" min="0.25" max="4" step="0.25"></label>
+      <label><input id="sondeurLiveSmooth" type="checkbox"> Lisser les transitions du graphique réel</label>
       <label>Défilement <select id="sondeurScrollSteps"><option value="1">Direct</option><option value="4">Lissé</option></select></label>
       <label>Cadence <select id="sondeurTempoMode"><option value="auto">Automatique</option><option value="manual">Manuelle</option></select></label>
       <label>Intervalle <input id="sondeurPeriod" type="number" min="0.1" max="60" step="0.01"> s</label>
@@ -532,11 +533,18 @@
     const waveColor = withBrightness(base, 145);
     const normalCrest = withBrightness(base, 218);
     const visible = history.slice(-rows);
-    visible.forEach(({depth, missing, time, asperity}, index) => {
+    visible.forEach(({depth, missing, time, asperity, simulated}, index) => {
       if (missing || !Number.isFinite(depth)) return;
-      const age = (visible.length - 1 - index) / (rows - 1);
+      const live = !simulated && !replay;
+      const age = live
+        ? index === visible.length - 1 ? 0 : ((visible.at(-1).time - time) / displayPeriod() - (1 - reliefProgress)) / (rows - 1)
+        : (visible.length - 1 - index) / (rows - 1);
+      if (age < 0 || age > 1) return;
+      const previous = visible[index - 1];
+      const shownDepth = live && settings.liveSmooth && index === visible.length - 1 && previous && !previous.missing
+        ? previous.depth + (depth - previous.depth) * reliefProgress : depth;
       const half = width * .53;
-      const y = project(age, depth);
+      const y = project(age, shownDepth);
       const bend = height * (.013 + .018 * age);
       const thickness = height * (.009 + .012 * age) * settings.waveThickness / 100;
       const shade = .52 + .48 * age;
@@ -554,13 +562,13 @@
         const lateral = point / 16 - 1;
         const rise = Math.sin(lateral * 4.7 + phase) - Math.sin(phase);
         const dip = Math.sin(lateral * 8.3 - phase) + Math.sin(phase);
-        const offset = (.24 * rise + .12 * dip) * (1 - lateral ** 4);
-        const spike = asperity ? .9 * Math.max(0, 1 - Math.abs(lateral - asperity) / .19) : 0;
-        const crossDepth = Math.max(0, depth + offset - spike);
+        const offset = simulated ? (.24 * rise + .12 * dip) * (1 - lateral ** 4) : 0;
+        const spike = simulated && asperity ? .9 * Math.max(0, 1 - Math.abs(lateral - asperity) / .19) : 0;
+        const crossDepth = Math.max(0, shownDepth + offset - spike);
         return {
           depth: crossDepth,
           x: center + half * lateral,
-          y: y + project(age, crossDepth) - project(age, depth) + bend * lateral ** 2
+          y: y + project(age, crossDepth) - project(age, shownDepth) + bend * lateral ** 2
         };
       });
       ctx.beginPath();
@@ -629,7 +637,7 @@
 
   function draw() {
     plot.style.opacity = String(1 - settings.alpha / 100);
-    const reliefDemo = settings.demo === 'relief' && !replay && !get('sondeurTitle').dataset.live;
+    const reliefDemo = settings.demo === 'relief';
     plot.classList.toggle('sondeur-relief-demo', reliefDemo);
     if (reliefDemo) {
       drawRelief();
@@ -648,7 +656,8 @@
     get('sondeurAlphaValue').textContent = settings.alpha + ' %';
     get('sondeurWidthValue').textContent = settings.width + ' px';
     const visibleColumns = Math.ceil(bars.clientWidth / settings.width) + 1;
-    const columns = history.slice(-visibleColumns).map(({depth, missing, time}) => {
+    const columns = history.slice(-visibleColumns).map((entry, index, entries) => {
+      const {depth, missing, time, simulated} = entry;
       const bar = document.createElement('span');
       if (missing) bar.className = 'missing';
       else if (depth < settings.alert) bar.className = 'shallow';
@@ -661,18 +670,35 @@
         const size = depth < settings.alert ? 1 : .65 + ((seed * 97) % 1) * 1.65;
         bar.style.setProperty('--sondeur-detail-size', size);
       }
-      bar.style.width = settings.width + 'px';
+      bar.dataset.depthHeight = bar.style.height;
+      if (!simulated) bar.style.setProperty('--sondeur-detail-top', (Math.max(0, Math.min(100, depth / settings.max * 100))) + '%');
+      if (!simulated) {
+        const geometry = liveColumnGeometry(entry, entries[index - 1], displayPeriod());
+        bar.style.width = geometry.width + 'px';
+        if (settings.liveSmooth && !missing) {
+          bar.style.height = '100%';
+          bar.classList.add('sondeur-live-bar');
+          const fill = document.createElement('i');
+          fill.className = 'sondeur-live-fill';
+          fill.style.clipPath = `polygon(0 ${geometry.from}%,100% ${geometry.to}%,100% 100%,0 100%)`;
+          bar.append(fill);
+        }
+      } else bar.style.width = settings.width + 'px';
       return bar;
     });
     bars.replaceChildren(...columns);
     const latestBar = columns.at(-1);
-    extension.className = 'sondeur-extension ' + (latestBar?.className || '');
-    extension.style.height = latestBar?.style.height || '0';
+    extension.className = 'sondeur-extension ' + (latestBar?.className || '').replace('sondeur-live-bar','');
+    extension.style.height = latestBar?.dataset.depthHeight || '0';
   }
 
   const scrollSteps = get('sondeurScrollSteps');
   scrollSteps.value = saved.scrollSteps === 2 || saved.scrollSteps === 4 ? '4' : '1';
   settings.scrollSteps = Number(scrollSteps.value);
+  settings.liveSmooth = saved.liveSmooth !== false;
+  const liveSmooth = get('sondeurLiveSmooth');
+  liveSmooth.checked = settings.liveSmooth;
+  liveSmooth.onchange = () => { settings.liveSmooth = liveSmooth.checked; cancelGraphAnimation(); saveSettings(); refreshView(); };
   let scrollAnimation;
   scrollSteps.addEventListener('change', () => {
     scrollAnimation?.cancel();
@@ -680,13 +706,46 @@
     saveSettings();
   });
 
-  function animateScroll(interval) {
+  function displayPeriod() {
+    return settings.tempoMode === 'manual' ? settings.period * 1000 : estimatedPeriod() || 500;
+  }
+  function liveColumnGeometry(entry, previous, period) {
+    const elapsed = previous ? Math.max(1, entry.time - previous.time) : period;
+    const top = depth => Math.max(0, Math.min(100, depth / settings.max * 100));
+    return {width: settings.width * elapsed / period,
+      from: top(previous && !previous.missing && !entry.missing ? previous.depth : entry.depth), to: top(entry.depth)};
+  }
+  let reliefAnimation;
+  function cancelGraphAnimation() {
     scrollAnimation?.cancel();
-    if (plot.classList.contains('sondeur-relief-demo') || settings.scrollSteps === 1 || !bars.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (reliefAnimation != null) cancelAnimationFrame(reliefAnimation);
+    reliefAnimation = null; reliefProgress = 1;
+  }
+  let reliefProgress = 1;
+  function animateScroll(interval) {
+    cancelGraphAnimation();
+    const live = Boolean(get('sondeurTitle').dataset.live);
+    if ((live ? !settings.liveSmooth : settings.scrollSteps === 1) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const duration = Math.max(16, interval);
+    if (plot.classList.contains('sondeur-relief-demo')) {
+      if (!live) return;
+      const started = performance.now();let lastFrame = 0;
+      reliefProgress = 0;
+      const frame = now => {
+        reliefAnimation = null;
+        if (document.hidden || plot.hidden || settings.demo !== 'relief') { reliefProgress = 1; return; }
+        reliefProgress = Math.min(1, (now - started) / duration);
+        if (now - lastFrame >= 65 || reliefProgress === 1) { lastFrame = now; drawRelief(); }
+        if (reliefProgress < 1) reliefAnimation = requestAnimationFrame(frame);
+      };
+      reliefAnimation = requestAnimationFrame(frame);
+      return;
+    }
+    if (!bars.animate) return;
+    const distance = live ? settings.width * interval / displayPeriod() : settings.width;
     scrollAnimation = bars.animate([
-      {transform: 'translateX(' + settings.width + 'px)'},
-      {transform: 'translateX(0)'}
-    ], {duration: Math.max(16, Math.min(1000, interval * .95)), easing: 'linear'});
+      {transform: 'translateX(' + distance + 'px)'}, {transform: 'translateX(0)'}
+    ], {duration, easing: 'linear'});
   }
 
   function append(depth, asperity) {
@@ -699,6 +758,7 @@
     history.push(entry);
     if (history.length > historyLimit) history.shift();
     if (depth >= settings.caution) autoSuppressed = false;
+    if (wasVisible && settings.demo === 'relief' && settings.liveSmooth && !entry.simulated && previous) reliefProgress = 0;
     refreshView();
     if (wasVisible && !plot.hidden && previous) animateScroll(entry.time - previous.time);
     updateSound(entry.missing ? null : entry.depth);
@@ -711,6 +771,7 @@
   }
 
   function stop() {
+    cancelGraphAnimation();
     if (timer !== null) clearInterval(timer);
     timer = null;
     persistRecordings();
@@ -1014,7 +1075,7 @@
   };
   refreshView();
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) updateSound();
+    if (document.hidden) { cancelGraphAnimation(); updateSound(); }
     else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
   });
   playButton.onclick = play;

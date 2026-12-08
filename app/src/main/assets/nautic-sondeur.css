@@ -181,3 +181,11 @@
 #sonarPhoneBadge {font-size:9px;white-space:nowrap;color:#ffd28a}
 #sonarPhoneBadge[data-live="true"] {color:#81edb7}
 #sonarPhoneStatus {font-size:12px;line-height:1.35}
+
+/* Decorative details stay optional, including on clipped live bars. */
+.sondeurBottomDetail .sondeur-bars span.sondeur-live-bar[data-bottom-detail]:not(:last-child)::before {bottom:auto;top:var(--sondeur-detail-top);transform:translate(-50%,-100%) scale(var(--sondeur-detail-size,1))}
+
+.sondeur-bars span.sondeur-live-bar {position:relative;background:transparent!important}
+.sondeur-live-fill {position:absolute;inset:0;display:block;background:var(--sondeur-uniform-bar-color,#000)}
+.sondeur-bars span.shallow .sondeur-live-fill {background:var(--sondeur-uniform-bar-color,#43091b)}
+.sondeur-bars span.caution .sondeur-live-fill {background:var(--sondeur-uniform-bar-color,#5a2404)}

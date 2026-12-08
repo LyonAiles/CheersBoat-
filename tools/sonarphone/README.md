@@ -32,3 +32,19 @@ Local protocol test (JDK, no Android dependency):
     python tools/sonarphone/test.py
 
 The same protocol cases run as JUnit tests in the Android build workflow.
+
+## Display
+
+Bar / relief selection also applies to hardware and replay. Live relief extrudes
+the measured centre value across the drawing without invented lateral obstacles.
+The optional decorative stones and plants remain available with live bars.
+Live bars use elapsed time for width and join depth endpoints only across valid
+echoes. Optional live smoothing affects graphics only: raw recordings, numerical
+readout and alarm comparisons remain unchanged. Relief drawing is capped at
+about 15 fps, runs only for a sample interval and stops when hidden.
+
+Additional checks:
+
+    node tools/sonarphone/scroll.test.cjs
+    node tools/sonarphone/bridge.test.cjs
+    node tools/sonarphone/render.test.cjs
