@@ -58,11 +58,11 @@ final class DashboardCameras {
  void setDashboardOpacity(float value,float base){
   dashboardTransparency=Math.max(0,Math.min(80,base));
   dashboardOpacity=Math.max(.12f,Math.min(1f,value));
-  for(Tile tile:tiles.values())tile.frame.setAlpha(isMapView(tile.id)?mapAlpha*(tile.id.equals("mapCameraPreview")?1f:dashboardOpacity):dashboardOpacity);
+  for(Tile tile:tiles.values())tile.applyAlpha();
  }
  void setMapAlpha(float value){
   mapAlpha=value;
-  for(Tile tile:tiles.values())if(isMapView(tile.id))tile.frame.setAlpha(value*(tile.id.equals("mapCameraPreview")?1f:dashboardOpacity));
+  for(Tile tile:tiles.values())if(isMapView(tile.id))tile.applyAlpha();
  }
  boolean stopped=false,mapPaused=false,suspended=false;
  void suspend(){
@@ -100,7 +100,9 @@ final class DashboardCameras {
  class Tile{
   final String id;final FrameLayout frame;final ImageView mirror;final TextView message,banner,footer,beacon;
   final TextView switching;
-  boolean alarm=false,active=false;
+  boolean alarm=false,active=false,unresponsive=false;
+  void applyAlpha(){float normal=isMapView(id)?mapAlpha*(id.equals("mapCameraPreview")?1f:dashboardOpacity):dashboardOpacity;frame.setAlpha(unresponsive?Math.min(normal,.06f):normal);}
+  void unavailable(boolean value){if(unresponsive==value)return;unresponsive=value;applyAlpha();activity.cameraVideoState(id,value);}
   int displayedCamera=0,displayedLens=0,cropCamera=0;
   Runnable cancelCenterGestures=()->{};
   float centralZoom=1,focusX=.5f,focusY=.5f;
@@ -360,7 +362,7 @@ final class DashboardCameras {
    player.addListener(new Player.Listener(){
     @Override public void onRenderedFirstFrame(){
      if(owner.source!=Source.this)return;
-     rendered=true;
+     rendered=true;owner.unavailable(false);
      // Keep the previous picture until the new texture has reached the UI frame.
      owner.frame.postOnAnimation(()->{
       if(owner.source!=Source.this)return;
@@ -371,7 +373,7 @@ final class DashboardCameras {
      });
     }
     @Override public void onPlayerError(PlaybackException e){
-     failed=true;retryAt.put(uri,System.currentTimeMillis()+4000);
+     failed=true;owner.unavailable(true);for(Tile tile:mirrors)tile.unavailable(true);retryAt.put(uri,System.currentTimeMillis()+4000);
      if(owner.id.equals("mapCameraPreview"))OperationLog.add(activity,46,"VIDEO_ERR",e.getErrorCodeName());
      owner.switching.setVisibility(View.GONE);
      for(Tile tile:mirrors)tile.switching.setVisibility(View.GONE);
@@ -412,7 +414,7 @@ final class DashboardCameras {
    if(mirrors.isEmpty())return;
    Bitmap snapshot=capture();
    if(snapshot==null)return;
-   for(Tile tile:mirrors){tile.setSnapshot(snapshot);tile.message.setText(owner.message.getText());tile.switching.setVisibility(View.GONE);}
+   for(Tile tile:mirrors){tile.unavailable(false);tile.setSnapshot(snapshot);tile.message.setText(owner.message.getText());tile.switching.setVisibility(View.GONE);}
   }
  }
  DashboardCameras(MainActivity activity,FrameLayout layer){
@@ -444,9 +446,9 @@ final class DashboardCameras {
    for(int i=0;i<list.length();i++){
     JSONObject item=list.getJSONObject(i);String id=item.getString("id");if(!id.matches("cam[123]Body|trematagePreview|mapCameraPreview|mapCameraPort|mapCameraStarboard"))continue;
     visible.add(id);Tile tile=tiles.get(id);if(tile==null){tile=new Tile(id);tiles.put(id,tile);}
-    FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,(int)(item.getDouble("w")*scale)),Math.max(1,(int)(item.getDouble("h")*scale)));lp.leftMargin=(int)(item.getDouble("x")*scale);lp.topMargin=(int)(item.getDouble("y")*scale);tile.frame.setLayoutParams(lp);tile.frame.setVisibility(View.VISIBLE);tile.frame.setAlpha(dashboardOpacity);
+    FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,(int)(item.getDouble("w")*scale)),Math.max(1,(int)(item.getDouble("h")*scale)));lp.leftMargin=(int)(item.getDouble("x")*scale);lp.topMargin=(int)(item.getDouble("y")*scale);tile.frame.setLayoutParams(lp);tile.frame.setVisibility(View.VISIBLE);tile.applyAlpha();
     boolean inMap=isMapView(id);
-    if(inMap){tile.frame.setAlpha(mapAlpha*(id.equals("mapCameraPreview")?1f:dashboardOpacity));tile.frame.bringToFront();}
+    if(inMap){tile.applyAlpha();tile.frame.bringToFront();}
     if(!inMap)tile.decorate(item);
     boolean mobile=id.equals("trematagePreview");
     int index=inMap?item.optInt("camera",2):mobile?TrematageAccess.index(activity):CameraDisplaySource.index(activity,id.charAt(3)-'0');
@@ -467,10 +469,10 @@ final class DashboardCameras {
      tile.frame.setContentDescription("Caméra "+(40+index)+action);
     }
     String url=TrematageAccess.address(activity,index);
-    if(!url.startsWith("rtsp://")){if(id.equals("mapCameraPreview"))alertWait("NO_RTSP");tile.message.setText("📷");continue;}
+    if(!url.startsWith("rtsp://")){if(id.equals("mapCameraPreview"))alertWait("NO_RTSP");tile.message.setText("📷");tile.unavailable(true);continue;}
     Uri uri=Uri.parse(url);android.content.SharedPreferences p=activity.getSharedPreferences("nautic_camera_private",0);
     String user=p.getString("username"+index,p.getString("username","")),pass=p.getString("password"+index,p.getString("password",""));
-    if(user.isEmpty()){if(id.equals("mapCameraPreview"))alertWait("AUTH_CONFIG");tile.message.setText("⚙ Identifiants caméra");continue;}
+    if(user.isEmpty()){if(id.equals("mapCameraPreview"))alertWait("AUTH_CONFIG");tile.message.setText("⚙ Identifiants caméra");tile.unavailable(true);continue;}
     String tapoHost=Uri.parse(TrematageAccess.address(activity,TrematageAccess.index(activity))).getHost();
     String path=uri.getPath();
     if(lens!=0)path=lens==1?"/stream6":"/stream1";
@@ -515,7 +517,7 @@ final class DashboardCameras {
     Map.Entry<String,Source> entry=iterator.next();List<Tile> group=grouped.get(entry.getKey());
     Source source=entry.getValue();
     boolean stalled=now-(source.lastFrame==0?source.created:source.lastFrame)>(source.lastFrame==0?14000:9000);
-    if(stalled){retryAt.put(entry.getKey(),now+2000);if(source.owner.id.equals("mapCameraPreview"))OperationLog.add(activity,46,"VIDEO_STALL","RETRY");}
+    if(stalled){source.owner.unavailable(true);for(Tile tile:source.mirrors)tile.unavailable(true);retryAt.put(entry.getKey(),now+2000);if(source.owner.id.equals("mapCameraPreview"))OperationLog.add(activity,46,"VIDEO_STALL","RETRY");}
     if(group==null||group.get(0)!=source.owner||!selected.contains(entry.getKey())||source.failed||stalled){source.close();iterator.remove();if(stalled||source.failed)selected.remove(entry.getKey());}
    }
    // Source.close() retained the outgoing frame. A new source removes that

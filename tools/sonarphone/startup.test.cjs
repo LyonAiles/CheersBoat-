@@ -16,8 +16,17 @@ try {
  get('sonarPhoneControls').click();assert(get('sonarDeviceDialog').open);
  assert.equal(get('nauticSondeur').contains(get('sonarDeviceDialog')),false,'dialog deliberately lives outside the panel');
  get('sonarDeviceHz').value='10';get('sonarDeviceApply').click();assert.deepEqual(calls.at(-1),{beam:8,minimum:0,maximum:0,displayHz:10});
- w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:1.9,beam:8,minimum:0,maximum:0,displayHz:10,packets:1,delivered:1}));
+ w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:1.9,beam:8,minimum:0,maximum:0,displayHz:10,packets:1,delivered:1,temperature:18}));
  assert.match(w.document.querySelector('.sondeur-reading').textContent,/1,90/);
+ assert.equal(get('sondeurTemperature').textContent,'18 °C');
+ assert.equal(get('sondeurPlay').hidden,true,'demo start is hidden');
+ assert.equal(get('sondeurSimulationRate').closest('label').hidden,true,'demo speed is hidden');
+ assert.equal(get('sondeurToggle').textContent,'Sonde');
+ w.nauticSondeurSetEnabled(false);
+ assert.equal(get('nauticSondeur').hidden,true,'297 owns the whole sonar panel');
+ assert.deepEqual(calls.at(-1),{enabled:false,beam:8},'297 stops the physical link');
+ assert.equal(w.nauticSondeur.addReading(1),false,'disabled sonar cannot trigger readings or alarms');
+ w.nauticSondeurSetEnabled(true);assert.equal(get('nauticSondeur').hidden,false);
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');
  console.log('PASS: full sonar DOM startup, native ready/connect, external dialog, apply and sample rendering');
 } finally {dom.window.close();}

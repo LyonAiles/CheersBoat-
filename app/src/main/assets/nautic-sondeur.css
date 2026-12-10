@@ -197,3 +197,10 @@
 #sonarDeviceDialog p {font-size:12px;line-height:1.45}
 #sonarDeviceDialog button {margin:5px;padding:9px}
 #sonarDeviceMetrics {display:block;white-space:pre-line;font-size:12px;line-height:1.5}
+
+.sondeur-measures {display:flex;align-items:center;gap:7px;white-space:nowrap}
+#sondeurTemperature {font-size:11px;color:#d4edf3;font-variant-numeric:tabular-nums}
+#sondeurTemperature[data-stale="true"] {opacity:.45}
+#nauticSondeur [hidden] {display:none!important}
+
+#nauticSondeur[hidden] {display:none!important}

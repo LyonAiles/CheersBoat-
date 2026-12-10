@@ -5,7 +5,7 @@
   const toggle = document.createElement('button');
   toggle.id = 'sondeurToggle';
   toggle.type = 'button';
-  toggle.textContent = 'Fond';
+  toggle.textContent = 'Sonde';
   toggle.setAttribute('aria-expanded', 'false');
 
   const panel = document.createElement('section');
@@ -13,10 +13,10 @@
   panel.setAttribute('aria-label', 'Sondeur');
   panel.innerHTML = `
     <div class="sondeur-tools">
-      <div class="sondeur-title"><strong id="sondeurTitle">Sondeur</strong><small id="sonarPhoneBadge" hidden></small></div>
-      <output class="sondeur-reading" aria-label="Profondeur">—</output>
+      <div class="sondeur-title"><strong id="sondeurTitle">Sonde</strong><small id="sonarPhoneBadge" hidden></small></div>
+      <div class="sondeur-measures"><output class="sondeur-reading" aria-label="Profondeur">—</output><output id="sondeurTemperature" aria-label="Température de l’eau">— °C</output></div>
       <div class="sondeur-actions">
-        <button type="button" id="sondeurPlay" aria-label="Démarrer la simulation">▶</button>
+        <button type="button" id="sondeurPlay" hidden aria-label="Démarrer la simulation">▶</button>
         <button type="button" id="sondeurOptions" aria-label="Réglages du sondeur" aria-expanded="false">⚙</button>
       </div>
     </div>
@@ -53,12 +53,12 @@
       <label><input type="checkbox" id="sondeurSunRays"> Rayons du soleil</label>
       <label><input type="checkbox" id="sondeurShimmer"> Scintillement du fond</label>
       <h3>Vue et cadence</h3>
-      <label>Vue · démo et sonde réelle <select id="sondeurDemo"><option value="bars">Barres</option><option value="relief">Relief</option></select></label>
+      <label>Vue <select id="sondeurDemo"><option value="bars">Barres</option><option value="relief">Relief</option></select></label>
       <label><input type="checkbox" id="sondeurWideMarks"> Repères sur toute la largeur</label>
       <label class="sondeur-slider">Espace d’eau <output id="sondeurWaterSpaceValue"></output><input id="sondeurWaterSpace" type="range" min="100" max="200" step="5"></label>
       <label>Couleur des ondes <select id="sondeurWaveColor"><option value="graphite">Graphite</option><option value="pearl">Blanc perle</option><option value="blue">Bleu</option><option value="turquoise">Turquoise</option><option value="green">Vert</option><option value="purple">Violet</option></select></label>
       <label class="sondeur-slider">Épaisseur des ondes <output id="sondeurWaveThicknessValue"></output><input id="sondeurWaveThickness" type="range" min="50" max="250" step="5"></label>
-      <label class="sondeur-slider">Vitesse de simulation <output id="sondeurSimulationRateValue"></output><input id="sondeurSimulationRate" type="range" min="0.25" max="4" step="0.25"></label>
+      <label class="sondeur-slider" hidden>Vitesse de simulation <output id="sondeurSimulationRateValue"></output><input id="sondeurSimulationRate" type="range" min="0.25" max="4" step="0.25"></label>
       <label><input id="sondeurLiveSmooth" type="checkbox"> Lisser les transitions du graphique réel</label>
       <label>Défilement <select id="sondeurScrollSteps"><option value="1">Direct</option><option value="4">Lissé</option></select></label>
       <label>Pas de temps graphique <select id="sondeurTempoMode"><option value="auto">Selon la réception</option><option value="manual">Fixé</option></select></label>
@@ -168,6 +168,7 @@
   for (const [key, input] of Object.entries(inputs)) input.value = settings[key];
 
   auto.checked = settings.auto;
+  let sonarEnabled = !document.getElementById('app')?.classList.contains('hide-sondeurToggle');
   let manualPlot = false;
   let autoSuppressed = false;
   const history = [];
@@ -1046,7 +1047,7 @@
     const latest = history.at(-1)?.depth;
     const missing = history.at(-1)?.missing;
     const receiving = timer !== null || get('sondeurTitle').dataset.live;
-    plot.hidden = !(manualPlot || (settings.auto && receiving && !autoSuppressed && Number.isFinite(latest) && latest < settings.caution));
+    plot.hidden = !sonarEnabled || !(manualPlot || (settings.auto && receiving && !autoSuppressed && Number.isFinite(latest) && latest < settings.caution));
     mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
     if (plot.hidden) lastTap = null;
     map.classList.toggle('sondeur-deployed', !plot.hidden);
@@ -1094,6 +1095,7 @@
   // Sensor adapter entry point. Distance is expressed in metres below the transducer.
   window.nauticSondeur = {
     addReading(depth) {
+      if (!sonarEnabled) return false;
       if (depth !== null && (!Number.isFinite(depth) || depth < 0)) return false;
       if (!get('sondeurTitle').dataset.live) {
         stop();
@@ -1172,6 +1174,13 @@
   window.nauticSonarPhoneEvent = value => {
     let event; try { event = JSON.parse(value); } catch (_) { return; }
     sonarMetrics = {...sonarMetrics, ...event};
+    const temperature = get('sondeurTemperature');
+    if (event.sample === true && event.enabled && Number.isFinite(event.temperature)) {
+      temperature.textContent = event.temperature.toLocaleString('fr-FR') + ' °C';
+      temperature.dataset.stale = 'false';temperature.title = 'Température reçue du SP200A';
+    } else if (['OFF','PAUSED','WIFI','SEARCH','MASTER','LOST','RETRY','FORMAT'].includes(event.state)) {
+      temperature.dataset.stale = 'true';temperature.title = 'Dernière température reçue · liaison inactive';
+    }
     for (const key of ['beam','minimum','maximum','displayHz']) if (Number.isFinite(event[key])) sonarOptions[key] = event[key];
     if (deviceDialog.open) renderSonarMetrics();
     if (deviceDialog.open && sonarPending && event.state !== 'PAUSED') {
@@ -1204,6 +1213,22 @@
   };
   sonarConnect.onclick = () => connectSonar(!window.nauticSonarPhoneEnabled);
   sonarBeam.onchange = () => { if (window.nauticSonarPhoneEnabled) connectSonar(true); };
+  window.nauticSondeurSetEnabled = enabled => {
+    enabled = enabled !== false;
+    if (sonarEnabled === enabled) { panel.hidden = !enabled; return; }
+    sonarEnabled = enabled;panel.hidden = !enabled;
+    window.nauticSondeurEnabled = enabled;
+    if (!enabled) {
+      endReplay();stop();clearTimeout(missingTimer);lastArrival = null;
+      manualPlot = false;get('sondeurSettings').hidden = true;
+      if (deviceDialog.open) deviceDialog.close();
+      window.NauticAndroid?.sonarPhoneConnect?.(false,Number(sonarBeam.value));
+    }
+    refreshView();
+  };
+  window.nauticSondeurEnabled = sonarEnabled;
+  panel.hidden = !sonarEnabled;
   window.NauticAndroid?.sonarPhoneReady?.();
+  if (!sonarEnabled) window.NauticAndroid?.sonarPhoneConnect?.(false,Number(sonarBeam.value));
 
 })();

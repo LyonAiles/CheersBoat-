@@ -966,7 +966,7 @@
  if(!changed)return;lastLegacyZoom=z;lastCamera={lat:c.lat,lon:c.lon,bearing,pitch:mapPitch,h};vector.jumpTo({...(zoomChanged&&z!=null?{zoom:z}:{}),center:[c.lon,c.lat],bearing,pitch:mapPitch,padding:{top:h/3,bottom:0,left:0,right:0}});window.nauticNorthBearing?.(vector.getBearing());
  }
 
- function settings(next){options=next||read();lastQuery=0;signButton.hidden=options.waterwayTypes?.notice===false;const engine=navigationMapEngine(options.mapEngine);if(engine!=='vector'){request++;failed=false;active=false;host.style.display='none';$('map').style.visibility='visible';if(vector){vector.remove();vector=null;}if(engine==='legacy')window.nauticRestoreLegacy?.();else window.nauticClearChart?.();}else if(!vector){failed=false;start();}if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);vector.setLayoutProperty('nautic-works','icon-size',sizes);}lastRender='';renderWorks();}
+ function settings(next){options=next||read();window.nauticChartSelection?.(options.mapEngine);lastQuery=0;signButton.hidden=options.waterwayTypes?.notice===false;const engine=navigationMapEngine(options.mapEngine);if(engine!=='vector'){request++;failed=false;active=false;host.style.display='none';$('map').style.visibility='visible';if(vector){vector.remove();vector=null;}if(engine==='legacy')window.nauticRestoreLegacy?.();else window.nauticClearChart?.();}else if(!vector){failed=false;start();}if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);vector.setLayoutProperty('nautic-works','icon-size',sizes);}lastRender='';renderWorks();}
  window.nauticApplyNavigation=settings;
  window.nauticApplyMapPitch=()=>{
   if(!vector)return;
@@ -1152,6 +1152,7 @@
   if(Array.isArray(cached))signCache=cached.filter(entry=>entry?.bounds&&Array.isArray(entry.items));
  }catch(_){}
  function mapWorks(){
+  if(navigationMapEngine(options.mapEngine)==='none')return [];
   return [...(options.waterwayWorks===false?[]:lastList),...(signButton.hidden?[]:signs)];
  }
  function signArea(){
@@ -1413,7 +1414,7 @@
    alertEngine = engine;
   }
   if (!engine) return;
-  const entries = options.waterwayTypes?.sondeurAlert === false ? [] : (window.nauticSondeurAlertPoints?.() || []);
+  const entries = navigationMapEngine(options.mapEngine)==='none'||window.nauticSondeurEnabled===false||options.waterwayTypes?.sondeurAlert === false ? [] : (window.nauticSondeurAlertPoints?.() || []);
   const keys = new Set(entries.map(entry => entry.time));
   for (const [key, marker] of alertMarkers) {
    if (!keys.has(key)) { marker.remove(); alertMarkers.delete(key); }

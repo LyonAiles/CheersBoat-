@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
  void alertViewPresented(String trace){js("nauticAlertViewPresented",trace);}
  void updateMapCameraAlpha(float alpha){js("nauticMapCameraAlpha",Float.toString(alpha));}
  void refreshDashboardVideos(){js("nauticDashboardResume","");}
+ void cameraVideoState(String id,boolean unavailable){try{js("nauticCameraVideoState",new JSONObject().put("id",id).put("unavailable",unavailable).toString());}catch(Exception ignored){}}
  void dashboardAlert(int number,String message){try{
   android.content.SharedPreferences p=number==42?Camera42Access.prefs(this):TrematageAccess.prefs(this);
   js("nauticCameraAlert",new org.json.JSONObject().put("number",number).put("message",message).put("time",p.getLong("lastAlertTime",System.currentTimeMillis())).toString());

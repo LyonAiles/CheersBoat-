@@ -133,6 +133,10 @@ const layerDefs={osm:{label:'OpenStreetMap',url:'https://{s}.tile.openstreetmap.
  sea:{label:'OpenSeaMap — balisage',url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',maxZoom:18,attr:'© OpenStreetMap'}};
 let chosenLayer=null;
 function setLayer(id){if(!map||!window.L)return;layoutNavigationMap();map.invalidateSize();map.eachLayer(l=>{if(l instanceof L.TileLayer)map.removeLayer(l)});let d=layerDefs[id];if(!d){chosenLayer=null;return;}chosenLayer=L.tileLayer(d.url,{maxZoom:d.maxZoom,attribution:d.attr}).addTo(map);if(id==='sea')L.tileLayer('https://t1.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSeaMap',zIndex:5}).addTo(map);state.map=id;persist();let foot=document.querySelector('.mapFoot');if(foot)foot.textContent='Carte '+d.label+' · suivi GPS';rotateMap()}
+window.nauticChartSelection=engine=>{
+ mapWrap.classList.toggle('nautic-no-chart',navigationMapEngine(engine)==='none');
+};
+window.nauticChartSelection(state.mapEngine);
 window.nauticClearChart=()=>{
  if(map&&window.L)map.eachLayer(layer=>{if(layer instanceof L.TileLayer)map.removeLayer(layer)});
  chosenLayer=null;get('mapFallback').style.display='none';
@@ -322,8 +326,7 @@ const dashboardButtons = [
  ['mapCameraOverlay', 'Caméras sur la carte'], ['mapCameraMedallions', '45 et 47 · Médaillons de la vue caméra centrale'],
  ['mapCameraQuality', 'Qualité vidéo sur la carte'], ['mapCameraAxis', '148 · Alignement de la caméra centrale'],
  ['nauticWaterwayStatus', 'Ouvrages fluviaux'], ['nauticDestination', 'Destination'],
- ['sondeurReplay', '294 · Relecture du sondeur'], ['sondeurToggle', '297 · Sondeur'],
- ['sondeurPlay', 'Simulation du sondeur'], ['sondeurOptions', '299 · Réglages du sondeur']
+ ['sondeurToggle', '297 · Sonde']
 ];
 window.nauticToggleMapMedallions=()=>{
  state.buttons.mapCameraMedallions=state.buttons.mapCameraMedallions===false;
@@ -337,6 +340,7 @@ function applyVisibility() {
   app.classList.toggle('hide-' + id, hidden);
   get(id)?.classList.toggle('nautic-hidden', hidden);
  }
+ window.nauticSondeurSetEnabled?.(state.buttons.sondeurToggle!==false);
  window.nauticNumberDashboard?.();
  window.dispatchEvent(new Event('nauticvisibility'));
  if (map) setTimeout(() => map.invalidateSize(), 80);
