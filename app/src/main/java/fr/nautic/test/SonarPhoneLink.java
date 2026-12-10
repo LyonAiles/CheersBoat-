@@ -73,7 +73,7 @@ final class SonarPhoneLink {
   JSONObject o=new JSONObject().put("state",state).put("enabled",prefs().getBoolean("enabled",false))
    .put("beam",prefs().getInt("beam",8)).put("packets",packets).put("invalid",invalid)
    .put("minimum",prefs().getInt("minimum",0)).put("maximum",prefs().getInt("maximum",0))
-   .put("depthScale",prefs().getInt("depthScale",10)).put("displayHz",prefs().getInt("displayHz",0)).put("receivedHz",Math.round(receivedHz*10)/10.0).put("delivered",delivered);
+   .put("depthScale",prefs().getInt("depthScale",10)).put("displayHz",0).put("receivedHz",Math.round(receivedHz*10)/10.0).put("delivered",delivered);
   if(r!=null)o.put("sample",true).put("depth",r.hasEcho?r.rangeMetres:JSONObject.NULL).put("battery",r.battery).put("temperature",r.temperature).put("rawUnits",r.units).put("rawWhole",r.whole).put("rawFraction",r.fraction);
   return o;
  }
@@ -124,10 +124,8 @@ final class SonarPhoneLink {
      if(rateAt==0){rateAt=now;rateCount=packets;}
      if(now-rateAt>=1000){receivedHz=(packets-rateCount)*1000.0/(now-rateAt);rateAt=now;rateCount=packets;}
      state(reading.hasEcho?"LIVE":"NO_ECHO");
-     // Bounded WebView traffic; raw sensor reception continues at full cadence.
-     int hz=prefs().getInt("displayHz",0);
-     if(hz==0){SonarFrameBatch queue=directDelivery;if(current(self)&&queue!=null)queue.add(reading,System.currentTimeMillis());}
-     else if(now-lastUi>=1000/hz){lastUi=now;delivered++;emit(reading,lastState);}
+     // Every decoded frame is relayed, including repeated depths and absent echoes.
+     SonarFrameBatch queue=directDelivery;if(current(self)&&queue!=null)queue.add(reading,System.currentTimeMillis());
     }
    }catch(InterruptedException stopped){self.interrupt();}
    catch(Exception failure){if(current(self))state("RETRY");}

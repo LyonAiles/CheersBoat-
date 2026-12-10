@@ -15,8 +15,8 @@ try {
  get('sonarPhoneConnect').click();assert.deepEqual(calls.at(-1),{enabled:true,beam:8});
  get('sonarPhoneControls').click();assert(get('sonarDeviceDialog').open);
  assert.equal(get('nauticSondeur').contains(get('sonarDeviceDialog')),false,'dialog deliberately lives outside the panel');
- get('sonarDeviceHz').value='10';get('sonarDeviceApply').click();assert.deepEqual(calls.at(-1),{beam:8,minimum:0,maximum:0,displayHz:10,depthScale:10});
- w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:1.9,beam:8,minimum:0,maximum:0,displayHz:10,packets:1,delivered:1,temperature:18}));
+ get('sonarDeviceHz').value='10';get('sonarDeviceApply').click();assert.deepEqual(calls.at(-1),{beam:8,minimum:0,maximum:0,displayHz:0,depthScale:10});
+ w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:1.9,beam:8,minimum:0,maximum:0,displayHz:0,packets:1,delivered:1,temperature:18}));
  assert.match(w.document.querySelector('.sondeur-reading').textContent,/1,90/);
  assert.equal(get('sondeurTemperature').textContent,'18 °C');
  assert.equal(get('sondeurDepth').contains(get('sondeurDepthValue')),true);

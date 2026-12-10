@@ -443,9 +443,9 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 #app #mapWrap #compass{width:24px!important;height:38px!important;right:13px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;transform-origin:50% 50%}
 #app #mapWrap #compass svg{display:block;filter:drop-shadow(0 1px 2px #09283e)}
 
-#mapWrap.nautic-no-chart :is(#mapBoat,#windWidget,#mapGps,#mapRecenter,#mapZoomIn,#mapZoomOut,#nauticWaterwayStatus,#nauticSignButton,#nauticDestination,#nauticDestinationStatus,#nauticAccessibleStatus,.nautic-work-marker,.leaflet-marker-pane,.leaflet-overlay-pane,.maplibregl-marker,.leaflet-control-zoom) {display:none!important}
+#mapWrap.nautic-no-chart :is(#compass,#mapLayers,#mapBoat,#windWidget,#mapGps,#mapRecenter,#mapZoomIn,#mapZoomOut,#nauticWaterwayStatus,#nauticSignButton,#nauticDestination,#nauticDestinationStatus,#nauticAccessibleStatus,.nautic-work-marker,.leaflet-marker-pane,.leaflet-overlay-pane,.maplibregl-marker,.leaflet-control-zoom) {display:none!important}
 :is(.nautic-work-marker,.leaflet-marker-icon,.maplibregl-marker,[data-work],[data-sign]) .nautic-object-tag {display:none!important}
 
 #app .nautic-camera-unavailable {opacity:.06!important;transition:opacity .3s}
 
-#app #mapWrap.nautic-no-chart :is(#compass,#mapLayers) {display:grid!important;visibility:visible!important;z-index:851!important}
+#app #mapWrap.nautic-no-chart :is(#compass,#mapLayers) {display:none!important}

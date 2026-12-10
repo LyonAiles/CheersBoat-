@@ -17,10 +17,11 @@ controls popup, and the beam shown in Nautic (20° by default). Repeated every 1
 
 Only complete REDYFC frames with valid magic, declared size, units and fractions
 are decoded. Feet are converted to metres. Zero, out-of-range values and lost
-frames become missing readings; missing readings never re-trigger the last
-shallow-water sound. Last known values remain marked as missing by the existing
-sonar UI. Hardware packets continue to be received at full speed; UI updates
-have a user-selected limit of 1, 2, 5, 10 or 20 per second (default five). Counts and state transitions only are exposed;
+frames are distinguished: a received frame without usable echo creates its own
+missing column. The numerical display retains the last valid number with 55%
+opacity for no echo and 25% for absent frames, without dash or asterisk. All decoded frames are delivered without a
+user sampling limit. Threshold sounds do not loop or overlap; a playing sound
+finishes before another can start. Counts and state transitions only are exposed;
 no credentials, master MAC, serial number or per-frame log is stored.
 
 Displayed value is the numerical distance reported by the SP200A, with no
@@ -104,7 +105,7 @@ cosmetic choices. Repeated shallow peaks are not averaged away.
 Queue capacity is 256 pending samples. If overloaded, omitted samples are
 counted explicitly and the shallowest omitted sample is retained in addition
 to the newest 256. Batching stops and clears on disconnect/backgrounding.
-Explicit 1/2/5/10/20 Hz limiting remains optional in the device popup.
+The former 1/2/5/10/20 Hz sampling limiter is removed; old preferences cannot suppress frames.
 
 Historical local storage is deferred until idle (or 1 s fallback), while
 pagehide/stop still flushes it. Missing-echo checks allow for transport batch

@@ -3,12 +3,14 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  const dom=new JSDOM('<div id="mapWrap"></div>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
  try{
   const w=dom.window,errors=[];w.addEventListener('error',e=>errors.push(e.error));
-  w.HTMLCanvasElement.prototype.getContext=()=>null;w.HTMLMediaElement.prototype.play=()=>Promise.resolve();w.HTMLMediaElement.prototype.pause=()=>{};
+  const sounds=[];w.Audio=function(src){const a=new w.EventTarget();a.src=src;a.plays=0;a.pause=()=>{};a.play=()=>{a.plays++;return Promise.resolve();};sounds.push(a);return a;};
+  w.HTMLCanvasElement.prototype.getContext=()=>null;
   w.NauticAndroid={sonarPhoneReady(){},sonarPhoneConnect(){}};
   w.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
   const get=id=>w.document.getElementById(id),bars=w.document.querySelector('.sondeur-bars');
   Object.defineProperty(bars,'clientWidth',{value:300});get('sondeurToggle').click();
-  const send=samples=>w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:samples.at(-1).depth,temperature:18,displayHz:0,samples}));
+  const base=Date.now()-1010;
+  const send=entries=>{const samples=entries.map(s=>({...s,time:base+s.time}));return w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:samples.at(-1).depth,temperature:18,displayHz:0,samples}));};
   const tick=()=>new Promise(resolve=>w.requestAnimationFrame(resolve));
   send([{depth:2,time:1000},{depth:2,time:1001},{depth:1.2,time:1002},{depth:2,time:1003}]);
   await tick();
@@ -17,6 +19,25 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.equal(bars.children[1],node,'existing DOM columns are reused');assert.equal(bars.children.length,5);
   assert.equal(bars.children[4].style.width,'5px','direct mode does not squeeze arrivals into subpixel columns');
   assert.equal(get('sondeurLiveSmooth').checked,false,'no interpolated delay in direct mode');
+  const total=()=>sounds.reduce((n,a)=>n+a.plays,0);
+  assert.equal(total(),1,'one threshold sound for the first batch, alert takes priority');
+  send([{depth:1.1,time:1005},{depth:1.1,time:1006}]);await tick();
+  assert.equal(total(),1,'new frames do not overlap or restart a sound');
+  sounds.find(a=>a.plays).dispatchEvent(new w.Event('ended'));
+  send([{depth:1.1,time:1007}]);await tick();assert.equal(total(),2,'sound can trigger after completion');
+  send([{depth:null,time:1008},{depth:null,time:1009}]);await tick();
+  assert.equal(bars.children.length,10,'every received frame, including no echo, produces a column');
+  assert.equal(bars.lastElementChild.dataset.depth,'','no echo never reuses a previous depth');
+  assert.equal(get('sondeurDepthValue').textContent,'1,10','no echo retains only the displayed number, without punctuation');
+  assert.equal(get('sondeurDepth').dataset.reception,'no-echo');
+  send([{depth:1.9,time:1010}]);await tick();
+  await new Promise(resolve=>w.setTimeout(resolve,130));
+  assert.equal(get('sondeurDepthValue').textContent,'1,90','absence keeps the number without an asterisk');
+  assert.equal(get('sondeurDepth').dataset.reception,'absent');
+  send([{depth:2.1,time:1020}]);await tick();
+  assert.equal(get('sondeurDepth').dataset.reception,'valid','a valid echo restores normal appearance');
+  assert.equal(get('sondeurDepthValue').textContent,'2,10');
+  assert(sounds.every(a=>a.loop===false),'threshold sounds do not loop');
   assert.deepEqual(errors,[]);
   console.log('PASS: packet batches preserve duplicates, shallow peaks and order; rendering reuses existing bars without animation');
  }finally{dom.window.close();}

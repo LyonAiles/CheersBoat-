@@ -359,13 +359,13 @@
     saveIdle = typeof window.requestIdleCallback === 'function';
     saveTask = saveIdle ? window.requestIdleCallback(save,{timeout:5000}) : setTimeout(save,1000);
   }
-  function record(depth, asperity, receivedTime) {
+  function record(depth, asperity, receivedTime, absent = false) {
     const time = Number.isFinite(receivedTime) ? receivedTime : Date.now();
     while (recordings.length && recordings[0].time < time - oneHour) recordings.shift();
     const simulated = !get('sondeurTitle').dataset.live;
     const missing = depth === null;
-    const previous = missing ? recordings.findLast(entry => entry.simulated === simulated) : null;
-    const entry = {time, depth: missing ? previous?.depth ?? null : depth, simulated, missing};
+    const previous = missing && absent ? recordings.findLast(entry => entry.simulated === simulated && Number.isFinite(entry.depth)) : null;
+    const entry = {time, depth: missing ? previous?.depth ?? null : depth, simulated, missing, absent};
     if (asperity) entry.asperity = asperity;
     if (!missing) {
       if (depth >= settings.alert) alertRecorded = false;
@@ -479,28 +479,33 @@
   window.addEventListener('pagehide', persistRecordings);
   let next = 0;
   let timer = null;
+  let lastDisplayedDepth = null;
   const format = new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
   const cautionSound = new Audio('prudencefond2.mp3');
   const alertSound = new Audio('alertefond.mp3');
+  let activeThresholdSound = null;
   for (const sound of [cautionSound, alertSound]) {
     sound.preload = 'auto';
-    sound.loop = true;
-  }
-
-  function setSound(sound, shouldPlay) {
-    if (shouldPlay) {
-      if (sound.paused) sound.play().catch(() => {});
-    } else if (!sound.paused) {
-      sound.pause();
-      sound.currentTime = 0;
-    }
+    sound.loop = false;
+    const release = () => { if (activeThresholdSound === sound) activeThresholdSound = null; };
+    sound.addEventListener('ended', release);
+    sound.addEventListener('error', release);
   }
 
   function updateSound(depth) {
-    const audible = !document.hidden && Number.isFinite(depth);
-    setSound(cautionSound, audible && depth < settings.caution);
-    setSound(alertSound, audible && depth < settings.alert);
+    if (document.hidden || depth === undefined) {
+      for (const sound of [cautionSound, alertSound]) { sound.pause(); sound.currentTime = 0; }
+      activeThresholdSound = null;
+      return;
+    }
+    // One complete sound at a time, including while play() is pending.
+    if (activeThresholdSound || !Number.isFinite(depth)) return;
+    const sound = depth < settings.alert ? alertSound : depth < settings.caution ? cautionSound : null;
+    if (!sound) return;
+    activeThresholdSound = sound;
+    sound.currentTime = 0;
+    sound.play().catch(() => { if (activeThresholdSound === sound) activeThresholdSound = null; });
   }
 
   const waveColors = {
@@ -779,9 +784,9 @@
   }
 
   let receivingBatch = false, batchAlertDepth = null, liveRender = null;
-  function append(depth, asperity, receivedTime) {
+  function append(depth, asperity, receivedTime, absent = false) {
     if (depth !== null && (!Number.isFinite(depth) || depth < 0)) return false;
-    const entry = record(depth, asperity, receivedTime);
+    const entry = record(depth, asperity, receivedTime, absent);
     if (replay) return true;
     const previous = history.at(-1);
     const wasVisible = !plot.hidden;
@@ -847,7 +852,7 @@
     const period = estimatedPeriod();
     if (!period) return;
     function markMissing() {
-      append(null);
+      append(null, undefined, undefined, true);
       missingTimer = setTimeout(markMissing, Math.max(250, period));
     }
     missingTimer = setTimeout(markMissing, Math.max(0, lastArrival + Math.max(100, period * 1.5) - performance.now()));
@@ -1083,14 +1088,19 @@
     inputs.caution.min = settings.alert;
     const latest = history.at(-1)?.depth;
     const missing = history.at(-1)?.missing;
+    const lastValid = history.findLast(entry => !entry.missing && Number.isFinite(entry.depth))?.depth;
+    if (Number.isFinite(lastValid)) lastDisplayedDepth = lastValid;
+    const shownDepth = Number.isFinite(latest) ? latest : lastDisplayedDepth;
+    const visibilityDepth = shownDepth;
     const receiving = timer !== null || get('sondeurTitle').dataset.live;
-    plot.hidden = !sonarEnabled || !(manualPlot || (settings.auto && receiving && !autoSuppressed && Number.isFinite(latest) && latest < settings.caution));
+    plot.hidden = !sonarEnabled || !(manualPlot || (settings.auto && receiving && !autoSuppressed && Number.isFinite(visibilityDepth) && visibilityDepth < settings.caution));
     mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
     if (plot.hidden) lastTap = null;
     map.classList.toggle('sondeur-deployed', !plot.hidden);
     toggle.setAttribute('aria-expanded', String(!plot.hidden));
-    get('sondeurDepthValue').textContent = Number.isFinite(latest) ? format.format(latest) + (missing ? '*' : '') : '—';
-    reading.title = missing ? 'Sans écho · dernière valeur connue' : Number.isFinite(latest) && latest > settings.max ? 'Mesure hors de l’échelle graphique (' + settings.max + ' m)' : '';
+    get('sondeurDepthValue').textContent = Number.isFinite(shownDepth) ? format.format(shownDepth) : '';
+    reading.dataset.reception = missing ? (history.at(-1)?.absent ? 'absent' : 'no-echo') : 'valid';
+    reading.title = missing ? (history.at(-1)?.absent ? 'Trame absente · dernière valeur connue' : 'Trame reçue · sans écho exploitable') : Number.isFinite(latest) && latest > settings.max ? 'Mesure hors de l’échelle graphique (' + settings.max + ' m)' : '';
     const level = !Number.isFinite(latest) ? '' : latest < settings.alert ? 'alert' : latest < settings.caution ? 'caution' : '';
     reading.dataset.level = missing ? 'missing' : level;
     plot.dataset.level = level;
@@ -1137,6 +1147,7 @@
       if (!get('sondeurTitle').dataset.live) {
         stop();
         history.length = 0;
+        lastDisplayedDepth = null;
         next = 0;
         alertRecorded = false;
         get('sondeurTitle').dataset.live = '1';
@@ -1171,8 +1182,8 @@
     <h4>Traitement dans Nautic</h4>
     <label>Format des décimales<select id="sonarDeviceDepthScale"><option value="10">Dixièmes · 1 + 8 → 1,8 m</option><option value="100">Centièmes · 1 + 8 → 1,08 m</option></select></label>
     <p>Compatibilité du décodage reçu. Ce choix ne modifie pas le boîtier.</p>
-    <label>Cadence maximale vers le graphique<select id="sonarDeviceHz"><option value="0">Direct · chaque trame reçue</option><option value="1">1 relevé/s</option><option value="2">2 relevés/s</option><option value="5">5 relevés/s</option><option value="10">10 relevés/s</option><option value="20">20 relevés/s</option></select></label>
-    <p>Chaque relevé transmis au graphique ajoute une barre. La réception réseau continue à sa propre cadence ; ce réglage ne commande pas la fréquence d’émission acoustique.</p>
+    <label hidden>Cadence<select id="sonarDeviceHz"><option value="0">Direct · chaque trame reçue</option></select></label>
+    <p>Chaque trame reçue ajoute une barre, y compris si la profondeur est identique. Une trame sans écho est signalée sans réutiliser la profondeur précédente.</p>
     <output id="sonarDeviceMetrics"></output>
     <h4>Autres réglages</h4>
     <p>Dans les réglages Nautic : Barres / Relief, échelle graphique, prudence, alerte, tirant d’eau, lissage et décors.</p>
@@ -1203,7 +1214,7 @@
   deviceGet('sonarDeviceClose').onclick = () => deviceDialog.close();
   deviceGet('sonarDeviceApply').onclick = () => {
     const automatic = deviceGet('sonarDeviceAuto').checked;
-    const config = {beam:Number(deviceGet('sonarDeviceBeam').value),minimum:automatic?0:Number(deviceGet('sonarDeviceMin').value),maximum:automatic?0:Number(deviceGet('sonarDeviceMax').value),displayHz:Number(deviceGet('sonarDeviceHz').value),depthScale:Number(deviceGet('sonarDeviceDepthScale').value)};
+    const config = {beam:Number(deviceGet('sonarDeviceBeam').value),minimum:automatic?0:Number(deviceGet('sonarDeviceMin').value),maximum:automatic?0:Number(deviceGet('sonarDeviceMax').value),displayHz:0,depthScale:Number(deviceGet('sonarDeviceDepthScale').value)};
     const message = deviceGet('sonarDeviceMessage');
     if (!automatic && (!Number.isInteger(config.minimum) || !Number.isInteger(config.maximum) || config.minimum < 0 || config.minimum >= config.maximum || config.maximum > 73)) { message.textContent = 'Portée invalide : 0 ≤ début < fin ≤ 73 m, en mètres entiers.'; return; }
     if (!window.NauticAndroid?.sonarPhoneOptions) { message.textContent = 'Commandes disponibles avec la prochaine version Android Nautic.'; return; }
@@ -1251,7 +1262,7 @@
       window.nauticSondeur.addReading(event.depth);
     } else if (get('sondeurTitle').dataset.live && ['OFF','PAUSED','WIFI','SEARCH','MASTER','LOST','RETRY','FORMAT','NO_ECHO'].includes(event.state)) {
       clearTimeout(missingTimer);
-      window.nauticSondeur.addReading(null);
+      append(null, undefined, undefined, true);
       if (event.state === 'OFF' || event.state === 'PAUSED') { clearTimeout(missingTimer); lastArrival = null; }
     }
   };

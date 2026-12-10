@@ -210,3 +210,8 @@
 #sondeurDepth {display:block;width:100%;text-align:center;position:relative}
 #sondeurTemperature {position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%)}
 .sondeur-bars > span {box-shadow:inset -1px 0 #ffffff12}
+
+/* Reception quality affects the number only; keep permanent object badges legible. */
+#sondeurDepth[data-reception="no-echo"] #sondeurDepthValue {opacity:.55}
+#sondeurDepth[data-reception="absent"] #sondeurDepthValue {opacity:.25}
+#sondeurDepth[data-reception="valid"] #sondeurDepthValue {opacity:1}
