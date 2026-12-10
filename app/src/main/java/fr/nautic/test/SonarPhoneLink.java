@@ -22,6 +22,7 @@ final class SonarPhoneLink {
  private int lastDepthWhole=-1,lastDepthFraction,lastDepthUnit;private long lastDepthEdgeLog;
  private volatile String lastState="";private long packets,invalid,lastUi,delivered,rateAt,rateCount;private double receivedHz;
  SonarPhoneLink(Context c,Listener l){context=c.getApplicationContext();listener=l;
+  prefs().edit().putBoolean("enabled",false).apply(); // A new app session always starts stopped.
   if(!prefs().getBoolean("directDeliveryV1",false))prefs().edit().putInt("displayHz",0).putBoolean("directDeliveryV1",true).apply();
  }
  private android.content.SharedPreferences prefs(){return context.getSharedPreferences("nautic_sonarphone",Context.MODE_PRIVATE);}

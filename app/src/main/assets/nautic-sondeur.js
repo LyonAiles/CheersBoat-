@@ -32,7 +32,7 @@
       <label>Prudence · seuil de notification <input id="sondeurCaution" type="number" min="0.1" max="30" step="0.01"> m</label>
       <label>Tirant d’eau <input id="sondeurDraft" type="number" min="0.1" max="30" step="0.01"> m</label>
       <label>Seuil d’alerte <input id="sondeurAlert" type="number" min="0.1" max="2" step="0.01"> m</label>
-      <label><input id="sondeurAuto" type="checkbox"> Fond automatique au seuil de prudence</label>
+      <label hidden><input id="sondeurAuto" type="checkbox"> Fond automatique au seuil de prudence</label>
       <h3>Affichage</h3>
       <label class="sondeur-slider">Transparence <output id="sondeurAlphaValue"></output><input id="sondeurAlpha" type="range" min="0" max="90"></label>
       <label class="sondeur-slider">Position du relevé <output id="sondeurAxisValue"></output><input id="sondeurAxis" type="range" min="10" max="95" step="1"></label>
@@ -170,6 +170,7 @@
   auto.checked = settings.auto;
   let sonarEnabled = !document.getElementById('app')?.classList.contains('hide-sondeurToggle');
   let manualPlot = false;
+  let sonarRequested = false, currentReading = null;
   let autoSuppressed = false;
   const history = [];
   const historyLimit = 2048;
@@ -548,8 +549,10 @@
     const waveColor = withBrightness(base, 145);
     const normalCrest = withBrightness(base, 218);
     const visible = history.slice(-rows);
-    visible.forEach(({depth, missing, time, asperity, simulated}, index) => {
-      if (missing || !Number.isFinite(depth)) return;
+    visible.forEach((entry, index) => {
+      const {missing, time, asperity, simulated} = entry;
+      const depth = missing ? entry.heldDepth ?? entry.depth : entry.depth;
+      if (!Number.isFinite(depth)) return;
       const live = !simulated && !replay;
       const age = live
         ? index === visible.length - 1 ? 0 : ((visible.at(-1).time - time) / displayPeriod() - (1 - reliefProgress)) / (rows - 1)
@@ -562,7 +565,7 @@
       const y = project(age, shownDepth);
       const bend = height * (.013 + .018 * age);
       const thickness = height * (.009 + .012 * age) * settings.waveThickness / 100;
-      const shade = .52 + .48 * age;
+      const shade = (.52 + .48 * age) * (missing ? (entry.absent ? .25 : .55) : 1);
       const fade = color => {
         const gradient = ctx.createLinearGradient(0, 0, width, 0);
         for (const [stop, opacity] of [[0, .16], [.24, 1], [.76, 1], [1, .16]]) {
@@ -694,6 +697,7 @@
         const size = depth < settings.alert ? 1 : .65 + ((seed * 97) % 1) * 1.65;
         bar.style.setProperty('--sondeur-detail-size', size);
       }
+      bar.style.minHeight = '3px';
       bar.dataset.depthHeight = bar.style.height;
       if (!simulated) bar.style.setProperty('--sondeur-detail-top', (Math.max(0, Math.min(100, depth / settings.max * 100))) + '%');
       if (!simulated) {
@@ -791,12 +795,16 @@
     if (depth !== null && (!Number.isFinite(depth) || depth < 0)) return false;
     const entry = record(depth, asperity, receivedTime, absent);
     if (replay) return true;
+    currentReading = entry;
+    if (!entry.missing) lastDisplayedDepth = entry.depth;
     const previous = history.at(-1);
     const wasVisible = !plot.hidden;
     // Each received reading advances time, even at rest or without a GPS fix.
-    history.push(entry);
-    if (history.length > historyLimit) history.shift();
-    if (depth >= settings.caution) autoSuppressed = false;
+    if (entry.simulated || manualPlot) {
+      history.push(entry);
+      if (history.length > historyLimit) history.shift();
+    }
+    if (entry.simulated && depth >= settings.caution) autoSuppressed = false;
     if (receivingBatch) {
       if (!entry.missing && (batchAlertDepth === null || entry.depth < batchAlertDepth)) batchAlertDepth = entry.depth;
       return true;
@@ -852,8 +860,7 @@
   function watchForMissingReading() {
     clearTimeout(missingTimer);
     if (lastArrival === null) return;
-    const period = estimatedPeriod();
-    if (!period) return;
+    const period = estimatedPeriod() || 500;
     function markMissing() {
       append(null, undefined, undefined, true);
       missingTimer = setTimeout(markMissing, Math.max(250, period));
@@ -1089,21 +1096,20 @@
   function refreshView() {
     inputs.alert.max = settings.caution;
     inputs.caution.min = settings.alert;
-    const latest = history.at(-1)?.depth;
-    const missing = history.at(-1)?.missing;
+    const current = replay ? history.at(-1) : currentReading || history.at(-1);
+    const latest = current?.depth;
+    const missing = current?.missing;
     const lastValid = history.findLast(entry => !entry.missing && Number.isFinite(entry.depth))?.depth;
-    if (Number.isFinite(lastValid)) lastDisplayedDepth = lastValid;
+    if (!currentReading && Number.isFinite(lastValid)) lastDisplayedDepth = lastValid;
     const shownDepth = Number.isFinite(latest) ? latest : lastDisplayedDepth;
-    const visibilityDepth = shownDepth;
-    const receiving = timer !== null || get('sondeurTitle').dataset.live;
-    plot.hidden = !sonarEnabled || !(manualPlot || (settings.auto && receiving && !autoSuppressed && Number.isFinite(visibilityDepth) && visibilityDepth < settings.caution));
+    plot.hidden = !sonarEnabled || !manualPlot;
     mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
     if (plot.hidden) lastTap = null;
     map.classList.toggle('sondeur-deployed', !plot.hidden);
     toggle.setAttribute('aria-expanded', String(!plot.hidden));
     get('sondeurDepthValue').textContent = Number.isFinite(shownDepth) ? format.format(shownDepth) : '';
-    reading.dataset.reception = missing ? (history.at(-1)?.absent ? 'absent' : 'no-echo') : 'valid';
-    reading.title = missing ? (history.at(-1)?.absent ? 'Trame absente · dernière valeur connue' : 'Trame reçue · sans écho exploitable') : Number.isFinite(latest) && latest > settings.max ? 'Mesure hors de l’échelle graphique (' + settings.max + ' m)' : '';
+    reading.dataset.reception = missing ? (current?.absent ? 'absent' : 'no-echo') : 'valid';
+    reading.title = missing ? (current?.absent ? 'Trame absente · dernière valeur connue' : 'Trame reçue · sans écho exploitable') : Number.isFinite(latest) && latest > settings.max ? 'Mesure hors de l’échelle graphique (' + settings.max + ' m)' : '';
     const level = !Number.isFinite(latest) ? '' : latest < settings.alert ? 'alert' : latest < settings.caution ? 'caution' : '';
     reading.dataset.level = missing ? 'missing' : level;
     plot.dataset.level = level;
@@ -1121,11 +1127,32 @@
     saveSettings();
     refreshView();
   });
+  let holdTimer = null, suppressSondeClick = false;
+  function stopSondeCompletely() {
+    sonarRequested = false;manualPlot = false;autoSuppressed = true;
+    endReplay();stop();clearTimeout(missingTimer);lastArrival = null;lastSensorTime = null;
+    delete get('sondeurTitle').dataset.live;
+    history.length = 0;currentReading = null;lastDisplayedDepth = null;
+    window.nauticSonarPhoneEnabled = false;
+    window.nauticWater?.sonarBusy?.(false);
+    window.NauticAndroid?.sonarPhoneConnect?.(false,Number(sonarBeam.value));
+    refreshView();
+  }
   toggle.onclick = () => {
-    manualPlot = plot.hidden;
+    if (suppressSondeClick) {suppressSondeClick = false;return;}
+    if (!sonarRequested) {
+      manualPlot = true;connectSonar(true);
+    } else manualPlot = !manualPlot;
     autoSuppressed = !manualPlot;
     refreshView();
   };
+  toggle.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    suppressSondeClick = false;clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {suppressSondeClick = true;stopSondeCompletely();},650);
+  });
+  for (const type of ['pointerup','pointercancel','pointerleave']) toggle.addEventListener(type,() => clearTimeout(holdTimer));
+  toggle.addEventListener('contextmenu', event => event.preventDefault());
   refreshView();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { cancelGraphAnimation(); updateSound(); }
@@ -1145,7 +1172,7 @@
   // Sensor adapter entry point. Distance is expressed in metres below the transducer.
   window.nauticSondeur = {
     addReading(depth, receivedTime) {
-      if (!sonarEnabled) return false;
+      if (!sonarEnabled || !sonarRequested) return false;
       if (depth !== null && (!Number.isFinite(depth) || depth < 0)) return false;
       if (!get('sondeurTitle').dataset.live) {
         stop();
@@ -1227,6 +1254,7 @@
   const sonarLabels = {OFF:'Liaison arrêtée', PAUSED:'Liaison en pause · Nautic en arrière-plan', WIFI:'Connecter le téléphone au Wi-Fi SonarPhone', SEARCH:'Recherche du SP200A…', WAIT:'SP200A reconnu · attente des mesures…', MASTER:'Initialiser le mode Maître dans l’application SonarPhone, puis réessayer', LIVE:'SP200A · réception active', NO_ECHO:'SP200A connecté · sans écho exploitable', LOST:'Mesures interrompues · reconnexion…', RETRY:'Liaison indisponible · nouvelle tentative…', FORMAT:'Réponse reçue · format non reconnu', OPTIONS:'Réglages refusés · vérifier les valeurs'};
   window.nauticSonarPhoneEvent = value => {
     let event; try { event = JSON.parse(value); } catch (_) { return; }
+    if (event.enabled && !sonarRequested) return;
     sonarMetrics = {...sonarMetrics, ...event};
     window.nauticWater?.sonarBusy?.(event.enabled === true && ['LIVE','NO_ECHO'].includes(event.state));
     const temperature = get('sondeurTemperature');
@@ -1270,6 +1298,9 @@
     }
   };
   const connectSonar = enabled => {
+    sonarRequested = enabled;
+    if (!enabled) {stopSondeCompletely();return;}
+    manualPlot = true;
     if (!window.NauticAndroid?.sonarPhoneConnect) { sonarStatus.textContent = 'Liaison disponible dans l’application Android Nautic'; return; }
     if (enabled) { endReplay(); stop(); }
     window.NauticAndroid.sonarPhoneConnect(enabled, Number(sonarBeam.value));
@@ -1283,6 +1314,8 @@
     window.nauticSondeurEnabled = enabled;
     if (!enabled) {
       endReplay();stop();clearTimeout(missingTimer);lastArrival = null;
+      sonarRequested = false;currentReading = null;lastDisplayedDepth = null;
+      delete get('sondeurTitle').dataset.live;history.length = 0;
       manualPlot = false;get('sondeurSettings').hidden = true;
       if (deviceDialog.open) deviceDialog.close();
       window.NauticAndroid?.sonarPhoneConnect?.(false,Number(sonarBeam.value));

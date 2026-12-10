@@ -113,3 +113,18 @@ latency. Idle water animations pause while the sonar receives data and resume
 through the normal idle delay when reception stops.
 
     node tools/sonarphone/realtime.test.cjs
+
+
+## Explicit session control (0.4.354)
+
+Cold startup resets acquisition to OFF; the ready bridge only reports status.
+Button 297 starts acquisition and shows the graph. Subsequent clicks hide/show
+it while depth, temperature and recording continue. Hidden graph samples update
+currentReading but never append to the graphical history. A 650 ms hold stops
+the link, timers and sounds, clears the current display and ignores late frames.
+A later click starts a fresh session. The old automatic-threshold graph option
+is hidden so it cannot contradict the manual display state.
+
+Missing-frame detection uses 500 ms until cadence is known. Every bar has a
+3 px minimum height (including out-of-scale depths). Relief rendering also uses
+heldDepth for no-echo/absent entries, with the corresponding attenuation.

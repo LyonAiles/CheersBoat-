@@ -23,7 +23,6 @@ try {
  let time=100000;w.Date.now=()=>time+=50;
  const bars=w.document.querySelector('.sondeur-bars');Object.defineProperty(bars,'clientWidth',{value:300});
  for(let i=0;i<350;i++)w.nauticSondeur.addReading(2);
- get('sondeurToggle').click();
  assert([...bars.children].reduce((sum,node)=>sum+parseFloat(node.style.width),0)>=300,'direct frames fill the history to the screen edge');
  const count=bars.children.length;w.nauticSondeur.addReading(2);
  assert.equal(bars.children.length,count,'equal depths still advance a full history');
