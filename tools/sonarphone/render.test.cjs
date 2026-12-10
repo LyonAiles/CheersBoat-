@@ -8,6 +8,11 @@ const c={settings:{width:5,max:5,liveSmooth:true,demo:'bars',tempoMode:'auto'},e
 vm.createContext(c);vm.runInContext(src.slice(src.indexOf('  function displayPeriod()'),src.indexOf('\n  function append(')),c);
 const older={time:0,depth:2,missing:false},newer={time:400,depth:3,missing:false};
 const g=c.liveColumnGeometry(newer,older,200);assert.equal(g.width,10);assert.equal(g.from,40);assert.equal(g.to,60);
+const dense=Array.from({length:500},(_,i)=>({time:i*50,depth:2,missing:false,simulated:false}));
+const kept=c.visibleBarEntries(dense,300,500);
+assert(kept.length>=310,'retain enough narrow columns to reach the actual screen edge');
+assert.equal(kept.at(-1),dense.at(-1));
+assert(c.liveColumnGeometry(dense[1],dense[0],60000).width>=1,'a retained frame is at least one CSS pixel wide');
 const missing=c.liveColumnGeometry(newer,{...older,missing:true},200);assert.equal(missing.from,missing.to,'do not join across missing echoes');
 c.animateScroll(400);assert.equal(animations[0].options.duration,400);assert.equal(animations[0].keyframes[0].transform,'translateX(10px)');
 c.settings.demo='relief';c.animateScroll(200);assert.equal(frames.size,1);

@@ -11,30 +11,45 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 /** Foreground-only SP200A adapter. Bind this UDP socket to Wi-Fi, never the whole app. */
 final class SonarPhoneLink {
  interface Listener {void event(String json);}
  private final Context context;private final Listener listener;
+ private volatile SonarFrameBatch directDelivery;
  private volatile DatagramSocket socket;private volatile Thread worker;
+ private int lastDepthWhole=-1,lastDepthFraction,lastDepthUnit;private long lastDepthEdgeLog;
  private volatile String lastState="";private long packets,invalid,lastUi,delivered,rateAt,rateCount;private double receivedHz;
- SonarPhoneLink(Context c,Listener l){context=c.getApplicationContext();listener=l;}
+ SonarPhoneLink(Context c,Listener l){context=c.getApplicationContext();listener=l;
+  if(!prefs().getBoolean("directDeliveryV1",false))prefs().edit().putInt("displayHz",0).putBoolean("directDeliveryV1",true).apply();
+ }
  private android.content.SharedPreferences prefs(){return context.getSharedPreferences("nautic_sonarphone",Context.MODE_PRIVATE);}
  synchronized void start(){
   if(worker!=null||!prefs().getBoolean("enabled",false))return;
   rateAt=0;receivedHz=0;
+  directDelivery=new SonarFrameBatch(samples->{
+   if(worker==null)return;
+   delivered+=samples.size();
+   try{
+    JSONObject o=payload(samples.get(samples.size()-1).reading,lastState);JSONArray values=new JSONArray();
+    for(SonarFrameBatch.Sample sample:samples)values.put(new JSONObject().put("depth",sample.reading.hasEcho?sample.reading.rangeMetres:JSONObject.NULL).put("time",sample.time));
+    o.put("samples",values).put("deliveryDropped",directDelivery==null?0:directDelivery.dropped());listener.event(o.toString());
+   }catch(Exception ignored){}
+  });
   worker=new Thread(this::run,"nautic-sonarphone");worker.start();
  }
- synchronized void stop(){Thread t=worker;worker=null;if(t!=null)t.interrupt();DatagramSocket s=socket;if(s!=null)s.close();if(prefs().getBoolean("enabled",false))state("PAUSED");}
+ synchronized void stop(){if(directDelivery!=null){directDelivery.close();directDelivery=null;}Thread t=worker;worker=null;if(t!=null)t.interrupt();DatagramSocket s=socket;if(s!=null)s.close();if(prefs().getBoolean("enabled",false))state("PAUSED");}
  void configure(boolean enabled,int beam){
   stop();prefs().edit().putBoolean("enabled",enabled).putInt("beam",beam==2?2:8).apply();
   if(enabled)start();else state("OFF");
  }
  void options(String json){try{
-  JSONObject o=new JSONObject(json);int beam=o.getInt("beam"),min=o.getInt("minimum"),max=o.getInt("maximum"),hz=o.getInt("displayHz");
-  if((beam!=8&&beam!=2)||(hz!=1&&hz!=2&&hz!=5&&hz!=10&&hz!=20))throw new IllegalArgumentException();
+  JSONObject o=new JSONObject(json);int beam=o.getInt("beam"),min=o.getInt("minimum"),max=o.getInt("maximum"),hz=o.getInt("displayHz"),depthScale=o.optInt("depthScale",10);
+  if((beam!=8&&beam!=2)||(hz!=0&&hz!=1&&hz!=2&&hz!=5&&hz!=10&&hz!=20))throw new IllegalArgumentException();
+  if(depthScale!=10&&depthScale!=100)throw new IllegalArgumentException();
   SonarPhoneProtocol.request(new byte[6],beam,min,max); // Same bounds as the encoder.
-  stop();prefs().edit().putInt("beam",beam).putInt("minimum",min).putInt("maximum",max).putInt("displayHz",hz).apply();
+  stop();prefs().edit().putInt("beam",beam).putInt("minimum",min).putInt("maximum",max).putInt("displayHz",hz).putInt("depthScale",depthScale).apply();
   state(prefs().getBoolean("enabled",false)?"SEARCH":"OFF");snapshot();start();
  }catch(Exception invalid){state("OPTIONS");}}
  void snapshot(){emit(null,lastState.isEmpty()?(prefs().getBoolean("enabled",false)?"SEARCH":"OFF"):lastState);}
@@ -52,16 +67,17 @@ final class SonarPhoneLink {
   }return null;
  }
  private void state(String value){
-  if(!value.equals(lastState)){lastState=value;OperationLog.add(context,297,"SONAR",value);emit(null,value);}
+  if(!value.equals(lastState)){lastState=value;OperationLog.add(context,297,"SONAR",value);if(!value.equals("LIVE")&&!value.equals("NO_ECHO"))emit(null,value);}
  }
- private void emit(SonarPhoneProtocol.Reading r,String state){try{
+ private JSONObject payload(SonarPhoneProtocol.Reading r,String state)throws org.json.JSONException{
   JSONObject o=new JSONObject().put("state",state).put("enabled",prefs().getBoolean("enabled",false))
    .put("beam",prefs().getInt("beam",8)).put("packets",packets).put("invalid",invalid)
    .put("minimum",prefs().getInt("minimum",0)).put("maximum",prefs().getInt("maximum",0))
-   .put("displayHz",prefs().getInt("displayHz",5)).put("receivedHz",Math.round(receivedHz*10)/10.0).put("delivered",delivered);
-  if(r!=null)o.put("sample",true).put("depth",r.hasEcho?r.rangeMetres:JSONObject.NULL).put("battery",r.battery).put("temperature",r.temperature);
-  listener.event(o.toString());
- }catch(Exception ignored){}}
+   .put("depthScale",prefs().getInt("depthScale",10)).put("displayHz",prefs().getInt("displayHz",0)).put("receivedHz",Math.round(receivedHz*10)/10.0).put("delivered",delivered);
+  if(r!=null)o.put("sample",true).put("depth",r.hasEcho?r.rangeMetres:JSONObject.NULL).put("battery",r.battery).put("temperature",r.temperature).put("rawUnits",r.units).put("rawWhole",r.whole).put("rawFraction",r.fraction);
+  return o;
+ }
+ private void emit(SonarPhoneProtocol.Reading r,String state){try{listener.event(payload(r,state).toString());}catch(Exception ignored){}}
  private boolean current(Thread t){return worker==t&&!t.isInterrupted();}
  private void run(){
   Thread self=Thread.currentThread();
@@ -96,14 +112,22 @@ final class SonarPhoneLink {
       if(mac==null){state("MASTER");continue;}
       requestAt=0;state("WAIT");continue;
      }
-     SonarPhoneProtocol.Reading reading=SonarPhoneProtocol.reading(bytes,len);
+     SonarPhoneProtocol.Reading reading=SonarPhoneProtocol.reading(bytes,len,prefs().getInt("depthScale",10));
      if(reading==null){invalid++;if(invalid==1)state("FORMAT");continue;}
+     if(reading.hasEcho){
+      if(lastDepthWhole>=0&&lastDepthUnit==reading.units&&lastDepthWhole!=reading.whole&&now-lastDepthEdgeLog>=10000){
+       OperationLog.add(context,297,"DEPTH_EDGE","u="+reading.units+" "+lastDepthWhole+":"+lastDepthFraction+">"+reading.whole+":"+reading.fraction);lastDepthEdgeLog=now;
+      }
+      lastDepthWhole=reading.whole;lastDepthFraction=reading.fraction;lastDepthUnit=reading.units;
+     }
      packets++;lastData=now;
      if(rateAt==0){rateAt=now;rateCount=packets;}
      if(now-rateAt>=1000){receivedHz=(packets-rateCount)*1000.0/(now-rateAt);rateAt=now;rateCount=packets;}
      state(reading.hasEcho?"LIVE":"NO_ECHO");
      // Bounded WebView traffic; raw sensor reception continues at full cadence.
-     if(now-lastUi>=1000/prefs().getInt("displayHz",5)){lastUi=now;delivered++;emit(reading,lastState);}
+     int hz=prefs().getInt("displayHz",0);
+     if(hz==0){SonarFrameBatch queue=directDelivery;if(current(self)&&queue!=null)queue.add(reading,System.currentTimeMillis());}
+     else if(now-lastUi>=1000/hz){lastUi=now;delivered++;emit(reading,lastState);}
     }
    }catch(InterruptedException stopped){self.interrupt();}
    catch(Exception failure){if(current(self))state("RETRY");}

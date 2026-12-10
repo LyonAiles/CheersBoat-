@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory() as temp:
     tmp=Path(temp)
     source=(root/'app/src/unitTests/java/fr/nautic/test/SonarPhoneProtocolTest.java').read_text()
     source=source.replace('import org.junit.Test;','').replace('import static org.junit.Assert.*;','').replace('@Test ','')
-    methods=['decodesMetresAndFeet','zeroAndOutOfRangeAreMissing','rejectsTruncatedAndUnknownPackets','discoveryMasterAndRequest','manualRangeAndBounds']
+    methods=['decodesMetresAndFeet','zeroAndOutOfRangeAreMissing','rejectsTruncatedAndUnknownPackets','discoveryMasterAndRequest','manualRangeAndBounds','metreBoundaryKeepsHundredths','tenthsFormatMatchesObservedSequence','batchesKeepEveryFrameAndOrder','batchOverloadRetainsShallowestFrame']
     helpers='''
  static void assertTrue(boolean b){if(!b)throw new AssertionError();}
  static void assertFalse(boolean b){assertTrue(!b);}
@@ -19,5 +19,5 @@ with tempfile.TemporaryDirectory() as temp:
  '''.replace('CALLS',''.join('t.'+m+'();' for m in methods))
     source=source[:source.rfind('}')]+helpers+'}'
     (tmp/'SonarPhoneProtocolTest.java').write_text(source)
-    subprocess.run(['java','com.sun.tools.javac.Main','-d',temp,str(root/'app/src/main/java/fr/nautic/test/SonarPhoneProtocol.java'),str(tmp/'SonarPhoneProtocolTest.java')],check=True)
+    subprocess.run(['java','com.sun.tools.javac.Main','-d',temp,str(root/'app/src/main/java/fr/nautic/test/SonarPhoneProtocol.java'),str(root/'app/src/main/java/fr/nautic/test/SonarFrameBatch.java'),str(tmp/'SonarPhoneProtocolTest.java')],check=True)
     subprocess.run(['java','-cp',temp,'fr.nautic.test.SonarPhoneProtocolTest'],check=True)

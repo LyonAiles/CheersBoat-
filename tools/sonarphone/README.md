@@ -69,3 +69,46 @@ Startup regression test: install jsdom@26.1.0 outside the project, then run
 The full module is executed against a real DOM, including the dialog mounted
 outside the sonar panel. Native ready/connect, options and incoming samples
 are exercised. This check is mandatory before the APK build.
+
+## Dense frames and metre boundaries
+
+Visible bar history is retained by accumulated pixel width, not by an assumed
+fixed number of columns. A retained column is at least one CSS pixel wide.
+The recent in-memory graph holds 2048 entries; recorded history remains separate.
+Network frame totals and delivered graph sample totals are labelled separately.
+
+Two published decoders disagree on the fractional byte at offset 25. The
+SP200A-Client reference uses hundredths; SonarPhony pingMsg.cc uses tenths:
+https://github.com/scherererer/SonarPhony/blob/master/library/sonarphony/pingMsg.cc
+
+Tenths is now the explicit default because it matches the user's observed
+2:3, 2:2, 2:1, 1:9 progression (2.3, 2.2, 2.1, 1.9 rather than 2.03, 2.02,
+2.01, 1.09). This remains to be verified against the actual device. The device
+controls popup provides a persistent format selector, number 943, with explicit
+tenths/hundredths compatibility. No value-dependent guessing is performed.
+Both formats have separate regression tests; an invalid fractional field for
+the chosen format is rejected rather than silently mis-scaled. On integer-depth transitions, the compact
+operation journal records the previous/current raw whole and fractional fields
+plus units, at most once per 10 seconds. No complete frames or credentials.
+
+## Direct arrival priority (2026-12-10)
+
+Direct mode is the default after a one-time migration: no intentional depth
+sampling limit. Valid frames are transferred in short batches (16 ms) and keep
+their receive timestamps, order and duplicate values. A batch produces one bar
+per retained frame at the next browser paint, with no interpolated movement.
+Only new bars are created; existing visible nodes are reused and pruned by
+pixel coverage. Numerical readings and alarm comparisons remain separate from
+cosmetic choices. Repeated shallow peaks are not averaged away.
+
+Queue capacity is 256 pending samples. If overloaded, omitted samples are
+counted explicitly and the shallowest omitted sample is retained in addition
+to the newest 256. Batching stops and clears on disconnect/backgrounding.
+Explicit 1/2/5/10/20 Hz limiting remains optional in the device popup.
+
+Historical local storage is deferred until idle (or 1 s fallback), while
+pagehide/stop still flushes it. Missing-echo checks allow for transport batch
+latency. Idle water animations pause while the sonar receives data and resume
+through the normal idle delay when reception stops.
+
+    node tools/sonarphone/realtime.test.cjs

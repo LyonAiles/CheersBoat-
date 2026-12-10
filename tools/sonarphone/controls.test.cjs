@@ -7,7 +7,7 @@ vm.createContext(c);vm.runInContext(src.slice(src.indexOf('  let sonarOptions ='
 get('sonarPhoneControls').onclick();assert(dialog.open);assert.equal(get('sonarDeviceMin').disabled,true);
 get('sonarDeviceAuto').checked=false;get('sonarDeviceAuto').onchange();assert.equal(get('sonarDeviceMin').disabled,false);
 get('sonarDeviceMin').value='2';get('sonarDeviceMax').value='2';get('sonarDeviceApply').onclick();assert.equal(calls.length,0);
-get('sonarDeviceMax').value='12';get('sonarDeviceHz').value='10';get('sonarDeviceApply').onclick();assert.deepEqual(calls[0],{beam:8,minimum:2,maximum:12,displayHz:10});
+get('sonarDeviceMax').value='12';get('sonarDeviceHz').value='10';get('sonarDeviceApply').onclick();assert.deepEqual(calls[0],{beam:8,minimum:2,maximum:12,displayHz:10,depthScale:10});
 get('sonarDeviceAuto').checked=true;get('sonarDeviceApply').onclick();assert.equal(calls[1].maximum,0);assert.equal(calls[1].minimum,0);
 assert(src.includes('const maxDepth = settings.max;'),'relief scale does not depend on caution or draft');
 assert(src.includes('latest < settings.caution'),'automatic prudence still compares its own threshold');

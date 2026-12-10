@@ -204,3 +204,9 @@
 #nauticSondeur [hidden] {display:none!important}
 
 #nauticSondeur[hidden] {display:none!important}
+
+/* Only depth occupies the centre column; temperature cannot shift its centre. */
+.sondeur-measures {display:block;position:relative;width:clamp(72px,20vw,110px);text-align:center}
+#sondeurDepth {display:block;width:100%;text-align:center;position:relative}
+#sondeurTemperature {position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%)}
+.sondeur-bars > span {box-shadow:inset -1px 0 #ffffff12}

@@ -30,15 +30,20 @@ final class SonarPhoneProtocol {
   int sum=0;for(int i=0;i<19;i++)sum+=u(b,i);b[19]=(byte)sum;b[20]=(byte)(sum>>8);return b;
  }
  static final class Reading {
-  final double rangeMetres,battery;final int beam,temperature;final boolean hasEcho;
-  Reading(double range,boolean echo,int beam,int temperature,double battery){this.rangeMetres=range;this.hasEcho=echo;this.beam=beam;this.temperature=temperature;this.battery=battery;}
+  final double rangeMetres,battery;final int beam,temperature,units,whole,fraction;final boolean hasEcho;
+  Reading(double range,boolean echo,int beam,int temperature,double battery,int units,int whole,int fraction){this.rangeMetres=range;this.hasEcho=echo;this.beam=beam;this.temperature=temperature;this.battery=battery;this.units=units;this.whole=whole;this.fraction=fraction;}
  }
- static Reading reading(byte[] b,int length){
+ static Reading reading(byte[] b,int length){return reading(b,length,10);}
+ static Reading reading(byte[] b,int length,int fractionScale){
+  if(fractionScale!=10&&fractionScale!=100)return null;
   if(length!=FRAME_LENGTH||!header(b,length,"REDYFC")||u(b,21)>1||u(b,25)>99||u(b,31)>99||(u(b,32)!=8&&u(b,32)!=2))return null;
-  double value=word(b,23)+u(b,25)/100.0;
+  if(u(b,25)>=fractionScale)return null;
+  // The byte at 25 is a fractional field, not a decimal string. Known
+  // implementations disagree on tenths/hundredths; never infer from its value.
+  double value=(word(b,23)*fractionScale+u(b,25))/(double)fractionScale;
   if(u(b,21)==1)value*=.3048;
   // Zero / implausible depths never become a valid zero-depth measurement.
   boolean echo=value>=.6&&value<=73.2;
-  return new Reading(value,echo,u(b,32),u(b,26),u(b,30)+u(b,31)/100.0);
+  return new Reading(value,echo,u(b,32),u(b,26),u(b,30)+u(b,31)/100.0,u(b,21),word(b,23),u(b,25));
  }
 }

@@ -15,10 +15,19 @@ try {
  get('sonarPhoneConnect').click();assert.deepEqual(calls.at(-1),{enabled:true,beam:8});
  get('sonarPhoneControls').click();assert(get('sonarDeviceDialog').open);
  assert.equal(get('nauticSondeur').contains(get('sonarDeviceDialog')),false,'dialog deliberately lives outside the panel');
- get('sonarDeviceHz').value='10';get('sonarDeviceApply').click();assert.deepEqual(calls.at(-1),{beam:8,minimum:0,maximum:0,displayHz:10});
+ get('sonarDeviceHz').value='10';get('sonarDeviceApply').click();assert.deepEqual(calls.at(-1),{beam:8,minimum:0,maximum:0,displayHz:10,depthScale:10});
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:1.9,beam:8,minimum:0,maximum:0,displayHz:10,packets:1,delivered:1,temperature:18}));
  assert.match(w.document.querySelector('.sondeur-reading').textContent,/1,90/);
  assert.equal(get('sondeurTemperature').textContent,'18 °C');
+ assert.equal(get('sondeurDepth').contains(get('sondeurDepthValue')),true);
+ let time=100000;w.Date.now=()=>time+=50;
+ const bars=w.document.querySelector('.sondeur-bars');Object.defineProperty(bars,'clientWidth',{value:300});
+ for(let i=0;i<350;i++)w.nauticSondeur.addReading(2);
+ get('sondeurToggle').click();
+ assert([...bars.children].reduce((sum,node)=>sum+parseFloat(node.style.width),0)>=300,'direct frames fill the history to the screen edge');
+ const count=bars.children.length;w.nauticSondeur.addReading(2);
+ assert.equal(bars.children.length,count,'equal depths still advance a full history');
+
  assert.equal(get('sondeurPlay').hidden,true,'demo start is hidden');
  assert.equal(get('sondeurSimulationRate').closest('label').hidden,true,'demo speed is hidden');
  assert.equal(get('sondeurToggle').textContent,'Sonde');

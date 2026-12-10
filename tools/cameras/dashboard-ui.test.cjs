@@ -7,7 +7,7 @@ try {
  const c={window:w,document:w.document,$,call:()=>'{"objectNumbers":true}',bridge:null,localStorage:w.localStorage,getComputedStyle:w.getComputedStyle.bind(w)};
  vm.createContext(c);vm.runInContext(fs.readFileSync('app/src/main/assets/nautic-object-numbers.js','utf8'),c);
  const registry=w.NauticObjectNumbers,values=Object.values(registry);assert.equal(new Set(values).size,values.length,'permanent numbers are unique');
- assert.equal(registry.sondeurToggle,297);assert.equal(registry.gpsMapRefresh,714);
+ assert.equal(registry.sondeurToggle,297);assert.equal(registry.gpsMapRefresh,714);assert.equal(registry.sondeurDepth,942);
  vm.runInContext('const extraNumbers={};'+source.slice(source.indexOf(' const fixedNumbers='),source.indexOf(' window.nauticNumberDashboard=')),c);
  c.numberButtons();const born=$('sonarPhoneControls').dataset.objectNumber;assert.equal(born,String(registry.sonarPhoneControls));
  assert(!$('temporaryMarker').dataset.objectNumber);assert(!$('temporaryWork').dataset.objectNumber);
@@ -18,6 +18,12 @@ try {
  const extensions=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');c.mapWrap=$('mapWrap');c.navigationMapEngine=v=>v||'none';
  vm.runInContext(extensions.slice(extensions.indexOf('window.nauticChartSelection='),extensions.indexOf('window.nauticChartSelection(state.mapEngine);')),c);
  w.nauticChartSelection('none');assert($('mapWrap').classList.contains('nautic-no-chart'));
+ const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
+ const noChart=css.match(/#mapWrap\.nautic-no-chart :is\(([^)]+)\)/)[1];
+ assert(!noChart.split(',').includes('#compass'),'52 remains available without a chart');
+ assert(!noChart.split(',').includes('#mapLayers'),'53 remains available to select a chart');
+ assert(css.includes(':is(#compass,#mapLayers) {display:grid!important'),'both have an explicit no-chart visibility rule');
+
  w.nauticChartSelection('vector');assert(!$('mapWrap').classList.contains('nautic-no-chart'));
  console.log('PASS: permanent object numbers, unnumbered temporary works, camera failure/recovery and explicit chart visibility');
 } finally {dom.window.close();}

@@ -5,7 +5,7 @@ Never renumber an existing entry or recycle its number. Every new durable UI
 control must receive an explicit stable DOM id and an unused literal number in
 this registry as part of the same change. The runtime never allocates numbers.
 
-Current last allocated number: 941 (`sondeurTemperature`). Check all entries
+Current last allocated number: 943 (`sonarDeviceDepthScale`). Check all entries
 before assigning the next unused number. Known historic fixed numbers remain.
 Former device-local automatic numbers are replaced once by the shared registry;
 they no longer depend on order of rendering or a device's local storage.

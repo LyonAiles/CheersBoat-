@@ -4,6 +4,8 @@
 window.NauticObjectNumbers=Object.freeze({
   "gpsMapRefresh": 714,
   "sondeurTemperature": 941,
+  "sondeurDepth": 942,
+  "sonarDeviceDepthScale": 943,
   "batteryIndicator": 12,
   "settingButtonGap": 709,
   "settingBoatLocation": 710,
