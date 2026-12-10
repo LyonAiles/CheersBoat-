@@ -30,10 +30,16 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.equal(bars.lastElementChild.dataset.depth,'','no echo never reuses a previous depth');
   assert.equal(get('sondeurDepthValue').textContent,'1,10','no echo retains only the displayed number, without punctuation');
   assert.equal(get('sondeurDepth').dataset.reception,'no-echo');
+  assert.equal(bars.lastElementChild.dataset.heldDepth,'1.1');
+  assert.equal(bars.lastElementChild.style.height,bars.children[7].style.height,'no-echo bar keeps the last measured height');
+  assert(bars.lastElementChild.classList.contains('no-echo'));
   send([{depth:1.9,time:1010}]);await tick();
   await new Promise(resolve=>w.setTimeout(resolve,130));
   assert.equal(get('sondeurDepthValue').textContent,'1,90','absence keeps the number without an asterisk');
   assert.equal(get('sondeurDepth').dataset.reception,'absent');
+  assert.equal(bars.lastElementChild.dataset.heldDepth,'1.9');
+  assert(bars.lastElementChild.classList.contains('frame-absent'));
+  assert.notEqual(bars.lastElementChild.style.height,'3px','absent frame has a full height bar');
   send([{depth:2.1,time:1020}]);await tick();
   assert.equal(get('sondeurDepth').dataset.reception,'valid','a valid echo restores normal appearance');
   assert.equal(get('sondeurDepthValue').textContent,'2,10');

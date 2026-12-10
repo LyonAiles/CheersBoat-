@@ -364,8 +364,10 @@
     while (recordings.length && recordings[0].time < time - oneHour) recordings.shift();
     const simulated = !get('sondeurTitle').dataset.live;
     const missing = depth === null;
-    const previous = missing && absent ? recordings.findLast(entry => entry.simulated === simulated && Number.isFinite(entry.depth)) : null;
-    const entry = {time, depth: missing ? previous?.depth ?? null : depth, simulated, missing, absent};
+    const previous = missing ? recordings.findLast(entry => entry.simulated === simulated && !entry.missing && Number.isFinite(entry.depth)) : null;
+    const heldDepth = missing ? previous?.depth ?? (!simulated ? lastDisplayedDepth : null) : null;
+    const entry = {time, depth: missing ? (absent ? heldDepth : null) : depth, simulated, missing, absent};
+    if (missing && Number.isFinite(heldDepth)) entry.heldDepth = heldDepth;
     if (asperity) entry.asperity = asperity;
     if (!missing) {
       if (depth >= settings.alert) alertRecorded = false;
@@ -676,11 +678,12 @@
     const visible = visibleBarEntries(history, bars.clientWidth, displayPeriod());
     const first = history.length - visible.length;
     const columns = visible.map((entry, index) => {
-      const {depth, missing, time, simulated} = entry;
+      const {missing, time, simulated} = entry;
+      const depth = missing ? entry.heldDepth ?? entry.depth : entry.depth;
       if (!simulated && settings.liveDirect && barCache.has(entry)) return barCache.get(entry);
       const bar = document.createElement('span');
       bar.dataset.depth = Number.isFinite(depth) && !missing ? String(depth) : '';
-      if (missing) bar.className = 'missing';
+      if (missing) {bar.className = 'missing ' + (entry.absent ? 'frame-absent' : 'no-echo');bar.dataset.heldDepth = Number.isFinite(depth) ? String(depth) : '';}
       else if (depth < settings.alert) bar.className = 'shallow';
       else if (depth < settings.caution) bar.className = 'caution';
       bar.style.height = Number.isFinite(depth) ? (Math.max(0, settings.max - depth) / settings.max * 100) + '%' : '3px';
@@ -694,7 +697,7 @@
       bar.dataset.depthHeight = bar.style.height;
       if (!simulated) bar.style.setProperty('--sondeur-detail-top', (Math.max(0, Math.min(100, depth / settings.max * 100))) + '%');
       if (!simulated) {
-        const geometry = liveColumnGeometry(entry, history[first + index - 1], displayPeriod());
+        const geometry = liveColumnGeometry({...entry,depth}, history[first + index - 1], displayPeriod());
         bar.style.width = geometry.width + 'px';
         if (settings.liveSmooth && !missing) {
           bar.style.height = '100%';
