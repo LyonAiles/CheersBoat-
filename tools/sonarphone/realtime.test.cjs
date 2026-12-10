@@ -6,6 +6,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   const sounds=[];w.Audio=function(src){const a=new w.EventTarget();a.src=src;a.plays=0;a.pause=()=>{};a.play=()=>{a.plays++;return Promise.resolve();};sounds.push(a);return a;};
   w.HTMLCanvasElement.prototype.getContext=()=>null;
   const connections=[];w.NauticAndroid={sonarPhoneReady(){},sonarPhoneConnect(enabled){connections.push(enabled);}};
+  const style=w.document.createElement('style');style.textContent=fs.readFileSync('app/src/main/assets/nautic-sondeur.css','utf8');w.document.head.append(style);
   w.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
   const get=id=>w.document.getElementById(id),bars=w.document.querySelector('.sondeur-bars');
   Object.defineProperty(bars,'clientWidth',{value:300});
@@ -35,12 +36,16 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.equal(bars.lastElementChild.dataset.heldDepth,'1.1');
   assert.equal(bars.lastElementChild.style.height,bars.children[7].style.height,'no-echo bar keeps the last measured height');
   assert(bars.lastElementChild.classList.contains('no-echo'));
+  assert.equal(w.getComputedStyle(bars.lastElementChild).opacity,'1','no echo does not fade the bar');
+  assert.equal(w.getComputedStyle(bars.lastElementChild).background,w.getComputedStyle(bars.children[0]).background,'same gradient across normal, caution and missing entries');
+  assert.equal(w.getComputedStyle(bars.lastElementChild).borderRadius,'0','square columns have no corner gaps');
   send([{depth:1.9,time:1010}]);await tick();
   await new Promise(resolve=>w.setTimeout(resolve,130));
   assert.equal(get('sondeurDepthValue').textContent,'1,90','absence keeps the number without an asterisk');
   assert.equal(get('sondeurDepth').dataset.reception,'absent');
   assert.equal(bars.lastElementChild.dataset.heldDepth,'1.9');
   assert(bars.lastElementChild.classList.contains('frame-absent'));
+  assert.equal(w.getComputedStyle(bars.lastElementChild).opacity,'1','absent frames retain the same bar opacity');
   assert.notEqual(bars.lastElementChild.style.height,'3px','absent frame has a full height bar');
   send([{depth:2.1,time:1020}]);await tick();
   assert.equal(get('sondeurDepth').dataset.reception,'valid','a valid echo restores normal appearance');

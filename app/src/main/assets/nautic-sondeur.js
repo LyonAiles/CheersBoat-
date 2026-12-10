@@ -657,7 +657,7 @@
   let barCache = new WeakMap(),barCacheKey = null;
   function draw() {
     plot.style.opacity = String(1 - settings.alpha / 100);
-    const reliefDemo = settings.demo === 'relief';
+    const reliefDemo = settings.demo === 'relief' && !get('sondeurTitle').dataset.live;
     plot.classList.toggle('sondeur-relief-demo', reliefDemo);
     if (reliefDemo) {
       drawRelief();
@@ -703,14 +703,6 @@
       if (!simulated) {
         const geometry = liveColumnGeometry({...entry,depth}, history[first + index - 1], displayPeriod());
         bar.style.width = geometry.width + 'px';
-        if (settings.liveSmooth && !missing) {
-          bar.style.height = '100%';
-          bar.classList.add('sondeur-live-bar');
-          const fill = document.createElement('i');
-          fill.className = 'sondeur-live-fill';
-          fill.style.clipPath = `polygon(0 ${geometry.from}%,100% ${geometry.to}%,100% 100%,0 100%)`;
-          bar.append(fill);
-        }
       } else bar.style.width = settings.width + 'px';
       if (!simulated && settings.liveDirect) barCache.set(entry,bar);
       return bar;
@@ -744,7 +736,7 @@
   function liveColumnGeometry(entry, previous, period) {
     const elapsed = previous ? Math.max(1, entry.time - previous.time) : period;
     const top = depth => Math.max(0, Math.min(100, depth / settings.max * 100));
-    return {width: settings.liveDirect ? settings.width : Math.max(1, settings.width * elapsed / period),
+    return {width: Math.max(1, Math.round(settings.width)),
       from: top(previous && !previous.missing && !entry.missing ? previous.depth : entry.depth), to: top(entry.depth)};
   }
   function visibleBarEntries(entries, width, period) {
@@ -767,6 +759,7 @@
   function animateScroll(interval) {
     cancelGraphAnimation();
     const live = Boolean(get('sondeurTitle').dataset.live);
+    if (live) return; // Sensor arrivals alone advance the columns; never translate the strip.
     if ((live ? !settings.liveSmooth : settings.scrollSteps === 1) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const duration = Math.max(16, interval);
     if (plot.classList.contains('sondeur-relief-demo')) {
@@ -1020,7 +1013,7 @@
   const darkBarColors = {black: '#000000', white: '#202020', navy: '#03091b', darkgreen: '#03130b'};
   function applyBarColor() {
     settings.barColor = barColor.value;
-    if (barColor.value === 'auto') plot.style.removeProperty('--sondeur-uniform-bar-color');
+    if (barColor.value === 'auto') plot.style.setProperty('--sondeur-uniform-bar-color','#182b36');
     else plot.style.setProperty('--sondeur-uniform-bar-color', darkBarColors[barColor.value]);
   }
   applyBarColor();
@@ -1295,6 +1288,7 @@
       clearTimeout(missingTimer);
       append(null, undefined, undefined, true);
       if (event.state === 'OFF' || event.state === 'PAUSED') { clearTimeout(missingTimer); lastArrival = null; }
+      else if (sonarRequested) watchForMissingReading();
     }
   };
   const connectSonar = enabled => {

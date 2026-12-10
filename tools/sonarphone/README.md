@@ -128,3 +128,14 @@ is hidden so it cannot contradict the manual display state.
 Missing-frame detection uses 500 ms until cadence is known. Every bar has a
 3 px minimum height (including out-of-scale depths). Relief rendering also uses
 heldDepth for no-echo/absent entries, with the corresponding attenuation.
+
+
+## Uniform live columns (0.4.355)
+
+Live acquisition always uses adjacent integer-width columns, regardless of an
+old relief or smoothing preference. Each accepted sample is appended once;
+absent frames still append the last known height during loss/retry states.
+There is no translating strip, interpolation, rounded corner gap or border
+shadow. One shared vertical light-to-dark gradient is used for all threshold
+and reception states. Only the numeric reading retains reception attenuation;
+bar opacity remains identical. Demo animation stays separate.
