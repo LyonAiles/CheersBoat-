@@ -9,14 +9,42 @@ const $=id=>document.getElementById(id);
 const locationQuery=new URLSearchParams(location.search);
 const locationMode=['chatillon','gps','saved'].includes(locationQuery.get('mode'))?locationQuery.get('mode'):'chatillon';
 const isChatillon=locationMode==='chatillon';
-let locationReady=isChatillon,forecastGeneration=0;
+let locationReady=isChatillon,forecastGeneration=0,dailyWater=[];
 try{local=JSON.parse(localStorage.getItem('monbateau_local_releves_v06')||'[]')}catch{}
 const saveLocal=()=>localStorage.setItem('monbateau_local_releves_v06',JSON.stringify(local));
 const fmt=v=>Number(v).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:3});
 const stamp=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'});
 $('measureDate').value=stamp();
-const allMeasurements=()=>{let m=new Map(official.map(x=>[x.date,{date:x.date,height:Number(x.hauteur),local:false}]));for(const x of local)m.set(x.date,{...x,local:true});return [...m.values()].sort((a,b)=>a.date.localeCompare(b.date))};
-async function fetchLevels(){try{let r=await fetch(API+'?select=date,hauteur&order=date.asc',{headers:{apikey:KEY}});if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json();if(!Array.isArray(d))throw Error('Réponse incorrecte');official=d;$('dbStatus').textContent=`${allMeasurements().length} relevé(s) partagé(s).`;drawWater();updateToday()}catch(e){$('dbStatus').textContent='Les relevés enregistrés sur cet appareil restent disponibles.';drawWater();updateToday()}}
+const allMeasurements=()=>{
+ let m=new Map(official.map(x=>[x.date,{date:x.date,height:Number(x.hauteur),local:false}]));
+ for(const x of local)if(isChatillon)m.set(x.date,{...x,local:true});
+ for(const x of dailyWater)m.set(x.date,{date:x.date,height:Number(x.average),minimum:Number(x.minimum),maximum:Number(x.maximum),virtual:true,source:x.source,finalized:x.finalized});
+ return [...m.values()].sort((a,b)=>a.date.localeCompare(b.date));
+};
+let levelsPending=false;
+async function fetchLevels(){
+ if(levelsPending)return;levelsPending=true;
+ try{
+  const headers={apikey:KEY,'Content-Type':'application/json'};
+  const [history,summary]=await Promise.all([
+   isChatillon?fetch(API+'?select=date,hauteur&order=date.asc',{headers}):Promise.resolve({ok:true,json:async()=>[]}),
+   fetch(RPC_API+'actualiser_niveau_bateau',{method:'POST',headers,body:'{}'})
+  ]);
+  if(history.ok){const d=await history.json();if(Array.isArray(d))official=d;}
+  if(summary.ok){const d=await summary.json();if(Array.isArray(d))dailyWater=d;}
+  else throw Error('Synthèse indisponible');
+  const last=dailyWater.at(-1);
+  const note=$('dailyWaterStatus');
+  if(last){
+   note.textContent=(last.source==='test'?'TEST · valeur simulée':'Complément virtuel · dernière donnée valide')+
+    ' · minimum '+fmt(last.minimum)+' m · maximum '+fmt(last.maximum)+' m · moyenne '+fmt(last.average)+' m'+
+    (last.finalized?' · bilan de 20 h':' · bilan provisoire du jour')+'.';
+  }else note.textContent='En attente des synthèses de la sonde.';
+  $('dbStatus').textContent=allMeasurements().length+' relevé(s) partagé(s).';
+ }catch(e){$('dbStatus').textContent='Synthèse momentanément indisponible ; derniers relevés conservés.';}
+ finally{levelsPending=false;$('water').closest('.waterCard').hidden=!isChatillon&&!dailyWater.length;drawWater();updateToday();}
+}
+
 function weatherParams(lat,lon,fields){return new URLSearchParams({latitude:String(lat),longitude:String(lon),daily:fields,models:'ecmwf_ifs',forecast_days:'15',timezone:'auto'})}
 async function getForecast(lat,lon,fields){let r=await fetch('https://api.open-meteo.com/v1/forecast?'+weatherParams(lat,lon,fields));if(!r.ok)throw Error('Open-Meteo HTTP '+r.status);return r.json()}
 async function refresh(){ if(!locationReady)return;const generation=++forecastGeneration;weather=null;upstream=null;render();$('weatherStatus').textContent='⏳ Actualisation des prévisions…';try{let main=await getForecast(position.lat,position.lon,'precipitation_sum,wind_gusts_10m_max,wind_direction_10m_dominant,temperature_2m_min,sunrise,sunset');if(generation!==forecastGeneration)return;weather=main;upstream=null;if(isChatillon)try{let pts=await Promise.all([[46.9896,3.159],[47.1843,3.018]].map(p=>getForecast(p[0],p[1],'precipitation_sum')));upstream=main.daily.time.map(day=>{let vals=pts.map(p=>{let i=p.daily.time.indexOf(day);return i>=0?p.daily.precipitation_sum[i]:null}).filter(v=>v!==null&&Number.isFinite(Number(v)));return vals.length?vals.reduce((a,b)=>a+Number(b),0)/vals.length:null})}catch(e){console.warn('Amont non disponible',e)}if(generation!==forecastGeneration)return;render();$('weatherStatus').textContent=`✓ Prévisions mises à jour ${new Date().toLocaleString('fr-FR')}`}catch(e){$('weatherStatus').textContent='⚠️ Prévisions momentanément indisponibles.';render()}}
@@ -68,7 +96,7 @@ async function fetchRivers(){
 function drawWater(){let m=allMeasurements(),shown=m,last=m.at(-1),daily=weather?.daily,decline=averageDecline(m),projected=[],baseline=[];if(last){let rainByDay=new Map((daily?.time||[]).map((day,i)=>[day,Number(daily.precipitation_sum?.[i])])),v=last.height,ref=v;for(let n=1;n<=(decline===0?15:180)&&v>.8;n++){let day=nextDay(last.date,n),rain=rainByDay.get(day);v-=decline;ref-=decline;if(decline>0&&Number.isFinite(rain))v+=rain/1000;projected.push({date:day,height:v});baseline.push({date:day,height:ref})}}let dates=[...new Set([...shown.map(x=>x.date),...projected.map(x=>x.date)])].sort();if(!dates.length){$('waterHint').textContent='Aucun relevé disponible.';return}let scroller=$('waterScroll'),canvasEl=$('water');canvasEl.style.width=(waterFitted?scroller.clientWidth:Math.max(scroller.clientWidth,dates.length*18))+'px';let {g,w,h}=canvas('water');
 let vals=[...shown,...projected,...baseline].map(x=>x.height),lo=Math.min(.5,...vals)-.06,hi=Math.max(2.2,...vals)+.09,L=39,R=10,T=20,B=37,W=w-L-R,H=h-T-B;let x=day=>L+(dates.indexOf(day)+.5)*W/dates.length,y=v=>T+(hi-v)/(hi-lo)*H;let sea=g.createLinearGradient(L,0,w-R,0);sea.addColorStop(0,'rgba(20,105,160,.27)');sea.addColorStop(1,'rgba(82,177,218,.08)');g.fillStyle=sea;g.fillRect(L,T+H*.52,W,H*.48);g.font='10px system-ui';for(let v=Math.ceil(lo*5)/5;v<=hi+.001;v+=.2){let yy=y(v);g.strokeStyle='#dbe9f1';g.beginPath();g.moveTo(L,yy);g.lineTo(w-R,yy);g.stroke();g.fillStyle='#385b70';g.fillText(v.toFixed(1),3,yy+4)}for(let [t,col] of [[1.4,'#d8a24b'],[1.2,'#d77f43'],[1,'#c56a61']]){if(t<lo||t>hi)continue;let crossing=projected.find(p=>p.height<=t),date=crossing?crossing.date.slice(8)+'/'+crossing.date.slice(5,7):'—';g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(L,y(t));g.lineTo(w-R,y(t));g.stroke();g.setLineDash([]);g.fillStyle=col;g.font='700 10px system-ui';g.fillText(`${t.toFixed(2).replace('.',',')} m · ${date}`,L+4,y(t)-4)}dateTicks(g,dates,i=>L+(i+.5)*W/dates.length,h-10,11,!waterFitted);
 function line(points,color,opts={}){if(!points.length)return;g.beginPath();points.forEach((p,i)=>i?g.lineTo(x(p.date),y(p.height)):g.moveTo(x(p.date),y(p.height)));if(opts.fill){g.lineTo(x(points.at(-1).date),y(lo));g.lineTo(x(points[0].date),y(lo));g.closePath();g.fillStyle=opts.fill;g.fill();g.beginPath();points.forEach((p,i)=>i?g.lineTo(x(p.date),y(p.height)):g.moveTo(x(p.date),y(p.height)))}g.strokeStyle=color;g.lineWidth=opts.width||2.4;g.setLineDash(opts.dash?[6,5]:[]);g.stroke();g.setLineDash([]);if(opts.dots)for(let p of points){g.beginPath();g.arc(x(p.date),y(p.height),p.local?3.8:2.7,0,Math.PI*2);g.fillStyle=p.local?'#ec9e42':color;g.fill()}}
-line(shown,'#687789',{fill:'#7f9dac20',dots:true});if(projected.length){line([last,...projected],'#167ac3',{fill:'#268bd02b',width:2.8});line([last,...baseline],'#9ca6b0',{dash:true,width:1.8});g.setLineDash([3,5]);g.strokeStyle='#9baebb';g.beginPath();g.moveTo(x(last.date),T);g.lineTo(x(last.date),h-B);g.stroke();g.setLineDash([])}let today=stamp(),todayPoint=shown.find(p=>p.date===today)||projected.find(p=>p.date===today);if(todayPoint&&dates.includes(today)){let tx=x(today);g.strokeStyle='#163f58';g.lineWidth=1.4;g.setLineDash([2,3]);g.beginPath();g.moveTo(tx,T);g.lineTo(tx,h-B);g.stroke();g.setLineDash([]);let label=`Aujourd'hui ${today.slice(8)}/${today.slice(5,7)} · ${fmt(todayPoint.height)} m`,tw=g.measureText(label).width+12,lx=Math.min(w-R-tw,Math.max(L,tx-tw/2));g.fillStyle='rgba(20,63,88,.9)';g.fillRect(lx,T+2,tw,20);g.fillStyle='#fff';g.font='700 10px system-ui';g.fillText(label,lx+6,T+16)}$('waterHint').textContent=last?`Dernier relevé : ${last.date.split('-').reverse().join('/')} · ${fmt(last.height)} m · ${decline>0?'baisse récente : '+(decline*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' cm/jour':'tendance stable ou en hausse : projection stable' }.`:'Aucun relevé.';if(last&&!scroller.dataset.positioned&&!waterFitted){scroller.scrollLeft=Math.max(0,x(last.date)-scroller.clientWidth*.18);scroller.dataset.positioned='1'}}
+for(let i=0;i<shown.length;i++){const p=shown[i];g.globalAlpha=p.virtual?.45:1;if(i)line([shown[i-1],p],'#687789');if(Number.isFinite(p.minimum)&&Number.isFinite(p.maximum)){g.strokeStyle='#687789';g.beginPath();g.moveTo(x(p.date),y(p.minimum));g.lineTo(x(p.date),y(p.maximum));g.stroke();}g.beginPath();g.arc(x(p.date),y(p.height),p.virtual?4:2.7,0,Math.PI*2);g.fillStyle='#687789';g.fill();g.globalAlpha=1;}if(projected.length){line([last,...projected],'#167ac3',{fill:'#268bd02b',width:2.8});line([last,...baseline],'#9ca6b0',{dash:true,width:1.8});g.setLineDash([3,5]);g.strokeStyle='#9baebb';g.beginPath();g.moveTo(x(last.date),T);g.lineTo(x(last.date),h-B);g.stroke();g.setLineDash([])}let today=stamp(),todayPoint=shown.find(p=>p.date===today)||projected.find(p=>p.date===today);if(todayPoint&&dates.includes(today)){let tx=x(today);g.strokeStyle='#163f58';g.lineWidth=1.4;g.setLineDash([2,3]);g.beginPath();g.moveTo(tx,T);g.lineTo(tx,h-B);g.stroke();g.setLineDash([]);let label=`Aujourd'hui ${today.slice(8)}/${today.slice(5,7)} · ${fmt(todayPoint.height)} m`,tw=g.measureText(label).width+12,lx=Math.min(w-R-tw,Math.max(L,tx-tw/2));g.fillStyle='rgba(20,63,88,.9)';g.fillRect(lx,T+2,tw,20);g.fillStyle='#fff';g.font='700 10px system-ui';g.fillText(label,lx+6,T+16)}$('waterHint').textContent=last?`Dernier relevé : ${last.date.split('-').reverse().join('/')} · ${fmt(last.height)} m · ${decline>0?'baisse récente : '+(decline*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' cm/jour':'tendance stable ou en hausse : projection stable' }.`:'Aucun relevé.';if(last&&!scroller.dataset.positioned&&!waterFitted){scroller.scrollLeft=Math.max(0,x(last.date)-scroller.clientWidth*.18);scroller.dataset.positioned='1'}}
 function parseHeight(s){let n=Number(String(s).trim().replace(',','.'));return Number.isFinite(n)&&n>=0&&n<=5?n:null}
 async function publishMeasurement(date,height){let button=$('addMeasure');button.disabled=true;button.textContent='Enregistrement…';try{let r=await fetch(WRITE_API,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({date,hauteur:height})});if(!r.ok)throw Error('HTTP '+r.status);local=local.filter(x=>x.date!==date);saveLocal();$('measureHeight').value='';await fetchLevels();$('dbStatus').textContent=`${allMeasurements().length} relevé(s) partagé(s) · mesure enregistrée.`}catch(e){alert("La mesure n'a pas pu être enregistrée dans la base. Réessaie après avoir vérifié la connexion.")}finally{button.disabled=false;button.textContent='Enregistrer'}}
 $('addMeasure').onclick=()=>{let d=$('measureDate').value,v=parseHeight($('measureHeight').value);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||v===null||!$('measureHeight').value.trim())return alert('Saisis une date et une hauteur valide entre 0 et 5 m.');publishMeasurement(d,v)};
@@ -79,20 +107,22 @@ async function loadVisitStats(){try{let headers={apikey:KEY,'Content-Type':'appl
 function unlockEdit(){if($('editPassword').value==='xxx'){localStorage.setItem('monbateau_admin_v065','1');$('unlockBox').hidden=true;$('editPanel').hidden=false;$('measureHeight').focus();loadVisitStats()}else{$('unlockStatus').textContent='Mot de passe incorrect.';$('editPassword').select()}}
 $('unlockEdit').onclick=unlockEdit;$('editPassword').addEventListener('keydown',e=>{if(e.key==='Enter')unlockEdit()});
 $('waterPast').onclick=()=>$('waterScroll').scrollTo({left:0,behavior:'smooth'});$('waterFuture').onclick=()=>{let s=$('waterScroll');s.scrollTo({left:s.scrollWidth-s.clientWidth,behavior:'smooth'})};$('waterFit').onclick=()=>{waterFitted=!waterFitted;$('waterFit').textContent=waterFitted?'Agrandir':'Ajuster';$('waterPast').hidden=waterFitted;$('waterFuture').hidden=waterFitted;delete $('waterScroll').dataset.positioned;drawWater()};
-$('refresh').onclick=()=>{if(locationMode==='gps')resolveLocation();else{refresh();if(isChatillon)fetchLevels();fetchRivers()}};
-let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{render();if(!$('editPanel').hidden)loadVisitStats()},150)});trackVisit();resolveLocation();
+$('refresh').onclick=()=>{if(locationMode==='gps')resolveLocation();else{refresh();fetchLevels();fetchRivers()}};
+window.setInterval?.(()=>{if(!document.hidden)fetchLevels();},60000);
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)fetchLevels();});
+let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{render();if(!$('editPanel').hidden)loadVisitStats()},150)});trackVisit();resolveLocation();fetchLevels();
 
 function validPosition(lat,lon){return lat!==null&&lon!==null&&lat!==''&&lon!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lon))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lon))<=180;}
 function showPosition(lat,lon){
  if(!validPosition(lat,lon)){locationReady=false;$('weatherStatus').textContent='Coordonnées GPS invalides.';return;}
  position={lat:Number(lat),lon:Number(lon)};locationReady=true;
  $('boatLocationTitle').textContent=isChatillon?'📍 Port de Châtillon-sur-Loire · PK 191,8':(locationMode==='gps'?'📍 GPS actuel · ':'📍 Point mémorisé · ')+position.lat.toFixed(5)+', '+position.lon.toFixed(5);
- refresh();if(isChatillon)fetchLevels();fetchRivers();
+ refresh();fetchLevels();fetchRivers();
 }
 function resolveLocation(){
  document.querySelectorAll('[data-chatillon]').forEach(e=>e.hidden=!isChatillon);
  document.querySelector('h1 span').textContent=isChatillon?'· météo & bief':'· météo & alentours';
- $('boatVersion').textContent='TABLEAU DE BORD · VERSION 0.8.0'+(isChatillon?' · PK 191,8':'');
+ $('boatVersion').textContent='TABLEAU DE BORD · VERSION 0.8.1'+(isChatillon?' · PK 191,8':'');
  if(!isChatillon){
   $('riverTitle').textContent='📏 Cours d’eau proches de la position';
   $('todayEyebrow').textContent='MÉTÉO À LA POSITION CHOISIE';
