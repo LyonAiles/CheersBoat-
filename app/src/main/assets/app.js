@@ -204,6 +204,7 @@ function onPos(result){
  const c=result.coords,now=Date.now();
  const p={lat:c.latitude,lon:c.longitude,acc:c.accuracy,t:now,speed:c.speed,head:c.heading};
  latest=p;
+ window.dispatchEvent(new CustomEvent("nauticgpsfix",{detail:p}));
  speed=c.speed==null?null:Math.max(0,c.speed*3.6);
  if(speed!==null){
   speedSamples.push({v:speed,t:now});speedSamples=speedSamples.filter(x=>now-x.t<6500);

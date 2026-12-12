@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const C=require('../../app/src/main/assets/nautic-ais-core.js');
+const now=Date.now(),p={lat:47.59,lon:2.75};
+const event={type:'event',mmsi:227123456,msg_type:'PositionReport',lat:p.lat,lon:p.lon,time:new Date(now).toISOString(),message:{Valid:true,Sog:5,Cog:180},source:'test'};
+const r=C.parse(event,null,now);
+assert.equal(r.speed,9.26);assert.equal(r.course,180);
+assert.equal(C.parse({...event,lat:91},null,now),null);
+assert.equal(C.parse({...event,time:new Date(now-300001).toISOString()},null,now),null);
+assert.equal(C.parse({...event,time:new Date(now+31000).toISOString()},null,now),null);
+assert.equal(C.parse({...event,time:new Date(now-1000).toISOString()},r,now),r);
+const named=C.parse({...event,msg_type:'ShipStaticData',time:new Date(now+1000).toISOString(),message:{Name:'Boat'}},r,now);
+assert.equal(named.time,r.time,'static messages cannot refresh position age');assert.equal(named.name,'Boat');
+assert.equal(C.parse({...event,msg_type:'StandardClassBPositionReport'},null,now).mmsi,r.mmsi);
+const b=C.box(p),corner={...r,lat:b[0],lon:b[1]};
+assert.equal(C.nearby([r,corner,{...r,time:now-300001}],p,now).length,1,'circular 10 km filtering, not rectangular bbox');
+assert.equal(C.nearby([{...r,time:now-121000}],p,now)[0].stale,true);
+assert.throws(()=>C.box({lat:90,lon:0}));
+console.log('PASS AIS distance, freshness, static data, invalid positions and class B');

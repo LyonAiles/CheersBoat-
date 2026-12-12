@@ -29,6 +29,8 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/sonar-dom" --no-audit --no-fund jsdom@26.1.0
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/sonarphone/startup.test.cjs
+          node tools/ais/ais.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/ui.test.cjs
           node tools/sonarphone/controls.test.cjs
           node tools/sonarphone/bridge.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/sonarphone/realtime.test.cjs

@@ -2,6 +2,9 @@
  * New durable controls require an explicit ID and a new unused number.
  * Temporary map features, list rows and anonymous controls remain unnumbered. */
 window.NauticObjectNumbers=Object.freeze({
+  "settingAisTraffic": 944,
+  "aisTrafficStatus": 945,
+  "settingAisTrafficState": 946,
   "gpsMapRefresh": 714,
   "sondeurTemperature": 941,
   "sondeurDepth": 942,
