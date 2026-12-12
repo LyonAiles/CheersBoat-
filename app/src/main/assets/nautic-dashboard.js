@@ -102,6 +102,14 @@
   trematage.title=(s.active?'Trématage actif':'Trématage inactif')+' · '+(s.status||'appui long pour régler');
  }catch(e){}}
  trematage.onclick=()=>{if(pending)return;if(!bridge){$('trematageState').textContent='Application Android requise';return;}pending=true;pendingSince=Date.now();refresh();try{if(typeof bridge.toggleTrematage!=='function')throw new Error('Commande Trématage indisponible');call('toggleTrematage');}catch(e){window.nauticTrematageResult(e.message);}};
+ window.nauticAISTrematage=()=>{
+  if(!bridge||pending)return false;
+  try{const state=JSON.parse(call('trematageStatus')||'{}');
+   if(state.active===true)return true;
+   if(state.active!==false||state.busy!==false)return false;
+   logOperation(44,'SEND','AIS AUTO');trematage.click();return true;
+  }catch(_){return false;}
+ };
  trematage.oncontextmenu=e=>e.preventDefault();
  trematage.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();trematage.click();}};
  window.nauticTrematageResult=message=>{pending=false;resultText=message||'';resultUntil=Date.now()+7000;refresh();previews();};

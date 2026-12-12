@@ -16,5 +16,21 @@
    course:Number.isFinite(m.Cog)&&m.Cog>=0&&m.Cog<360?m.Cog:null};
  }
  function nearby(rows,p,now=Date.now()){if(!valid(p))return[];return rows.filter(r=>now-r.time<=300000&&distance(p,r)<=10000).map(r=>({...r,distance:distance(p,r),stale:now-r.time>120000}));}
- const api={valid,distance,box,parse,nearby};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ // Reception cadence per vessel, never the gap between messages from different boats.
+ function cadence(){const vessels=new Map(),windowMs=300000;return {
+  observe(r,now=Date.now()){
+   if(!r||r.synthesized||!Number.isFinite(r.time)||now-r.time>60000||r.time>now+5000)return;
+   let v=vessels.get(r.mmsi);if(!v){v={time:null,arrival:null,samples:[]};vessels.set(r.mmsi,v);}
+   if(v.time!==null&&r.time<=v.time)return;
+   if(v.arrival!==null){const gap=now-v.arrival,sourceGap=r.time-v.time;
+    if(gap>=500&&gap<=windowMs&&Math.abs(gap-sourceGap)<=30000){v.samples.push({gap,t:now});v.samples=v.samples.filter(x=>now-x.t<=windowMs).slice(-8);}
+   }
+   v.time=r.time;v.arrival=now;
+  },
+  mean(now=Date.now(),id=null){const means=[];for(const [key,v]of vessels){v.samples=v.samples.filter(x=>now-x.t<=windowMs);if(id!==null&&key!==id)continue;if(v.samples.length>=2)means.push(v.samples.reduce((sum,x)=>sum+x.gap,0)/v.samples.length);}return means.length?means.reduce((a,b)=>a+b,0)/means.length/1000:null;},
+  pause(){for(const v of vessels.values()){v.time=null;v.arrival=null;}},
+  prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
+  clear(){vessels.clear();}
+ };}
+ const api={valid,distance,box,parse,nearby,cadence};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);

@@ -12,7 +12,8 @@ try{
  assert.equal(streams.length,0,'default off');
  w.document.getElementById('dialogContent').innerHTML='<div id="settingNetworkReport"></div>';
  await new Promise(r=>setTimeout(r,0));
- const control=w.document.getElementById('settingAisTraffic');assert.ok(control);assert.ok(w.document.getElementById('settingAisGhosts').checked);assert.equal(w.document.getElementById('settingAisEta').checked,false);
+ const control=w.document.getElementById('settingAisTraffic');assert.ok(control);assert.ok(w.document.getElementById('settingAisGhosts').checked);assert.equal(w.document.getElementById('settingAisEta').checked,false);assert.equal(w.document.getElementById('settingAisTrematage').checked,false);assert.equal(w.document.getElementById('settingAisTrematageMinutes').value,'3');
+ const delay=w.document.getElementById('settingAisTrematageMinutes');delay.value='5.5';delay.dispatchEvent(new w.Event('input'));assert.equal(w.localStorage.getItem('nautic-ais-trematage-minutes'),'5.5');
  control.checked=true;control.dispatchEvent(new w.Event('change'));assert.equal(streams.length,0,'GPS required');
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:47.59,lon:2.75,t:Date.now()}}));assert.equal(streams.length,1);
  streams[0].onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:47.59,lon:2.75,time:new Date().toISOString(),message:{Valid:true},source:'test'})});
@@ -22,6 +23,15 @@ try{
  await new Promise(r=>setTimeout(r,300));assert.equal(features[0],original,'marker and open popup survive refresh');
 
  w.document.getElementById('mapWrap').classList.add('nautic-no-chart');await new Promise(r=>setTimeout(r,300));assert.equal(features.length,0,'hidden without chart');
+ let commands=0;w.nauticAISTrematage=()=>{commands++;return true};
+ const edge={from:'a',to:'b',a:{lat:47.59,lon:2.75},b:{lat:47.59,lon:2.77},length:1500};
+ w.NauticWaterways={parse:()=>({edges:[edge]})};w.nauticAISNetwork=()=>({elements:[],local:null});
+ const auto=w.document.getElementById('settingAisTrematage');auto.checked=true;auto.dispatchEvent(new w.Event('change'));
+ w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:47.59,lon:2.755,t:Date.now(),speed:1,head:90,acc:5}}));
+ const report=()=>streams[0].onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:47.59,lon:2.75,time:new Date().toISOString(),message:{Valid:true,Sog:5,Cog:90},source:'test'})});
+ report();await new Promise(r=>setTimeout(r,300));assert.equal(commands,0);
+ report();await new Promise(r=>setTimeout(r,300));assert.equal(commands,1,'auto works with ETA off and chart hidden');
+ report();await new Promise(r=>setTimeout(r,300));assert.equal(commands,1,'no repeated automatic command');
  w.nauticAISForeground(false);assert.equal(streams[0].closed,true,'stream closed in background');
  w.nauticAISForeground(true);assert.equal(streams.length,2);
  control.checked=false;control.dispatchEvent(new w.Event('change'));assert.equal(streams[1].closed,true,'disable closes stream');

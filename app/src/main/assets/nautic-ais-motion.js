@@ -47,5 +47,39 @@
   const meeting=other.speed/3.6*(seconds+(now-r.time)/1000);if(meeting>route.length+1)return null;
   return {seconds,kind:signed<0?'croisement':'rattrapage'};
  }
- const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
+ // Radial closing speed works for an observer on land without moving their GPS onto a river.
+ function approaching(r,own,now){
+  if(!C.valid(own)||now-own.t>60000||now-r.time>180000)return false;
+  const m=motion(r);if(!Number.isFinite(m.speed)||m.speed<.7||!Number.isFinite(m.course)||C.distance(r,own)<5)return false;
+  const toward=bearing(r,own),ownSpeed=Number.isFinite(own.speed)?Math.max(0,own.speed*3.6):0;
+  if(ownSpeed>=.7&&!Number.isFinite(own.head))return false;
+  const closing=m.speed/3.6*Math.cos(rad(m.course-toward))-(ownSpeed>=.7?ownSpeed/3.6*Math.cos(rad(own.head-toward)):0);
+  return closing>.2;
+ }
+ function closestPassage(net,r,own,now){
+  if(!approaching(r,own,now)||snap(net,own)||(Number.isFinite(own.speed)&&own.speed*3.6>=.7))return null;
+  const m=motion(r),route=trace(net,r,m.course,12000);if(!route)return null;let best=null;
+  for(const [i,s]of route.segments.entries()){const q=project(own,s.a,s.b);if(!best||q.d<best.d)best={...q,index:i,along:s.start+q.t*s.length};}
+  // An endpoint may simply be missing geometry, a junction or a blocked passage.
+  if(!best||best.along<10||best.d>=C.distance(r,own)-5||best.index===route.segments.length-1&&best.t>.98)return null;
+  const seconds=best.along/(m.speed/3.6)-(now-r.time)/1000;
+  return seconds>0&&seconds<=3600?{seconds,kind:'passage au plus près',onshore:true}:null;
+ }
+ function rearApproach(net,r,own,now,minutes){
+  if(!Number.isFinite(minutes)||minutes<.5||minutes>15||!Number.isFinite(own?.head)||!Number.isFinite(own.acc)||own.acc>40||now-own.t>20000||now-r.time>60000)return null;
+  const movement=motion(r);if(!Number.isFinite(movement.course)||angle(movement.course,own.head)>45)return null;
+  const meet=encounter(net,r,own,now);return meet?.kind==='rattrapage'&&meet.seconds<minutes*60?meet:null;
+ }
+ function approachGate(){const states=new Map();return {
+  update(r,eligible,now,fire){let s=states.get(r.mmsi);if(!s){s={count:0,time:null,latched:false,lastEligible:now,seen:now};states.set(r.mmsi,s);}s.seen=now;
+   if(!eligible){s.count=0;s.time=null;if(now-s.lastEligible>=120000)s.latched=false;return false;}
+   s.lastEligible=now;if(s.time!==r.time){s.time=r.time;s.count++;}
+   if(s.latched||s.count<2)return false;
+   // One command per approach, including a busy camera or a user override.
+   s.latched=true;return fire()===true;
+  },
+  prune(now){for(const [id,s]of states)if(now-s.seen>300000)states.delete(id);},
+  clear(){states.clear();}
+ };}
+ const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
 })(globalThis);
