@@ -31,7 +31,7 @@
   paint=null;const operational=enabled&&foreground&&!document.hidden&&C.valid(fix)&&Date.now()-fix.t<=60000,visible=operational&&!wrap.classList.contains('nautic-no-chart');
   const now=Date.now(),list=operational?C.nearby([...rows.values()],fix,now,maxAge()).filter(r=>showOld||now-r.time<=300000):[],approachers=new Set(list.filter(r=>M.approaching(r,fix,now,maxAge())).map(r=>r.mmsi)),net=approachers.size&&(ghosts||eta||autoTrematage)?getNetwork():null,points=[],trails=[];
   for(const r of list){
-   const closing=approachers.has(r.mmsi),prediction=closing&&ghosts?M.predict(net,r,now,ghostMinutes*60):null;
+   const closing=approachers.has(r.mmsi),prediction=closing&&ghosts&&now>=(r.resetUntil||0)?M.predict(net,r,now,ghostMinutes*60):null;
    const meeting=closing&&eta&&net?(M.encounter(net,r,fix,now)||M.closestPassage(net,r,fix,now)):null,minutes=meeting?'≈ '+Math.max(1,Math.round(meeting.seconds/60))+' min':'';
    if(autoTrematage)approachGate.update(r,!!(closing&&net&&M.rearApproach(net,r,fix,now,autoMinutes)),now,()=>window.nauticAISTrematage?.()===true);
    if(!visible)continue;
@@ -46,7 +46,10 @@
   if(typeof map!=='undefined'&&map&&window.L){
    if(!leaf){leaf=L.layerGroup().addTo(map);leafTrails=L.layerGroup().addTo(map);}leafTrails.clearLayers();
    const ids=new Set(vector?[]:points.map(p=>p.id));for(const [id,m]of leafMarkers)if(!ids.has(id)){leaf.removeLayer(m);leafMarkers.delete(id);}
-   if(!vector){for(const line of trails){const path=line.geometry.coordinates.map(p=>[p[1],p[0]]),dash=line.properties.approximate?'3 5':null;L.polyline(path,{color:'#102f3c',weight:line.properties.approximate?2:4,opacity:.8,dashArray:dash,lineCap:'round',interactive:false}).addTo(leafTrails);L.polyline(path,{color:line.properties.color,weight:line.properties.approximate?1:2.2,opacity:.95,dashArray:dash,lineCap:'round',interactive:false}).addTo(leafTrails);}
+   if(!vector){
+    const projected=trails.map(feature=>({id:feature.properties.mmsi,feature,points:typeof map.latLngToContainerPoint==='function'?feature.geometry.coordinates.map(p=>map.latLngToContainerPoint([p[1],p[0]])):[]}));
+    const stacked=window.NauticAISTrails?.stack(projected)||projected;
+    for(const entry of stacked){const line=entry.feature,path=entry.points.length&&typeof map.containerPointToLatLng==='function'?entry.points.map(p=>map.containerPointToLatLng([p.x,p.y])):line.geometry.coordinates.map(p=>[p[1],p[0]]),dash=line.properties.approximate?'3 5':null;L.polyline(path,{color:'#102f3c',weight:line.properties.approximate?2:4,opacity:.8,dashArray:dash,lineCap:'round',interactive:false}).addTo(leafTrails);L.polyline(path,{color:line.properties.color,weight:line.properties.approximate?1:2.2,opacity:.95,dashArray:dash,lineCap:'round',interactive:false}).addTo(leafTrails);}
     const rotation=typeof userMapRotation==='number'?userMapRotation:0;
     for(const p of points){const content=document.createElement('div');content.textContent=p.label;const icon=L.divIcon({className:'nautic-ais-icon',html:p.html(-rotation),iconSize:[14,18],iconAnchor:[7,9]});let marker=leafMarkers.get(p.id);
      if(!marker){marker=L.marker([p.lat,p.lon],{icon,zIndexOffset:p.ghost?0:1000}).bindPopup(content).addTo(leaf);leafMarkers.set(p.id,marker);}else{marker.setLatLng([p.lat,p.lon]);marker.setIcon(icon);marker.setPopupContent(content);}
@@ -56,6 +59,7 @@
   if(phase.startsWith('Flux actif')){const recent=list.filter(r=>now-r.time<=300000).length;phase='Flux actif · '+recent+' position(s) récente(s)'+(list.length>recent?' · '+(list.length-recent)+' ancienne(s)':'')+(!list.length?' · en attente de données':'');}report();
  }
  function draw(){if(paint===null)paint=setTimeout(render,250);}
+ if(typeof map!=='undefined')map?.on?.('zoomend moveend',()=>{if(enabled)draw();});
  async function snapshot(force=false){
   if(!enabled||!foreground||document.hidden||!subscribed||typeof fetch!=='function'||snapshotRequest)return;
   const now=Date.now();if(!force&&(now-lastSnapshot<30000||now-lastPosition<30000))return;

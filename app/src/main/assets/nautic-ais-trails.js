@@ -1,0 +1,20 @@
+/* Screen-space separation only: AIS geographic positions remain untouched. */
+(function(root){
+ const length=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y),finite=p=>Number.isFinite(p.x)&&Number.isFinite(p.y);
+ function segments(points){const result=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],n=length(a,b);if(n>.1)result.push({a,b,n,ux:(b.x-a.x)/n,uy:(b.y-a.y)/n});}return result;}
+ function overlap(a,b){for(const x of a)for(const y of b){if(Math.abs(x.ux*y.ux+x.uy*y.uy)<.966)continue;
+  const side=p=>(p.x-x.a.x)*(-x.uy)+(p.y-x.a.y)*x.ux,dy1=Math.abs(side(y.a)),dy2=Math.abs(side(y.b));if(Math.min(dy1,dy2)>4||Math.max(dy1,dy2)>12)continue;
+  const t=p=>(p.x-x.a.x)*x.ux+(p.y-x.a.y)*x.uy,u=t(y.a),v=t(y.b);if(Math.min(x.n,Math.max(u,v))-Math.max(0,Math.min(u,v))>12)return true;
+ }return false;}
+ function offset(points,amount){if(!amount||points.length<2)return points.map(p=>({...p}));const first=points[0],last=points.at(-1),dx=last.x-first.x,dy=last.y-first.y,sign=dx<0||Math.abs(dx)<.001&&dy<0?-1:1;
+  const shifted=(p,a,b)=>{const n=length(a,b)||1;return {x:p.x-sign*(b.y-a.y)/n*amount,y:p.y+sign*(b.x-a.x)/n*amount};};
+  const a=points[1],b=points.at(-2),lead=Math.min(8,length(first,a)/3,length(b,last)/3),lerp=(p,q,d)=>{const t=d/(length(p,q)||1);return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t};};
+  return [{...first},shifted(lerp(first,a,lead),first,a),...points.slice(1,-1).map((p,i)=>shifted(p,points[i],points[i+2])),shifted(lerp(last,b,lead),b,last),{...last}];
+ }
+ function stack(lines,spacing=8){const clean=lines.map(l=>({...l,points:l.points.filter(finite).filter((p,i,a)=>i===0||length(p,a[i-1])>.1)})),edges=clean.map(l=>segments(l.points)),parents=clean.map((_,i)=>i),find=i=>{while(parents[i]!==i)i=parents[i];return i;};
+  for(let i=0;i<clean.length;i++)for(let j=i+1;j<clean.length;j++)if(overlap(edges[i],edges[j]))parents[find(j)]=find(i);
+  const groups=new Map();clean.forEach((l,i)=>{const key=find(i);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(i);});
+  const result=clean.map(l=>({...l,offset:0}));for(const group of groups.values()){group.sort((a,b)=>String(clean[a].id).localeCompare(String(clean[b].id)));group.forEach((index,lane)=>{const delta=(lane-(group.length-1)/2)*spacing;result[index]={...clean[index],offset:delta,points:offset(clean[index].points,delta)};});}return result;
+ }
+ const api={stack};if(typeof module!=='undefined')module.exports=api;else root.NauticAISTrails=api;
+})(globalThis);
