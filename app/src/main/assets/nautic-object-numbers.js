@@ -2,6 +2,9 @@
  * New durable controls require an explicit ID and a new unused number.
  * Temporary map features, list rows and anonymous controls remain unnumbered. */
 window.NauticObjectNumbers=Object.freeze({
+  "settingAisLineOutline": 958,
+  "settingAisLineDotted": 959,
+  "settingAisSmooth": 960,
   "aisReceptionDetail": 957,
   "settingAisReceptionLog": 955,
   "aisReceptionClear": 956,

@@ -7,6 +7,7 @@ try{
  const edge={from:'a',to:'b',a:{lat:48.85,lon:2.30},b:{lat:48.85,lon:2.36},length:4400};
  w.NauticWaterways={parse:()=>({edges:[edge]})};w.nauticAISNetwork=()=>({elements:[],local:null});
  w.nauticVectorAIS=(geo,points)=>{snapshots.push({geo,points});return true};
+ w.localStorage.setItem('nautic-ais-smooth','false');
  for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-journal.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
  let calculations=0;const predict=w.NauticAISMotion.predict;w.NauticAISMotion.predict=(...args)=>{calculations++;return predict(...args)};
  const gps=speed=>w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.855,lon:2.33,t:Date.now(),speed,head:90,acc:5}}));gps(0);

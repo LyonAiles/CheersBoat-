@@ -8,3 +8,7 @@ const separate=T.stack([a,{id:'far',points:[p(0,30),p(100,30)]}]);assert.deepEqu
 const pair=T.stack([a,b]);assert.ok(pair[0].points[1].y<pair[1].points[1].y,'opposite directions occupy distinct parallel lanes');
 const dup=T.stack([{...a,points:[p(0,0),p(0,0),p(100,0)]},b]);assert.ok(dup[0].points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
 console.log('PASS screen-space trail stacking, reverse directions, stable lane order, endpoint anchors, crossings and input immutability');
+const clipped=T.clip([p(0,0),p(50,0),p(100,0)]);assert.equal(clipped[0].x,8);assert.equal(clipped.at(-1).x,88,'line stops twelve pixels before ghost centre');assert.equal(T.clip([p(0,0),p(10,0)]).length,0,'short lines never draw over the glyph');
+assert.equal(T.ink({color:'red'}).length,1);assert.equal(T.ink({color:'red',outline:true}).length,2);assert.equal(T.ink({color:'red',dotted:true})[0].dash,'2 2');assert.ok(T.ink({color:'red'})[0].opacity<.5);
+const middle=T.interpolate({lat:0,lon:0},{lat:0,lon:1},225);assert.ok(middle.lon>0&&middle.lon<1);assert.equal(T.interpolate({lat:0,lon:0},{lat:0,lon:1},450).done,true);
+console.log('PASS ghost clearance, optional outline/dense dashes, phantom line opacity and finite catch-up interpolation');

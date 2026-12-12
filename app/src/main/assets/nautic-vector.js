@@ -967,11 +967,11 @@
   const c=vector.getCenter(),camera=[c.lng,c.lat,vector.getZoom(),vector.getBearing(),vector.getPitch(),host.clientWidth,host.clientHeight].join(':');
   if(camera===aisTrailCamera)return;aisTrailCamera=camera;
   const fragment=document.createDocumentFragment(),ns='http://www.w3.org/2000/svg';
-  const projected=(aisTrailData.features||[]).map(feature=>({id:feature.properties.mmsi,feature,points:(feature.geometry?.coordinates||[]).map(coord=>vector.project(coord))})),stacked=window.NauticAISTrails?.stack(projected)||projected;
+  const projected=(aisTrailData.features||[]).map(feature=>({id:feature.properties.mmsi,feature,points:(feature.geometry?.coordinates||[]).map(coord=>vector.project(coord))})),stacked=window.NauticAISTrails?.prepare(projected)||projected;
   for(const line of stacked){const feature=line.feature;let d='',pen=false;
    for(const p of line.points){if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){pen=false;continue;}d+=(pen?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2);pen=true;}
    if(!d)continue;
-   for(const [color,width,opacity]of [['#102f3c',feature.properties.approximate?'2':'4','.8'],[feature.properties.color,feature.properties.approximate?'1':'2.2','.95']]){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-opacity',opacity);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');if(feature.properties.approximate)path.setAttribute('stroke-dasharray','3 5');fragment.append(path);}
+   for(const {color,width,opacity,dash}of window.NauticAISTrails.ink(feature.properties)){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-opacity',opacity);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');if(dash)path.setAttribute('stroke-dasharray',dash);fragment.append(path);}
   }
   aisTrailOverlay.replaceChildren(fragment);
  }

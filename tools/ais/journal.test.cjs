@@ -8,3 +8,4 @@ assert.equal(log.record(a,stationary,t+22000),false,'out of order omitted');cons
 for(let i=0;i<350;i++)log.record({...b,time:t+30000+i*1000},null,t+30000+i*1000);assert.equal(log.entries().length,300);log.clear();assert.equal(log.entries().length,0);
 J.journal([null,{}],id=>colors.get(id));
 console.log('PASS 72-colour expanded palette, stable/restored identities, reception clock, actual GPS advances, zero movement, replay/duplicate rejection and bounded persistence');
+const fixed=J.journal([],id=>colors.get(id));fixed.record({...a,mmsi:ids[1]},null,t);fixed.record(a,null,t+1000);fixed.record({...a,mmsi:ids[1],time:t+2000},null,t+2000);assert.deepEqual(fixed.rows().map(r=>r.mmsi),[ids[1],ids[0]],'new reports update in place without reordering colours');const persisted=J.journal(fixed.entries(),id=>colors.get(id),fixed.rows());assert.deepEqual(persisted.rows().map(r=>r.mmsi),[ids[1],ids[0]]);

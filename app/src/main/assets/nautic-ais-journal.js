@@ -12,13 +12,13 @@
    best={...best,color:'hsl('+best.h+', '+best.s+'%, '+best.l+'%)'};assigned.set(id,best);if(assigned.size>512)assigned.delete(assigned.keys().next().value);return best.color;
   },saved(){return [...assigned].map(([id,c])=>[id,c.color]);}};
  }
- function journal(saved=[],color){let entries=Array.isArray(saved)?saved.filter(r=>r&&/^\d{9}$/.test(String(r.mmsi))&&Number.isFinite(r.received)&&Number.isFinite(r.time)&&C.valid(r)&&parseColor(r.color)).slice(-300):[];const last=new Map();for(const r of entries)last.set(String(r.mmsi),r);
+ function journal(saved=[],color,savedRows=[]){let entries=Array.isArray(saved)?saved.filter(r=>r&&/^\d{9}$/.test(String(r.mmsi))&&Number.isFinite(r.received)&&Number.isFinite(r.time)&&C.valid(r)&&parseColor(r.color)).slice(-300):[];const last=new Map();for(const r of (Array.isArray(savedRows)?savedRows:[])){if(r&&/^\d{9}$/.test(String(r.mmsi))&&Number.isFinite(r.time)&&Number.isFinite(r.received)&&C.valid(r)&&parseColor(r.color))last.set(String(r.mmsi),r);}for(const r of entries){const prior=last.get(String(r.mmsi));if(!prior||r.time>=prior.time)last.set(String(r.mmsi),r);}
   return {record(r,previous,received=Date.now(),via='flux'){
    if(!r||!/^\d{9}$/.test(String(r.mmsi))||!C.valid(r)||!Number.isFinite(r.time))return false;
    const old=previous||last.get(String(r.mmsi));if(old&&(r.time<old.time||r.time===old.time&&r.lat===old.lat&&r.lon===old.lon))return false;
    const entry={mmsi:String(r.mmsi),name:String(r.name||'').slice(0,80),lat:r.lat,lon:r.lon,time:r.time,received,color:color(String(r.mmsi)),advance:old?C.distance(old,r):null,via:via==='cache'?'cache':'flux'};
-   entries.push(entry);entries=entries.slice(-300);last.delete(entry.mmsi);last.set(entry.mmsi,entry);if(last.size>512)last.delete(last.keys().next().value);return true;
-  },entries(){return entries.map(r=>({...r}));},clear(){entries=[];last.clear();}};
+   entries.push(entry);entries=entries.slice(-300);last.set(entry.mmsi,entry);if(last.size>300)last.delete(last.keys().next().value);return true;
+  },rows(){return [...last.values()].map(r=>({...r}));},entries(){return entries.map(r=>({...r}));},clear(){entries=[];last.clear();}};
  }
  const clockFormat=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
  function clock(value){return clockFormat.format(new Date(value));}

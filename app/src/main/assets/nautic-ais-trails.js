@@ -16,5 +16,10 @@
   const groups=new Map();clean.forEach((l,i)=>{const key=find(i);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(i);});
   const result=clean.map(l=>({...l,offset:0}));for(const group of groups.values()){group.sort((a,b)=>String(clean[a].id).localeCompare(String(clean[b].id)));group.forEach((index,lane)=>{const delta=(lane-(group.length-1)/2)*spacing;result[index]={...clean[index],offset:delta,points:offset(clean[index].points,delta)};});}return result;
  }
- const api={stack};if(typeof module!=='undefined')module.exports=api;else root.NauticAISTrails=api;
+ function clip(points,start=8,end=12){let result=points.map(p=>({...p}));const trim=(arr,metres)=>{while(arr.length>1){const n=length(arr[0],arr[1]);if(n<=metres){metres-=n;arr.shift();}else{const t=metres/n;arr[0]={x:arr[0].x+(arr[1].x-arr[0].x)*t,y:arr[0].y+(arr[1].y-arr[0].y)*t};return arr;}}return [];};result=trim(result,start);return trim(result.reverse(),end).reverse();}
+ function prepare(lines){return stack(lines).map(line=>({...line,points:clip(line.points)}));}
+ function ink(properties={}){const main={color:properties.color,width:1.2,opacity:.45,dash:properties.dotted?'2 2':null};return properties.outline?[{...main,color:'#102f3c',width:2.2,opacity:.3},main]:[main];}
+ function interpolate(from,to,elapsed,duration=450){const t=Math.max(0,Math.min(1,elapsed/duration)),k=1-(1-t)**3;return {lat:from.lat+(to.lat-from.lat)*k,lon:from.lon+(to.lon-from.lon)*k,done:t>=1};}
+ function trimFront(coords,p){if(coords.length<2)return [[p.lon,p.lat],...coords];let best=null;for(let i=1;i<coords.length;i++){const a=coords[i-1],b=coords[i],k=Math.cos(p.lat*Math.PI/180),dx=(b[0]-a[0])*k,dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p.lon-a[0])*k*dx+(p.lat-a[1])*dy)/(dx*dx+dy*dy||1))),q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],d=((p.lon-q[0])*k)**2+(p.lat-q[1])**2;if(!best||d<best.d)best={i,q,d};}return [[p.lon,p.lat],best.q,...coords.slice(best.i)];}
+ const api={stack,clip,prepare,ink,interpolate,trimFront};if(typeof module!=='undefined')module.exports=api;else root.NauticAISTrails=api;
 })(globalThis);
