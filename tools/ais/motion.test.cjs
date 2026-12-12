@@ -45,3 +45,6 @@ const old={...r,time:now-1200000};const extended=M.predict(null,old,now);assert.
 assert.ok(M.approaching({...fresh,time:now-1200000}, {...land,t:now},now,1800000));assert.equal(M.encounter(straight,old,own,now),null,'old visual projections never become encounter times');assert.equal(M.rearApproach(straight,old,own,now,15),null,'old data never triggers automatic Trématage');
 const held=M.predict(blocked,{...r,time:now-1200000},now);assert.ok(held.limited);assert.ok(held.lon<2.305,'known lock still holds the estimated boat before it');
 console.log('PASS prolonged 30-minute ghosts, configurable lifetime, coarse last-course fallback and unchanged fresh-only actions');
+
+const capped=M.predict(null,old,now);assert.ok(C.distance(old,capped)<=100.01);assert.ok(capped.limited);const still=M.predict(null,old,now+60000);assert.equal(still.lon,capped.lon);assert.equal(still.lat,capped.lat);assert.ok(M.predict(null,{...fresh,time:now-10000},now).lon<capped.lon,'early projection still advances at the reported speed');
+console.log('PASS visual lifetime does not extend an unknown straight path beyond 100 metres / sixty seconds');

@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
 (async()=>{
 const dom=new JSDOM('<div id="mapWrap"></div><div id="dialogContent"></div>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
 try{
- const w=dom.window,streams=[],snapshots=[];w.localStorage.setItem('nautic-ais-enabled','true');w.localStorage.setItem('nautic-ais-eta','true');
+ const w=dom.window,streams=[],snapshots=[];w.localStorage.setItem('nautic-ais-enabled','true');w.localStorage.setItem('nautic-ais-show-old','true');w.localStorage.setItem('nautic-ais-eta','true');
  w.EventSource=class{constructor(){streams.push(this)}close(){}};
  const edge={from:'a',to:'b',a:{lat:48.85,lon:2.30},b:{lat:48.85,lon:2.36},length:4400};
  w.NauticWaterways={parse:()=>({edges:[edge]})};w.nauticAISNetwork=()=>({elements:[],local:null});

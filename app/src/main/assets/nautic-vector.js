@@ -970,7 +970,7 @@
   for(const feature of aisTrailData.features||[]){let d='',pen=false;
    for(const coord of feature.geometry?.coordinates||[]){const p=vector.project(coord);if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){pen=false;continue;}d+=(pen?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2);pen=true;}
    if(!d)continue;
-   for(const [color,width,opacity]of [['#102f3c','4','.8'],[feature.properties.color,'2.2','.95']]){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-opacity',opacity);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');if(feature.properties.approximate)path.setAttribute('stroke-dasharray','5 4');fragment.append(path);}
+   for(const [color,width,opacity]of [['#102f3c',feature.properties.approximate?'2':'4','.8'],[feature.properties.color,feature.properties.approximate?'1':'2.2','.95']]){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-opacity',opacity);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');if(feature.properties.approximate)path.setAttribute('stroke-dasharray','3 5');fragment.append(path);}
   }
   aisTrailOverlay.replaceChildren(fragment);
  }

@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
 (async()=>{
 const dom=new JSDOM('<div id="mapWrap"></div><div id="dialogContent"></div>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
 try{
- const w=dom.window;let source,frame,commands=0;const now=Date.now();w.Date.now=()=>now;w.localStorage.setItem('nautic-ais-enabled','true');w.localStorage.setItem('nautic-ais-trematage','true');w.EventSource=class{constructor(){source=this}close(){}};
+ const w=dom.window;let source,frame,commands=0;const now=Date.now();w.Date.now=()=>now;w.localStorage.setItem('nautic-ais-enabled','true');w.localStorage.setItem('nautic-ais-show-old','true');w.localStorage.setItem('nautic-ais-trematage','true');w.EventSource=class{constructor(){source=this}close(){}};
  w.nauticAISTrematage=()=>{commands++;return true};w.nauticVectorAIS=(geo,points)=>{frame={geo,points};return true};
  for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.855,lon:2.33,t:now,speed:0,head:90,acc:5}}));source.onmessage({data:JSON.stringify({type:'welcome'})});
