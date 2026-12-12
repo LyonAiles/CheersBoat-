@@ -3,10 +3,10 @@ const now=Date.now(),a={lat:48.85,lon:2.30},b={lat:48.85,lon:2.31},c={lat:48.855
 const edge=(from,to,p,q)=>({from,to,a:p,b:q,length:C.distance(p,q)});
 const edges=[edge('a','b',a,b),edge('b','c',b,c),edge('c','d',c,d)];
 const net=M.network(edges),r={...a,time:now-60000,speed:18,course:90};
-const ghost=M.predict(net,r,now);assert.ok(ghost);assert.ok(ghost.lon<=b.lon+.000001,'turn stays on the channel');assert.ok(ghost.horizon<180,'curves shorten projection');
-assert.equal(M.predict(net,{...r,speed:0},now),null);assert.equal(M.predict(net,{...r,time:now-181000},now),null);
-assert.equal(M.predict(net,{...r,lat:a.lat+.1},now),null,'no unguided straight-line guess');
-const straight=M.network([edge('a','b',a,b)]),straightGhost=M.predict(straight,r,now);assert.ok(straightGhost.horizon>ghost.horizon);
+const ghost=M.predict(net,r,now);assert.ok(ghost);assert.ok(ghost.lon<=b.lon+.000001,'turn stays on the channel');assert.equal(ghost.horizon,1800,'long visual lifetime is independent of route curvature');
+assert.equal(M.predict(net,{...r,speed:0},now),null);assert.ok(M.predict(net,{...r,time:now-181000},now));assert.equal(M.predict(net,{...r,time:now-1801000},now),null);
+assert.equal(M.predict(net,{...r,lat:a.lat+.1},now).approximate,true,'missing geometry permits an explicitly approximate last-course projection');
+const straight=M.network([edge('a','b',a,b)]),straightGhost=M.predict(straight,r,now);assert.equal(straightGhost.horizon,ghost.horizon);
 const fork=M.network([...edges,edge('b','x',b,{lat:48.846,lon:2.315})]);assert.equal(M.trace(fork,a,90,3000).reason,'embranchement');
 const blocked=M.network(edges,[{lat:48.85,lon:2.305,category:'lock'}]);assert.equal(M.trace(blocked,a,90,3000).reason,'ouvrage');assert.ok(M.trace(blocked,a,90,3000).length<400);
 const own={lat:48.85,lon:2.308,t:now,speed:1,head:90,acc:5};
@@ -40,3 +40,8 @@ const passage=M.closestPassage(straight,fresh,land,now);assert.ok(passage);asser
 assert.equal(M.encounter(straight,fresh,land,now),null,'onshore passage is not an actual encounter');
 assert.equal(M.closestPassage(blocked,fresh,land,now),null,'no passage estimate beyond a lock');
 console.log('PASS onshore approach filter, departing/stationary/equal-speed exclusions and clearly separate closest-passage time');
+
+const old={...r,time:now-1200000};const extended=M.predict(null,old,now);assert.ok(extended);assert.equal(extended.approximate,true);assert.ok(extended.opacity>0);assert.ok(M.predict(null,{...old,time:now-2400000},now,3600));assert.equal(M.predict(null,{...old,time:now-2400000},now,1800),null);
+assert.ok(M.approaching({...fresh,time:now-1200000}, {...land,t:now},now,1800000));assert.equal(M.encounter(straight,old,own,now),null,'old visual projections never become encounter times');assert.equal(M.rearApproach(straight,old,own,now,15),null,'old data never triggers automatic Trématage');
+const held=M.predict(blocked,{...r,time:now-1200000},now);assert.ok(held.limited);assert.ok(held.lon<2.305,'known lock still holds the estimated boat before it');
+console.log('PASS prolonged 30-minute ghosts, configurable lifetime, coarse last-course fallback and unchanged fresh-only actions');

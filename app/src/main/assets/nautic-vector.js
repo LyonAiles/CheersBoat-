@@ -969,7 +969,7 @@
   try{
    if(!vector.getSource('nautic-ais-trails')){
     vector.addSource('nautic-ais-trails',{type:'geojson',data:geo});
-    vector.addLayer({id:'nautic-ais-trails',type:'line',source:'nautic-ais-trails',paint:{'line-color':['get','color'],'line-opacity':.5,'line-width':1.5}});
+    vector.addLayer({id:'nautic-ais-trails',type:'line',source:'nautic-ais-trails',paint:{'line-color':['get','color'],'line-opacity':['case',['get','approximate'],.3,.5],'line-width':1.5}});
    }else vector.getSource('nautic-ais-trails').setData(geo);
    const ids=new Set(points.map(p=>p.id));for(const [id,m]of aisMarkers)if(!ids.has(id)){m.remove();aisMarkers.delete(id);}
    for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const node=document.createElement('div');node.textContent=el.title;new maplibregl.Popup().setLngLat(marker.getLngLat()).setDOMContent(node).addTo(vector);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();el.innerHTML=p.html(vector.getBearing());el.title=p.label;el.style.zIndex=p.ghost?'5':'10';}

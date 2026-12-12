@@ -12,7 +12,7 @@ try{
  assert.equal(streams.length,0,'default off');
  w.document.getElementById('dialogContent').innerHTML='<div id="settingNetworkReport"></div>';
  await new Promise(r=>setTimeout(r,0));
- const control=w.document.getElementById('settingAisTraffic');assert.ok(control);assert.ok(w.document.getElementById('settingAisGhosts').checked);assert.equal(w.document.getElementById('settingAisEta').checked,false);assert.equal(w.document.getElementById('settingAisTrematage').checked,false);assert.equal(w.document.getElementById('settingAisTrematageMinutes').value,'3');
+ const control=w.document.getElementById('settingAisTraffic');assert.ok(control);assert.ok(w.document.getElementById('settingAisGhosts').checked);assert.equal(w.document.getElementById('settingAisEta').checked,false);assert.equal(w.document.getElementById('settingAisTrematage').checked,false);assert.equal(w.document.getElementById('settingAisTrematageMinutes').value,'3');assert.equal(w.document.getElementById('settingAisGhostMinutes').value,'30');
  const delay=w.document.getElementById('settingAisTrematageMinutes');delay.value='5.5';delay.dispatchEvent(new w.Event('input'));assert.equal(w.localStorage.getItem('nautic-ais-trematage-minutes'),'5.5');
  control.checked=true;control.dispatchEvent(new w.Event('change'));assert.equal(streams.length,0,'GPS required');
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:47.59,lon:2.75,t:Date.now()}}));assert.equal(streams.length,1);

@@ -28,11 +28,15 @@
  }
  function at(route,metres){for(const s of route.segments){if(metres<=s.start+s.length){const t=Math.max(0,metres-s.start)/s.length;return {lat:s.a.lat+(s.b.lat-s.a.lat)*t,lon:s.a.lon+(s.b.lon-s.a.lon)*t,course:bearing(s.a,s.b)};}}return route.path.at(-1);}
  function motion(r){let speed=r.speed,course=r.course;const prev=r.previous,dt=prev?(r.time-prev.time)/1000:0,d=prev?C.distance(prev,r):0;if(dt>=2&&dt<=300&&d>=5){if(!Number.isFinite(course))course=bearing(prev,r);if(!Number.isFinite(speed)){const v=d/dt*3.6;if(v<=80)speed=v;}}return {speed,course};}
- function predict(net,r,now){const m=motion(r),age=Math.max(0,(now-r.time)/1000);if(!Number.isFinite(m.speed)||m.speed<.7||!Number.isFinite(m.course)||age<.5||age>180)return null;
-  const full=trace(net,r,m.course,m.speed/3.6*180);if(!full?.segments.length)return null;
-  const horizon=Math.max(15,180/(1+full.turn/40)),seconds=Math.min(age,horizon),metres=Math.min(full.length,m.speed/3.6*seconds);
-  if(metres<1)return null;const p=at(full,metres),path=[{lat:r.lat,lon:r.lon},full.path[0],...full.path.slice(1).filter((_,i)=>full.segments[i].start+full.segments[i].length<metres),p];
-  return {...p,path,seconds,horizon,limited:age>horizon||metres>=full.length,opacity:Math.max(.12,.4*(1-age/240)),reason:full.reason};
+ function advance(p,course,metres){const delta=metres/6371000,lat=rad(p.lat),lon=rad(p.lon),head=rad(course),nextLat=Math.asin(Math.sin(lat)*Math.cos(delta)+Math.cos(lat)*Math.sin(delta)*Math.cos(head)),nextLon=lon+Math.atan2(Math.sin(head)*Math.sin(delta)*Math.cos(lat),Math.cos(delta)-Math.sin(lat)*Math.sin(nextLat));return {lat:nextLat*180/Math.PI,lon:(nextLon*180/Math.PI+540)%360-180,course};}
+ function predict(net,r,now,lifetime=1800){const m=motion(r),age=Math.max(0,(now-r.time)/1000);if(!Number.isFinite(m.speed)||m.speed<.7||!Number.isFinite(m.course)||age<.5||age>lifetime)return null;
+  const metres=m.speed/3.6*age,full=net?trace(net,r,m.course,metres):null;
+  let p,path,approximate=false,limited=false,reason=full?.reason||'dernier cap';
+  if(full?.segments.length){const guided=Math.min(full.length,metres),q=at(full,guided);p=q;path=[{lat:r.lat,lon:r.lon},full.path[0],...full.path.slice(1).filter((_,i)=>full.segments[i].start+full.segments[i].length<guided),q];
+   if(metres>full.length+1){if(full.reason==='ouvrage'){limited=true;}else{const last=full.segments.at(-1),course=last?bearing(last.a,last.b):m.course;p=advance(q,course,metres-full.length);path.push(p);approximate=true;}}
+  }else if(full?.reason==='ouvrage'){p=full.path[0];path=[{lat:r.lat,lon:r.lon},p];limited=true;}
+  else{p=advance(r,m.course,metres);path=[{lat:r.lat,lon:r.lon},p];approximate=true;}
+  return {...p,path,seconds:age,horizon:lifetime,limited,approximate,opacity:Math.max(.15,.42-.27*age/lifetime),reason};
  }
  function encounter(net,r,own,now){if(!C.valid(own)||now-own.t>60000||now-r.time>120000||own.acc>80)return null;
   const other=motion(r);if(!Number.isFinite(other.speed)||other.speed<.7||!Number.isFinite(other.course)||!snap(net,own))return null;
@@ -48,8 +52,8 @@
   return {seconds,kind:signed<0?'croisement':'rattrapage'};
  }
  // Radial closing speed works for an observer on land without moving their GPS onto a river.
- function approaching(r,own,now){
-  if(!C.valid(own)||now-own.t>60000||now-r.time>180000)return false;
+ function approaching(r,own,now,maxAge=180000){
+  if(!C.valid(own)||now-own.t>60000||now-r.time>maxAge)return false;
   const m=motion(r);if(!Number.isFinite(m.speed)||m.speed<.7||!Number.isFinite(m.course)||C.distance(r,own)<5)return false;
   const toward=bearing(r,own),ownSpeed=Number.isFinite(own.speed)?Math.max(0,own.speed*3.6):0;
   if(ownSpeed>=.7&&!Number.isFinite(own.head))return false;

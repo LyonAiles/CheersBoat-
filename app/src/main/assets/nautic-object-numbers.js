@@ -2,6 +2,8 @@
  * New durable controls require an explicit ID and a new unused number.
  * Temporary map features, list rows and anonymous controls remain unnumbered. */
 window.NauticObjectNumbers=Object.freeze({
+  "settingAisGhostMinutes": 952,
+  "settingAisGhostDuration": 953,
   "settingAisTrematage": 949,
   "settingAisTrematageMinutes": 950,
   "settingAisTrematageDelay": 951,
