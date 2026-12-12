@@ -8,7 +8,7 @@ try{
   marker:p=>({p,bindPopup(){return this},addTo(){features.push(this);return this},setLatLng(q){this.p=q;return this},setIcon(){return this},setPopupContent(){return this}})
  };
  w.EventSource=class{constructor(url){this.url=url;streams.push(this)}close(){this.closed=true}};
- for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
+ for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-journal.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
  assert.equal(streams.length,0,'default off');
  w.document.getElementById('dialogContent').innerHTML='<div id="settingNetworkReport"></div>';
  await new Promise(r=>setTimeout(r,0));

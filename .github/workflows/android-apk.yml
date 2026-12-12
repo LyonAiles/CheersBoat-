@@ -32,6 +32,8 @@ jobs:
           node tools/ais/ais.test.cjs
           node tools/ais/cadence.test.cjs
           node tools/ais/provider.test.cjs
+          node tools/ais/journal.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/journal-ui.test.cjs
           node tools/ais/trails.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/refresh.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/history.test.cjs

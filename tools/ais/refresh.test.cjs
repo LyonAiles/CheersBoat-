@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
 const dom=new JSDOM('<div id="mapWrap"></div>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
 try{
  const w=dom.window;let source,frame,clock=Date.now();w.Date.now=()=>clock;w.localStorage.setItem('nautic-ais-enabled','true');w.EventSource=class{constructor(){source=this}close(){}};w.nauticVectorAIS=(geo,points)=>{frame={geo,points};return true};
- for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-trails.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
+ for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-trails.js','nautic-ais-journal.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.855,lon:2.33,t:clock,speed:0,acc:5}}));
  const send=(id,lon,time,type='PositionReport')=>source.onmessage({data:JSON.stringify({type:'event',mmsi:id,msg_type:type,lat:48.85,lon,time:new Date(time).toISOString(),message:{Valid:true,Sog:5,Cog:90},source:'test'})});
  send(227123456,2.30,clock-25000);send(227123457,2.302,clock-25000);await new Promise(r=>setTimeout(r,300));assert.equal(frame.points.length,4);assert.equal(frame.geo.features.length,2);
