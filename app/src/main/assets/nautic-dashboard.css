@@ -449,3 +449,17 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 #app .nautic-camera-unavailable {opacity:.06!important;transition:opacity .3s}
 
 #app #mapWrap.nautic-no-chart :is(#compass,#mapLayers) {display:none!important}
+
+/* Native click activation, with no synthetic click or deliberate debounce. */
+:where(button,[role="button"],input[type="button"],input[type="submit"]) {touch-action:manipulation}
+@media (pointer:coarse) {
+ input[type="range"] {touch-action:pan-y}
+}
+
+/* Invisible native hit padding: no layout size, menu height or click forwarding. */
+.nautic-hit-target::before {
+ content:"";position:absolute;
+ top:calc(-1 * var(--hit-top,0px));right:calc(-1 * var(--hit-right,0px));
+ bottom:calc(-1 * var(--hit-bottom,0px));left:calc(-1 * var(--hit-left,0px));
+ background:transparent;border:0;box-shadow:none;pointer-events:auto;
+}

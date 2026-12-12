@@ -347,6 +347,10 @@
   let replay = null;
   let replayTimer = null;
   const replayBar = panel.querySelector('.sondeur-replay');
+  for (const controls of [toolbar,replayBar,get('sondeurSettings')]) {
+    for (const type of ['pointerdown','pointermove','pointerup','click','dblclick','contextmenu'])
+      controls.addEventListener(type,event=>event.stopPropagation());
+  }
 
   function persistRecordings() {
     if (saveTask !== null) {if (saveIdle) window.cancelIdleCallback?.(saveTask);else clearTimeout(saveTask);saveTask = null;}
@@ -433,7 +437,13 @@
   function endReplay() {
     if (!replay) return;
     stopReplayPlayback();
-    const restored = recordings.filter(entry => entry.time >= Date.now() - oneHour && entry.simulated === !get('sondeurTitle').dataset.live);
+    const restored = [];
+    const cutoff = Date.now() - oneHour, simulated = !get('sondeurTitle').dataset.live;
+    for (let i=recordings.length-1;i>=0 && restored.length<historyLimit;i--) {
+      const entry=recordings[i];if(entry.time<cutoff)break;
+      if(entry.simulated===simulated)restored.push(entry);
+    }
+    restored.reverse();
     history.splice(0, history.length, ...restored.slice(-historyLimit));
     manualPlot = replay.manualPlot;
     replay = null;
@@ -443,13 +453,14 @@
 
   replayButton.onclick = () => {
     if (replay) { endReplay(); return; }
+    if (!replayBar.hidden) {replayBar.hidden=true;return;}
     const available = recordings.filter(entry => entry.time >= Date.now() - oneHour);
     if (!available.length) {
       replayBar.hidden = false;
       get('sondeurReplayTime').textContent = 'Aucun relevé';
       return;
     }
-    stop();
+    stop(true); // The first paint must not wait for a full localStorage serialization.
     const entries = available;
     replay = {entries, index: entries.length - 1, manualPlot};
     replayBar.hidden = false;
@@ -476,6 +487,7 @@
     replayInDirection(1);
   };
   get('sondeurReplayClose').onclick = () => {
+    replayBar.hidden = true; // Hide immediately, before rebuilding the bounded live history.
     endReplay();
     replayBar.hidden = true;
   };
@@ -818,14 +830,14 @@
     playButton.setAttribute('aria-label', running ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation');
   }
 
-  function stop() {
+  function stop(deferSave = false) {
     cancelGraphAnimation();
     if (liveRender !== null) cancelAnimationFrame(liveRender);liveRender = null;
     if (timer !== null) clearInterval(timer);
     timer = null;
-    persistRecordings();
+    if (deferSave) scheduleRecordingsSave(); else persistRecordings();
     updateSound();
-    refreshView();
+    if (!deferSave) refreshView();
     setPlayButton(false);
   }
 

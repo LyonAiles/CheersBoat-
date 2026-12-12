@@ -231,3 +231,8 @@
   margin:0;
 }
 .sondeur-bars > span {padding:0;box-sizing:border-box}
+
+/* Keep the menu drawings compact; hit padding lives outside each button. */
+.sondeur-tools,.sondeur-replay {position:relative;z-index:2;flex-shrink:0;touch-action:manipulation}
+.sondeur-replay button {flex:0 0 auto;touch-action:manipulation}
+.sondeur-replay time {min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

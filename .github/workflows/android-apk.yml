@@ -34,6 +34,8 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/sonarphone/realtime.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/cameras/dashboard-ui.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/cameras/daily-water.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/touch-controls.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/hit-targets.test.cjs
 
       - name: Installer Java 17
         uses: actions/setup-java@v4
