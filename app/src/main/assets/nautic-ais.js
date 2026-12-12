@@ -21,8 +21,8 @@
   localNetwork=M.network(edges,source.local?.items||[]);networkCenter={...fix};networkSource=source.local;return localNetwork;
  }
  const colors=new Map(),hues=[];
- function vesselColor(id){if(colors.has(id))return colors.get(id);let hue=(Number(id)*137.507764)%360;for(let i=0;i<360;i++){if(!hues.some(h=>Math.abs((hue-h+540)%360-180)<Math.max(.5,100/(hues.length+1))))break;hue=(hue+137.507764)%360;}hues.push(hue);const color='hsl('+hue.toFixed(3)+', 85%, 65%)';colors.set(id,color);return color;}
- function symbol(r,ghost,minutes,color,bearing=0){const motion=M.motion(r),moving=Number.isFinite(motion.speed)&&motion.speed>=.7,unknown=!Number.isFinite(motion.speed)||(moving&&!Number.isFinite(motion.course)),course=Number.isFinite(motion.course)?motion.course:0,opacity=ghost?ghost.opacity:r.stale?.5:1;
+ function vesselColor(id){if(colors.has(id))return colors.get(id);let hue=(Number(id)*137.507764)%360;for(let i=0;i<360;i++){if(!hues.some(h=>Math.abs((hue-h+540)%360-180)<Math.max(.5,100/(hues.length+1))))break;hue=(hue+137.507764)%360;}hues.push(hue);const color='hsl('+hue.toFixed(3)+', 90%, 48%)';colors.set(id,color);return color;}
+ function symbol(r,ghost,minutes,color,bearing=0){const motion=M.motion(r),moving=Number.isFinite(motion.speed)&&motion.speed>=.7,unknown=!Number.isFinite(motion.speed)||(moving&&!Number.isFinite(motion.course)),course=Number.isFinite(motion.course)?motion.course:0,opacity=ghost?ghost.opacity:1;
   const body=unknown?'<path d="M12 3L21 15L12 27L3 15Z" fill="#b0b9c3"/>':moving?'<path d="M12 2 L20 13 L18 26 L6 26 L4 13 Z" fill="'+color+'"/><path d="M12 8V19" stroke="#fff" stroke-width="1"/>':'<circle cx="12" cy="15" r="7" fill="'+color+'"/>';
   return '<div class="nautic-ais-symbol" style="opacity:'+opacity+'"><svg width="14" height="18" viewBox="0 0 24 30" style="transform:rotate('+((ghost?.course??course)-bearing)+'deg)">'+body+'</svg>'+(minutes?'<span class="nautic-ais-eta">'+minutes+'</span>':'')+'</div>';
  }
@@ -34,7 +34,7 @@
    const meeting=closing&&eta&&net?(M.encounter(net,r,fix,now)||M.closestPassage(net,r,fix,now)):null,minutes=meeting?'≈ '+Math.max(1,Math.round(meeting.seconds/60))+' min':'';
    if(autoTrematage)approachGate.update(r,!!(closing&&net&&M.rearApproach(net,r,fix,now,autoMinutes)),now,()=>window.nauticAISTrematage?.()===true);
    if(!visible)continue;
-   const color=closing?vesselColor(r.mmsi):'#8eafb9',label=(now-r.time>300000?'Dernière position connue (ancienne) · ':'Position reçue · ')+text(r)+(meeting?' · '+meeting.kind+' estimé '+minutes:'');
+   const color=closing?vesselColor(r.mmsi):'#466575',label=(now-r.time>300000?'Dernière position connue (ancienne) · ':'Position reçue · ')+text(r)+(meeting?' · '+meeting.kind+' estimé '+minutes:'');
    // One snapshot holds all three linked objects. Confirmed markers are above their ghosts.
    points.push({id:r.mmsi,lat:r.lat,lon:r.lon,label,ghost:false,color,html:b=>symbol(r,null,minutes,color,b)});
    if(prediction){points.push({id:r.mmsi+'-ghost',lat:prediction.lat,lon:prediction.lon,ghost:true,color,label:(prediction.approximate?'Position estimée · parcours approximatif · ':'Position estimée · ')+text(r)+(prediction.limited?' · projection limitée':''),html:b=>symbol(r,prediction,prediction.approximate?'≈':'',color,b)});trails.push({type:'Feature',geometry:{type:'LineString',coordinates:prediction.path.map(p=>[p.lon,p.lat])},properties:{mmsi:r.mmsi,color,approximate:prediction.approximate}});}
@@ -45,7 +45,7 @@
   if(typeof map!=='undefined'&&map&&window.L){
    if(!leaf){leaf=L.layerGroup().addTo(map);leafTrails=L.layerGroup().addTo(map);}leafTrails.clearLayers();
    const ids=new Set(vector?[]:points.map(p=>p.id));for(const [id,m]of leafMarkers)if(!ids.has(id)){leaf.removeLayer(m);leafMarkers.delete(id);}
-   if(!vector){for(const line of trails)L.polyline(line.geometry.coordinates.map(p=>[p[1],p[0]]),{color:line.properties.color,weight:1.5,opacity:line.properties.approximate?.3:.5,dashArray:line.properties.approximate?'3 6':null,interactive:false}).addTo(leafTrails);
+   if(!vector){for(const line of trails){const path=line.geometry.coordinates.map(p=>[p[1],p[0]]),dash=line.properties.approximate?'5 4':null;L.polyline(path,{color:'#102f3c',weight:4,opacity:.8,dashArray:dash,lineCap:'round',interactive:false}).addTo(leafTrails);L.polyline(path,{color:line.properties.color,weight:2.2,opacity:.95,dashArray:dash,lineCap:'round',interactive:false}).addTo(leafTrails);}
     const rotation=typeof userMapRotation==='number'?userMapRotation:0;
     for(const p of points){const content=document.createElement('div');content.textContent=p.label;const icon=L.divIcon({className:'nautic-ais-icon',html:p.html(-rotation),iconSize:[14,18],iconAnchor:[7,9]});let marker=leafMarkers.get(p.id);
      if(!marker){marker=L.marker([p.lat,p.lon],{icon,zIndexOffset:p.ghost?0:1000}).bindPopup(content).addTo(leaf);leafMarkers.set(p.id,marker);}else{marker.setLatLng([p.lat,p.lon]);marker.setIcon(icon);marker.setPopupContent(content);}

@@ -347,7 +347,8 @@ html,body{background:#071d2f url(nautic-seabed.webp) center/cover fixed!importan
 #mapCameraPreview{opacity:1}
 
 /* Keep the chart readable while lightly revealing the seabed. */
-#app.nautic-bg-seabed :is(#map,#mapFallback,#nauticVectorMap){opacity:var(--nautic-chart-opacity,.45)}
+#app.nautic-bg-seabed :is(#map,#nauticVectorMap){opacity:1}
+#app.nautic-bg-seabed :is(#map .leaflet-tile-pane,#nauticVectorMap .maplibregl-canvas,#mapFallback){opacity:var(--nautic-chart-opacity,.45)}
 
 body>#clock{opacity:var(--nautic-dashboard-opacity,.3)!important}
 

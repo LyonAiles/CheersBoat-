@@ -961,16 +961,26 @@
    return {type:'Feature',geometry:{type:'Point',coordinates:[p.lon,p.lat]},properties:{id:p.id,icon}};
   })};
  }
- const aisMarkers=new Map();let aisMarkerOwner=null;
+ const aisMarkers=new Map();let aisMarkerOwner=null,aisTrailOverlay=null,aisTrailData={features:[]},aisTrailCamera=null;
+ function paintAISTrails(){
+  if(!active||!vector||!aisTrailOverlay)return;
+  const c=vector.getCenter(),camera=[c.lng,c.lat,vector.getZoom(),vector.getBearing(),vector.getPitch(),host.clientWidth,host.clientHeight].join(':');
+  if(camera===aisTrailCamera)return;aisTrailCamera=camera;
+  const fragment=document.createDocumentFragment(),ns='http://www.w3.org/2000/svg';
+  for(const feature of aisTrailData.features||[]){let d='',pen=false;
+   for(const coord of feature.geometry?.coordinates||[]){const p=vector.project(coord);if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){pen=false;continue;}d+=(pen?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2);pen=true;}
+   if(!d)continue;
+   for(const [color,width,opacity]of [['#102f3c','4','.8'],[feature.properties.color,'2.2','.95']]){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-opacity',opacity);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');if(feature.properties.approximate)path.setAttribute('stroke-dasharray','5 4');fragment.append(path);}
+  }
+  aisTrailOverlay.replaceChildren(fragment);
+ }
  window.nauticAISNetwork=()=>({elements:fairways,local:data});
  window.nauticVectorAIS=(geo,points=[])=>{
-  if(aisMarkerOwner!==vector){for(const m of aisMarkers.values())m.remove();aisMarkers.clear();aisMarkerOwner=vector;}
-  if(!active||!vector||!vector.getSource('nautic-works')){for(const m of aisMarkers.values())m.remove();aisMarkers.clear();return false;}
+  if(aisMarkerOwner!==vector){for(const m of aisMarkers.values())m.remove();aisMarkers.clear();if(aisMarkerOwner){aisMarkerOwner.off('move',paintAISTrails);aisMarkerOwner.off('resize',paintAISTrails);}aisMarkerOwner=vector;if(vector){vector.on('move',paintAISTrails);vector.on('resize',paintAISTrails);}aisTrailCamera=null;}
+  if(!active||!vector||!vector.getSource('nautic-works')){for(const m of aisMarkers.values())m.remove();aisMarkers.clear();aisTrailOverlay?.replaceChildren();return false;}
   try{
-   if(!vector.getSource('nautic-ais-trails')){
-    vector.addSource('nautic-ais-trails',{type:'geojson',data:geo});
-    vector.addLayer({id:'nautic-ais-trails',type:'line',source:'nautic-ais-trails',paint:{'line-color':['get','color'],'line-opacity':['case',['get','approximate'],.3,.5],'line-width':1.5}});
-   }else vector.getSource('nautic-ais-trails').setData(geo);
+   if(aisTrailOverlay?.parentNode!==host){aisTrailOverlay?.remove();aisTrailOverlay=document.createElementNS('http://www.w3.org/2000/svg','svg');aisTrailOverlay.setAttribute('class','nautic-ais-trails-overlay');aisTrailOverlay.setAttribute('aria-hidden','true');aisTrailOverlay.style.cssText='position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:1;opacity:1';host.append(aisTrailOverlay);}
+   aisTrailData=geo;aisTrailCamera=null;paintAISTrails();
    const ids=new Set(points.map(p=>p.id));for(const [id,m]of aisMarkers)if(!ids.has(id)){m.remove();aisMarkers.delete(id);}
    for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const node=document.createElement('div');node.textContent=el.title;new maplibregl.Popup().setLngLat(marker.getLngLat()).setDOMContent(node).addTo(vector);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();el.innerHTML=p.html(vector.getBearing());el.title=p.label;el.style.zIndex=p.ghost?'5':'10';}
    return true;

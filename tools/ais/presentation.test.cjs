@@ -27,6 +27,8 @@ try{
  // A new report resets the prediction age without losing the confirmed marker.
  send(227123456,2.302,5,90,Date.now());await new Promise(r=>setTimeout(r,300));frame=snapshots.at(-1);assert.ok(frame.points.find(p=>p.id==='227123456'));assert.ok(!frame.points.find(p=>p.id==='227123456-ghost'));
  const before=calculations;gps(6);await new Promise(r=>setTimeout(r,300));frame=snapshots.at(-1);assert.equal(frame.geo.features.length,0);assert.equal(frame.points.length,4);assert.equal(calculations,before,'relative motion excludes boats we are drawing away from');
+ send(227123460,2.34,5,270,Date.now()-600000);await new Promise(r=>setTimeout(r,300));frame=snapshots.at(-1);
+ const oldOrigin=frame.points.find(p=>p.id==='227123460'),oldGhost=frame.points.find(p=>p.id==='227123460-ghost');assert.ok(oldOrigin&&oldGhost);assert.ok(oldOrigin.html(0).includes('style="opacity:1"'),'old moving origin remains completely opaque');assert.ok(!oldGhost.html(0).includes('style="opacity:1"'),'only its ghost fades');
  console.log('PASS compact borderless AIS, unique shared identity colours, paired origin/ghost/trail, onshore filtering, relative motion and new-report continuity');
 }finally{dom.window.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
