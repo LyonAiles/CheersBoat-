@@ -40,7 +40,7 @@
     filter:['==','$type','LineString'],paint:{'line-color':['get','color'],'line-width':4}});
    vector.addLayer({id:'nautic-trip-end',type:'circle',source:'nautic-trip',filter:['all',['==','$type','Point'],['!has','vigilance']],paint:{'circle-radius':6,'circle-color':['get','color'],'circle-stroke-width':2,'circle-stroke-color':'#092f43'}});
    vector.on('click', e => {
-    if(vector.getLayer('nautic-ais')&&vector.queryRenderedFeatures(e.point,{layers:['nautic-ais']}).length)return;
+    if(e.originalEvent?.target?.closest('.nautic-ais-map-marker'))return;
     if (!selection || e.originalEvent?.target?.closest('.maplibregl-ctrl')) return;
     selectDestination(e.lngLat);
     e.preventDefault();
@@ -61,7 +61,7 @@
    });
    vector.on('click','nautic-works',e=>{if(!e.defaultPrevented)showItem(e.features?.[0]?.properties?.id);});
    vector.on('click',e=>{
-    if(vector.getLayer('nautic-ais')&&vector.queryRenderedFeatures(e.point,{layers:['nautic-ais']}).length)return;
+    if(e.originalEvent?.target?.closest('.nautic-ais-map-marker'))return;
     if(e.defaultPrevented||e.originalEvent?.target?.closest('.maplibregl-marker,.maplibregl-ctrl'))return;
     const marker=vector.queryRenderedFeatures(e.point,{layers:['nautic-trip-vigilance']})[0];
     if(marker&&showVigilance(marker.properties))return;
@@ -961,14 +961,17 @@
    return {type:'Feature',geometry:{type:'Point',coordinates:[p.lon,p.lat]},properties:{id:p.id,icon}};
   })};
  }
- window.nauticVectorAIS=geo=>{
-  if(!active||!vector||!vector.isStyleLoaded())return false;
+ const aisMarkers=new Map();
+ window.nauticAISNetwork=()=>({elements:fairways,local:data});
+ window.nauticVectorAIS=(geo,points=[])=>{
+  if(!active||!vector||!vector.isStyleLoaded()){for(const m of aisMarkers.values())m.remove();aisMarkers.clear();return false;}
   try{
-   if(!vector.getSource('nautic-ais')){
-    vector.addSource('nautic-ais',{type:'geojson',data:geo});
-    vector.addLayer({id:'nautic-ais',type:'circle',source:'nautic-ais',paint:{'circle-radius':6,'circle-color':'#f1ab37','circle-stroke-width':1,'circle-stroke-color':'white','circle-opacity':['case',['get','stale'],.4,.9]}});
-    vector.on('click','nautic-ais',e=>{e.preventDefault();const node=document.createElement('div');node.textContent=e.features?.[0]?.properties?.label||'AIS';new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(node).addTo(vector);});
-   }else vector.getSource('nautic-ais').setData(geo);
+   if(!vector.getSource('nautic-ais-trails')){
+    vector.addSource('nautic-ais-trails',{type:'geojson',data:geo});
+    vector.addLayer({id:'nautic-ais-trails',type:'line',source:'nautic-ais-trails',paint:{'line-color':'#ffd687','line-opacity':.25,'line-width':2,'line-dasharray':[2,3]}});
+   }else vector.getSource('nautic-ais-trails').setData(geo);
+   const ids=new Set(points.map(p=>p.id));for(const [id,m]of aisMarkers)if(!ids.has(id)){m.remove();aisMarkers.delete(id);}
+   for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const node=document.createElement('div');node.textContent=el.title;new maplibregl.Popup().setLngLat(marker.getLngLat()).setDOMContent(node).addTo(vector);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();el.innerHTML=p.html(vector.getBearing());el.title=p.label;}
    return true;
   }catch(_){return false;}
  };

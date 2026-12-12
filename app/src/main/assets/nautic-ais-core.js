@@ -11,7 +11,7 @@
   if(!positionTypes.has(event.msg_type))return previous?{...previous,name}:null;
   const p={lat:event.lat,lon:event.lon},time=Date.parse(event.time);
   if(m.Valid===false||!valid(p)||!Number.isFinite(time)||time>now+30000||now-time>300000||time<(previous?.time||0))return previous||null;
-  return {...p,mmsi:String(event.mmsi),name,time,source:String(event.source||'inconnue'),synthesized:event.synthesized===true,
+  return {...p,previous:previous&&time>previous.time?{lat:previous.lat,lon:previous.lon,time:previous.time}:previous?.previous,mmsi:String(event.mmsi),name,time,source:String(event.source||'inconnue'),synthesized:event.synthesized===true,
    speed:Number.isFinite(m.Sog)&&m.Sog>=0&&m.Sog<102.3?m.Sog*1.852:null,
    course:Number.isFinite(m.Cog)&&m.Cog>=0&&m.Cog<360?m.Cog:null};
  }

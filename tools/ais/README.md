@@ -8,4 +8,8 @@ Checks:
 - `node tools/ais/ais.test.cjs`
 - `NODE_PATH=/path/to/node_modules node tools/ais/ui.test.cjs`
 
-Not yet released. No collision alarms or guaranteed complete traffic coverage.
+Version 0.4.358 introduced the live overlay. Next update adds oriented boat silhouettes (orange underway, blue round stationary), a diffuse waterway-constrained ghost and trail (setting 947, default on), and optional closing/meeting time (948, default off). Confirmed markers remain at the received coordinates. Display updates once per second without extrapolating the confirmed position. Retains markers and open popups between refreshes.
+
+Ghosts require usable connected waterway geometry and movement information; there is no straight-line fallback across land. Curvature reduces the prediction horizon from 180 seconds down to 15 seconds. Prediction stops at ambiguous junctions, dead ends, very sharp turns, and known locks/dams/weirs/tunnels/movable bridge references. An empty or incomplete works catalogue cannot establish a delay-free route: unknown obstacles remain unknown. The display says so. Projection stops after three minutes without a fresh position. Data over five minutes old still disappears.
+
+Meeting time uses both vessels' along-route motion and appears only for positive closing speed, recent positions, suitable GPS accuracy and a common unambiguous route up to the estimated meeting. It is suppressed for an onshore observer; real traffic and ghosts still work from an onshore GPS, including Paris. No forced location or fictitious AIS packets are used. ETA is approximate, not a passage guarantee. Tests: `node tools/ais/motion.test.cjs` and existing core/UI checks. No collision alarms or guaranteed complete traffic coverage.

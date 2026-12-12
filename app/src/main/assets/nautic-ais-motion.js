@@ -1,0 +1,51 @@
+/* Conservative waterway projection. Never substitutes for received positions. */
+(function(root){
+ const C=root.NauticAISCore||(typeof require==='function'?require('./nautic-ais-core.js'):null),rad=v=>v*Math.PI/180;
+ const angle=(a,b)=>Math.abs((a-b+540)%360-180);
+ const bearing=(a,b)=>(Math.atan2((b.lon-a.lon)*Math.cos(rad((a.lat+b.lat)/2)),b.lat-a.lat)*180/Math.PI+360)%360;
+ function project(p,a,b){const k=Math.cos(rad(p.lat)),x=(b.lon-a.lon)*k,y=b.lat-a.lat,t=Math.max(0,Math.min(1,((p.lon-a.lon)*k*x+(p.lat-a.lat)*y)/(x*x+y*y||1)));const q={lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t};return {...q,t,d:C.distance(p,q)};}
+ function network(edges,items=[]){const adj=new Map();for(const e of edges){for(const id of [e.from,e.to]){if(!adj.has(id))adj.set(id,[]);adj.get(id).push(e);}}return {edges,items,adj};}
+ function snap(net,p){let best=null;for(const e of net.edges){if(e.restricted)continue;const q=project(p,e.a,e.b);if(!best||q.d<best.d)best={...q,e};}return best?.d<=120?best:null;}
+ const blocks=p=>['lock','dam','weir','tunnel'].includes(p.category)||['Écluse','Barrage','Seuil','Tunnel'].includes(p.type)||(p.category==='bridge'||p.type==='Pont')&&p.opening;
+ function trace(net,p,course,metres){const s=snap(net,p);if(!s||!Number.isFinite(course))return null;
+  const forward=angle(bearing(s,s.e.b),course)<=angle(bearing(s,s.e.a),course);let edge=s.e,node=forward?edge.to:edge.from,end=forward?edge.b:edge.a,start={lat:s.lat,lon:s.lon};
+  if(C.distance(start,end)<.2){start={...start};}
+  let path=[start],segments=[],travel=0,turn=0,last=course,reason='horizon',visited=new Set();
+  for(let n=0;n<2000&&travel<metres;n++){
+   const length=C.distance(start,end),dir=length>.2?bearing(start,end):last;turn+=length>.2?angle(last,dir):0;
+   if(length>.2&&angle(last,dir)>100){reason='courbe';break;}
+   let available=Math.min(length,metres-travel),blocked=false;
+   for(const item of net.items){if(!blocks(item))continue;const q=project(item,start,end),along=q.t*length;if(q.d<65&&along<=available+15){available=Math.max(0,along-15);blocked=true;}}
+   const ratio=length?available/length:0,q={lat:start.lat+(end.lat-start.lat)*ratio,lon:start.lon+(end.lon-start.lon)*ratio};
+   if(available>.1){segments.push({a:start,b:q,length:available,start:travel});travel+=available;path.push(q);}
+   if(blocked){reason='ouvrage';break;}if(available<length-.1)break;
+   if(visited.has(edge)){reason='boucle';break;}visited.add(edge);
+   const next=(net.adj.get(node)||[]).filter(e=>e!==edge&&!e.restricted&&!visited.has(e));
+   if(next.length!==1){reason=next.length?'embranchement':'fin du tracé';break;}
+   edge=next[0];start=end;end=edge.from===node?edge.b:edge.a;node=edge.from===node?edge.to:edge.from;last=dir;
+  }
+  return {path,segments,length:travel,turn,reason};
+ }
+ function at(route,metres){for(const s of route.segments){if(metres<=s.start+s.length){const t=Math.max(0,metres-s.start)/s.length;return {lat:s.a.lat+(s.b.lat-s.a.lat)*t,lon:s.a.lon+(s.b.lon-s.a.lon)*t,course:bearing(s.a,s.b)};}}return route.path.at(-1);}
+ function motion(r){let speed=r.speed,course=r.course;const prev=r.previous,dt=prev?(r.time-prev.time)/1000:0,d=prev?C.distance(prev,r):0;if(dt>=2&&dt<=300&&d>=5){if(!Number.isFinite(course))course=bearing(prev,r);if(!Number.isFinite(speed)){const v=d/dt*3.6;if(v<=80)speed=v;}}return {speed,course};}
+ function predict(net,r,now){const m=motion(r),age=Math.max(0,(now-r.time)/1000);if(!Number.isFinite(m.speed)||m.speed<.7||!Number.isFinite(m.course)||age<.5||age>180)return null;
+  const full=trace(net,r,m.course,m.speed/3.6*180);if(!full?.segments.length)return null;
+  const horizon=Math.max(15,180/(1+full.turn/40)),seconds=Math.min(age,horizon),metres=Math.min(full.length,m.speed/3.6*seconds);
+  if(metres<1)return null;const p=at(full,metres),path=[{lat:r.lat,lon:r.lon},full.path[0],...full.path.slice(1).filter((_,i)=>full.segments[i].start+full.segments[i].length<metres),p];
+  return {...p,path,seconds,horizon,limited:age>horizon||metres>=full.length,opacity:Math.max(.12,.4*(1-age/240)),reason:full.reason};
+ }
+ function encounter(net,r,own,now){if(!C.valid(own)||now-own.t>60000||now-r.time>120000||own.acc>80)return null;
+  const other=motion(r);if(!Number.isFinite(other.speed)||other.speed<.7||!Number.isFinite(other.course)||!snap(net,own))return null;
+  const route=trace(net,r,other.course,12000);if(!route)return null;let target=null;
+  for(const s of route.segments){const q=project(own,s.a,s.b);if(q.d<=65&&(!target||q.d<target.d))target={...q,along:s.start+q.t*s.length,course:bearing(s.a,s.b)};}
+  if(!target||target.along<10)return null;
+  const ownSpeed=Number.isFinite(own.speed)?Math.max(0,own.speed*3.6):null;if(ownSpeed===null)return null;
+  let signed=0;if(ownSpeed>=.7){if(!Number.isFinite(own.head))return null;const a=angle(own.head,target.course);if(a<45)signed=ownSpeed;else if(a>135)signed=-ownSpeed;else return null;}
+  const closing=(other.speed-signed)/3.6;if(closing<.2)return null;
+  const seconds=(target.along-other.speed/3.6*(now-r.time)/1000)/closing;if(seconds<0||seconds>3600)return null;
+  // For a same-direction catch-up, verify the entire route to the projected meeting.
+  const meeting=other.speed/3.6*(seconds+(now-r.time)/1000);if(meeting>route.length+1)return null;
+  return {seconds,kind:signed<0?'croisement':'rattrapage'};
+ }
+ const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
+})(globalThis);
