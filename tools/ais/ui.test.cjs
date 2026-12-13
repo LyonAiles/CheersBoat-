@@ -29,7 +29,7 @@ try{
  w.NauticWaterways={parse:()=>({edges:[edge]})};w.nauticAISNetwork=()=>({elements:[],local:null});
  const auto=w.document.getElementById('settingAisTrematage');auto.checked=true;auto.dispatchEvent(new w.Event('change'));
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:47.59,lon:2.755,t:Date.now(),speed:1,head:90,acc:5}}));
- const report=()=>streams[0].onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:47.59,lon:2.75,time:new Date().toISOString(),message:{Valid:true,Sog:5,Cog:90},source:'test'})});
+ let drift=2.75;const report=()=>{drift+=.0002;streams[0].onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:47.59,lon:drift,time:new Date().toISOString(),message:{Valid:true,Sog:5,Cog:90},source:'test'})});};
  report();await new Promise(r=>setTimeout(r,300));assert.equal(commands,0);
  report();await new Promise(r=>setTimeout(r,300));assert.equal(commands,1,'auto works with ETA off and chart hidden');
  report();await new Promise(r=>setTimeout(r,300));assert.equal(commands,1,'no repeated automatic command');

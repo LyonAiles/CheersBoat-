@@ -2,17 +2,17 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
 (async()=>{
 const dom=new JSDOM('<div id="mapWrap"></div><div id="dialogContent"></div>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
 try{
- const w=dom.window,streams=[],snapshots=[];w.localStorage.setItem('nautic-ais-enabled','true');w.localStorage.setItem('nautic-ais-show-old','true');w.localStorage.setItem('nautic-ais-eta','true');
+ const w=dom.window,streams=[],snapshots=[];let simulated=Date.now();w.Date.now=()=>simulated;w.localStorage.setItem('nautic-ais-enabled','true');w.localStorage.setItem('nautic-ais-show-old','true');w.localStorage.setItem('nautic-ais-eta','true');
  w.EventSource=class{constructor(){streams.push(this)}close(){}};
  const edge={from:'a',to:'b',a:{lat:48.85,lon:2.30},b:{lat:48.85,lon:2.36},length:4400};
  w.NauticWaterways={parse:()=>({edges:[edge]})};w.nauticAISNetwork=()=>({elements:[],local:null});
- w.nauticVectorAIS=(geo,points)=>{snapshots.push({geo,points});return true};
+ w.nauticVectorAIS=(geo,points)=>{snapshots.push({geo:{...geo,features:geo.features.filter(f=>!f.properties.rear)},points});return true};
  w.localStorage.setItem('nautic-ais-smooth','false');
  for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-journal.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
  let calculations=0;const predict=w.NauticAISMotion.predict;w.NauticAISMotion.predict=(...args)=>{calculations++;return predict(...args)};
  const gps=speed=>w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.855,lon:2.33,t:Date.now(),speed,head:90,acc:5}}));gps(0);
  const send=(mmsi,lon,speed,course,time=Date.now()-20000)=>streams[0].onmessage({data:JSON.stringify({type:'event',mmsi,msg_type:'PositionReport',lat:48.85,lon,time:new Date(time).toISOString(),message:{Valid:true,Sog:speed,Cog:course},source:'test'})});
- send(227123456,2.30,5,90);send(227123457,2.301,5,90);send(227123458,2.31,5,270);send(227123459,2.31,0,90);
+ send(227123456,2.299,5,90,Date.now()-40000);send(227123457,2.300,5,90,Date.now()-40000);send(227123456,2.30,5,90);send(227123457,2.301,5,90);send(227123458,2.31,5,270);send(227123459,2.31,0,90);simulated+=4000;
  await new Promise(r=>setTimeout(r,300));
  let frame=snapshots.at(-1);assert.equal(frame.points.length,6);assert.equal(frame.geo.features.length,2);assert.equal(calculations,2,'only approaching boats run projection calculations');
  const colors=[];
@@ -28,7 +28,7 @@ try{
  // A new report resets the prediction age without losing the confirmed marker.
  send(227123456,2.302,5,90,Date.now());await new Promise(r=>setTimeout(r,300));frame=snapshots.at(-1);assert.ok(frame.points.find(p=>p.id==='227123456'));assert.ok(!frame.points.find(p=>p.id==='227123456-ghost'));
  const before=calculations;gps(6);await new Promise(r=>setTimeout(r,300));frame=snapshots.at(-1);assert.equal(frame.geo.features.length,0);assert.equal(frame.points.length,4);assert.equal(calculations,before,'relative motion excludes boats we are drawing away from');
- send(227123460,2.34,5,270,Date.now()-600000);await new Promise(r=>setTimeout(r,300));frame=snapshots.at(-1);
+ send(227123460,2.341,5,270,Date.now()-660000);send(227123460,2.34,5,270,Date.now()-600000);simulated+=4000;await new Promise(r=>setTimeout(r,300));frame=snapshots.at(-1);
  const oldOrigin=frame.points.find(p=>p.id==='227123460'),oldGhost=frame.points.find(p=>p.id==='227123460-ghost');assert.ok(oldOrigin&&oldGhost);assert.ok(oldOrigin.html(0).includes('style="opacity:1"'),'old moving origin remains completely opaque');assert.ok(!oldGhost.html(0).includes('style="opacity:1"'),'only its ghost fades');
  console.log('PASS compact borderless AIS, unique shared identity colours, paired origin/ghost/trail, onshore filtering, relative motion and new-report continuity');
 }finally{dom.window.close()}

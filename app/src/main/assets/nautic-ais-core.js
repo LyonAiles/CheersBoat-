@@ -12,7 +12,7 @@
   const p={lat:event.lat,lon:event.lon},time=Date.parse(event.time);
   if(m.Valid===false||!valid(p)||!Number.isFinite(time)||time>now+30000||now-time>maxAge||time<(previous?.time||0))return previous||null;
   const changed=previous&&(time>previous.time||time===previous.time&&(p.lat!==previous.lat||p.lon!==previous.lon));
-  return {...p,resetUntil:changed?now+3000:previous?.resetUntil||0,previous:previous&&time>previous.time?{lat:previous.lat,lon:previous.lon,time:previous.time}:previous?.previous,mmsi:String(event.mmsi),name,time,source:String(event.source||'inconnue'),synthesized:event.synthesized===true,
+  return {...p,receivedAt:changed||!previous?now:previous.receivedAt,history:changed?[...(previous.history||[]),{lat:previous.lat,lon:previous.lon,time:previous.time}].slice(-8):previous?.history||[],resetUntil:changed?now+3000:previous?.resetUntil||0,previous:previous&&time>previous.time?{lat:previous.lat,lon:previous.lon,time:previous.time,course:previous.course,speed:previous.speed}:previous?.previous,mmsi:String(event.mmsi),name,time,source:String(event.source||'inconnue'),synthesized:event.synthesized===true,
    speed:Number.isFinite(m.Sog)&&m.Sog>=0&&m.Sog<102.3?m.Sog*1.852:null,
    course:Number.isFinite(m.Cog)&&m.Cog>=0&&m.Cog<360?m.Cog:null};
  }

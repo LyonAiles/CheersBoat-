@@ -12,3 +12,4 @@ const clipped=T.clip([p(0,0),p(50,0),p(100,0)]);assert.equal(clipped[0].x,8);ass
 assert.equal(T.ink({color:'red'}).length,1);assert.equal(T.ink({color:'red',outline:true}).length,2);assert.equal(T.ink({color:'red',dotted:true})[0].dash,'2 2');assert.ok(T.ink({color:'red'})[0].opacity<.5);
 const middle=T.interpolate({lat:0,lon:0},{lat:0,lon:1},225);assert.ok(middle.lon>0&&middle.lon<1);assert.equal(T.interpolate({lat:0,lon:0},{lat:0,lon:1},450).done,true);
 console.log('PASS ghost clearance, optional outline/dense dashes, phantom line opacity and finite catch-up interpolation');
+const axial=T.prepare([{id:'axis',points:[p(0,0),p(100,0)],axisStart:p(0,-1),axisEnd:p(0,-1),feature:{properties:{}}}])[0].points;assert.equal(axial[0].x,axial[1].x);assert.equal(axial.at(-1).x,axial.at(-2).x,'line head and tail follow the boat axes');

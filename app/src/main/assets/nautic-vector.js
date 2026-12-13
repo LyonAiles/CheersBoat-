@@ -967,7 +967,7 @@
   const c=vector.getCenter(),camera=[c.lng,c.lat,vector.getZoom(),vector.getBearing(),vector.getPitch(),host.clientWidth,host.clientHeight].join(':');
   if(camera===aisTrailCamera)return;aisTrailCamera=camera;
   const fragment=document.createDocumentFragment(),ns='http://www.w3.org/2000/svg';
-  const projected=(aisTrailData.features||[]).map(feature=>({id:feature.properties.mmsi,feature,points:(feature.geometry?.coordinates||[]).map(coord=>vector.project(coord))})),stacked=window.NauticAISTrails?.prepare(projected)||projected;
+  const projected=(aisTrailData.features||[]).map(feature=>{const coords=feature.geometry?.coordinates||[],points=coords.map(coord=>vector.project(coord)),axis=(at,course)=>{if(!Number.isFinite(course)||!at)return null;const q=window.NauticAISMotion.advance({lon:at[0],lat:at[1]},course,20),a=vector.project(at),b=vector.project([q.lon,q.lat]);return {x:b.x-a.x,y:b.y-a.y};};return {id:feature.properties.mmsi,feature,points,axisStart:axis(coords[0],feature.properties.startCourse),axisEnd:axis(coords.at(-1),feature.properties.endCourse)};}),stacked=window.NauticAISTrails?.prepare(projected)||projected;
   for(const line of stacked){const feature=line.feature;let d='',pen=false;
    for(const p of line.points){if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){pen=false;continue;}d+=(pen?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2);pen=true;}
    if(!d)continue;
@@ -975,6 +975,7 @@
   }
   aisTrailOverlay.replaceChildren(fragment);
  }
+ window.nauticAISWaterContext=p=>{if(!active||!vector)return null;try{const layers=(vector.getStyle().layers||[]).filter(l=>l.type==='fill'&&(l['source-layer']==='water'||/^water(?:$|[_-])/.test(l.id))).map(l=>l.id);if(!layers.length)return null;const geometries=vector.queryRenderedFeatures(vector.project([p.lon,p.lat]),{layers});let clearance=null;for(const f of geometries){const d=window.NauticAISMotion.shoreDistance(p,f.geometry);if(d!==null)clearance=clearance===null?d:Math.max(clearance,d);}return clearance;}catch(_){return null;}};
  window.nauticAISNetwork=()=>({elements:fairways,local:data});
  window.nauticVectorAIS=(geo,points=[])=>{
   if(aisMarkerOwner!==vector){for(const m of aisMarkers.values())m.remove();aisMarkers.clear();if(aisMarkerOwner){aisMarkerOwner.off('move',paintAISTrails);aisMarkerOwner.off('resize',paintAISTrails);}aisMarkerOwner=vector;if(vector){vector.on('move',paintAISTrails);vector.on('resize',paintAISTrails);}aisTrailCamera=null;}
@@ -983,7 +984,7 @@
    if(aisTrailOverlay?.parentNode!==host){aisTrailOverlay?.remove();aisTrailOverlay=document.createElementNS('http://www.w3.org/2000/svg','svg');aisTrailOverlay.setAttribute('class','nautic-ais-trails-overlay');aisTrailOverlay.setAttribute('aria-hidden','true');aisTrailOverlay.style.cssText='position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:1;opacity:1';host.append(aisTrailOverlay);}
    aisTrailData=geo;aisTrailCamera=null;paintAISTrails();
    const ids=new Set(points.map(p=>p.id));for(const [id,m]of aisMarkers)if(!ids.has(id)){m.remove();aisMarkers.delete(id);}
-   for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const node=document.createElement('div');node.textContent=el.title;new maplibregl.Popup().setLngLat(marker.getLngLat()).setDOMContent(node).addTo(vector);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();el.innerHTML=p.html(vector.getBearing());el.title=p.label;el.style.zIndex=p.ghost?'5':'10';}
+   for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const node=document.createElement('div');node.textContent=el.title;new maplibregl.Popup().setLngLat(marker.getLngLat()).setDOMContent(node).addTo(vector);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();let screenCourse=null;if(Number.isFinite(p.course)){const q=window.NauticAISMotion.advance(p,p.course,20),a=vector.project([p.lon,p.lat]),b=vector.project([q.lon,q.lat]);screenCourse=Math.atan2(b.x-a.x,-(b.y-a.y))*180/Math.PI;}el.innerHTML=p.html(vector.getBearing(),screenCourse);el.title=p.label;el.style.zIndex=p.ghost?'5':'10';}
    return true;
   }catch(_){return false;}
  };

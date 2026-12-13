@@ -3,7 +3,7 @@ const dom=new JSDOM('',{url:'https://nautic.test/'});
 try{
  const markers=[],events=new Map(),host=dom.window.document.createElement('div'),camera={pitch:45};
  const vector={getCenter:()=>({lng:2.3,lat:48.85}),getZoom:()=>14,getBearing:()=>30,getPitch:()=>camera.pitch,project:coord=>({x:(coord[0]-2)*10000,y:(coord[1]-48)*10000+camera.pitch}),getSource:id=>id==='nautic-works'?{}:null,on:(name,fn)=>events.set(name,fn),off:(name,fn)=>{if(events.get(name)===fn)events.delete(name)}};
- const context={window:{NauticAISTrails:require('../../app/src/main/assets/nautic-ais-trails.js')},document:dom.window.document,active:true,vector,host,fairways:[],data:null,maplibregl:{Marker:class{constructor(o){this.el=o.element;markers.push(this)}setLngLat(p){this.p=p;return this}getLngLat(){return this.p}addTo(){return this}getElement(){return this.el}remove(){this.removed=true}},Popup:class{} }};
+ const context={window:{NauticAISMotion:require('../../app/src/main/assets/nautic-ais-motion.js'),NauticAISTrails:require('../../app/src/main/assets/nautic-ais-trails.js')},document:dom.window.document,active:true,vector,host,fairways:[],data:null,maplibregl:{Marker:class{constructor(o){this.el=o.element;markers.push(this)}setLngLat(p){this.p=p;return this}getLngLat(){return this.p}addTo(){return this}getElement(){return this.el}remove(){this.removed=true}},Popup:class{} }};
  const s=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8'),code=s.slice(s.indexOf(' const aisMarkers=new Map();'),s.indexOf(' function positionBoat()'));
  vm.createContext(context);vm.runInContext(code,context);
  const geo={type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:[[2.3,48.85],[2.31,48.86]]},properties:{color:'#e04a23',approximate:true,outline:true,dotted:true}}]},p={id:'227123456',lat:48.85,lon:2.3,label:'Boat',html:b=>'<svg data-bearing="'+b+'"></svg>'};
@@ -17,5 +17,6 @@ try{
  context.vector={...vector};context.window.nauticVectorAIS(geo,[p]);assert.ok(markers[0].removed);assert.equal(markers.length,3,'engine replacement recreates attached markers');
  context.window.nauticVectorAIS({features:[]},[]);assert.ok(markers[2].removed);assert.equal(overlay.children.length,0);
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');assert.ok(css.includes('#app.nautic-bg-seabed :is(#map,#nauticVectorMap){opacity:1}'));assert.ok(css.includes('#map .leaflet-tile-pane,#nauticVectorMap .maplibregl-canvas,#mapFallback'));
+ context.vector.getStyle=()=>({layers:[{id:'water',type:'fill','source-layer':'water'}]});context.vector.queryRenderedFeatures=()=>[{geometry:{type:'Polygon',coordinates:[[[2.29,48.849],[2.31,48.849],[2.31,48.851],[2.29,48.851],[2.29,48.849]]]}}];assert.ok(context.window.nauticAISWaterContext({lat:48.85,lon:2.3})>100);
  console.log('PASS vector silhouettes, stable markers, SVG trail contrast, camera/tilt reprojection, map replacement and chart-only transparency');
 }finally{dom.window.close()}
