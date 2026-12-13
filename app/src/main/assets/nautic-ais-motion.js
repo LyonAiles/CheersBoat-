@@ -75,7 +75,7 @@
   for(const polygon of polygons){if(!polygon[0]||!inside(polygon[0])||polygon.slice(1).some(inside))continue;let distance=Infinity;for(const ring of polygon)for(let i=1;i<ring.length;i++)distance=Math.min(distance,project(p,{lon:ring[i-1][0],lat:ring[i-1][1]},{lon:ring[i][0],lat:ring[i][1]}).d);if(Number.isFinite(distance))best=best===null?distance:Math.max(best,distance);}
   return best;
  }
- function rearTrace(r,prediction,now){const age=Math.max(0,(now-(r.receivedAt??now))/1000),forward=prediction?.path?.reduce((sum,p,i,a)=>sum+(i?C.distance(a[i-1],p):0),0)||0,budget=Math.max(0,150-forward);if(age>=60||budget<1)return [];
+ function rearTrace(r,prediction,now,maxBudget=150){const age=Math.max(0,(now-(r.receivedAt??now))/1000),forward=prediction?.path?.reduce((sum,p,i,a)=>sum+(i?C.distance(a[i-1],p):0),0)||0,budget=Math.min(maxBudget,Math.max(0,150-forward));if(age>=60||budget<1)return [];
   const history=[...(r.history||[]),r.previous].filter(C.valid),points=[];for(const p of history)if(!points.length||C.distance(points.at(-1),p)>.1)points.push({lat:p.lat,lon:p.lon});points.push({lat:r.lat,lon:r.lon});
   let remaining=budget;const tail=[points.at(-1)];for(let i=points.length-2;i>=0&&remaining>.1;i--){const a=points[i],b=tail[0],d=C.distance(a,b);if(d<=remaining){tail.unshift(a);remaining-=d;}else{const t=remaining/d;tail.unshift({lat:b.lat+(a.lat-b.lat)*t,lon:b.lon+(a.lon-b.lon)*t});remaining=0;}}
   return tail.length>=2?tail.map((p,i)=>({point:p,opacity:(.06+.12*i/(tail.length-1))*(1-age/60)})):[];

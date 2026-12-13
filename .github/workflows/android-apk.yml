@@ -32,6 +32,9 @@ jobs:
           node tools/ais/ais.test.cjs
           node tools/ais/cadence.test.cjs
           node tools/ais/provider.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/transparency.test.cjs
+          node tools/ui/map-heading.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/wake-memory.test.cjs
           node tools/ais/movement.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/movement-ui.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/continuity.test.cjs

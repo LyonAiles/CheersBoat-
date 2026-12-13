@@ -8,9 +8,9 @@ try{
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.85,lon:2.3,t:clock}}));
  source.onmessage({data:JSON.stringify({type:'welcome'})});
  let lon=2.299;const send=()=>{lon+=.001;source.onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:48.85,lon,time:new Date(clock).toISOString(),message:{Valid:true,Sog:0}})});};
- send();await new Promise(r=>setTimeout(r,300));assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('en attente de déplacement'));
+ send();await new Promise(r=>setTimeout(r,300));assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('en mesure'));
  clock+=10000;send();clock+=10000;send();await new Promise(r=>setTimeout(r,300));
- assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('Entre relevés ≈ 73 m'));
+ assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('Rafraîch. moy. ≈ 10 s'));
  console.log('PASS AIS banner shows measuring state then real mean reception interval');
 }finally{dom.window.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

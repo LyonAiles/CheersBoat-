@@ -116,7 +116,20 @@ window.nauticNorthBearing=bearing=>{
  north.style.transform=`rotate(${-angle}deg)`;
  north.setAttribute('aria-label','Nord · carte orientée à '+Math.round((angle+360)%360)+' degrés');
 };
-function rotateMap(){if(!map)return;if(window.nauticMapFreePan){const pane=map.getPane('mapPane'),pos=L.DomUtil.getPosition(pane)||L.point(0,0);pane.style.transform=`translate3d(${pos.x}px,${pos.y}px,0)`;if(!window.nauticVectorStatus?.().active)window.nauticNorthBearing(0);return;}let pane=map.getPane('mapPane'),pos=L.DomUtil.getPosition(pane)||L.point(0,0),center=map.getSize().divideBy(2).subtract(pos);const pitch=clampMapPitch(mapPitch,MAX_CLASSIC_PITCH);pane.style.transform=`translate3d(${pos.x}px,${pos.y}px,0) perspective(1200px) rotateX(${pitch}deg) scale(${1/Math.cos(rad(pitch))}) rotate(${-(heading??0)+userMapRotation}deg)`;pane.style.transformOrigin=`${center.x}px ${center.y}px`;let tile=map.getPane('tilePane');tile.style.transformOrigin='center center';if(!window.nauticVectorStatus?.().active)window.nauticNorthBearing((heading??0)-userMapRotation);}
+function mapViewAtGps(){
+ if(window.nauticVectorStatus?.().active)return window.nauticVectorAtGps?.()===true;
+ const p=window.nauticMapDisplayFix||stableFix||latest;if(!map||!p)return false;
+ try{const c=map.getCenter(),a=map.latLngToContainerPoint([p.lat,p.lon]),b=map.latLngToContainerPoint(c);return distanceM(p,{lat:c.lat,lon:c.lng})<=50&&Math.hypot(a.x-b.x,a.y-b.y)<=28;}catch(_){return false;}
+}
+let classicMapBearing=0;
+window.nauticClassicMapBearing=()=>classicMapBearing;
+window.nauticClassicProject=p=>{const q=map?.latLngToContainerPoint([p.lat,p.lon]),size=map?.getSize();if(!q||!Number.isFinite(size?.x)||!Number.isFinite(size?.y))return q;const yaw=rad(-classicMapBearing),pitch=rad(clampMapPitch(mapPitch,MAX_CLASSIC_PITCH)),scale=1/Math.cos(pitch),dx=q.x-size.x/2,dy=q.y-size.y/2,x=(dx*Math.cos(yaw)-dy*Math.sin(yaw))*scale,y=(dx*Math.sin(yaw)+dy*Math.cos(yaw))*scale,w=1-y*Math.sin(pitch)/1200;return {x:size.x/2+x/w,y:size.y/2+y*Math.cos(pitch)/w};};
+function rotateMap(){if(!map)return;
+ if(!window.nauticMapFreePan||mapViewAtGps()||rotationGesture)classicMapBearing=(heading??0)-userMapRotation;
+ const pane=map.getPane('mapPane'),pos=L.DomUtil.getPosition(pane)||L.point(0,0),center=map.getSize().divideBy(2).subtract(pos),pitch=clampMapPitch(mapPitch,MAX_CLASSIC_PITCH);
+ pane.style.transform=`translate3d(${pos.x}px,${pos.y}px,0) perspective(1200px) rotateX(${pitch}deg) scale(${1/Math.cos(rad(pitch))}) rotate(${-classicMapBearing}deg)`;pane.style.transformOrigin=`${center.x}px ${center.y}px`;
+ map.getPane('tilePane').style.transformOrigin='center center';if(!window.nauticVectorStatus?.().active)window.nauticNorthBearing(classicMapBearing);
+}
 // GPS filtering: boat stays visually fixed, map follows accepted positions smoothly.
 // Only confirmed displacement counts; brief stops count as engine-on, long stops do not.
 let stableFix=null, movingCandidate=null, movementConfirm=0, gpsFollowTarget=null, smoothCenter=null;
@@ -179,12 +192,12 @@ function animateFollow(){
   heading=((heading??targetHeading)+step+360)%360;
   $('headingValue').textContent=Math.round(heading)+'°';
  }
- if(now>manualRotationUntil&&userMapRotation){
+ if(now>manualRotationUntil&&userMapRotation&&(!window.nauticMapFreePan||mapViewAtGps())){
   userMapRotation=angleDifference(userMapRotation,0)*Math.exp(-dt*3);
   if(Math.abs(userMapRotation)<.1)userMapRotation=0;
  }
  refreshDisplayGps(now);
- if(window.nauticMapFreePan){window.nauticPositionBoat?.();return;}
+ if(window.nauticMapFreePan){if(!window.nauticVectorStatus?.().active)rotateMap();window.nauticPositionBoat?.();return;}
  const shown=displayGpsFix||gpsFollowTarget;
  if(!smoothCenter)smoothCenter={lat:gpsFollowTarget.lat,lon:gpsFollowTarget.lon};
  let delta=distanceM(smoothCenter,shown);
