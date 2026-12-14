@@ -36,6 +36,7 @@ jobs:
           node tools/ui/map-heading.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/map-status.test.cjs
           node tools/ui/gps-motion.test.cjs
+          node tools/ui/walk-route.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/bakeries-tiles.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/bakeries-delayed.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/speed-gauge.test.cjs

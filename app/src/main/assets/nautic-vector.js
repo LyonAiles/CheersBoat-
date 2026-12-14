@@ -996,7 +996,7 @@
  if(!changed)return;lastLegacyZoom=z;lastCamera={lat:c.lat,lon:c.lon,bearing,pitch:mapPitch,h};vector.jumpTo({...(zoomChanged&&z!=null?{zoom:z}:{}),center:[c.lon,c.lat],bearing,pitch:mapPitch,padding:{top:h/3,bottom:0,left:0,right:0}});window.nauticNorthBearing?.(vector.getBearing());
  }
 
- function settings(next){options=next||read();window.nauticChartSelection?.(options.mapEngine);lastQuery=0;signButton.hidden=options.waterwayTypes?.notice===false||!signs.length;const engine=navigationMapEngine(options.mapEngine);if(engine!=='vector'){request++;failed=false;active=false;host.style.display='none';$('map').style.visibility='visible';if(vector){vector.remove();vector=null;}if(engine==='legacy')window.nauticRestoreLegacy?.();else window.nauticClearChart?.();}else if(!vector){failed=false;start();}if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);vector.setLayoutProperty('nautic-works','icon-size',sizes);}lastRender='';renderWorks();}
+ function settings(next){options=next||read();window.nauticChartSelection?.(options.mapEngine);lastQuery=0;signButton.hidden=options.waterwayTypes?.notice===false||!signs.length;const engine=navigationMapEngine(options.mapEngine);if(engine!=='vector'){request++;failed=false;active=false;host.style.display='none';$('map').style.visibility='visible';if(vector){vector.remove();vector=null;}if(engine==='legacy')window.nauticRestoreLegacy?.();else window.nauticClearChart?.();}else if(!vector){failed=false;start();}if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);vector.setLayoutProperty('nautic-works','icon-size',sizes);}lastRender='';renderWorks();paintWalkRoute(true);}
  window.nauticApplyNavigation=settings;
  window.nauticApplyMapPitch=()=>{
   if(!vector)return;
@@ -1377,6 +1377,29 @@
   const updated=cachedRoute(routeState.start,routeState.end);
   if(updated){Object.assign(routeState,updated);saveTrip();renderTrip();}
  }
+ // Geographic route layers share the chart projection, including its pitch and bearing.
+ let walkRoute=null,walkProgress=0,walkRenderedRoute=null,walkRenderedProgress=-1,walkLegacy=null;
+ function paintWalkRoute(){
+  if(!walkRoute){if(walkLegacy){walkLegacy.remove();walkLegacy=null;}if(active&&vector)vector.getSource('nautic-walk')?.setData({type:'FeatureCollection',features:[]});return;}
+  const geo=window.NauticWalkGeometry?.(walkRoute,walkProgress)||{type:'FeatureCollection',features:[]};
+  if(active&&vector){
+   if(walkLegacy){walkLegacy.remove();walkLegacy=null;}
+   let source=vector.getSource('nautic-walk');if(!source){
+    vector.addSource('nautic-walk',{type:'geojson',data:geo});source=vector.getSource('nautic-walk');
+    const line=['==','$type','LineString'];
+    vector.addLayer({id:'nautic-walk-halo',type:'line',source:'nautic-walk',filter:line,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#073a50','line-width':7,'line-opacity':['case',['==',['get','kind'],'done'],.12,.8]}});
+    vector.addLayer({id:'nautic-walk-path',type:'line',source:'nautic-walk',filter:line,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#39ddff','line-width':4,'line-opacity':['case',['==',['get','kind'],'done'],.23,1]}});
+    vector.addLayer({id:'nautic-walk-end',type:'circle',source:'nautic-walk',filter:['==','$type','Point'],paint:{'circle-radius':5,'circle-color':'#ffc95a','circle-stroke-color':'#073a50','circle-stroke-width':2}});
+   }
+   source?.setData(geo);
+  }else if(map&&window.L&&navigationMapEngine(options.mapEngine)!=='none'){
+   if(walkLegacy){walkLegacy.remove();walkLegacy=null;}
+   walkLegacy=L.layerGroup().addTo(map);
+   for(const feature of geo.features){if(feature.geometry.type==='LineString'){const coords=feature.geometry.coordinates.map(c=>[c[1],c[0]]),done=feature.properties.kind==='done';L.polyline(coords,{color:'#073a50',weight:7,opacity:done?.12:.8,interactive:false}).addTo(walkLegacy);L.polyline(coords,{color:'#39ddff',weight:4,opacity:done?.23:1,interactive:false}).addTo(walkLegacy);}else{const c=feature.geometry.coordinates;L.circleMarker([c[1],c[0]],{radius:5,color:'#073a50',weight:2,fillColor:'#ffc95a',fillOpacity:1,interactive:false}).addTo(walkLegacy);}}
+  }else if(walkLegacy){walkLegacy.remove();walkLegacy=null;}
+ }
+ window.nauticDrawWalkRoute=(route,progress=0)=>{if(route===walkRenderedRoute&&Math.abs(progress-walkRenderedProgress)<2)return;walkRoute=route;walkProgress=progress;walkRenderedRoute=route;walkRenderedProgress=progress;paintWalkRoute();};
+ window.addEventListener('nauticaisready',()=>paintWalkRoute(true));
  // Read actual bakery POIs from already loaded vector tiles; no extra network request.
  let bakeryTileEngine=null,bakeryTileTime=0,bakeryTileItems=[];
  window.nauticMapBakeries=()=>{
