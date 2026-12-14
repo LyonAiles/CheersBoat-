@@ -212,6 +212,17 @@ function animateFollow(){
  if(weather)$('windArrow').style.transform=`rotate(${(weather.wind_direction_10m+180-(heading??0)+userMapRotation)%360}deg)`;
 }
 window.nauticEvery(animateFollow,160,true);
+// Confirm movement by elapsed time and measured speed, not a fixed distance cap.
+function gpsMovementConsistent(anchor,candidate,point,uncertainty){
+ if(!candidate)return false;
+ const dt=(point.t-candidate.t)/1000;
+ if(dt<=0||dt>30)return false;
+ const speeds=[candidate.speed,point.speed].filter(v=>Number.isFinite(v)&&v>=0);
+ const previousDt=(candidate.t-anchor.t)/1000;
+ const estimated=speeds.length?Math.max(...speeds):(previousDt>0?distanceM(anchor,candidate)/previousDt:0);
+ const margin=Math.max(uncertainty*2,30);
+ return distanceM(candidate,point)<=margin+estimated*dt*1.6;
+}
 function onPos(result){
  if(window.nauticMapInteracting){window.nauticDeferredPosition=result;return;}
  const c=result.coords,now=Date.now();
@@ -237,7 +248,7 @@ function onPos(result){
  const valid=p.acc<=35;
  let confirmed=false;
  if(valid&&d>uncertainty){
-  if(movingCandidate&&distanceM(movingCandidate,p)<Math.max(uncertainty*2,30))movementConfirm++;
+  if(gpsMovementConsistent(stableFix,movingCandidate,p,uncertainty))movementConfirm++;
   else movementConfirm=1;
   movingCandidate=p;
   if(movementConfirm>=2){confirmed=true;movingCandidate=null;movementConfirm=0;}
