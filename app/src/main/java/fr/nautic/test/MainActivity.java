@@ -360,12 +360,13 @@ public class MainActivity extends Activity {
     }catch(org.json.JSONException ignored){}
    },"nautic-map-works").start();
   }
-  @JavascriptInterface public void searchMapBakeries(int request,double lat,double lon){
+  @JavascriptInterface public void searchMapBakeries(int request,double lat,double lon){searchMapShops(request,lat,lon,1000,true,false);}
+  @JavascriptInterface public void searchMapShops(int request,double lat,double lon,int radius,boolean bakeries,boolean food){
    new Thread(()->{
     try{
      org.json.JSONObject result=new org.json.JSONObject().put("request",request);
      try{
-      org.json.JSONArray found=NauticSigns.lookupNearbyBakeries(lat,lon);result.put("elements",found);OperationLog.add(MainActivity.this,975,"BAKERY_OK",String.valueOf(found.length()));
+      org.json.JSONArray found=NauticSigns.lookupNearbyShops(lat,lon,radius,bakeries,food);result.put("elements",found);OperationLog.add(MainActivity.this,975,"BAKERY_OK",String.valueOf(found.length()));
      }catch(java.io.IOException error){result.put("error",error.getMessage());OperationLog.add(MainActivity.this,975,"BAKERY_FAIL",error.getMessage());}
      if(!isDestroyed())js("nauticBakeriesResult",result.toString());
     }catch(org.json.JSONException ignored){}

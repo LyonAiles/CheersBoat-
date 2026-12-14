@@ -1408,12 +1408,12 @@
   bakeryTileEngine=vector;bakeryTileTime=Date.now();const found=new Map();
   try{
    const sources=new Set((vector.getStyle().layers||[]).filter(layer=>layer['source-layer']==='poi').map(layer=>layer.source));
-   const filter=['any',['==','subclass','bakery'],['==','class','bakery'],['==','shop','bakery'],['==','subclass','pastry'],['==','class','pastry'],['==','shop','pastry']];
+   const filter=['any',['==','subclass','bakery'],['==','class','bakery'],['==','shop','bakery'],['==','subclass','pastry'],['==','class','pastry'],['==','shop','pastry'],['==','class','grocery'],['in','subclass','supermarket','convenience','grocery','greengrocer','deli','marketplace']];
    for(const source of sources)for(const feature of vector.querySourceFeatures(source,{sourceLayer:'poi',filter})){
     const p=feature.properties||{},c=feature.geometry?.coordinates;if(feature.geometry?.type!=='Point'||!Array.isArray(c)||!Number.isFinite(c[0])||!Number.isFinite(c[1]))continue;
-    if(!['bakery','pastry'].some(type=>[p.class,p.subclass,p.shop].includes(type)))continue;
-    const name=p['name:fr']||p.name||'Boulangerie',key='tile/'+source+'/'+(feature.id??[c[0],c[1],name].join('/'));
-    found.set(key,{key,lat:c[1],lon:c[0],name,hours:p.opening_hours||'',source:'carte'});
+    const bakery=['bakery','pastry'].some(type=>[p.class,p.subclass,p.shop].includes(type)),food=['supermarket','convenience','grocery','greengrocer','deli','marketplace'].some(type=>[p.subclass,p.shop].includes(type))||p.class==='grocery'&&!p.subclass;if(!bakery&&!food)continue;
+    const name=p['name:fr']||p.name||(bakery?'Boulangerie':'Alimentation'),key='tile/'+source+'/'+(feature.id??[c[0],c[1],name].join('/'));
+    found.set(key,{key,kind:bakery?'bakery':'food',lat:c[1],lon:c[0],name,hours:p.opening_hours||'',source:'carte'});
    }
   }catch(_){/* A style/engine change may interrupt a tile query. */}
   bakeryTileItems=[...found.values()];return bakeryTileItems;

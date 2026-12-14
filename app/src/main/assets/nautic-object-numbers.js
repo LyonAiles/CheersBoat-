@@ -2,6 +2,13 @@
  * New durable controls require an explicit ID and a new unused number.
  * Temporary map features, list rows and anonymous controls remain unnumbered. */
 window.NauticObjectNumbers=Object.freeze({
+  "mapShops": 976,
+  "shopsEnabled": 977,
+  "shopsRadius": 978,
+  "shopsRadiusValue": 979,
+  "shopsBakeries": 980,
+  "shopsFood": 981,
+  "missionDetails": 982,
   "bakerySearchStatus": 975,
   "missionCroissantStart": 969,
   "missionGuidance": 970,

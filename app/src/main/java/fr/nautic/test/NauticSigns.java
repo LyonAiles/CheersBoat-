@@ -33,13 +33,18 @@ final class NauticSigns {
  private static final java.util.concurrent.ConcurrentHashMap<String,Long> endpointRetryAt=new java.util.concurrent.ConcurrentHashMap<>();
  private static final Object bakeryLock=new Object();
  private static long bakeryRetryAt=0;
- static JSONArray lookupNearbyBakeries(double lat,double lon) throws IOException {
+ static JSONArray lookupNearbyBakeries(double lat,double lon) throws IOException {return lookupNearbyShops(lat,lon,1000,true,false);}
+ static JSONArray lookupNearbyShops(double lat,double lon,int radius,boolean bakeries,boolean food) throws IOException {
+  if(radius<100||radius>5500||(!bakeries&&!food))throw new IOException("recherche hors limites");
   if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new IOException("position invalide");
   synchronized(bakeryLock){
    long now=System.currentTimeMillis();if(now<bakeryRetryAt)throw new IOException("pause serveur boulangeries");
-   String area="(around:1000,"+lat+","+lon+")";
-   String query="[out:json][timeout:18];(nwr[\"shop\"~\"^(bakery|pastry)$\"]"+area+";nwr[\"cuisine\"~\"(^|;)(bakery|patisserie)(;|$)\"]"+area+";);out center tags;";
-   byte[] payload=("data="+URLEncoder.encode(query,"UTF-8")).getBytes(StandardCharsets.UTF_8);
+   String area="(around:"+radius+","+lat+","+lon+")";
+   StringBuilder query=new StringBuilder("[out:json][timeout:18];(");
+   if(bakeries)query.append("nwr[\"shop\"~\"^(bakery|pastry)$\"]").append(area).append(";nwr[\"cuisine\"~\"(^|;)(bakery|patisserie)(;|$)\"]").append(area).append(";");
+   if(food)query.append("nwr[\"shop\"~\"^(supermarket|convenience|grocery|greengrocer|deli)$\"]").append(area).append(";nwr[\"amenity\"=\"marketplace\"]").append(area).append(";");
+   query.append(");out center tags;");
+   byte[] payload=("data="+URLEncoder.encode(query.toString(),"UTF-8")).getBytes(StandardCharsets.UTF_8);
    Set<String> errors=new LinkedHashSet<>();long earliest=Long.MAX_VALUE;boolean attempted=false;
    for(String endpoint:ENDPOINTS){
     long due=endpointRetryAt.getOrDefault(endpoint,0L);if(due>System.currentTimeMillis()){earliest=Math.min(earliest,due);errors.add("pause serveur");continue;}
