@@ -15,6 +15,6 @@ try{
  clock+=360000;w.dispatchEvent(new w.Event('nauticaisready'));await new Promise(r=>setTimeout(r,300));assert.ok(mapPoints.some(p=>p.id==='227123456'&&!p.ghost),'last received boat survives five minutes and stale phone GPS');
  clock+=1800000;w.dispatchEvent(new w.Event('nauticaisready'));await new Promise(r=>setTimeout(r,300));assert.equal(w.document.querySelectorAll('#aisReceptionRows button').length,0,'expired vessels leave the open list too');
  w.document.getElementById('aisReceptionClear').click();await new Promise(r=>setTimeout(r,550));assert.equal(JSON.parse(w.localStorage.getItem('nautic-ais-journal')).entries.length,0);
- console.log('PASS chronological moving-only journal, no first/small/static entries, measured metres, stable identity, safe names and persistence');
+ console.log('PASS latest-per-vessel journal, expiry synchronization, no first/small/static entries, measured metres and persistence');
 }finally{dom.window.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
