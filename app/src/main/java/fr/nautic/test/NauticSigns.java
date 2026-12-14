@@ -29,6 +29,27 @@ final class NauticSigns {
   return lookupQuery(query);
  }
 
+ // Bakery requests have their own schedule. Actual server rate limits remain shared per endpoint.
+ private static final java.util.concurrent.ConcurrentHashMap<String,Long> endpointRetryAt=new java.util.concurrent.ConcurrentHashMap<>();
+ private static final Object bakeryLock=new Object();
+ private static long bakeryRetryAt=0;
+ static JSONArray lookupNearbyBakeries(double lat,double lon) throws IOException {
+  if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new IOException("position invalide");
+  synchronized(bakeryLock){
+   long now=System.currentTimeMillis();if(now<bakeryRetryAt)throw new IOException("pause serveur boulangeries");
+   String area="(around:1000,"+lat+","+lon+")";
+   String query="[out:json][timeout:18];(nwr[\"shop\"~\"^(bakery|pastry)$\"]"+area+";nwr[\"cuisine\"~\"(^|;)(bakery|patisserie)(;|$)\"]"+area+";);out center tags;";
+   byte[] payload=("data="+URLEncoder.encode(query,"UTF-8")).getBytes(StandardCharsets.UTF_8);
+   Set<String> errors=new LinkedHashSet<>();long earliest=Long.MAX_VALUE;boolean attempted=false;
+   for(String endpoint:ENDPOINTS){
+    long due=endpointRetryAt.getOrDefault(endpoint,0L);if(due>System.currentTimeMillis()){earliest=Math.min(earliest,due);errors.add("pause serveur");continue;}
+    try{attempted=true;JSONArray result=request(endpoint,payload);bakeryRetryAt=System.currentTimeMillis()+30000;return result;}
+    catch(Exception error){errors.add(error instanceof SocketTimeoutException?"délai réseau dépassé":error.getMessage()==null?"connexion impossible":error.getMessage());long retry=endpointRetryAt.getOrDefault(endpoint,0L);if(retry>System.currentTimeMillis())earliest=Math.min(earliest,retry);}
+   }
+   bakeryRetryAt=Math.max(System.currentTimeMillis()+30000,attempted||earliest==Long.MAX_VALUE?0:earliest);
+   throw new IOException(android.text.TextUtils.join(" / ",errors));
+  }
+ }
  static volatile long retryAt=0;
  private static int failures=0;
  static synchronized JSONArray lookupQuery(String query) throws IOException {
@@ -52,6 +73,7 @@ final class NauticSigns {
  }
 
  private static JSONArray request(String endpoint,byte[] payload) throws Exception {
+  long due=endpointRetryAt.getOrDefault(endpoint,0L);if(due>System.currentTimeMillis())throw new IOException("pause serveur");
   HttpURLConnection connection=(HttpURLConnection)new URL(endpoint).openConnection();
   try{
    connection.setConnectTimeout(7000);
@@ -65,10 +87,14 @@ final class NauticSigns {
    try(OutputStream output=connection.getOutputStream()){output.write(payload);}
    int status=connection.getResponseCode();
    if(status==429){
+    long endpointDue=System.currentTimeMillis()+120000;
     String retry=connection.getHeaderField("Retry-After");
     try{retryAt=Math.max(retryAt,System.currentTimeMillis()+Long.parseLong(retry)*1000L);}catch(Exception ignored){
      try{retryAt=Math.max(retryAt,new java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz",java.util.Locale.US).parse(retry).getTime());}catch(Exception ignoredDate){}
     }
+    String retryHeader=connection.getHeaderField("Retry-After");
+    try{endpointDue=Math.max(endpointDue,System.currentTimeMillis()+Long.parseLong(retryHeader)*1000L);}catch(Exception ignored){try{endpointDue=Math.max(endpointDue,new java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz",java.util.Locale.US).parse(retryHeader).getTime());}catch(Exception ignoredDate){}}
+    endpointRetryAt.put(endpoint,endpointDue);
    }
    if(status!=200)throw new IOException("HTTP "+status);
    try(InputStream input=connection.getInputStream();ByteArrayOutputStream body=new ByteArrayOutputStream()){

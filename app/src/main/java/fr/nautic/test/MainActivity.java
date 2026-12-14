@@ -365,11 +365,8 @@ public class MainActivity extends Activity {
     try{
      org.json.JSONObject result=new org.json.JSONObject().put("request",request);
      try{
-      if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new java.io.IOException("position invalide");
-      String area="(around:1000,"+lat+","+lon+")";
-      String query="[out:json][timeout:18];(nwr[\"shop\"~\"^(bakery|pastry)$\"]"+area+";nwr[\"cuisine\"~\"(^|;)(bakery|patisserie)(;|$)\"]"+area+";);out center tags;";
-      result.put("elements",NauticSigns.lookupQuery(query));
-     }catch(java.io.IOException error){result.put("error",error.getMessage());}
+      org.json.JSONArray found=NauticSigns.lookupNearbyBakeries(lat,lon);result.put("elements",found);OperationLog.add(MainActivity.this,975,"BAKERY_OK",String.valueOf(found.length()));
+     }catch(java.io.IOException error){result.put("error",error.getMessage());OperationLog.add(MainActivity.this,975,"BAKERY_FAIL",error.getMessage());}
      if(!isDestroyed())js("nauticBakeriesResult",result.toString());
     }catch(org.json.JSONException ignored){}
    },"nautic-bakeries").start();

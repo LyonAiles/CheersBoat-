@@ -20,10 +20,10 @@ try{
  streams[0].onmessage({data:JSON.stringify({type:'welcome'})});await new Promise(r=>setTimeout(r,300));assert.equal(w.document.getElementById('aisTrafficStatus').hidden,true,'welcome without any valid position stays hidden');
  streams[0].onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:47.59,lon:2.75,time:new Date().toISOString(),message:{Valid:true},source:'test'})});
  await new Promise(r=>setTimeout(r,300));assert.equal(features.length,1);
- assert.equal(w.document.getElementById('aisTrafficStatus').hidden,false,'945 shown for live events');streams[0].onerror();await new Promise(r=>setTimeout(r,300));assert.equal(w.document.getElementById('aisTrafficStatus').hidden,false,'connection retry must not flicker while a valid position remains');
+ assert.equal(w.document.getElementById('aisTrafficStatus').hidden,true,'945 hidden for first positions without confirmed movement');streams[0].onerror();await new Promise(r=>setTimeout(r,300));assert.equal(w.document.getElementById('aisTrafficStatus').hidden,true,'connection retry cannot reveal an empty movement journal');
  const original=features[0];
  streams[0].onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:47.5901,lon:2.75,time:new Date().toISOString(),message:{Valid:true},source:'test'})});
- await new Promise(r=>setTimeout(r,300));assert.equal(features[0],original,'marker and open popup survive refresh');
+ await new Promise(r=>setTimeout(r,300));assert.equal(features[0],original,'marker and open popup survive refresh');assert.equal(w.document.getElementById('aisTrafficStatus').hidden,false,'945 appears with a confirmed journal movement');
 
  w.document.getElementById('mapWrap').classList.add('nautic-no-chart');await new Promise(r=>setTimeout(r,300));assert.equal(features.length,0,'hidden without chart');
  let commands=0;w.nauticAISTrematage=()=>{commands++;return true};
