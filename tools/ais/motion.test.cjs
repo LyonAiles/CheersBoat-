@@ -48,3 +48,5 @@ console.log('PASS prolonged 30-minute ghosts, configurable lifetime, coarse last
 
 const capped=M.predict(null,old,now);assert.ok(C.distance(old,capped)<=100.01);assert.ok(capped.limited);const still=M.predict(null,old,now+60000);assert.equal(still.lon,capped.lon);assert.equal(still.lat,capped.lat);assert.ok(M.predict(null,{...fresh,time:now-10000},now).lon<capped.lon,'early projection still advances at the reported speed');
 console.log('PASS visual lifetime does not extend an unknown straight path beyond 100 metres / sixty seconds');
+const axial=M.predict(net,{...r,time:now-2000},now,1800,0);
+assert.ok(axial.lat>a.lat);assert.ok(Math.abs(axial.lon-a.lon)<1e-8,'first metres follow measured boat axis rather than snapped channel');

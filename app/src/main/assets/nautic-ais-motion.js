@@ -29,14 +29,16 @@
  function at(route,metres){for(const s of route.segments){if(metres<=s.start+s.length){const t=Math.max(0,metres-s.start)/s.length;return {lat:s.a.lat+(s.b.lat-s.a.lat)*t,lon:s.a.lon+(s.b.lon-s.a.lon)*t,course:bearing(s.a,s.b)};}}return route.path.at(-1);}
  function motion(r){let speed=r.speed,course=r.course;const prev=r.previous,dt=prev?(r.time-prev.time)/1000:0,d=prev?C.distance(prev,r):0;if(dt>=2&&dt<=300&&d>=5){if(!Number.isFinite(course))course=bearing(prev,r);if(!Number.isFinite(speed)){const v=d/dt*3.6;if(v<=80)speed=v;}}return {speed,course};}
  function advance(p,course,metres){const delta=metres/6371000,lat=rad(p.lat),lon=rad(p.lon),head=rad(course),nextLat=Math.asin(Math.sin(lat)*Math.cos(delta)+Math.cos(lat)*Math.sin(delta)*Math.cos(head)),nextLon=lon+Math.atan2(Math.sin(head)*Math.sin(delta)*Math.cos(lat),Math.cos(delta)-Math.sin(lat)*Math.sin(nextLat));return {lat:nextLat*180/Math.PI,lon:(nextLon*180/Math.PI+540)%360-180,course};}
- function predict(net,r,now,lifetime=1800){const m=motion(r),age=Math.max(0,(now-r.time)/1000);if(!Number.isFinite(m.speed)||m.speed<.7||!Number.isFinite(m.course)||age<.5||age>lifetime)return null;
+ function predict(net,r,now,lifetime=1800,heading=null){const m=motion(r);if(Number.isFinite(heading))m.course=heading;const age=Math.max(0,(now-r.time)/1000);if(!Number.isFinite(m.speed)||m.speed<.7||!Number.isFinite(m.course)||age<.5||age>lifetime)return null;
   const metres=m.speed/3.6*age,full=net?trace(net,r,m.course,metres):null;
   let p,path,approximate=false,limited=false,reason=full?.reason||'dernier cap';const coarseLimit=Math.min(100,m.speed/3.6*60);
   if(full?.segments.length){const guided=Math.min(full.length,metres),q=at(full,guided);p=q;path=[{lat:r.lat,lon:r.lon},full.path[0],...full.path.slice(1).filter((_,i)=>full.segments[i].start+full.segments[i].length<guided),q];
    if(metres>full.length+1){if(full.reason==='ouvrage'){limited=true;}else{const last=full.segments.at(-1),course=last?bearing(last.a,last.b):m.course;const remaining=metres-full.length;p=advance(q,course,Math.min(remaining,coarseLimit));path.push(p);approximate=true;limited=remaining>coarseLimit;}}
   }else if(full?.reason==='ouvrage'){p=full.path[0];path=[{lat:r.lat,lon:r.lon},p];limited=true;}
   else{p=advance(r,m.course,Math.min(metres,coarseLimit));path=[{lat:r.lat,lon:r.lon},p];approximate=true;limited=metres>coarseLimit;}
-  return {...p,path,seconds:age,horizon:lifetime,limited,approximate,opacity:Math.max(.15,.42-.27*age/lifetime),reason};
+  // Leave the received hull on its measured axis before joining the waterway.
+  if(Number.isFinite(heading)&&!limited){const lead=Math.min(25,metres),axis=advance(r,heading,lead);if(metres<=25){p=axis;path=[{lat:r.lat,lon:r.lon},axis];}else{path=[{lat:r.lat,lon:r.lon},axis,...path.slice(1).filter(q=>C.distance(r,q)>40)];if(path.length<3)path.push(p);}}
+  return {...p,path,course:path.length>1?bearing(path.at(-2),path.at(-1)):m.course,seconds:age,horizon:lifetime,limited,approximate,opacity:Math.max(.15,.42-.27*age/lifetime),reason};
  }
  function encounter(net,r,own,now){if(!C.valid(own)||now-own.t>60000||now-r.time>120000||own.acc>80)return null;
   const other=motion(r);if(!Number.isFinite(other.speed)||other.speed<.7||!Number.isFinite(other.course)||!snap(net,own))return null;

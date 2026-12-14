@@ -1298,7 +1298,7 @@
   modal('Panneaux de navigation',attribution+grouped+(locations||'<p>'+esc(message)+'</p>'));
   $('dialogContent').querySelectorAll('[data-sign]').forEach(button=>button.onclick=()=>{
    $('dialog').close();
-   showItem(button.dataset.sign);
+   const item=signs.find(p=>String(p.id)===button.dataset.sign);if(item)window.nauticFocusMapPoint(item);
   });
  };
  let legacyLayer=null;
@@ -1376,6 +1376,14 @@
   const updated=cachedRoute(routeState.start,routeState.end);
   if(updated){Object.assign(routeState,updated);saveTrip();renderTrip();}
  }
+ window.nauticFocusMapPoint = ({lat,lon}) => {
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||wrap.classList.contains('nautic-no-chart'))return false;
+  window.nauticMapFreePan=true;
+  if(active&&vector)vector.easeTo({center:[lon,lat],zoom:Math.max(16,vector.getZoom()),padding:{top:0,bottom:0,left:0,right:0}});
+  else if(map)map.setView([lat,lon],Math.max(16,map.getZoom()));
+  else return false;
+  return true;
+ };
  window.nauticFocusSondeurAlert = ({lat, lon}) => {
   window.nauticMapFreePan = true;
   if (active && vector) vector.easeTo({center:[lon, lat], padding:{top:0,bottom:0,left:0,right:0}});
