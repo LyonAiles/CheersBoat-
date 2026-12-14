@@ -13,6 +13,7 @@ try{
  clock+=10000;send(227123455,2.3);clock+=10000;send(227123455,2.301);await new Promise(r=>setTimeout(r,550));assert.equal(rows().length,2);assert.equal(rows()[0].children[1].textContent,'11:00:40','newest reception first');
  clock+=10000;send(227123456,2.30205);await new Promise(r=>setTimeout(r,550));assert.equal(rows().length,2);assert.equal(rows()[0].children[1].textContent,'11:00:50');assert.equal(rows()[1].children[1].textContent,'11:00:40','one latest entry per boat');let focused;w.nauticFocusMapPoint=p=>{focused=p;return true};rows()[0].click();assert.equal(focused.mmsi,'227123456');assert.equal(focused.lon,2.30205,'focus latest actual position');
  clock+=360000;w.dispatchEvent(new w.Event('nauticaisready'));await new Promise(r=>setTimeout(r,300));assert.ok(mapPoints.some(p=>p.id==='227123456'&&!p.ghost),'last received boat survives five minutes and stale phone GPS');
+ clock+=1800000;w.dispatchEvent(new w.Event('nauticaisready'));await new Promise(r=>setTimeout(r,300));assert.equal(w.document.querySelectorAll('#aisReceptionRows button').length,0,'expired vessels leave the open list too');
  w.document.getElementById('aisReceptionClear').click();await new Promise(r=>setTimeout(r,550));assert.equal(JSON.parse(w.localStorage.getItem('nautic-ais-journal')).entries.length,0);
  console.log('PASS chronological moving-only journal, no first/small/static entries, measured metres, stable identity, safe names and persistence');
 }finally{dom.window.close()}
