@@ -171,6 +171,7 @@
   let sonarEnabled = !document.getElementById('app')?.classList.contains('hide-sondeurToggle');
   let manualPlot = false;
   let sonarRequested = false, currentReading = null;
+  window.nauticSondeurRunning = () => sonarRequested;
   let autoSuppressed = false;
   const history = [];
   const historyLimit = 2048;

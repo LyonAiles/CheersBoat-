@@ -36,6 +36,7 @@ jobs:
           node tools/ui/map-heading.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/map-status.test.cjs
           node tools/ui/gps-motion.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/walk.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/resources.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/bakeries.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/wake-memory.test.cjs
@@ -55,6 +56,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/vector.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/presentation.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/ui.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/sonarphone/map-alerts.test.cjs
           node tools/sonarphone/controls.test.cjs
           node tools/sonarphone/bridge.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/sonarphone/realtime.test.cjs

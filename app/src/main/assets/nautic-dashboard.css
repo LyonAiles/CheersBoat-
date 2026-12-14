@@ -475,3 +475,12 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 #app header .nautic-resource-bar{display:block;height:3px;border-radius:2px;background:#ffffff20;overflow:hidden}
 #app header .nautic-resource-fill{display:block;height:100%;width:3%;background:#55c98d;transition:width .6s,background .6s}
 #app header .nautic-resource-warning{display:block;height:8px;font-size:7px!important;font-weight:400;line-height:8px;color:#ffe1b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#app #mapWrap .nautic-walk{position:absolute;z-index:855;left:8px;top:calc(var(--sondeur-toolbar-height,36px) + 52px);max-width:65%;padding:5px 8px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:3px 6px;border-radius:10px;background:#103746e8;color:#efffff;font-size:12px;box-shadow:0 1px 5px #0005}
+#app #mapWrap .nautic-walk[hidden]{display:none!important}
+#missionArrow{grid-row:span 2;font-size:27px;align-self:center;text-align:center}
+#missionInstruction{font-weight:600}
+.nautic-walk .mission-summary{font-size:10px}
+.nautic-walk .mission-actions,.nautic-walk .mission-attribution{grid-column:1/-1}
+#app #mapWrap .nautic-walk button{position:static!important;padding:3px 6px;min-height:28px;min-width:28px;font-size:11px}
+.nautic-walk .mission-attribution{font-size:8px;opacity:.7}.nautic-walk a{color:inherit}

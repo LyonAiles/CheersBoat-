@@ -2,6 +2,12 @@
  * New durable controls require an explicit ID and a new unused number.
  * Temporary map features, list rows and anonymous controls remain unnumbered. */
 window.NauticObjectNumbers=Object.freeze({
+  "missionCroissantStart": 969,
+  "missionGuidance": 970,
+  "missionStop": 971,
+  "missionRecalc": 972,
+  "missionArrow": 973,
+  "missionInstruction": 974,
   "resourceLoad": 967,
   "resourceWarning": 968,
   "settingAisGhostTransparency": 963,

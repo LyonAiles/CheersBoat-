@@ -1454,7 +1454,7 @@
    alertEngine = engine;
   }
   if (!engine) return;
-  const entries = navigationMapEngine(options.mapEngine)==='none'||window.nauticSondeurEnabled===false||options.waterwayTypes?.sondeurAlert === false ? [] : (window.nauticSondeurAlertPoints?.() || []);
+  const entries = navigationMapEngine(options.mapEngine)==='none'||window.nauticSondeurEnabled===false||window.nauticSondeurRunning?.()!==true||options.waterwayTypes?.sondeurAlert === false ? [] : (window.nauticSondeurAlertPoints?.() || []).filter(entry=>!entry.simulated);
   const keys = new Set(entries.map(entry => entry.time));
   for (const [key, marker] of alertMarkers) {
    if (!keys.has(key)) { marker.remove(); alertMarkers.delete(key); }
