@@ -484,3 +484,10 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 .nautic-walk .mission-actions,.nautic-walk .mission-attribution{grid-column:1/-1}
 #app #mapWrap .nautic-walk button{position:static!important;padding:3px 6px;min-height:28px;min-width:28px;font-size:11px}
 .nautic-walk .mission-attribution{font-size:8px;opacity:.7}.nautic-walk a{color:inherit}
+
+#app #speedCard .nautic-speed-dial{display:block;width:min(150px,88%);height:clamp(34px,5.5vh,76px);flex:0 1 auto;min-height:28px;overflow:visible;margin:1px auto}
+.nautic-speed-dial .speed-track,.nautic-speed-dial .speed-progress{fill:none;stroke-width:9;stroke-linecap:round}
+.nautic-speed-dial .speed-track{stroke:#648a9b;opacity:.5}
+.nautic-speed-dial .speed-progress{stroke:#52e0ff;filter:drop-shadow(0 0 2px #24caff);transition:stroke-dasharray .3s}
+.nautic-speed-dial .speed-needle{stroke:#efffff;stroke-width:2.5;transition:transform .3s}
+.nautic-speed-dial text{fill:#d7f3ff;font-size:10px;font-weight:600}

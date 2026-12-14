@@ -240,7 +240,7 @@ function onPos(result){
  $('connection').textContent='GPS actif · précision ±'+Math.round(p.acc)+' m';
  $('mapGps').textContent='GPS ±'+Math.round(p.acc)+' m';
  $('speedValue').textContent=speed==null?'—':speed.toFixed(1);
- $('speedCard').style.setProperty('--speedRotation',(-70+Math.min(30,speed||0)/30*140)+'deg');
+ window.nauticSpeedGauge?.(speed);
  if(!stableFix){if(p.acc>35)return;stableFix=p;gpsFollowTarget=p;smoothCenter={lat:p.lat,lon:p.lon};}
  const opt=motionConfig();
  const d=distanceM(stableFix,p);
@@ -401,7 +401,7 @@ function renderWeatherForecast(){
  <p class="muted">Source Open-Meteo · position ${weatherLocation.lat.toFixed(4)}, ${weatherLocation.lon.toFixed(4)} · actualisé à ${new Date(weatherAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}. Heures locales de l’appareil.</p>`;
 }
 window.addEventListener('nautic-weather-updated',renderWeatherForecast);
-function speedDialog(){modal('Vitesse GPS','<p>Le cadran est gradué de <b>0 à 30 km/h</b>. La vitesse affichée provient du GPS.</p><p class="muted">La mesure peut être instable à très faible vitesse. Aucune vitesse fictive n’est affichée.</p>')}
+function speedDialog(){modal('Vitesse GPS','<p>Le cadran démarre à <b>0–30 km/h</b> et élargit son échelle si nécessaire. La vitesse affichée provient du GPS.</p><p class="muted">La mesure peut être instable à très faible vitesse. Aucune vitesse fictive n’est affichée.</p>')}
 function headingDialog(){modal('Cap et orientation','<p>La carte suit le cap de progression fourni par le GPS lorsque le bateau avance.</p><p class="muted">À l’arrêt, le dernier cap reste affiché. La rotation du fond Leaflet est expérimentale : ne pas s’y fier seule pour les manœuvres délicates.</p>')}
 function keyClick(id,fn){let el=$(id);el.onclick=fn;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}}}
 keyClick('gpsCard',sms);keyClick('boatCard',openBoat);keyClick('fuelCard',openFuel);keyClick('logCard',logDialog);keyClick('routeCard',logDialog);keyClick('speedCard',speedDialog);keyClick('headingCard',headingDialog);keyClick('weatherCard',weatherDialog);for(let i=1;i<=3;i++)keyClick('cam'+i+'Card',()=>cameraDialog(i));keyClick('miniMap',()=>{if(map&&latest)map.setView([latest.lat,latest.lon],16)});

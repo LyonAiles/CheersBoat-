@@ -360,6 +360,20 @@ public class MainActivity extends Activity {
     }catch(org.json.JSONException ignored){}
    },"nautic-map-works").start();
   }
+  @JavascriptInterface public void searchMapBakeries(int request,double lat,double lon){
+   new Thread(()->{
+    try{
+     org.json.JSONObject result=new org.json.JSONObject().put("request",request);
+     try{
+      if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new java.io.IOException("position invalide");
+      String area="(around:1000,"+lat+","+lon+")";
+      String query="[out:json][timeout:18];(nwr[\"shop\"~\"^(bakery|pastry)$\"]"+area+";nwr[\"cuisine\"~\"(^|;)(bakery|patisserie)(;|$)\"]"+area+";);out center tags;";
+      result.put("elements",NauticSigns.lookupQuery(query));
+     }catch(java.io.IOException error){result.put("error",error.getMessage());}
+     if(!isDestroyed())js("nauticBakeriesResult",result.toString());
+    }catch(org.json.JSONException ignored){}
+   },"nautic-bakeries").start();
+  }
   @JavascriptInterface public void searchMapSigns(int request,double south,double west,double north,double east){
    new Thread(()->{
     try{
