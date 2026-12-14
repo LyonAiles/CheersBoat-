@@ -1377,6 +1377,24 @@
   const updated=cachedRoute(routeState.start,routeState.end);
   if(updated){Object.assign(routeState,updated);saveTrip();renderTrip();}
  }
+ // Read actual bakery POIs from already loaded vector tiles; no extra network request.
+ let bakeryTileEngine=null,bakeryTileTime=0,bakeryTileItems=[];
+ window.nauticMapBakeries=()=>{
+  if(!active||!vector)return [];
+  if(bakeryTileEngine===vector&&Date.now()-bakeryTileTime<2000)return bakeryTileItems;
+  bakeryTileEngine=vector;bakeryTileTime=Date.now();const found=new Map();
+  try{
+   const sources=new Set((vector.getStyle().layers||[]).filter(layer=>layer['source-layer']==='poi').map(layer=>layer.source));
+   const filter=['any',['==','subclass','bakery'],['==','class','bakery'],['==','shop','bakery'],['==','subclass','pastry'],['==','class','pastry'],['==','shop','pastry']];
+   for(const source of sources)for(const feature of vector.querySourceFeatures(source,{sourceLayer:'poi',filter})){
+    const p=feature.properties||{},c=feature.geometry?.coordinates;if(feature.geometry?.type!=='Point'||!Array.isArray(c)||!Number.isFinite(c[0])||!Number.isFinite(c[1]))continue;
+    if(!['bakery','pastry'].some(type=>[p.class,p.subclass,p.shop].includes(type)))continue;
+    const name=p['name:fr']||p.name||'Boulangerie',key='tile/'+source+'/'+(feature.id??[c[0],c[1],name].join('/'));
+    found.set(key,{key,lat:c[1],lon:c[0],name,hours:p.opening_hours||'',source:'carte'});
+   }
+  }catch(_){/* A style/engine change may interrupt a tile query. */}
+  bakeryTileItems=[...found.values()];return bakeryTileItems;
+ };
  window.nauticMapPOIProject=p=>active&&vector?vector.project([p.lon,p.lat]):window.nauticClassicProject?.(p);
  window.nauticFocusMapPoint = ({lat,lon}) => {
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||wrap.classList.contains('nautic-no-chart'))return false;

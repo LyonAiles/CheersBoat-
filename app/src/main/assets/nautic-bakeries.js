@@ -4,11 +4,14 @@
  let fix=null,center=null,queriedAt=0,loadedAt=0,pending=null,items=[],foreground=true;
  const layer=document.createElement('div');layer.className='nautic-bakeries';layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:610';wrap.append(layer);
  const note=document.createElement('small');note.id='bakerySearchStatus';note.className='nautic-bakery-status';note.style.cssText='position:absolute;bottom:8px;left:8px;z-index:740;max-width:65%;font-size:9px;color:#d4eef5;background:#103746cc;padding:2px 5px;border-radius:4px;pointer-events:none';note.hidden=true;wrap.append(note);let searchState='';
+ const tileItems=()=>window.nauticMapBakeries?.()||[];
  const markers=new Map(),esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function shown(){return foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart');}
  function render(){
-  note.hidden=!shown()||!searchState;note.textContent=searchState;layer.hidden=!shown();if(!shown()||!C.valid(fix))return;
-  const keep=new Set();for(const item of items){const distance=C.distance(fix,item);if(distance>500)continue;
+  layer.hidden=!shown();if(!shown()||!C.valid(fix)){note.hidden=true;return;}
+  const candidates=[],near=tileItems();for(const item of [...items,...near])if(!candidates.some(p=>C.distance(p,item)<5||(p.name===item.name&&C.distance(p,item)<20)))candidates.push(item);
+  const hasBakery=candidates.some(p=>C.distance(fix,p)<=500);note.hidden=hasBakery||!searchState;note.textContent=searchState;
+  const keep=new Set();for(const item of candidates){const distance=C.distance(fix,item);if(distance>500)continue;
    const q=window.nauticMapPOIProject?.(item);if(!q||!Number.isFinite(q.x)||!Number.isFinite(q.y))continue;
    keep.add(item.key);let button=markers.get(item.key);if(!button){button=document.createElement('button');button.type='button';button.textContent='🥐';button.className='nautic-bakery';button.style.cssText='position:absolute;pointer-events:auto;background:transparent;border:0;padding:2px;min-width:28px;min-height:28px;font-size:23px;line-height:1;filter:drop-shadow(0 1px 2px #fff);transform:translate(-50%,-100%)';button.onclick=()=>window.nauticMissionCroissant?window.nauticMissionCroissant.open(item):window.modal?.(item.name,'<p>Boulangerie · '+Math.round(C.distance(fix,item))+' m à vol d’oiseau</p>'+(item.hours?'<p>Horaires indiqués : '+esc(item.hours)+'</p>':'')+'<small>© contributeurs OpenStreetMap · présence et horaires à confirmer.</small>');markers.set(item.key,button);layer.append(button);}
    button.title=item.name+' · '+Math.round(distance)+' m';button.setAttribute('aria-label',button.title);button.style.left=q.x+'px';button.style.top=q.y+'px';
@@ -25,6 +28,7 @@
  }
  async function search(){
   if(!shown()||!C.valid(fix)||pending)return;
+  if(tileItems().some(p=>C.distance(fix,p)<=500))return;
   const now=Date.now();if(now-queriedAt<30000||center&&C.distance(center,fix)<200&&now-loadedAt<600000)return;
   searchState='Boulangeries · recherche…';render();queriedAt=now;const origin={...fix},controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),window.NauticAndroid?.searchMapBakeries?70000:20000);
   try{
