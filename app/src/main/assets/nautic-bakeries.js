@@ -20,18 +20,19 @@
  async function lookup(origin,signal){
   if(window.NauticAndroid?.searchMapBakeries)return new Promise((resolve,reject)=>{const id=++requestSequence;nativeRequest={id,resolve,reject};signal.addEventListener('abort',()=>{if(nativeRequest?.id===id){nativeRequest=null;reject(Error('Délai de recherche dépassé'));}},{once:true});try{window.NauticAndroid.searchMapBakeries(id,origin.lat,origin.lon);}catch(error){nativeRequest=null;reject(error);}});
   const area='(around:1000,'+origin.lat+','+origin.lon+')',query='[out:json][timeout:12];(nwr["shop"~"^(bakery|pastry)$"]'+area+';nwr["cuisine"~"(^|;)(bakery|patisserie)(;|$)"]'+area+';);out center tags;';
-  for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter']){try{const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{signal});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.elements)||data.remark)throw Error('Réponse incomplète');return data;}catch(error){if(signal.aborted)throw error;}}
+  for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter']){const attempt=new AbortController(),abort=()=>attempt.abort(),timer=setTimeout(abort,8000);signal.addEventListener('abort',abort,{once:true});try{const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{signal:attempt.signal});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.elements)||data.remark)throw Error('Réponse incomplète');return data;}catch(error){if(signal.aborted)throw error;}finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}}
   throw Error('Recherche des boulangeries indisponible');
  }
  async function search(){
   if(!shown()||!C.valid(fix)||pending)return;
   const now=Date.now();if(now-queriedAt<30000||center&&C.distance(center,fix)<200&&now-loadedAt<600000)return;
-  searchState='Boulangeries · recherche…';render();queriedAt=now;const origin={...fix},controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),15000);
+  searchState='Boulangeries · recherche…';render();queriedAt=now;const origin={...fix},controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),window.NauticAndroid?.searchMapBakeries?70000:20000);
   try{
    const data=await lookup(origin,controller.signal);if(!Array.isArray(data.elements))throw Error('Réponse incomplète');
    const unique=new Map();for(const e of data.elements){const p=e.center||e;if(!C.valid(p))continue;const item={key:e.type+'/'+e.id,lat:p.lat,lon:p.lon,name:e.tags?.name||'Boulangerie',hours:e.tags?.opening_hours||''};if([...unique.values()].some(q=>q.name===item.name&&C.distance(q,item)<20))continue;unique.set(item.key,item);}
-   items=[...unique.values()];center=origin;loadedAt=now;searchState=items.some(p=>C.distance(fix,p)<=500)?'':'Aucune boulangerie recensée à 500 m';
-  }catch(_){searchState='Boulangeries · recherche indisponible';}
+   if(C.distance(origin,fix)>500){items=[];center=null;searchState='Boulangeries · actualisation de la zone';return;}
+   items=[...unique.values()];center=origin;loadedAt=Date.now();note.title='';searchState=items.some(p=>C.distance(fix,p)<=500)?'':'Aucun résultat boulangerie dans les données reçues (500 m)';
+  }catch(error){const reason=String(error?.message||'');note.title=reason;searchState=/pause serveur|HTTP 429/i.test(reason)?'Boulangeries · serveur temporairement en pause':/délai|Abort|timeout/i.test(reason)||controller.signal.aborted?'Boulangeries · délai de recherche dépassé':'Boulangeries · recherche indisponible';}
   finally{clearTimeout(timer);pending=null;render();}
  }
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;render();search();});
