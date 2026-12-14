@@ -667,7 +667,8 @@
   }
 
   let barCache = new WeakMap(),barCacheKey = null;
-  function draw() {
+  function draw() {return window.nauticResources?window.nauticResources.measure('Sonde',drawSonar):drawSonar();}
+  function drawSonar() {
     plot.style.opacity = String(1 - settings.alpha / 100);
     const reliefDemo = settings.demo === 'relief' && !get('sondeurTitle').dataset.live;
     plot.classList.toggle('sondeur-relief-demo', reliefDemo);

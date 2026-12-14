@@ -467,3 +467,11 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 
 /* Compact chart controls; existing outer touch extensions remain available. */
 #app #mapWrap :is(#mapLayers,#mapRecenter){box-sizing:border-box;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;padding:4px!important;font-size:19px!important;border-radius:13px!important}
+
+#app #mapWrap #aisTrafficStatus[hidden]{display:none!important}
+
+#app header .brand{position:relative;padding-bottom:11px}
+#app header .nautic-resource-monitor{position:absolute;left:25px;right:0;bottom:0;display:block;max-width:145px;pointer-events:none;line-height:1}
+#app header .nautic-resource-bar{display:block;height:3px;border-radius:2px;background:#ffffff20;overflow:hidden}
+#app header .nautic-resource-fill{display:block;height:100%;width:3%;background:#55c98d;transition:width .6s,background .6s}
+#app header .nautic-resource-warning{display:block;height:8px;font-size:7px!important;font-weight:400;line-height:8px;color:#ffe1b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

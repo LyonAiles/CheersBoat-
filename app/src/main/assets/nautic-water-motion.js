@@ -13,7 +13,8 @@
   try{window.NauticAndroid?.dashboardOpacity?.(opacity,base)}catch(_){}
  };
  const stop=()=>{clearTimeout(timer);cancelAnimationFrame(frame);frame=0;root.classList.remove('nautic-water-moving');root.style.setProperty('--nautic-water-transform','scale(1.02)');paint(base)};
- const tick=now=>{
+ const tick=now=>window.nauticResources?window.nauticResources.measure('Effets',()=>paintTick(now)):paintTick(now);
+ const paintTick=now=>{
   if(!started)started=now;
   if(now-lastPaint>=80){
    const phase=(now-started)*Math.PI/9000*options.waterSpeed/100;
