@@ -15,3 +15,5 @@ const daily=fs.readFileSync('app/src/main/java/fr/nautic/test/WaterDailyReceiver
 assert.ok(native.includes('distance(subscribed,next)>500'),'subscription follows cumulative displacement');assert.ok(native.includes('if(fix!=null)call("nauticWatchFix",fix)'),'fresh fix delivered after engine load');
 
 const sonarUI=fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8');assert.ok(sonarUI.includes('if (lastArrival === null || document.hidden) return;'));assert.ok(sonarUI.includes('clearTimeout(missingTimer); cancelGraphAnimation()'));
+
+assert.ok(!native.includes('alert("loss"'),'absence of AIS messages is passive status only');assert.ok(native.includes('aucun message récent'));assert.ok(native.includes('alert("sonar-loss"')&&native.includes('alert("gps-loss"'),'sensor/GPS interruption warnings remain active');

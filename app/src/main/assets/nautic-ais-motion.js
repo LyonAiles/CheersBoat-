@@ -72,6 +72,22 @@
   return seconds>0&&seconds<=3600?{seconds,kind:'passage au plus près',onshore:true}:null;
  }
  function measure(r,threshold=10){if(!C.valid(r?.previous))return {moving:false,distance:null,course:null};const d=C.distance(r.previous,r);return {moving:d>0&&d>=threshold,distance:d,course:d>.1?bearing(r.previous,r):null};}
+ // Visual continuity for frequent sub-threshold reports: require measured, coherent
+ // progression, not just transmitted speed or cumulative GPS jitter. This does not
+ // change the per-report movement counter, journal, notification or safety gates.
+ function visualMeasure(r,threshold=10){
+  const single=measure(r,threshold);if(single.moving||!C.valid(r?.previous)||!Number.isFinite(r.speed)||r.speed<.7)return single;
+  if(r.time-r.previous.time<=0||r.time-r.previous.time>12000||single.distance<1)return single;
+  const history=[...(r.history||[]),r.previous].filter(p=>C.valid(p)&&Number.isFinite(p.time)&&r.time-p.time<=60000&&p.time<r.time).sort((a,b)=>a.time-b.time);
+  const pts=history.filter((p,i)=>!i||p.time>history[i-1].time);pts.push(r);
+  let legs=0,latest=bearing(r.previous,r);
+  for(let i=pts.length-2;i>=0;i--){const a=pts[i],b=pts[i+1],dt=b.time-a.time,d=C.distance(a,b);
+   if(dt<=0||dt>12000||d<1||d>=threshold||angle(bearing(a,b),latest)>35)break;
+   legs++;const advance=C.distance(a,r);
+   if(legs>=2&&advance>=threshold)return {moving:true,distance:advance,course:bearing(a,r),accumulated:true};
+  }
+  return single;
+ }
  function shoreDistance(p,geometry){const polygons=geometry?.type==='Polygon'?[geometry.coordinates]:geometry?.type==='MultiPolygon'?geometry.coordinates:[];let best=null;
   const inside=ring=>{let yes=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>p.lat)!==(b[1]>p.lat)&&p.lon<(b[0]-a[0])*(p.lat-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;};
   for(const polygon of polygons){if(!polygon[0]||!inside(polygon[0])||polygon.slice(1).some(inside))continue;let distance=Infinity;for(const ring of polygon)for(let i=1;i<ring.length;i++)distance=Math.min(distance,project(p,{lon:ring[i-1][0],lat:ring[i-1][1]},{lon:ring[i][0],lat:ring[i][1]}).d);if(Number.isFinite(distance))best=best===null?distance:Math.max(best,distance);}
@@ -98,5 +114,5 @@
   prune(now){for(const [id,s]of states)if(now-s.seen>300000)states.delete(id);},
   clear(){states.clear();}
  };}
- const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,measure,shoreDistance,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
+ const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,measure,visualMeasure,shoreDistance,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
 })(globalThis);
