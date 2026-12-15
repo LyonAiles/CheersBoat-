@@ -20,7 +20,7 @@ try{
   assert.ok(origin&&ghost,'a ghost always has its received origin and connecting line');assert.equal(origin.color,ghost.color);assert.equal(origin.color,line.properties.color);colors.push(origin.color);
   assert.equal(line.geometry.coordinates[0][0],origin.lon);assert.equal(line.geometry.coordinates.at(-1)[0],ghost.lon);
   assert.ok(origin.html(0).includes('width="14" height="18"'));assert.ok(!origin.html(0).includes('stroke-width="2"'));assert.ok(!origin.html(0).includes('drop-shadow'));
-  assert.ok(origin.label.includes('passage au plus près'),'onshore time is labelled as passage, not encounter');
+  assert.ok(origin.html(0).includes(' min'),'onshore passage estimate remains on the optional marker');assert.ok(origin.label.split('\n').length<=6,'vessel card remains concise');
  }
  assert.notEqual(colors[0],colors[1],'distinct identity colour per approaching vessel');
  assert.ok(!frame.points.find(p=>p.id==='227123458-ghost'));assert.ok(!frame.points.find(p=>p.id==='227123459-ghost'));
