@@ -1,7 +1,7 @@
 /* Describes received motion patterns, never a vessel's intent or an official ferry status. */
 (function(root){
  const C=root.NauticAISCore||(typeof require==='function'?require('./nautic-ais-core.js'):null),M=root.NauticAISMotion||(typeof require==='function'?require('./nautic-ais-motion.js'):null);
- const colors=['#8cd9ff','#ffc45c','#8ee5a5'],stages=['Analyse motivée','Suspicion','Confirmation'];
+ const colors=['#8cd9ff','#ffc45c','#b34d68'],stages=['Analyse motivée','Suspicion','Confirmation'];
  function analysis(){const tracks=new Map();return {
   observe(r,now=Date.now()){
    if(!C.valid(r)||!Number.isFinite(r.time)||now-r.time>300000||r.time>now+30000)return;
