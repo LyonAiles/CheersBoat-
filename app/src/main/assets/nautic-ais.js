@@ -1,5 +1,6 @@
 /* Optional personal-use AIS experiment. Never infer absence of boats from an empty feed. */
 (()=>{
+ const attention=window.NauticAISAttention,safetyNotice=attention?.safetyGate(),safetyLog=attention?.install();
  const C=window.NauticAISCore,M=window.NauticAISMotion,wrap=document.getElementById('mapWrap');if(!C||!wrap)return;
  let enabled=localStorage.getItem('nautic-ais-enabled')==='true',foreground=true,fix=null,subscribed=null,stream=null,rows=new Map(),paint=null,phase='Arrêté',leaf=null,localNetwork=null,networkCenter=null,networkSource=null,ghosts=localStorage.getItem('nautic-ais-ghosts')!=='false',eta=localStorage.getItem('nautic-ais-eta')==='true';
  let autoTrematage=localStorage.getItem('nautic-ais-trematage')==='true',autoMinutes=Number(localStorage.getItem('nautic-ais-trematage-minutes'))||3;autoMinutes=Math.max(.5,Math.min(15,autoMinutes));const approachGate=M.approachGate(),cadence=C.cadence();
@@ -11,14 +12,14 @@
  let ghostMinutes=Math.max(5,Math.min(60,Number(localStorage.getItem('nautic-ais-ghost-minutes'))||30));const maxAge=()=>ghostMinutes*60000;
  let snapshotRequest=null,lastSnapshot=0,lastPosition=0,lastPacket=0,received=0,rejected=0;
  const movementNotice=window.NauticAISNotify?.movementGate();let movementSound=localStorage.getItem('nautic-ais-movement-sound')!=='false';
- function notifyMovement(r,via){const now=Date.now(),eligible=enabled&&movementSound&&foreground&&!document.hidden&&(via==='flux'||via==='cache')&&now-r.time<=90000&&C.valid(fix)&&now-fix.t<=60000&&C.distance(fix,r)<=10000;if(movementNotice?.observe(r,{moving:M.measure(r,minimumMove).moving,eligible,now})){try{window.NauticAndroid?.aisMovementAttention?.();}catch(_){}}movementNotice?.prune(now);}
+ function notifyMovement(r,via){const now=Date.now(),eligible=enabled&&movementSound&&foreground&&!document.hidden&&(via==='flux'||via==='cache')&&now-r.time<=90000&&C.valid(fix)&&now-fix.t<=60000&&C.distance(fix,r)<=10000;if(movementNotice?.observe(r,{moving:M.measure(r,minimumMove).moving,eligible,now})){attention?.flash('orange');try{window.NauticAndroid?.aisMovementAttention?.();}catch(_){}}movementNotice?.prune(now);}
  const F=window.NauticAISFerries;let savedFerries={};try{savedFerries=JSON.parse(localStorage.getItem('nautic-ais-ferries-v1')||'{}');}catch(_){}
  const ferryMemory=F?.memory(savedFerries);let ferryRoutesEnabled=localStorage.getItem('nautic-ais-ferry-routes')!=='false',ferrySave=0,ferryLayerKey='';
  function flushFerries(){if(!ferrySave||!ferryMemory)return;clearTimeout(ferrySave);ferrySave=0;try{localStorage.setItem('nautic-ais-ferries-v1',JSON.stringify(ferryMemory.saved()));}catch(_){}}
  function saveFerries(){if(!ferrySave)ferrySave=setTimeout(flushFerries,2000);}
- function learnFerry(r){if(!ferryMemory||ferryMemory.get(r.mmsi)||!enabled||!C.valid(fix)||C.distance(fix,r)>10000)return;const shore=Number.isFinite(r.speed)&&r.speed<=1?window.nauticAISWaterContext?.(r):null;if(ferryMemory.observe(r,{now:Date.now(),shore,crossing:window.nauticAISCrossingContext}))saveFerries();}
+ function learnFerry(r){if(!ferryMemory||!enabled||!C.valid(fix)||C.distance(fix,r)>10000)return;const shore=Number.isFinite(r.speed)&&r.speed<=1?window.nauticAISWaterContext?.(r):null;if(ferryMemory.observe(r,{now:Date.now(),shore}))saveFerries();}
  function presentFerries(){const visible=enabled&&foreground&&!document.hidden&&ferryRoutesEnabled&&C.valid(fix)&&!wrap.classList.contains('nautic-no-chart'),list=visible?(ferryMemory?.routes()||[]).filter(r=>r.ends.some(p=>C.distance(p,fix)<=10000)):[],key=(ferryMemory?.revision()||0)+':'+list.map(r=>r.mmsi).join(',');if(key===ferryLayerKey)return;ferryLayerKey=key;window.nauticDrawFerryRoutes?.(list.map(r=>({...r,color:vesselColor(r.mmsi)})));}
- function openFerries(){if(typeof modal!=='function')return;modal('Parcours de navettes','<p class="muted">Parcours probables appris sur plusieurs traversées AIS et arrêts aux extrémités. Aucun statut officiel de bac. Les portions entre relevés sont interpolées.</p>');const content=document.getElementById('dialogContent'),list=ferryMemory?.routes()||[];if(!list.length){const p=document.createElement('p');p.textContent='Aucun parcours suffisamment confirmé.';content.append(p);}for(const route of list){const row=document.createElement('p'),remove=document.createElement('button');row.textContent=(route.name||route.mmsi)+' · '+route.mmsi+' · '+Math.round(C.distance(...route.ends))+' m · '+route.crossings+' traversées · ≈ '+Math.max(1,Math.round(route.seconds/60))+' min';remove.type='button';remove.textContent='Oublier ce parcours';remove.onclick=()=>{ferryMemory.forget(route.mmsi);saveFerries();presentFerries();openFerries();};row.append(' ',remove);content.append(row);}}
+ function openFerries(){if(typeof modal!=='function')return;modal('Parcours de navettes','<p class="muted">Parcours probables appris par les visites et retours répétés entre plusieurs zones d’accostage. Les distances et durées peuvent varier. Aucun statut officiel de bac. Les portions entre relevés sont interpolées.</p>');const content=document.getElementById('dialogContent'),list=ferryMemory?.routes()||[];if(!list.length){const p=document.createElement('p');p.textContent='Aucun parcours suffisamment confirmé.';content.append(p);}for(const route of list){const row=document.createElement('p'),remove=document.createElement('button');row.textContent=(route.name||route.mmsi)+' · '+route.mmsi+' · '+route.ends.length+' zones · '+(route.links?.length||1)+' liaison(s) · retours répétés confirmés';remove.type='button';remove.textContent='Oublier ce parcours';remove.onclick=()=>{ferryMemory.forget(route.mmsi);saveFerries();presentFerries();openFerries();};row.append(' ',remove);content.append(row);}}
  window.addEventListener('pagehide',flushFerries);
  const J=window.NauticAISJournal;let savedJournal={};try{savedJournal=JSON.parse(localStorage.getItem('nautic-ais-journal')||'{}');}catch(_){}
  if(!savedJournal||typeof savedJournal!=='object')savedJournal={};
@@ -135,11 +136,13 @@
    if(v.type==='welcome'){phase='Flux actif · en attente de positions';draw();return;}
    if(v.type==='error'){phase='Flux refusé';close();draw();return;}
    if(v.type==='event'){phase='Flux actif';received++;lastPacket=Date.now();}
+   if(enabled)safetyLog?.record(v);
+   if(enabled&&foreground&&!document.hidden&&safetyNotice?.observe(v,{now:Date.now(),fix,previous:rows.get(String(v.mmsi)),core:C})){attention?.flash('red');}
    const old=rows.get(String(v.mmsi)),r=C.parse(v,old,Date.now(),maxAge());if(r){rows.set(r.mmsi,r);recordReception(r,old,'flux');if(!old||r.time>old.time){lastPosition=Date.now();cadence.observe(r);}}if(v.type==='event'&&(!r||r===old))rejected++;draw();
   };
   source.onerror=()=>{if(stream===source){cadence.pause();phase='Connexion interrompue · nouvelle tentative';draw();}};
  }
- function configure(value){enabled=value===true;localStorage.setItem('nautic-ais-enabled',String(enabled));if(!enabled){movementNotice?.clear();close();rows.clear();trailMemory.clear();transitions.clear();cancelAnimationFrame(animationFrame);animationFrame=0;approachGate.clear();cadence.clear();received=0;rejected=0;lastPosition=0;lastPacket=0;phase='Arrêté';}connect();draw();}
+ function configure(value){enabled=value===true;localStorage.setItem('nautic-ais-enabled',String(enabled));if(!enabled){movementNotice?.clear();safetyNotice?.clear();close();rows.clear();trailMemory.clear();transitions.clear();cancelAnimationFrame(animationFrame);animationFrame=0;approachGate.clear();cadence.clear();received=0;rejected=0;lastPosition=0;lastPacket=0;phase='Arrêté';}connect();draw();}
  window.nauticAISForeground=value=>{foreground=String(value)!=='false';if(!foreground){flushJournal();transitions.clear();cancelAnimationFrame(animationFrame);animationFrame=0;}connect();};
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;connect();});
  document.addEventListener('visibilitychange',connect);

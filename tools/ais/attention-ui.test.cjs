@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
+const dom=new JSDOM('<section id="gpsCard"></section><div id="dialogContent"></div>',{url:'https://nautic.test',runScripts:'outside-only'}),w=dom.window;
+let emergency=0;w.modal=(title,body)=>{w.document.getElementById('dialogContent').innerHTML=body;};w.sms=()=>{if(w.nauticOpenAisSafety?.())return;emergency++;};
+w.eval(fs.readFileSync('app/src/main/assets/nautic-ais-attention.js','utf8'));const log=w.NauticAISAttention.install();
+assert.equal(w.document.querySelector('.ais-safety-dot').hidden,true);w.sms();assert.equal(emergency,1);
+log.record({type:'event',mmsi:123456789,msg_type:'SafetyBroadcastMessage',time:new Date().toISOString(),message:{Text:'<img src=x onerror=alert(1)> OBSTRUCTION'}});
+assert.equal(w.document.querySelector('.ais-safety-dot').hidden,false);w.sms();assert.equal(emergency,1);
+assert.ok(w.document.querySelector('[data-ais-safety-rows]').textContent.includes('OBSTRUCTION'));assert.equal(w.document.querySelector('img'),null,'message rendered as text');
+w.document.querySelector('[data-ais-emergency]').click();assert.equal(emergency,2,'emergency action remains accessible');dom.window.close();
+console.log('PASS AIS safety journal access, red dot, safe text and emergency access');
