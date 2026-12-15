@@ -1419,6 +1419,11 @@
   bakeryTileItems=[...found.values()];return bakeryTileItems;
  };
  window.nauticMapPOIProject=p=>active&&vector?vector.project([p.lon,p.lat]):window.nauticClassicProject?.(p);
+ window.nauticMapPOIScale=p=>{
+  const zoom=active&&vector?vector.getZoom():map?.getZoom?.(),base=Math.pow(2,((Number.isFinite(zoom)?zoom:16)-17)*.3);let perspective=1;
+  try{const c=(active&&vector?vector:map)?.getCenter(),project=window.nauticMapPOIProject;if(c&&project){const a=project(p),b=project({lat:p.lat,lon:p.lon+.0001}),origin=project({lat:c.lat,lon:c.lng}),near=project({lat:c.lat,lon:c.lng+.0001}),span=Math.hypot(near.x-origin.x,near.y-origin.y);if(span>0)perspective=Math.max(.45,Math.min(1.1,Math.sqrt(Math.hypot(b.x-a.x,b.y-a.y)/span)));}}catch(_){}
+  return Math.max(.35,Math.min(1,base*perspective));
+ };
  window.nauticFocusMapPoint = ({lat,lon}) => {
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||wrap.classList.contains('nautic-no-chart'))return false;
   window.nauticMapFreePan=true;

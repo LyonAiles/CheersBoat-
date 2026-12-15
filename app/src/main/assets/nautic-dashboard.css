@@ -511,3 +511,5 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 #bakerySearchStatus[hidden]{display:none!important}
 
 #app #mapWrap .nautic-walk{max-width:min(310px,calc(100% - 150px))}
+
+#app #mapWrap .nautic-bakeries .nautic-bakery{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
