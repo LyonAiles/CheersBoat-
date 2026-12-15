@@ -866,9 +866,10 @@
 
   function watchForMissingReading() {
     clearTimeout(missingTimer);
-    if (lastArrival === null) return;
+    if (lastArrival === null || document.hidden) return;
     const period = estimatedPeriod() || 500;
     function markMissing() {
+      if (document.hidden) return;
       append(null, undefined, undefined, true);
       missingTimer = setTimeout(markMissing, Math.max(250, period));
     }
@@ -1162,7 +1163,7 @@
   toggle.addEventListener('contextmenu', event => event.preventDefault());
   refreshView();
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { cancelGraphAnimation(); updateSound(); }
+    if (document.hidden) { clearTimeout(missingTimer); cancelGraphAnimation(); updateSound(); }
     else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
   });
   playButton.onclick = play;

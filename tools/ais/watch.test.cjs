@@ -12,3 +12,5 @@ assert.ok(native.includes('startForeground(NOTICE'));assert.ok(native.includes('
 console.log('PASS background AIS reception, safety/test distinction, fresh GPS, sound grouping, lifecycle handoff and explicit stop wiring');
 const daily=fs.readFileSync('app/src/main/java/fr/nautic/test/WaterDailyReceiver.java','utf8');assert.ok(daily.includes('Europe/Paris'));assert.ok(daily.includes('Calendar.HOUR_OF_DAY,20'));assert.ok(daily.includes('schedule(c,true)'));assert.ok(daily.includes('refreshDaily()'));assert.ok(!daily.includes('depth'));
 assert.ok(native.includes('distance(subscribed,next)>500'),'subscription follows cumulative displacement');assert.ok(native.includes('if(fix!=null)call("nauticWatchFix",fix)'),'fresh fix delivered after engine load');
+
+const sonarUI=fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8');assert.ok(sonarUI.includes('if (lastArrival === null || document.hidden) return;'));assert.ok(sonarUI.includes('clearTimeout(missingTimer); cancelGraphAnimation()'));
