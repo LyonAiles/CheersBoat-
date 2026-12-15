@@ -60,7 +60,7 @@ public class WatchService extends Service implements LocationListener {
   return b.setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Nautic · veilles").setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(open).setOnlyAlertOnce(true).setPriority(Notification.PRIORITY_LOW).setOngoing(true).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Arrêter les veilles GPS/AIS/sonde",stop).build();
  }
  private final Runnable health=new Runnable(){public void run(){if(stopped)return;long now=System.currentTimeMillis();String status=(ais?"AIS : "+(now-started>90000&&now-lastPacket>90000?"aucun message récent":aisState)+" · GPS : "+(fix!=null&&now-fix.optLong("t")<60000?"actif":"ancien / indisponible"):"")+(sharedSonar!=null&&getSharedPreferences("nautic_sonarphone",MODE_PRIVATE).getBoolean("enabled",false)?" · Sonde : "+sonarState:"");// Diagnostic state is stored locally, not pushed through Android notifications.
-   if(!status.equals(prefs(this).getString("watchStatus","")))prefs(this).edit().putString("watchStatus",status).apply();
+   if(!status.equals(prefs(WatchService.this).getString("watchStatus","")))prefs(WatchService.this).edit().putString("watchStatus",status).apply();
    save();main.postDelayed(this,15000);
   }};
  private void call(String name,JSONObject value){main.post(()->{if(!stopped&&ready&&engine!=null)engine.evaluateJavascript("window."+name+"&&window."+name+"("+value+")",null);});}
