@@ -5,16 +5,45 @@
  function distance(a,b){const x=rad(b.lat-a.lat),y=rad(b.lon-a.lon),q=Math.sin(x/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(y/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(q)));}
  function box(p,metres=11000){if(!valid(p)||Math.abs(p.lat)>85)throw Error('GPS hors zone prise en charge');const dy=metres/R*180/Math.PI,dx=dy/Math.cos(rad(p.lat));if(p.lon-dx< -180||p.lon+dx>180)throw Error('Zone traversant l’antiméridien');return [p.lat-dy,p.lon-dx,p.lat+dy,p.lon+dx];}
  const positionTypes=new Set(['PositionReport','StandardClassBPositionReport','ExtendedClassBPositionReport','LongRangeAisBroadcastMessage']);
+ const staticTypes=new Set(['ShipStaticData','StaticDataReport','ExtendedClassBPositionReport']);
+ const cleanName=v=>typeof v==='string'?v.replace(/@+$/,'').trim().slice(0,100):'';
+ const finite=(v,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max;
+ function particulars(event,previous={}){
+  const out={...previous};if(event?.type!=='event'||!staticTypes.has(event.msg_type)||event.message?.Valid===false)return out;
+  const m=event.message||{},a=event.msg_type==='StaticDataReport'&&m.ReportA?.Valid!==false?m.ReportA:null,b=event.msg_type==='StaticDataReport'&&m.ReportB?.Valid!==false?m.ReportB:null;
+  const name=cleanName(m.Name||m.ShipName||m.VesselName||a?.Name);if(name)out.name=name;
+  const type=m.Type??m.ShipType??b?.ShipType;if(Number.isInteger(type)&&type>0&&type<=99)out.shipType=type;
+  const d=m.Dimension||b?.Dimension;
+  if(d&&!String(event.mmsi).startsWith('98')){
+   if(finite(d.A,511)&&finite(d.B,511)&&d.A+d.B>0){out.length=d.A+d.B;out.lengthAtLeast=d.A===511||d.B===511;}
+   if(finite(d.C,63)&&finite(d.D,63)&&d.C+d.D>0){out.beam=d.C+d.D;out.beamAtLeast=d.C===63||d.D===63;}
+  }return out;
+ }
+ function featureParticulars(feature,previous={}){
+  const out={...previous},p=feature?.properties||{};const name=cleanName(p.name);if(name)out.name=name;
+  if(Number.isInteger(p.type)&&p.type>0&&p.type<=99)out.shipType=p.type;
+  if(finite(p.length,1022)&&p.length>0){out.length=p.length;out.lengthAtLeast=false;}
+  if(finite(p.beam,126)&&p.beam>0){out.beam=p.beam;out.beamAtLeast=false;}return out;
+ }
+ function shipTypeLabel(code){
+  const labels={30:'Pêche',31:'Remorquage',32:'Remorquage de grand convoi',33:'Dragage / travaux sous-marins',34:'Opérations de plongée',35:'Militaire',36:'Voilier',37:'Plaisance à moteur',50:'Pilotage',51:'Recherche et sauvetage',52:'Remorqueur',53:'Service portuaire',54:'Lutte antipollution',55:'Police / contrôle',58:'Transport médical',59:'Navire non combattant'};
+  if(labels[code])return labels[code];if(code>=20&&code<=29)return 'Navire à effet de sol';if(code>=40&&code<=49)return 'Navire à grande vitesse';if(code>=60&&code<=69)return 'Passagers';if(code>=70&&code<=79)return 'Cargo';if(code>=80&&code<=89)return 'Navire-citerne';if(code>=90&&code<=99)return 'Autre navire';return Number.isInteger(code)&&code>0?'Code AIS '+code:'non renseigné';
+ }
+ function vesselDetails(r){const number=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1}),len=finite(r?.length,1022)&&r.length>0,beam=finite(r?.beam,126)&&r.beam>0;
+  const dimensions=len&&beam?(r.lengthAtLeast?'≥ ':'')+number(r.length)+' × '+(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m (L × l)':len?'longueur '+(r.lengthAtLeast?'≥ ':'')+number(r.length)+' m ; largeur non renseignée':beam?'longueur non renseignée ; largeur '+(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m':'non renseignées';
+  return 'Type déclaré : '+shipTypeLabel(r?.shipType)+' · Dimensions : '+dimensions;
+ }
  function parse(event,previous,now=Date.now(),maxAge=300000){
   if(event?.type!=='event'||!/^\d{9}$/.test(String(event.mmsi)))return previous||null;
-  const m=event.message||{},name=String(m.Name||m.ShipName||m.VesselName||previous?.name||'').trim();
-  if(!positionTypes.has(event.msg_type))return previous?{...previous,name}:null;
+  if(staticTypes.has(event.msg_type)){const stamp=Date.parse(event.time);if(!Number.isFinite(stamp)||stamp>now+30000||now-stamp>2592000000)return previous||null;}
+  const m=event.message||{},meta=particulars(event,previous?Object.fromEntries(['name','shipType','length','beam','lengthAtLeast','beamAtLeast'].filter(k=>previous[k]!==undefined).map(k=>[k,previous[k]])):{}),name=cleanName(m.Name||m.ShipName||m.VesselName)||meta.name||previous?.name||'';
+  if(!positionTypes.has(event.msg_type))return m.Valid===false?previous||null:previous?{...previous,...meta,name}:null;
   const p={lat:event.lat,lon:event.lon},time=Date.parse(event.time);
   if(m.Valid===false||!valid(p)||!Number.isFinite(time)||time>now+30000||now-time>maxAge||time<(previous?.time||0))return previous||null;
   const changed=previous&&(time>previous.time||time===previous.time&&(p.lat!==previous.lat||p.lon!==previous.lon));
   // Short reception intervals need a shorter visual reset, otherwise a live stream can suppress the ghost forever.
   const gap=previous?time-previous.time:0,quiet=gap>0&&gap<=5000?Math.max(500,gap/4):3000;
-  return {...p,receivedAt:changed||!previous?now:previous.receivedAt,history:changed?[...(previous.history||[]),{lat:previous.lat,lon:previous.lon,time:previous.time}].slice(-8):previous?.history||[],resetUntil:changed?now+quiet:previous?.resetUntil||0,previous:previous&&time>previous.time?{lat:previous.lat,lon:previous.lon,time:previous.time,course:previous.course,speed:previous.speed}:previous?.previous,mmsi:String(event.mmsi),name,time,source:String(event.source||'inconnue'),synthesized:event.synthesized===true,
+  return {...meta,...p,receivedAt:changed||!previous?now:previous.receivedAt,history:changed?[...(previous.history||[]),{lat:previous.lat,lon:previous.lon,time:previous.time}].slice(-8):previous?.history||[],resetUntil:changed?now+quiet:previous?.resetUntil||0,previous:previous&&time>previous.time?{lat:previous.lat,lon:previous.lon,time:previous.time,course:previous.course,speed:previous.speed}:previous?.previous,mmsi:String(event.mmsi),name,time,source:String(event.source||'inconnue'),synthesized:event.synthesized===true,
    speed:Number.isFinite(m.Sog)&&m.Sog>=0&&m.Sog<102.3?m.Sog*1.852:null,
    course:Number.isFinite(m.Cog)&&m.Cog>=0&&m.Cog<360?m.Cog:null};
  }
@@ -22,7 +51,7 @@
   const p=feature?.properties||{},xy=feature?.geometry?.coordinates;
   if(feature?.geometry?.type!=='Point'||!Array.isArray(xy)||!positionTypes.has(p.msg_type))return previous||null;
   const event={type:'event',mmsi:p.mmsi??feature.id,msg_type:p.msg_type,lat:xy[1],lon:xy[0],time:p.seen,source:p.source,synthesized:true,message:{Valid:true,Name:p.name,Sog:p.sog,Cog:p.cog}};
-  const parsed=parse(event,previous,now,maxAge);return parsed&&parsed!==previous?{...parsed,snapshot:true}:previous||null;
+  const parsed=parse(event,previous,now,maxAge);return parsed&&parsed!==previous?{...parsed,...featureParticulars(feature,parsed),snapshot:true}:previous||null;
  }
  function nearby(rows,p,now=Date.now(),maxAge=300000){if(!valid(p))return[];return rows.filter(r=>now-r.time<=maxAge&&distance(p,r)<=10000).map(r=>({...r,distance:distance(p,r),stale:now-r.time>120000}));}
  // Reception cadence per vessel, never the gap between messages from different boats.
@@ -41,5 +70,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,parse,fromFeature,nearby,cadence};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselDetails};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);
