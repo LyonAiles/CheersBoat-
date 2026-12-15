@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
  private NotesPad notesPad;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
- @Override protected void onPause(){if(sonarPhone!=null)sonarPhone.stop();js("nauticAISForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
+ @Override protected void onPause(){AisMovementSound.stop();if(sonarPhone!=null)sonarPhone.stop();js("nauticAISForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -405,6 +405,7 @@ public class MainActivity extends Activity {
    if((object==42||object==44||object==46)&&code.matches("ALERT|SKIP|SELECT|WAIT|SEND"))OperationLog.add(MainActivity.this,object,code,detail);
   }
   @JavascriptInterface public void openOperationLog(){runOnUiThread(()->OperationLog.open(MainActivity.this));}
+  @JavascriptInterface public void aisMovementAttention(){if(dashboardVisible&&!isFinishing()&&!isDestroyed())AisMovementSound.play(MainActivity.this);}
   @JavascriptInterface public void commandSound(){interactionSound("click");}
   @JavascriptInterface public void gestureSound(String kind){interactionSound(kind);}
   @JavascriptInterface public void dashboardPreviews(String json){runOnUiThread(()->{
@@ -689,7 +690,7 @@ public class MainActivity extends Activity {
     r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
  }
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){if(sonarPhone!=null)sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){AisMovementSound.stop();if(sonarPhone!=null)sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
   super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.apply(this);
  }
