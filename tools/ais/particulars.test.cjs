@@ -12,3 +12,5 @@ let f=C.fromFeature({id:e.mmsi,geometry:{type:'Point',coordinates:[-1,47]},prope
 console.log('PASS AIS class A/B particulars, metre dimensions, unavailable/invalid fields, auxiliary exclusion, bounds and preserved position freshness');
 
 assert.equal(C.parse({...stat,time:new Date(now+60000).toISOString()},r,now),r,'future static data rejected');assert.equal(C.parse({...stat,message:{Valid:false,Type:80}},r,now),r,'invalid static message rejected');
+
+assert.deepEqual(C.vesselCard({name:'Lola',shipType:60,length:69,beam:13,distance:9100,speed:5},'S’approche','Navette probable').split('\n'),['Lola · S’approche','Bateau passager','69 × 13 m','Navette probable','9,1 km','5,0 km/h']);

@@ -53,6 +53,11 @@
   const event={type:'event',mmsi:p.mmsi??feature.id,msg_type:p.msg_type,lat:xy[1],lon:xy[0],time:p.seen,source:p.source,synthesized:true,message:{Valid:true,Name:p.name,Sog:p.sog,Cog:p.cog}};
   const parsed=parse(event,previous,now,maxAge);return parsed&&parsed!==previous?{...parsed,...featureParticulars(feature,parsed),snapshot:true}:previous||null;
  }
+ function vesselCard(r,relation='',status=''){
+  const name=String(r?.name||r?.mmsi||'Bateau').replace(/[\r\n]+/g,' ').trim(),type=shipTypeLabel(r?.shipType),dimensions=vesselDetails(r).split(' · Dimensions : ')[1].replace(' (L × l)','');
+  const metres=Number.isFinite(r?.distance)?r.distance:null,distance=metres===null?'Distance inconnue':metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km',speed=Number.isFinite(r?.speed)?r.speed.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' km/h':'Vitesse inconnue';
+  return [name+(relation?' · '+relation:''),type==='Passagers'?'Bateau passager':type==='non renseigné'?'Type inconnu':type,dimensions==='non renseignées'?'Dimensions inconnues':dimensions,status,distance,speed].filter(Boolean).join('\n');
+ }
  function nearby(rows,p,now=Date.now(),maxAge=300000){if(!valid(p))return[];return rows.filter(r=>now-r.time<=maxAge&&distance(p,r)<=10000).map(r=>({...r,distance:distance(p,r),stale:now-r.time>120000}));}
  // Reception cadence per vessel, never the gap between messages from different boats.
  function cadence(){const vessels=new Map(),windowMs=300000;return {
@@ -70,5 +75,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselDetails};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);
