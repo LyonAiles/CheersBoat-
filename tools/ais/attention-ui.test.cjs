@@ -4,7 +4,7 @@ let emergency=0;w.modal=(title,body)=>{w.document.getElementById('dialogContent'
 w.eval(fs.readFileSync('app/src/main/assets/nautic-ais-attention.js','utf8'));const log=w.NauticAISAttention.install();
 assert.equal(w.document.querySelector('.ais-safety-dot').hidden,true);w.sms();assert.equal(emergency,1);
 log.record({type:'event',mmsi:123456789,msg_type:'SafetyBroadcastMessage',time:new Date().toISOString(),message:{Text:'<img src=x onerror=alert(1)> OBSTRUCTION'}});
-assert.equal(w.document.querySelector('.ais-safety-dot').hidden,false);w.sms();assert.equal(emergency,1);
+assert.equal(w.document.querySelector('.ais-safety-dot').hidden,false);let cancelled=false;const card=w.document.getElementById('gpsCard');card.animate=()=>({cancel(){cancelled=true;}});w.NauticAISAttention.flash('red');assert.ok(card.classList.contains('ais-attention-red'));card.click();assert.ok(cancelled);assert.equal(card.classList.contains('ais-attention-red'),false);assert.equal(w.document.querySelector('.ais-safety-dot').hidden,false,'journal dot remains after acknowledgement');w.sms();assert.equal(emergency,1);
 assert.ok(w.document.querySelector('[data-ais-safety-rows]').textContent.includes('OBSTRUCTION'));assert.equal(w.document.querySelector('img'),null,'message rendered as text');
 w.document.querySelector('[data-ais-emergency]').click();assert.equal(emergency,2,'emergency action remains accessible');dom.window.close();
 console.log('PASS AIS safety journal access, red dot, safe text and emergency access');

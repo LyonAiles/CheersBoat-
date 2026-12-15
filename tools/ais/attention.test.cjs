@@ -4,11 +4,11 @@ const now=Date.now(),fix={lat:47,lon:-1,t:now},previous={lat:47,lon:-1,time:now}
 const opts={now,fix,previous,core:C},gate=A.safetyGate();
 assert.ok(gate.observe(event,opts));assert.equal(gate.observe(event,opts),null,'duplicate alert suppressed');
 for(const [e,o]of [[{...event,msg_type:'PositionReport'},opts],[{...event,synthesized:true},opts],[{...event,message:{Text:'SART TEST'}},opts],[event,{...opts,previous:null}],[event,{...opts,previous:{...previous,lat:48}}],[event,{...opts,now:now+120000}]])assert.equal(A.safetyGate().observe(e,o),null);
-let animation,classes=new Set();const el={classList:{contains:x=>classes.has(x),add:x=>classes.add(x),remove:(...xs)=>xs.forEach(x=>classes.delete(x))},animate(){animation={cancel(){}};return animation;}};
-const context={document:{getElementById:id=>id==='gpsCard'?el:null}};vm.createContext(context);vm.runInContext(fs.readFileSync('app/src/main/assets/nautic-ais-attention.js','utf8'),context);
-context.NauticAISAttention.flash('orange');assert.ok(classes.has('ais-attention-orange'));
-context.NauticAISAttention.flash('red');assert.ok(classes.has('ais-attention-red'));const red=animation;
-context.NauticAISAttention.flash('orange');assert.equal(animation,red,'red has priority');red.onfinish();assert.equal(classes.size,0);
+let animation,options,sounds=0,classes=new Set();const el={classList:{contains:x=>classes.has(x),add:x=>classes.add(x),remove:(...xs)=>xs.forEach(x=>classes.delete(x))},animate(frames,opts){options=opts;animation={cancel(){}};return animation;}};
+const context={NauticAndroid:{aisSafetyAttention(){sounds++;}},document:{getElementById:id=>id==='gpsCard'?el:null}};vm.createContext(context);vm.runInContext(fs.readFileSync('app/src/main/assets/nautic-ais-attention.js','utf8'),context);
+context.NauticAISAttention.flash('orange');assert.ok(classes.has('ais-attention-orange'));assert.equal(options.iterations,10);
+context.NauticAISAttention.flash('red');assert.ok(classes.has('ais-attention-red'));const red=animation;assert.equal(options.iterations,Infinity);assert.equal(sounds,1);context.NauticAISAttention.flash('red');assert.equal(sounds,1);
+context.NauticAISAttention.flash('orange');assert.equal(animation,red,'red has priority');assert.equal(red.onfinish,undefined);context.NauticAISAttention.acknowledge();assert.equal(classes.size,0);
 console.log('AIS attention: safety filtering, deduplication and color priority passed');
 const store=new Map(),storage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},log=A.journal(storage);
 assert.ok(log.record(event,now));assert.equal(log.record(event,now),false);
@@ -17,3 +17,6 @@ assert.ok(log.record({...event,mmsi:987654321,message:{Text:'MOB TEST'}},now),'t
 assert.equal(log.entries()[0].test,true);
 assert.equal(log.record({...event,msg_type:'PositionReport'},now),false);
 assert.equal(log.record({...event,time:new Date(now-600000).toISOString()},now),false);
+
+const native=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8'),sound=fs.readFileSync('app/src/main/java/fr/nautic/test/CameraAlertSounds.java','utf8');
+assert.ok(native.includes('CameraAlertSounds.playIfIdle(MainActivity.this,"44")'),'same configured sound as Trematage');assert.ok(sound.includes('if(onlyIfIdle&&player!=null)return;'),'no sound overlap');

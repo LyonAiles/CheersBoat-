@@ -405,6 +405,7 @@ public class MainActivity extends Activity {
    if((object==42||object==44||object==46)&&code.matches("ALERT|SKIP|SELECT|WAIT|SEND"))OperationLog.add(MainActivity.this,object,code,detail);
   }
   @JavascriptInterface public void openOperationLog(){runOnUiThread(()->OperationLog.open(MainActivity.this));}
+  @JavascriptInterface public void aisSafetyAttention(){if(dashboardVisible&&!isFinishing()&&!isDestroyed())CameraAlertSounds.playIfIdle(MainActivity.this,"44");}
   @JavascriptInterface public void aisMovementAttention(){if(dashboardVisible&&!isFinishing()&&!isDestroyed())AisMovementSound.play(MainActivity.this);}
   @JavascriptInterface public void commandSound(){interactionSound("click");}
   @JavascriptInterface public void gestureSound(String kind){interactionSound(kind);}

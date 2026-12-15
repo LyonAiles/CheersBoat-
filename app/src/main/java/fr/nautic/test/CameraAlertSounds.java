@@ -18,9 +18,12 @@ final class CameraAlertSounds {
   switch(sound){case "bell":return R.raw.alert_bell;case "double-bell":return R.raw.alert_double_bell;case "warning":return R.raw.alert_warning;case "ding":return R.raw.camera42_ding;case "dingding":return R.raw.alert_dingding;case "horn":return R.raw.trematage_horn;default:return R.raw.camera42_ding;}
  }
  private static void release(MediaPlayer current){if(player==current)player=null;try{current.release();}catch(Exception ignored){}}
- static void play(Context context,String watch,String preview){
+ static void play(Context context,String watch,String preview){play(context,watch,preview,false);}
+ static void playIfIdle(Context context,String watch){play(context,watch,null,true);}
+ private static void play(Context context,String watch,String preview,boolean onlyIfIdle){
   Context app=context.getApplicationContext();String sound=preview==null?selected(app,watch):preview;
   handler.post(()->{
+   if(onlyIfIdle&&player!=null)return;
    if(player!=null)release(player);
    if("silent".equals(sound))return;
    MediaPlayer current=new MediaPlayer();player=current;

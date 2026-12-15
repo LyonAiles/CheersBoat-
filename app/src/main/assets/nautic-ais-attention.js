@@ -15,16 +15,18 @@
  },clear(){seen.clear();}};}
  function flash(color){const el=root.document?.getElementById('gpsCard');if(!el)return;
   if(color!=='red'&&color!=='orange')return;
-  if(color==='orange'&&el.classList.contains('ais-attention-red'))return;
+  if(el.classList.contains('ais-attention-red'))return;
   el.classList.remove('ais-attention-red','ais-attention-orange');
   // WAAPI overlays only the background, leaving the button's dimensions and actions intact.
   el._aisAttention?.cancel();el.classList.add('ais-attention-'+color);
   const tint=color==='red'?'rgba(230,35,35,.85)':'rgba(255,155,25,.75)';
-  const animation=el.animate?.([{backgroundColor:tint},{backgroundColor:'transparent'},{backgroundColor:tint}],{duration:900,iterations:3});
+  const animation=el.animate?.([{backgroundColor:tint},{backgroundColor:'transparent'},{backgroundColor:tint}],{duration:900,iterations:color==='red'?Infinity:10});
   el._aisAttention=animation;
   const clear=()=>{if(el._aisAttention!==animation)return;el.classList.remove('ais-attention-red','ais-attention-orange');el._aisAttention=null;};
-  if(animation)animation.onfinish=clear;else clear();
+  if(animation){if(color!=='red')animation.onfinish=clear;}else clear();
+  if(color==='red'){try{root.NauticAndroid?.aisSafetyAttention?.();}catch(_){}}
  }
+ function acknowledge(){const el=root.document?.getElementById('gpsCard');if(!el)return;el._aisAttention?.cancel();el._aisAttention=null;el.classList.remove('ais-attention-red','ais-attention-orange');}
  function journal(storage){const key='nautic-ais-safety-log';let entries=[];try{const saved=JSON.parse(storage.getItem(key)||'[]');if(Array.isArray(saved))entries=saved.filter(e=>/^\d{9}$/.test(e?.mmsi)&&typeof e.text==='string'&&Number.isFinite(e.time)).slice(0,200);}catch(_){}
   return {entries:()=>entries.slice(),record(e,now=Date.now()){
    if(e?.type!=='event'||e.synthesized===true||e.msg_type!=='SafetyBroadcastMessage'||e.message?.Valid===false||!/^\d{9}$/.test(String(e.mmsi)))return false;
@@ -35,6 +37,7 @@
   }};
  }
  function install(){const el=root.document?.getElementById('gpsCard');if(!el)return null;
+  el.addEventListener('click',acknowledge,{capture:true});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')acknowledge();},{capture:true});
   let storage;try{storage=root.localStorage;}catch(_){storage={getItem:()=>null,setItem:()=>{}};}
   const log=journal(storage),dot=root.document.createElement('span');dot.className='ais-safety-dot';dot.setAttribute('aria-hidden','true');dot.style.cssText='position:absolute;top:8px;right:8px;width:10px;height:10px;background:#ff2929;border-radius:50%;box-shadow:0 0 3px #700;pointer-events:none;z-index:2';el.style.position='relative';el.append(dot);
   function update(){dot.hidden=!log.entries().length;el.setAttribute('aria-label',log.entries().length?'Urgences — journal des messages de sécurité AIS disponible':'Urgences');}update();
@@ -45,5 +48,5 @@
   };
   return {record(e){const added=log.record(e);if(added)update();return added;},entries:log.entries};
  }
- const api={safetyGate,flash,journal,install};if(typeof module!=='undefined')module.exports=api;else root.NauticAISAttention=api;
+ const api={safetyGate,flash,acknowledge,journal,install};if(typeof module!=='undefined')module.exports=api;else root.NauticAISAttention=api;
 })(globalThis);
