@@ -293,8 +293,8 @@ async function loadWeather(){
   const r=await fetch(u);if(!r.ok)throw Error('Réseau');
   const data=await r.json();weather=data.current;weatherForecast=data.hourly;weatherLocation=requestedLocation;weatherAt=Date.now();
   window.dispatchEvent(new Event('nautic-weather-updated'));
-  $('windSpeed').textContent=Math.round(weather.wind_speed_10m)+' km/h';
-  $('windDirection').textContent=Math.round(weather.wind_direction_10m)+'°';
+  $('windSpeed').textContent=Number.isFinite(weather.wind_speed_10m)?Math.round(weather.wind_speed_10m):'—';
+  $('windDirection').textContent=Number.isFinite(weather.wind_direction_10m)?['N','NE','E','SE','S','SO','O','NO'][Math.round(((weather.wind_direction_10m%360+360)%360)/45)%8]:'—';
   $('weatherLabel').textContent=weatherIcon(weather.weather_code)+' '+Math.round(weather.temperature_2m)+'°C';
   renderWeatherGustLine();
   const angle=(weather.wind_direction_10m+180-(heading??0))%360;$('windArrow').style.transform=`rotate(${angle}deg)`;
