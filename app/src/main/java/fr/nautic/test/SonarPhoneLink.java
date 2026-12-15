@@ -13,16 +13,20 @@ import java.net.InetAddress;
 import org.json.JSONObject;
 import org.json.JSONArray;
 
-/** Foreground-only SP200A adapter. Bind this UDP socket to Wi-Fi, never the whole app. */
+/** SP200A adapter with a background service consumer. Bind this UDP socket to Wi-Fi, never the whole app. */
 final class SonarPhoneLink {
  interface Listener {void event(String json);}
- private final Context context;private final Listener listener;
+ private final Context context;private volatile Listener listener;private volatile Listener backgroundListener;
+ void listener(Listener l){listener=l;}
+ void backgroundListener(Listener l){backgroundListener=l;}
+ private void deliver(String value){Listener l=backgroundListener!=null?backgroundListener:listener;if(l!=null)l.event(value);}
  private volatile SonarFrameBatch directDelivery;
  private volatile DatagramSocket socket;private volatile Thread worker;
  private int lastDepthWhole=-1,lastDepthFraction,lastDepthUnit;private long lastDepthEdgeLog;
  private volatile String lastState="";private long packets,invalid,lastUi,delivered,rateAt,rateCount;private double receivedHz;
- SonarPhoneLink(Context c,Listener l){context=c.getApplicationContext();listener=l;
-  prefs().edit().putBoolean("enabled",false).apply(); // A new app session always starts stopped.
+ SonarPhoneLink(Context c,Listener l){this(c,l,true);}
+ SonarPhoneLink(Context c,Listener l,boolean resetSession){context=c.getApplicationContext();listener=l;
+  if(resetSession)prefs().edit().putBoolean("enabled",false).apply(); // A new app session always starts stopped.
   if(!prefs().getBoolean("directDeliveryV1",false))prefs().edit().putInt("displayHz",0).putBoolean("directDeliveryV1",true).apply();
  }
  private android.content.SharedPreferences prefs(){return context.getSharedPreferences("nautic_sonarphone",Context.MODE_PRIVATE);}
@@ -35,7 +39,7 @@ final class SonarPhoneLink {
    try{
     JSONObject o=payload(samples.get(samples.size()-1).reading,lastState);JSONArray values=new JSONArray();
     for(SonarFrameBatch.Sample sample:samples)values.put(new JSONObject().put("depth",sample.reading.hasEcho?sample.reading.rangeMetres:JSONObject.NULL).put("time",sample.time));
-    o.put("samples",values).put("deliveryDropped",directDelivery==null?0:directDelivery.dropped());listener.event(o.toString());
+    o.put("samples",values).put("deliveryDropped",directDelivery==null?0:directDelivery.dropped());deliver(o.toString());
    }catch(Exception ignored){}
   });
   worker=new Thread(this::run,"nautic-sonarphone");worker.start();
@@ -78,7 +82,7 @@ final class SonarPhoneLink {
   if(r!=null)o.put("sample",true).put("depth",r.hasEcho?r.rangeMetres:JSONObject.NULL).put("battery",r.battery).put("temperature",r.temperature).put("rawUnits",r.units).put("rawWhole",r.whole).put("rawFraction",r.fraction);
   return o;
  }
- private void emit(SonarPhoneProtocol.Reading r,String state){try{listener.event(payload(r,state).toString());}catch(Exception ignored){}}
+ private void emit(SonarPhoneProtocol.Reading r,String state){try{deliver(payload(r,state).toString());}catch(Exception ignored){}}
  private boolean current(Thread t){return worker==t&&!t.isInterrupted();}
  private void run(){
   Thread self=Thread.currentThread();

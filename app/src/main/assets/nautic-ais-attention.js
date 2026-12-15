@@ -13,7 +13,7 @@
   seen.set(key,now);if(seen.size>256)seen.delete(seen.keys().next().value);
   return {mmsi:String(e.mmsi),text,time};
  },clear(){seen.clear();}};}
- function flash(color){const el=root.document?.getElementById('gpsCard');if(!el)return;
+ function flash(color,silent=false){const el=root.document?.getElementById('gpsCard');if(!el)return;
   if(color!=='red'&&color!=='orange')return;
   if(el.classList.contains('ais-attention-red'))return;
   el.classList.remove('ais-attention-red','ais-attention-orange');
@@ -24,7 +24,7 @@
   el._aisAttention=animation;
   const clear=()=>{if(el._aisAttention!==animation)return;el.classList.remove('ais-attention-red','ais-attention-orange');el._aisAttention=null;};
   if(animation){if(color!=='red')animation.onfinish=clear;}else clear();
-  if(color==='red'){try{root.NauticAndroid?.aisSafetyAttention?.();}catch(_){}}
+  if(color==='red'&&!silent){try{root.NauticAndroid?.aisSafetyAttention?.();}catch(_){}}
  }
  function acknowledge(){const el=root.document?.getElementById('gpsCard');if(!el)return;el._aisAttention?.cancel();el._aisAttention=null;el.classList.remove('ais-attention-red','ais-attention-orange');}
  function journal(storage){const key='nautic-ais-safety-log';let entries=[];try{const saved=JSON.parse(storage.getItem(key)||'[]');if(Array.isArray(saved))entries=saved.filter(e=>/^\d{9}$/.test(e?.mmsi)&&typeof e.text==='string'&&Number.isFinite(e.time)).slice(0,200);}catch(_){}
@@ -46,7 +46,7 @@
    const content=root.document.getElementById('dialogContent');content.querySelector('[data-ais-emergency]').onclick=()=>{bypass=true;try{root.sms();}finally{bypass=false;}};
    const rows=content.querySelector('[data-ais-safety-rows]');for(const r of log.entries()){const item=root.document.createElement('p');item.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #ffffff30;padding-top:8px';item.textContent=new Date(r.time).toLocaleString('fr-FR')+' · '+r.mmsi+(r.test?' · TEST':'')+'\n'+r.text;rows.append(item);}return true;
   };
-  return {record(e){const added=log.record(e);if(added)update();return added;},entries:log.entries};
+  return {record(e,imported=false){const added=log.record(e,imported?Date.parse(e.time):Date.now());if(added)update();return added;},entries:log.entries};
  }
  const api={safetyGate,flash,acknowledge,journal,install};if(typeof module!=='undefined')module.exports=api;else root.NauticAISAttention=api;
 })(globalThis);

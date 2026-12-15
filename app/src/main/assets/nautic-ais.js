@@ -145,6 +145,9 @@
   source.onerror=()=>{if(stream===source){cadence.pause();phase='Connexion interrompue · nouvelle tentative';draw();}};
  }
  function configure(value){enabled=value===true;localStorage.setItem('nautic-ais-enabled',String(enabled));if(!enabled){movementNotice?.clear();safetyNotice?.clear();close();rows.clear();trailMemory.clear();transitions.clear();cancelAnimationFrame(animationFrame);animationFrame=0;approachGate.clear();cadence.clear();received=0;rejected=0;lastPosition=0;lastPacket=0;phase='Arrêté';}connect();draw();}
+ window.nauticAISReplayBackground=events=>{if(!Array.isArray(events))return;for(const e of events.slice(-500)){const time=Date.parse(e?.time);if(!Number.isFinite(time)||time>Date.now()+30000||Date.now()-time>86400000)continue;if(e.msg_type==='SafetyBroadcastMessage'){safetyLog?.record(e,true);continue;}if(!enabled)continue;const old=rows.get(String(e.mmsi)),r=C.parse(e,old,Date.now(),maxAge());if(r&&r!==old){rows.set(r.mmsi,r);recordReception(r,old,'background');}}draw();};
+ window.nauticAISStopWatch=()=>configure(false);
+ window.nauticAISWatchSeed=()=>[...rows.values()].slice(-300);
  window.nauticAISForeground=value=>{foreground=String(value)!=='false';if(!foreground){flushJournal();transitions.clear();cancelAnimationFrame(animationFrame);animationFrame=0;}connect();};
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;connect();});
  document.addEventListener('visibilitychange',connect);

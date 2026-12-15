@@ -59,6 +59,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/continuity.test.cjs
           node tools/ais/journal.test.cjs
           node tools/ais/behavior.test.cjs
+          node tools/ais/watch.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/journal-ui.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/behavior-ui.test.cjs
           node tools/ais/trails.test.cjs

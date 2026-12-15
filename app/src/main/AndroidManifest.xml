@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.WAKE_LOCK"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.VIBRATE"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -30,6 +31,8 @@
   <activity android:name=".BoatActivity" android:exported="false"/>
   <service android:name=".TrematageService" android:exported="false"/>
   <service android:name=".Camera42Service" android:exported="false"/>
+  <service android:name=".WatchService" android:exported="false" android:foregroundServiceType="location"/>
+  <receiver android:name=".WaterDailyReceiver" android:exported="false"/>
   <service android:name=".RemoteTwinService" android:exported="false"/>
   <activity android:name=".CameraMosaicActivity" android:exported="false"/>
   <activity android:name=".CameraActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>

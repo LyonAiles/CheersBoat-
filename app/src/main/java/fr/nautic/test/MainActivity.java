@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
  private NotesPad notesPad;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
- @Override protected void onPause(){AisMovementSound.stop();if(sonarPhone!=null)sonarPhone.stop();js("nauticAISForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
+ @Override protected void onPause(){AisMovementSound.stop();WatchService.background(this,sonarPhone);js("nauticAISForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -285,7 +285,14 @@ public class MainActivity extends Activity {
  }
 
  public class Bridge {
-  @JavascriptInterface public void sonarPhoneReady(){runOnUiThread(()->{if(sonarPhone==null)sonarPhone=new SonarPhoneLink(MainActivity.this,value->{if(!isDestroyed())js("nauticSonarPhoneEvent",value);});sonarPhone.snapshot();});}
+  @JavascriptInterface public void watchConfigure(String json){try{JSONObject o=new JSONObject(json);WatchService.prefs(MainActivity.this).edit().putString("config",o.toString()).apply();}catch(Exception ignored){}}
+  @JavascriptInterface public String watchFix(){return WatchService.prefs(MainActivity.this).getString("fix","null");}
+  @JavascriptInterface public String watchReplay(){return WatchService.prefs(MainActivity.this).getString("events","[]");}
+  @JavascriptInterface public boolean watchPendingAlert(){boolean pending=WatchService.prefs(MainActivity.this).getBoolean("redPending",false);WatchService.prefs(MainActivity.this).edit().putBoolean("redPending",false).apply();return pending;}
+  @JavascriptInterface public boolean watchStopped(){return WatchService.prefs(MainActivity.this).getBoolean("stoppedByUser",false);}
+  @JavascriptInterface public void watchAllow(){WatchService.prefs(MainActivity.this).edit().putBoolean("allowed",true).putBoolean("stoppedByUser",false).apply();}
+
+  @JavascriptInterface public void sonarPhoneReady(){runOnUiThread(()->{if(sonarPhone==null)sonarPhone=WatchService.takeSonar();if(sonarPhone==null)sonarPhone=new SonarPhoneLink(MainActivity.this,null);sonarPhone.listener(value->{if(!isDestroyed())js("nauticSonarPhoneEvent",value);});sonarPhone.snapshot();});}
   @JavascriptInterface public void sonarPhoneOptions(String options){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.options(options);});}
   @JavascriptInterface public void sonarPhoneConnect(boolean enabled,int beam){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.configure(enabled,beam);});}
   @JavascriptInterface public void composeSondeurMail(String recipient, String subject, String body, double x, double y, double width, double height, double scale) {
@@ -571,7 +578,7 @@ public class MainActivity extends Activity {
   });}
  }
  @Override protected void onResume(){
-  super.onResume();js("nauticAISForeground","true");if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
+  super.onResume();WatchService.foreground(this);WaterDailyReceiver.schedule(this,false);js("nauticAISForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");
   if(reducedWithButton){reducedWithButton=false;NauticUpdates.check(this);}
@@ -691,7 +698,7 @@ public class MainActivity extends Activity {
     r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
  }
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){AisMovementSound.stop();if(sonarPhone!=null)sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
   super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.apply(this);
  }

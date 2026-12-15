@@ -55,6 +55,8 @@ final class WaterLevelDialog {
   }
  }
 
+ static void refreshDaily() throws Exception {request("/rpc/actualiser_niveau_bateau",new JSONObject());}
+
  static void open(Activity activity) {
   Calendar date = Calendar.getInstance(TimeZone.getTimeZone("Europe/Paris"));
   LinearLayout fields = new LinearLayout(activity);
