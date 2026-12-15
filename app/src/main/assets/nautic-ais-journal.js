@@ -18,7 +18,7 @@
    if(!r||!/^\d{9}$/.test(String(r.mmsi))||!C.valid(r)||!Number.isFinite(r.time))return false;
    const old=previous||last.get(String(r.mmsi));if(old&&(r.time<old.time||r.time===old.time&&r.lat===old.lat&&r.lon===old.lon))return false;
    const advance=old?C.distance(old,r):null;if(minimum>0&&(advance===null||advance<minimum))return false;
-   const entry={mmsi:String(r.mmsi),name:String(r.name||'').slice(0,80),lat:r.lat,lon:r.lon,time:r.time,received,color:color(String(r.mmsi)),advance,via:via==='cache'?'cache':'flux'};
+   const entry={mmsi:String(r.mmsi),name:String(r.name||'').slice(0,80),lat:r.lat,lon:r.lon,time:r.time,received,color:color(String(r.mmsi)),advance,interval:old&&r.time>old.time?r.time-old.time:null,via:via==='cache'?'cache':'flux'};
    entries.push(entry);entries=entries.slice(-300);last.set(entry.mmsi,entry);if(last.size>300)last.delete(last.keys().next().value);return true;
   },rows(){return [...last.values()].map(r=>({...r}));},entries(){return entries.map(r=>({...r}));},clear(){entries=[];last.clear();}};
  }
