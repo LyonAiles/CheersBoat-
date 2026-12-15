@@ -37,18 +37,19 @@ public class Camera42Service extends Service {
   Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
   PendingIntent pending=PendingIntent.getActivity(this,71,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   b.setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle(title).setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message)).setContentIntent(pending).setOngoing(ongoing);
-  if(!ongoing)b.setDefaults(Notification.DEFAULT_VIBRATE).setAutoCancel(true);
+  if(ongoing)b.setOnlyAlertOnce(true).setPriority(Notification.PRIORITY_LOW);
+  else b.setDefaults(Notification.DEFAULT_VIBRATE).setAutoCancel(true);
   return b.build();
  }
  private void status(String text){
   getSharedPreferences("nautic_camera42",MODE_PRIVATE).edit().putString("watchStatus",text).apply();
-  ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(1201,notification(STATUS,"Caméra 42",text,true));
+  // Keep the diagnostic in Nautic, never send a camera capability/status notification.
  }
  @Override public int onStartCommand(Intent intent,int flags,int id){
   if(running&&intent!=null&&TrematageProfiles.sameCamera(cameraKey,intent.getStringExtra("key")==null?"":intent.getStringExtra("key"))){cameraKey=intent.getStringExtra("key");getSharedPreferences("nautic_camera42",MODE_PRIVATE).edit().putString("watchKey",cameraKey).apply();return START_NOT_STICKY;}
   final long watchGeneration=++generation;
   if(worker!=null)worker.shutdownNow();
-  startForeground(1201,notification(STATUS,"Caméra 42","Connexion à la caméra…",true));
+  startForeground(1201,notification(STATUS,"Caméra 42","Toucher pour ouvrir Nautic",true));
   if(intent==null){stopSelf();return START_NOT_STICKY;}
   String key=intent.getStringExtra("key");
   cameraKey=key;
@@ -93,7 +94,7 @@ public class Camera42Service extends Service {
   p.edit().putString("lastRawEvent",raw).apply();
   long now=System.currentTimeMillis();if(!gate.receive(e,settled,now,CameraAlertTypes.enabled(this,"42",e.category)))return;
   String message="Caméra 42 · "+e.category+" détecté"+("personne".equals(e.category)?"e":"");
-  if("mouvement générique".equals(e.category))message="Caméra 42 · mouvement détecté (catégorie non fournie)";
+  if("mouvement générique".equals(e.category))message="Caméra 42 · mouvement détecté";
   if(e.initial)message="Caméra 42 · "+e.category+" : présence signalée par la caméra";
   p.edit().putString("lastAlert",message).putLong("lastAlertTime",now).apply();
   OperationLog.add(this,42,"ALERT","42:"+now);

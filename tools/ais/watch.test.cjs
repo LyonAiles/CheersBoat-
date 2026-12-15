@@ -16,4 +16,19 @@ assert.ok(native.includes('distance(subscribed,next)>500'),'subscription follows
 
 const sonarUI=fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8');assert.ok(sonarUI.includes('if (lastArrival === null || document.hidden) return;'));assert.ok(sonarUI.includes('clearTimeout(missingTimer); cancelGraphAnimation()'));
 
-assert.ok(!native.includes('alert("loss"'),'absence of AIS messages is passive status only');assert.ok(native.includes('aucun message récent'));assert.ok(native.includes('alert("sonar-loss"')&&native.includes('alert("gps-loss"'),'sensor/GPS interruption warnings remain active');
+// A capability failure is diagnostic, not a notification, even if a future JS caller emits it.
+for(const kind of ['loss','gps-loss','sonar-loss','approach'])assert.ok(!native.includes('alert("'+kind+'"'),'no active alert for '+kind);
+assert.ok(native.includes('aucun message récent')&&native.includes('putString("watchStatus",status)'),'unavailable status is local diagnostic only');
+assert.ok(!native.includes('notify(NOTICE,notification(status))'),'no recurring foreground status notifications');
+assert.ok(native.includes('if(!eventAlert(kind))return;'),'native notification boundary rejects unknown/diagnostic kinds');
+assert.ok(native.includes('return "safety".equals(kind)||"movement".equals(kind)||"depth".equals(kind);'));
+assert.ok(native.includes('alert("depth"'),'depth threshold alerts stay enabled');
+assert.ok(activity.includes('WatchService.clearLegacyAlerts(this)'),'old unavailable notifications cleared on app launch');
+for(const [file,status,alertId]of [['TrematageService.java',1101,1102],['Camera42Service.java',1201,1202]]){
+ const camera=fs.readFileSync('app/src/main/java/fr/nautic/test/'+file,'utf8');
+ assert.ok(camera.includes('putString("watchStatus",text)'),'camera diagnostic stays available in-app');
+ assert.ok(!camera.includes('.notify('+status+','),'no dynamic camera status notification');
+ assert.ok(camera.includes('startForeground('+status+','),'mandatory low priority Android indicator kept');
+ assert.ok(camera.includes('.notify('+alertId+','),'actual camera event alert stays enabled');
+}
+console.log('PASS event-only notification policy, quiet capability failures and retained camera/AIS/depth alerts');

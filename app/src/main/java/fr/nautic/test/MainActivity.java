@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
+  WatchService.clearLegacyAlerts(this);
   OperationLog.add(this,0,"APP","OPEN");
   if(state!=null)captureToMove=state.getString("captureToMove");
   if(RemoteTwinService.prefs(this).getBoolean("enabled",false))RemoteTwinService.apply(this);

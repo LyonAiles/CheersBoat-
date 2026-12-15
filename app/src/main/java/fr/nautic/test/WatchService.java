@@ -21,6 +21,13 @@ public class WatchService extends Service implements LocationListener {
  private android.media.MediaPlayer sonarSound;private long sonarSoundAt;
  static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("nautic_watch",MODE_PRIVATE);}
  static boolean owns(SonarPhoneLink s){return requested&&sharedSonar==s;}
+ // The foreground-service notice is mandatory; it must never become an alert
+ // about missing information. Only observed/specific safety events can alert.
+ static boolean eventAlert(String kind){return "safety".equals(kind)||"movement".equals(kind)||"depth".equals(kind);}
+ static void clearLegacyAlerts(Context context){
+  NotificationManager manager=context.getSystemService(NotificationManager.class);
+  if(manager!=null)for(String kind:new String[]{"loss","gps-loss","sonar-loss","approach"})manager.cancel(1410+Math.abs(kind.hashCode()%100));
+ }
  static void background(Context c,SonarPhoneLink link){
   if(!prefs(c).getBoolean("allowed",true))return;
   boolean useAis=false;try{useAis=new JSONObject(prefs(c).getString("config","{}")).optBoolean("ais");}catch(Exception ignored){}
@@ -36,9 +43,8 @@ public class WatchService extends Service implements LocationListener {
   if(intent==null&&!prefs(this).getBoolean("allowed",true)){stopSelf();return START_NOT_STICKY;}
   if(intent!=null&&STOP.equals(intent.getAction())){prefs(this).edit().putBoolean("allowed",false).putBoolean("stoppedByUser",true).apply();if(sharedSonar!=null)sharedSonar.configure(false,8);stopSelf();return START_NOT_STICKY;}
   if(Build.VERSION.SDK_INT>=26){NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("nautic_watch","Veilles Nautic",NotificationManager.IMPORTANCE_LOW));nm.createNotificationChannel(new NotificationChannel("nautic_watch_alert","Alertes des veilles Nautic",NotificationManager.IMPORTANCE_HIGH));}
-  // Clear a still-visible notification from the old AIS silence reminder.
-  getSystemService(NotificationManager.class).cancel(1410+Math.abs("loss".hashCode()%100));
-  startForeground(NOTICE,notification("Initialisation des veilles…"));
+  clearLegacyAlerts(this);
+  startForeground(NOTICE,notification("Toucher pour ouvrir Nautic"));
   try{config=new JSONObject(prefs(this).getString("config","{}"));fix=config.optJSONObject("fix");}catch(Exception ignored){}
   requested=true;if(wake==null){wake=((PowerManager)getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Nautic:veilles");wake.acquire();}
   if(sharedSonar==null&&getSharedPreferences("nautic_sonarphone",MODE_PRIVATE).getBoolean("enabled",false))sharedSonar=new SonarPhoneLink(this,null,false);
@@ -51,11 +57,10 @@ public class WatchService extends Service implements LocationListener {
   PendingIntent open=PendingIntent.getActivity(this,1401,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   PendingIntent stop=PendingIntent.getService(this,1402,new Intent(this,WatchService.class).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nautic_watch"):new Notification.Builder(this);
-  return b.setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Nautic · veilles actives").setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Arrêter les veilles GPS/AIS/sonde",stop).build();
+  return b.setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Nautic · veilles").setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(open).setOnlyAlertOnce(true).setPriority(Notification.PRIORITY_LOW).setOngoing(true).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Arrêter les veilles GPS/AIS/sonde",stop).build();
  }
- private final Runnable health=new Runnable(){public void run(){if(stopped)return;long now=System.currentTimeMillis();String status=(ais?"AIS : "+(now-started>90000&&now-lastPacket>90000?"aucun message récent":aisState)+" · GPS : "+(fix!=null&&now-fix.optLong("t")<60000?"actif":"ancien / indisponible"):"")+(sharedSonar!=null&&getSharedPreferences("nautic_sonarphone",MODE_PRIVATE).getBoolean("enabled",false)?" · Sonde : "+sonarState:"");getSystemService(NotificationManager.class).notify(NOTICE,notification(status));
-   if(sharedSonar!=null&&getSharedPreferences("nautic_sonarphone",MODE_PRIVATE).getBoolean("enabled",false)&&now-started>15000&&now-lastSonar>15000)alert("sonar-loss","Sonde · mesures interrompues","");
-   if(ais&&(fix==null||now-fix.optLong("t")>60000)&&now-started>60000)alert("gps-loss","GPS · position ancienne, surveillance des rapprochements indisponible","");
+ private final Runnable health=new Runnable(){public void run(){if(stopped)return;long now=System.currentTimeMillis();String status=(ais?"AIS : "+(now-started>90000&&now-lastPacket>90000?"aucun message récent":aisState)+" · GPS : "+(fix!=null&&now-fix.optLong("t")<60000?"actif":"ancien / indisponible"):"")+(sharedSonar!=null&&getSharedPreferences("nautic_sonarphone",MODE_PRIVATE).getBoolean("enabled",false)?" · Sonde : "+sonarState:"");// Diagnostic state is stored locally, not pushed through Android notifications.
+   if(!status.equals(prefs(this).getString("watchStatus","")))prefs(this).edit().putString("watchStatus",status).apply();
    save();main.postDelayed(this,15000);
   }};
  private void call(String name,JSONObject value){main.post(()->{if(!stopped&&ready&&engine!=null)engine.evaluateJavascript("window."+name+"&&window."+name+"("+value+")",null);});}
@@ -77,7 +82,7 @@ public class WatchService extends Service implements LocationListener {
  private void sonarAlarm(boolean critical,double depth){main.post(()->{long now=System.currentTimeMillis();if(sonarSound!=null||now-sonarSoundAt<46000)return;sonarSoundAt=now;alert("depth","Sonde · "+(critical?"alerte":"prudence")+" · "+String.format(java.util.Locale.FRANCE,"%.2f m",depth),"");try{android.media.MediaPlayer p=new android.media.MediaPlayer();sonarSound=p;android.content.res.AssetFileDescriptor fd=getAssets().openFd(critical?"alertefond.mp3":"prudencefond2.mp3");p.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).build());p.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());fd.close();p.setOnCompletionListener(x->{x.release();if(sonarSound==x)sonarSound=null;});p.setOnErrorListener((x,a,b)->{x.release();if(sonarSound==x)sonarSound=null;return true;});p.prepare();p.start();}catch(Exception e){if(sonarSound!=null)sonarSound.release();sonarSound=null;}});}
  private synchronized void record(String json){try{JSONObject e=new JSONObject(json);events.add(e);while(events.size()>500)events.remove(0);if(System.currentTimeMillis()-flushAt>10000)save();}catch(Exception ignored){}}
  private synchronized void save(){prefs(this).edit().putString("events",new JSONArray(events).toString()).apply();flushAt=System.currentTimeMillis();}
- private void alert(String kind,String text,String data){main.post(()->{if(stopped)return;long now=System.currentTimeMillis(),cooldown=kind.equals("safety")?5000:60000;if(now-alerts.getOrDefault(kind,0L)<cooldown)return;alerts.put(kind,now);
+ private void alert(String kind,String text,String data){if(!eventAlert(kind))return;main.post(()->{if(stopped)return;long now=System.currentTimeMillis(),cooldown=kind.equals("safety")?5000:60000;if(now-alerts.getOrDefault(kind,0L)<cooldown)return;alerts.put(kind,now);
   if(kind.equals("safety")){prefs(this).edit().putBoolean("redPending",true).apply();CameraAlertSounds.playIfIdle(this,"44");}else if(kind.equals("movement"))AisMovementSound.play(this);
   PendingIntent open=PendingIntent.getActivity(this,1401,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nautic_watch_alert"):new Notification.Builder(this);getSystemService(NotificationManager.class).notify(1410+Math.abs(kind.hashCode()%100),b.setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle(text).setContentText("Toucher pour ouvrir Nautic").setContentIntent(open).setAutoCancel(true).build());OperationLog.add(this,31,"WATCH",kind);
  });}
