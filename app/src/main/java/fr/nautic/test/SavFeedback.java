@@ -62,7 +62,7 @@ final class SavFeedback {
    LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
    for(int i=0;i<5;i++){
     final int score=i+1;TextView star=new TextView(a);stars[i]=star;star.setTextSize(22);star.setGravity(Gravity.CENTER);star.setFocusable(true);star.setClickable(true);
-    row.addView(star,new LinearLayout.LayoutParams(dp(a,36),dp(a,36)));star.setOnClickListener(v->{value=value==score?0:score;refresh();});
+    row.addView(star,new LinearLayout.LayoutParams(dp(a,36),dp(a,32)));star.setOnClickListener(v->{value=value==score?0:score;refresh();});
    }
    group.addView(row,new LinearLayout.LayoutParams(-2,-2));page.addView(group,new LinearLayout.LayoutParams(-1,-2));
    refresh();
@@ -86,12 +86,14 @@ final class SavFeedback {
  static void show(Activity activity,int number,String key,String description,String note,Bitmap capture){
   if(activity.isFinishing()||activity.isDestroyed()){SavScreenshot.discard(capture);return;}
 
-  LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(activity,16),dp(activity,2),dp(activity,16),dp(activity,6));
-  page.setFocusableInTouchMode(true);
+  LinearLayout panel=new LinearLayout(activity);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(activity,16),0,dp(activity,16),dp(activity,4));
+  panel.setFocusableInTouchMode(true);
+  LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(0,dp(activity,2),0,dp(activity,2));
   ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(true);scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
+  panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   // Number in the title for orientation; recipient remains only in the mail metadata.
   String help=functionHelp(key,description);
-  TextView helpView=label(activity,page,help,15,true);helpView.setTextColor(0xff14627a);
+  TextView helpView=label(activity,page,help,15,true);helpView.setTextColor(0xff81d4fa);helpView.setGravity(Gravity.START);
   label(activity,page,"Ton retour",13,true);
   CategoryChoice category=new CategoryChoice(activity,page);
   EditText comment=new EditText(activity);
@@ -100,7 +102,7 @@ final class SavFeedback {
   comment.setBackground(background(activity,Color.WHITE,0xffb5c6cf));comment.setPadding(dp(activity,10),dp(activity,8),dp(activity,10),dp(activity,8));
   comment.setHint("Commentaire (facultatif)");comment.setVerticalScrollBarEnabled(true);comment.setHorizontallyScrolling(false);
   if(note!=null)comment.setText(note);
-  LinearLayout.LayoutParams commentLayout=new LinearLayout.LayoutParams(-1,dp(activity,88));commentLayout.setMargins(dp(activity,2),dp(activity,6),dp(activity,2),dp(activity,2));page.addView(comment,commentLayout);
+  LinearLayout.LayoutParams commentLayout=new LinearLayout.LayoutParams(-1,dp(activity,88));commentLayout.setMargins(0,dp(activity,4),0,dp(activity,2));page.addView(comment,commentLayout);
   // The snapshot is local and only in memory until the user expressly asks to attach it.
   final CheckBox attachCapture=new CheckBox(activity);
   attachCapture.setText("Joindre la capture d’écran");attachCapture.setTextSize(13);attachCapture.setChecked(false);
@@ -117,9 +119,15 @@ final class SavFeedback {
     new AlertDialog.Builder(activity).setTitle("Capture SAV · "+number).setView(image).setPositiveButton("Fermer",null).show();
    });
   }
-  label(activity,page,"Satisfaction (facultatif)",13,true);
-  StarRating functionRating=new StarRating(activity,page,"Fonction");StarRating generalRating=new StarRating(activity,page,"Nautic");
-  AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("SAV Nautic · "+number).setView(scroll).setNegativeButton("Fermer",null).setPositiveButton("Préparer le mail",null).create();
+  // Keep BOTH optional ratings permanently visible, independent of scrolling the comment.
+  LinearLayout ratings=new LinearLayout(activity);ratings.setOrientation(LinearLayout.VERTICAL);
+  android.view.View separator=new android.view.View(activity);separator.setBackgroundColor(0xff53636e);
+  ratings.addView(separator,new LinearLayout.LayoutParams(-1,dp(activity,1)));
+  label(activity,ratings,"Satisfaction (facultatif)",13,true);
+  StarRating functionRating=new StarRating(activity,ratings,"Fonction");StarRating generalRating=new StarRating(activity,ratings,"Générale");
+  panel.addView(ratings,new LinearLayout.LayoutParams(-1,-2));
+  TextView title=new TextView(activity);title.setText("SAV Nautic · "+number);title.setTextSize(20);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);title.setPadding(dp(activity,16),dp(activity,12),dp(activity,16),dp(activity,6));
+  AlertDialog dialog=new AlertDialog.Builder(activity).setCustomTitle(title).setView(panel).setNegativeButton("Fermer",null).setPositiveButton("Préparer le mail",null).create();
   dialog.setOnDismissListener(d->SavScreenshot.discard(capture));
   dialog.setOnShowListener(d->{
    Window window=dialog.getWindow();
@@ -128,10 +136,10 @@ final class SavFeedback {
     // Stable height independent of category, comment length or number of stars.
     // The content remains scrollable and the system may shrink it above the keyboard.
     int available=activity.getResources().getDisplayMetrics().heightPixels-dp(activity,16);
-    window.setLayout(window.getAttributes().width,Math.min(dp(activity,450),Math.max(dp(activity,200),available)));
+    window.setLayout(window.getAttributes().width,Math.min(dp(activity,520),Math.max(dp(activity,200),available)));
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
    }
-   page.requestFocus();
+   panel.requestFocus();
    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
     String recipient=SAV_EMAIL;String version="inconnue";try{version=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception ignored){}
     String message=comment.getText().toString();
