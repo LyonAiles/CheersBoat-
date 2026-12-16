@@ -13,14 +13,14 @@ import java.io.*;
 /** Local draft, saved on edits and close. Export clears it only after successful file closure. */
 final class NotesPad {
  static final int SAVE_FILE=231;
- private final Activity activity;private final Runnable dismissed,showNumbers;
+ private final Activity activity;private final Runnable dismissed,showNumbers,hideNumbers;
  private final android.content.SharedPreferences prefs;
  private Dialog dialog;private EditText editor;
- NotesPad(Activity activity,Runnable dismissed,Runnable showNumbers){this.activity=activity;this.dismissed=dismissed;this.showNumbers=showNumbers;prefs=activity.getSharedPreferences("nautic_notes",0);}
+ NotesPad(Activity activity,Runnable dismissed,Runnable showNumbers,Runnable hideNumbers){this.activity=activity;this.dismissed=dismissed;this.showNumbers=showNumbers;this.hideNumbers=hideNumbers;prefs=activity.getSharedPreferences("nautic_notes",0);}
  boolean isShowing(){return dialog!=null&&dialog.isShowing();}
  private int dp(int n){return (int)(n*activity.getResources().getDisplayMetrics().density+.5f);}
  private void save(){if(editor!=null)prefs.edit().putString("draft",editor.getText().toString()).commit();}
- void show(){
+ void show(boolean savActive){
   if(isShowing())return;
   dialog=new Dialog(activity);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
   LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(12),dp(10),dp(12),dp(10));page.setBackgroundColor(0xff082438);
@@ -42,9 +42,16 @@ final class NotesPad {
   carry.setText("Emporter");
   carry.setContentDescription("Emporter tout le texte du bloc-notes");
   carry.setOnClickListener(v->carryNotes());
-  page.addView(carry,new LinearLayout.LayoutParams(-1,-2));
+  if(savActive){
+   LinearLayout carryRow=new LinearLayout(activity);carryRow.setGravity(Gravity.CENTER_VERTICAL);
+   carryRow.addView(carry,new LinearLayout.LayoutParams(0,-2,1));
+   Button number=new Button(activity);number.setText("391");number.setTextSize(11);number.setTextColor(0xff071d2f);number.setBackgroundColor(0xffffe24b);number.setPadding(0,0,0,0);number.setMinWidth(0);number.setMinimumWidth(0);number.setContentDescription("SAV 391 : Emporter le contenu du bloc-notes");
+   LinearLayout.LayoutParams badge=new LinearLayout.LayoutParams(dp(42),dp(36));badge.leftMargin=dp(4);carryRow.addView(number,badge);
+   number.setOnClickListener(v->{save();hideNumbers.run();dialog.dismiss();SavFeedback.show(activity,391,"nativeNotesCarry","Emporter le contenu du bloc-notes",null);});
+   page.addView(carryRow,new LinearLayout.LayoutParams(-1,-2));
+  }else page.addView(carry,new LinearLayout.LayoutParams(-1,-2));
   Button feedback=new Button(activity);feedback.setText("Envoyer au SAV");feedback.setOnClickListener(v->{save();String note=editor.getText().toString();SavFeedback.show(activity,39,"notesCard","Bloc-notes et SAV général",note);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
-  Button numbers=new Button(activity);numbers.setText("Afficher les numéros SAV");numbers.setOnClickListener(v->{save();dialog.dismiss();showNumbers.run();});page.addView(numbers,new LinearLayout.LayoutParams(-1,-2));
+  Button numbers=new Button(activity);numbers.setText(savActive?"Masquer les numéros SAV":"Afficher les numéros SAV");numbers.setOnClickListener(v->{save();dialog.dismiss();showNumbers.run();});page.addView(numbers,new LinearLayout.LayoutParams(-1,-2));
   dialog.setContentView(page);dialog.setOnDismissListener(d->{save();((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(editor.getWindowToken(),0);dismissed.run();});
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);dialog.show();dialog.getWindow().setLayout(-1,-1);
   editor.requestFocus();editor.postDelayed(()->{if(isShowing())((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);},180);

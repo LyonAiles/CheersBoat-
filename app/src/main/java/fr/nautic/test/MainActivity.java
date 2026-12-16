@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
  private TimerPerformance timerPerformance;
  private SonarPhoneLink sonarPhone;
  private TextView batteryGauge,batteryNumber;
+ private boolean savSelectionActive,savDashboard;
  private android.widget.ProgressBar batteryLevel;
  private android.content.BroadcastReceiver batteryReceiver;
  private void showBattery(Intent status){
@@ -78,8 +79,10 @@ public class MainActivity extends Activity {
  }
  private void updateBatteryNumber(){
   if(batteryNumber==null)return;
-  batteryNumber.setVisibility(View.GONE); // Number 12 is offered in the isolated SAV strip.
+  batteryNumber.setVisibility(savSelectionActive&&savDashboard?View.VISIBLE:View.GONE);
  }
+ private void setSavMode(boolean active,boolean dashboard){savSelectionActive=active;savDashboard=dashboard;updateBatteryNumber();}
+ private void clearSavMode(){setSavMode(false,false);js("nauticHideSavNumbers","");}
  private long lastTouchSignal;
  @Override public boolean dispatchTouchEvent(MotionEvent event){
   long now=android.os.SystemClock.uptimeMillis();
@@ -109,7 +112,7 @@ public class MainActivity extends Activity {
   OperationLog.add(this,0,"APP","OPEN");
   if(state!=null)captureToMove=state.getString("captureToMove");
   if(RemoteTwinService.prefs(this).getBoolean("enabled",false))RemoteTwinService.apply(this);
-  notesPad=new NotesPad(this,()->{dashboardVisible=true;js("nauticDashboardResume","");},()->js("nauticShowSavNumbers",""));
+  notesPad=new NotesPad(this,()->{dashboardVisible=true;js("nauticDashboardResume","");},()->js("nauticToggleSavNumbers",""),()->clearSavMode());
   getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
   web=new WebView(this);web.setBackgroundColor(android.graphics.Color.rgb(7,29,47));
   WebSettings s=web.getSettings();
@@ -154,6 +157,8 @@ public class MainActivity extends Activity {
   android.widget.LinearLayout batteryBox=new android.widget.LinearLayout(this);
   batteryBox.setGravity(Gravity.CENTER_VERTICAL);batteryBox.setPadding(0,0,0,0);batteryBox.setBackgroundColor(android.graphics.Color.TRANSPARENT);
   batteryNumber=new TextView(this);batteryNumber.setText("12");batteryNumber.setTextSize(9);batteryNumber.setTypeface(null,android.graphics.Typeface.BOLD);batteryNumber.setTextColor(0xff071d2f);batteryNumber.setBackgroundColor(0xffffe24b);batteryNumber.setPadding((int)(2*density),0,(int)(2*density),0);
+  batteryNumber.setGravity(Gravity.CENTER);batteryNumber.setMinWidth((int)(24*density));batteryNumber.setMinHeight((int)(24*density));batteryNumber.setContentDescription("SAV 12 : batterie");
+  batteryNumber.setOnClickListener(v->{if(savSelectionActive&&savDashboard){clearSavMode();SavFeedback.show(MainActivity.this,12,"batteryIndicator","Batterie de l’appareil",null);}});
   batteryBox.addView(batteryNumber);updateBatteryNumber();
   batteryLevel=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
   batteryLevel.setMax(100);batteryLevel.setIndeterminate(false);
@@ -297,8 +302,9 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void composeSondeurMail(String recipient, String subject, String body, double x, double y, double width, double height, double scale) {
    runOnUiThread(() -> captureSondeurMap(recipient, subject, body, x, y, width, height, scale));
   }
+  @JavascriptInterface public void setSavSelectionActive(boolean active,boolean dashboard){runOnUiThread(()->setSavMode(active,dashboard));}
   @JavascriptInterface public void openSavFeedback(int number,String key,String description){runOnUiThread(()->SavFeedback.show(MainActivity.this,number,key,description,null));}
-  @JavascriptInterface public void openNotes(){runOnUiThread(()->{dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show();});}
+  @JavascriptInterface public void openNotes(){runOnUiThread(()->{dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show(savSelectionActive);});}
   @JavascriptInterface public void mapInteraction(boolean active){runOnUiThread(()->{mapManipulating=active;if(dashboardCameras!=null)dashboardCameras.pauseForMap(active);});}
   @JavascriptInterface public void searchMapCity(String name,int request){
    new Thread(()->{

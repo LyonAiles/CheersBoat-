@@ -529,23 +529,19 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 #windWidget #windSpeed{display:inline}
 
 
-/* SAV is an independent, transient strip, not a clickable overlay on the dashboard.
-   Reserve its own space; inside dialogs it is a separate row. */
-body.nautic-sav-active #app {height:calc(100dvh - 44px)!important}
-.nautic-sav-strip {
- display:flex;align-items:center;gap:5px;flex:0 0 44px;height:44px;min-height:44px;
- box-sizing:border-box;padding:3px 5px;background:#082438;color:#eaf8ff;
- border:1px solid #33718c;min-width:0;width:100%;isolation:isolate;
+/* Transient, independently positioned SAV markers. The layer itself is transparent to gestures. */
+.nautic-sav-layer{position:fixed;inset:0;z-index:2000;pointer-events:none;overflow:visible}
+.nautic-sav-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.nautic-sav-lines line{stroke:#ffe24b;stroke-width:1.2;opacity:.85}
+.nautic-sav-layer button.nautic-sav-chip{
+ position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+ min-width:0!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;
+ color:#15202a;background:#ffe24b!important;border:1px solid #6a5400!important;border-radius:4px;
+ box-shadow:0 1px 3px #0009;font:bold 10px Arial,sans-serif;line-height:1;
+ pointer-events:auto;touch-action:manipulation;cursor:pointer;opacity:1!important;z-index:1
 }
-body > .nautic-sav-strip{position:fixed;left:0;bottom:0;z-index:1100}
-dialog > .nautic-sav-strip{position:relative;max-width:100%;margin-bottom:4px}
-.nautic-sav-label{font-size:11px;font-weight:700;flex:none}
-.nautic-sav-rail {display:flex;flex:1;align-items:center;gap:5px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;touch-action:pan-x}
-.nautic-sav-strip button.nautic-sav-chip,.nautic-sav-strip button.nautic-sav-cancel {
- flex:none;display:inline-flex;align-items:center;gap:4px;min-height:34px;height:34px;
- padding:2px 6px;max-width:none;white-space:nowrap;font-size:11px;border-radius:5px;
- background:#174c67;color:#fff;border:1px solid #4184a0;touch-action:manipulation
-}
-.nautic-sav-chip strong {background:#ffe24b;color:#111;padding:2px 4px;border-radius:3px;font-size:12px}
-.nautic-sav-strip button.nautic-sav-cancel{min-width:34px;justify-content:center}
-.nautic-sav-strip .nautic-hit-target::before{display:none!important}
+.nautic-sav-layer button.nautic-sav-chip[hidden]{display:none!important}
+.nautic-sav-layer .nautic-hit-target::before{display:none!important}
+
+/* A slim gutter for dense menu rows, only while choosing a SAV number. */
+dialog.nautic-sav-context #dialogContent{padding-inline-end:28px!important;box-sizing:border-box}

@@ -65,9 +65,6 @@
    node.dataset.objectNumber=String(number);
    if(!hidden)available.push({node,number,id:key});
   }
-  // The actual battery indicator is a native overlay, not an HTML control.
-  if(!available.some(entry=>entry.number===12))available.push({node:null,number:12,id:'batteryIndicator'});
-  if(!available.some(entry=>entry.number===391))available.push({node:null,number:391,id:'nativeNotesCarry'});
   window.NauticSAV?.render(available);
  }
  window.nauticNumberDashboard=()=>{numberButtons();previews();};
