@@ -15,6 +15,12 @@
   const nose=Number.isFinite(c.bowOffset)?Math.max(10,c.bowOffset-20):Math.max(15,c.length*.2);
   return along>=nose&&across<=Math.max(35,(c.beam||20)/2+30);
  }
+ function alongside(c,t,course){
+  const d=C.distance(c,t);if(d>maxRange(c)||d<15||!Number.isFinite(course))return false;
+  const angle=M.angle(M.bearing(c,t),course)*Math.PI/180,along=d*Math.cos(angle),across=d*Math.sin(angle);
+  const bow=Number.isFinite(c.bowOffset)?c.bowOffset:c.length/2;
+  return along>=-(c.length-bow)-100&&along<=bow+100&&across<=(c.beam||20)/2+45;
+ }
  function gate(){
   const tracks=new Map(),sessions=new Map(),reported=new Map();
   function observe(r,{now=Date.now(),own=null}={}){
@@ -31,44 +37,57 @@
    const nearby=[...tracks.values()].filter(v=>fresh(v.row,now)),cargos=nearby.filter(v=>cargo(v.row)),tugs=nearby.filter(v=>tug(v.row)),events=[];
    for(const cTrack of cargos){
     const c=cTrack.row,cid=String(c.mmsi);
-    // Evaluate only the updated cargo or the tug paired with it.
-    if(!cargo(r)&&!tug(r))continue;
-    let s=sessions.get(cid),linked=s&&tracks.get(s.tug),t=linked?.row;
-    if(s&&(!fresh(t,now)||Math.abs(c.time-t.time)>90000||C.distance(c,t)>maxRange(c)+60)){
-     if(now-s.updated>180000){sessions.delete(cid);s=null;}else continue;
-    }
     const waiting=cTrack.still&&c.time-cTrack.still.time>=30000;
-    if(waiting&&(!s||(s.alerted||reported.has(cid))&&c.time-cTrack.still.time>=180000)){
-     const candidates=tugs.filter(v=>stopped(v.row)&&Math.abs(v.row.time-c.time)<=90000&&C.distance(c,v.row)<=maxRange(c)&&C.distance(c,v.row)>=15&&(!Number.isFinite(c.heading)||ahead(c,v.row,c.heading))).sort((a,b)=>C.distance(c,a.row)-C.distance(c,b.row));
-     if(candidates.length){
-      t=candidates[0].row;s={cargo:cid,tug:String(t.mmsi),cargo0:{lat:c.lat,lon:c.lon,time:c.time},tug0:{lat:t.lat,lon:t.lon,time:t.time},updated:now,alerted:false,phase:'waiting'};
-      sessions.set(cid,s);if(reported.has(cid)&&c.time-cTrack.still.time>=180000)reported.delete(cid);
+    if(waiting&&reported.has(cid)&&c.time-cTrack.still.time>=180000){
+     reported.delete(cid);for(const [k,v]of sessions)if(v.cargo===cid)sessions.delete(k);
+    }
+    const pairs=()=>[...sessions.values()].filter(s=>s.cargo===cid);
+    if(waiting&&!reported.has(cid)){
+     const candidates=tugs.filter(v=>stopped(v.row)&&Math.abs(v.row.time-c.time)<=90000&&C.distance(c,v.row)<=maxRange(c)&&C.distance(c,v.row)>=15);
+     const fronts=candidates.filter(v=>!Number.isFinite(c.heading)||ahead(c,v.row,c.heading));
+     if(fronts.length){
+      for(const v of candidates){
+       const t=v.row,tid=String(t.mmsi),primary=fronts.includes(v),key=cid+'|'+tid;
+       if(!primary&&!alongside(c,t,c.heading)||sessions.has(key))continue;
+       sessions.set(key,{cargo:cid,tug:tid,primary,cargo0:{lat:c.lat,lon:c.lon,time:c.time},tug0:{lat:t.lat,lon:t.lon,time:t.time},updated:now,alerted:false,phase:'waiting'});
+      }
      }
     }
-    if(!s||!fresh(t=tracks.get(s.tug)?.row,now)||Math.abs(t.time-c.time)>90000)continue;
-    if(C.distance(c,t)>maxRange(c)+60)continue;
-    // Once armed, do not move the initial anchors while waiting. The movement must be measured independently on both vessels.
-    if(stopped(c)&&stopped(t)){s.updated=now;s.phase='waiting';continue;}
-    const dc=C.distance(s.cargo0,c),dt=C.distance(s.tug0,t),spanC=(c.time-s.cargo0.time)/1000,spanT=(t.time-s.tug0.time)/1000;
-    if(!moving(c)||!moving(t)||dc<25||dt<15||spanC<=0||spanT<=0||dc/spanC>15||dt/spanT>15)continue;
-    const cc=M.bearing(s.cargo0,c),tc=M.bearing(s.tug0,t);
-    if(!sameCourse(cc,tc)||!ahead(c,t,cc)||Math.abs(c.speed-t.speed)>5)continue;
-    s.updated=now;s.phase='moving';
+    const matched=[],present=[];
+    for(const s of pairs()){
+     const t=tracks.get(s.tug)?.row;
+     if(!fresh(t,now)||Math.abs(c.time-t.time)>90000||C.distance(c,t)>maxRange(c)+60)continue;
+     present.push(t);
+     if(stopped(c)&&stopped(t)){s.updated=now;s.phase='waiting';continue;}
+     const dc=C.distance(s.cargo0,c),dt=C.distance(s.tug0,t),spanC=(c.time-s.cargo0.time)/1000,spanT=(t.time-s.tug0.time)/1000;
+     if(!moving(c)||!moving(t)||dc<25||dt<15||spanC<=0||spanT<=0||dc/spanC>15||dt/spanT>15)continue;
+     const cc=M.bearing(s.cargo0,c),tc=M.bearing(s.tug0,t);
+     if(!sameCourse(cc,tc)||Math.abs(c.speed-t.speed)>5)continue;
+     const forward=ahead(c,t,cc);
+     if(!forward&&!(s.primary===false&&alongside(c,t,cc)))continue;
+     s.updated=now;s.phase='moving';matched.push({s,t,forward});
+    }
     const ownFresh=C.valid(own)&&Number.isFinite(own.t)&&now-own.t<=60000&&now-own.t>=-5000&&Number.isFinite(own.acc)&&own.acc<=80;
-    if(s.alerted||reported.has(cid)||!ownFresh||C.distance(own,c)>10000||C.distance(own,t)>10000)continue;
-    s.alerted=true;reported.set(cid,now);
-    events.push({cargo:cid,tug:s.tug,cargoName:name(c),tugName:name(t),time:now,distance:Math.round(Math.min(C.distance(own,c),C.distance(own,t)))});
+    const eligible=ownFresh?matched.filter(v=>C.distance(own,v.t)<=10000):[];
+    if(reported.has(cid)||!ownFresh||C.distance(own,c)>10000||!eligible.some(v=>v.forward))continue;
+    reported.set(cid,now);for(const s of pairs())s.alerted=true;
+    const names=eligible.map(v=>name(v.t));
+    events.push({cargo:cid,tug:eligible[0].s.tug,tugs:eligible.map(v=>v.s.tug),cargoName:name(c),tugName:names.join(' + '),tugNames:names,nearbyTugs:present.length,time:now,distance:Math.round(Math.min(C.distance(own,c),...eligible.map(v=>C.distance(own,v.t))))});
    }
    return events;
   }
   function associated(r,now=Date.now()){const id=String(r?.mmsi);return [...sessions.values()].some(s=>{if(s.cargo!==id&&s.tug!==id||now-s.updated>180000)return false;const c=tracks.get(s.cargo)?.row,t=tracks.get(s.tug)?.row;return fresh(c,now)&&fresh(t,now)&&C.distance(c,t)<=maxRange(c)+60;});}
   function report(r,now=Date.now()){
-   const id=String(r?.mmsi),s=[...sessions.values()].find(x=>x.cargo===id||x.tug===id);if(!s||now-s.updated>180000)return null;
-   const c=tracks.get(s.cargo)?.row,t=tracks.get(s.tug)?.row;if(!fresh(c,now)||!fresh(t,now)||C.distance(c,t)>maxRange(c)+60)return null;
-   if(s.phase==='waiting'&&(!stopped(c)||!stopped(t)))return null;
-   return {label:s.phase==='moving'?'Assistance probable':'Assistance possible',level:1,color:'#ffc45c',stage:'Suspicion',reason:'Positions et mouvements AIS compatibles ; remorquage non confirmé.'};
+   const id=String(r?.mmsi);
+   const relevant=[...sessions.values()].filter(s=>{
+    if((s.cargo!==id&&s.tug!==id)||now-s.updated>180000)return false;
+    const c=tracks.get(s.cargo)?.row,t=tracks.get(s.tug)?.row;if(!fresh(c,now)||!fresh(t,now)||C.distance(c,t)>maxRange(c)+60)return false;
+    return s.phase==='moving'||stopped(c)&&stopped(t);
+   });
+   if(!relevant.length)return null;
+   return {label:relevant.some(s=>s.phase==='moving')?'Assistance probable':'Assistance possible',level:1,color:'#ffc45c',stage:'Suspicion',reason:'Positions et mouvements AIS compatibles ; remorquage non confirmé.'};
   }
-  function remember(e){if(!e||!/^\d{9}$/.test(e.cargo)||!Number.isFinite(e.time))return;reported.set(e.cargo,e.time);const s=sessions.get(e.cargo);if(s)s.alerted=true;}
+  function remember(e){if(!e||!/^\d{9}$/.test(e.cargo)||!Number.isFinite(e.time))return;reported.set(e.cargo,e.time);for(const s of sessions.values())if(s.cargo===e.cargo)s.alerted=true;}
   function saved(){return {tracks:[...tracks],sessions:[...sessions],reported:[...reported]};}
   function restore(data,now=Date.now()){
    if(!data)return;

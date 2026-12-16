@@ -565,3 +565,20 @@ dialog.nautic-sav-context #dialogContent{padding-inline-end:28px!important;box-s
 
 /* In help mode, identifying labels must remain readable even when a camera has no stream. */
 #app.nautic-sav-reveal .nautic-camera-unavailable {opacity:.85!important}
+
+/* Only when help numbers are visible: reserve a two-badge gap without
+   changing the normal dashboard or covering the sonar controls. */
+#app.nautic-sav-reveal .sondeur-tools{
+ grid-template-columns:minmax(0,1fr) minmax(0,54px) minmax(0,1.65fr);
+ gap:4px!important;
+}
+#app.nautic-sav-reveal .sondeur-actions{gap:64px;min-width:0}
+#app.nautic-sav-reveal .sondeur-title{min-width:0;gap:4px}
+#app.nautic-sav-reveal .sondeur-measures{min-width:0;overflow:hidden}
+@media (max-width:340px){
+ #app.nautic-sav-reveal .sondeur-tools{grid-template-columns:minmax(0,1fr) minmax(0,42px) minmax(0,1.9fr)}
+ #app.nautic-sav-reveal .sondeur-actions{gap:56px}
+}
+#app.nautic-sav-reveal .sondeur-measures{width:100%;overflow:visible}
+#app.nautic-sav-reveal #sondeurTemperature{position:static;transform:none;display:block;font-size:10px;line-height:1}
+#app.nautic-sav-reveal #sondeurDepth{font-size:clamp(16px,5vw,24px);line-height:1}

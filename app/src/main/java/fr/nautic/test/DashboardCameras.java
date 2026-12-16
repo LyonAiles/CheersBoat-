@@ -336,10 +336,10 @@ final class DashboardCameras {
    active=data.optBoolean("active",false);
    String number=data.optString("number","");
    int refreshNumber=100+data.optInt("number",0);
-   refresh.setText(number.isEmpty()?"↻":"↻"+refreshNumber);
-   refresh.setTextSize(number.isEmpty()?20:9);
+   refresh.setText("↻");
+   refresh.setTextSize(20);
    refresh.setContentDescription("Rafraîchir cette caméra"+(number.isEmpty()?"":" · "+refreshNumber));
-   banner.setText((number.isEmpty()?"":number+" · ")+data.optString("label","📷"));footer.setText(data.optString("status",""));footer.setVisibility(footer.length()==0?View.GONE:View.VISIBLE);
+   banner.setText(data.optString("label","📷"));footer.setText(data.optString("status",""));footer.setVisibility(footer.length()==0?View.GONE:View.VISIBLE);
    boolean next=data.optBoolean("alarm",false);
    if(next!=alarm){alarm=next;beacon.clearAnimation();beacon.setVisibility(alarm?View.VISIBLE:View.GONE);
     if(alarm){android.view.animation.AlphaAnimation blink=new android.view.animation.AlphaAnimation(1f,.12f);blink.setDuration(500);blink.setRepeatMode(android.view.animation.Animation.REVERSE);blink.setRepeatCount(android.view.animation.Animation.INFINITE);beacon.startAnimation(blink);}
@@ -463,8 +463,8 @@ final class DashboardCameras {
       tile.displayedCamera=index;tile.displayedLens=lens;
      }
      String number=item.optString("number","");
-     tile.banner.setText(number.isEmpty()?"":number+" · "+(40+index));
-     tile.banner.setVisibility(number.isEmpty()?View.GONE:View.VISIBLE);
+     tile.banner.setText("");
+     tile.banner.setVisibility(View.GONE);
      String action=id.equals("mapCameraPreview")?"":" · toucher pour échanger, glisser pour recadrer";
      tile.frame.setContentDescription("Caméra "+(40+index)+action);
     }
@@ -801,10 +801,10 @@ final class DashboardCameras {
   }
   String label=bounds.optString("label"),number=bounds.optString("number","");
   boolean pressed=bounds.optBoolean("pressed");
-  button.setText(number.isEmpty()?label:label+"\n"+number);
+  button.setText(label);
   button.setContentDescription(id.equals("mapCameraMedallionToggle")?
     (pressed?"Masquer les médaillons":"Afficher les médaillons"):description);
-  button.setTextSize(number.isEmpty()?20:14);
+  button.setTextSize(20);
   android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();
   background.setColor((Math.round(uiOpacity*255)<<24)|(pressed?0x1b6257:0x092f43));
   background.setCornerRadius(8*activity.getResources().getDisplayMetrics().density);

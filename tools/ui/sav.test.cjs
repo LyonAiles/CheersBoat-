@@ -72,6 +72,13 @@ try{
  w.nauticChooseSavNumber('clock');assert.ok(layer(),'omitted numbers cannot open a feedback form');
  help.click();assert.equal(layer(),null);assert.equal(help.getAttribute('aria-pressed'),'false');
  help.click();w.nauticChooseSavNumber('nauticSettingsButton');assert.equal(layer(),null);assert.equal(help.getAttribute('aria-pressed'),'false','one-shot resets help toggle');
+ // The sonar SAV numbers fit into the reserved gap, never over the buttons.
+ const bar=entry('testSonarBar',null,rect(3,240,387,42),ref('nauticSondeur'));bar.className='sondeur-tools';
+ const toggle=entry('sondeurToggle',297,rect(244,245,40,32),bar,'button'),gear=entry('sondeurOptions',299,rect(348,245,34,32),bar,'button');
+ w.NauticSAV.render(portrait);help.click();
+ for(const n of [297,299]){const r=markerRect(chip(n));assert.ok(r.left>=284&&r.right<=348,'sonar number between controls '+n);assert.ok(!overlap(r,toggle.getBoundingClientRect())&&!overlap(r,gear.getBoundingClientRect()));}
+ assert.ok(!overlap(markerRect(chip(297)),markerRect(chip(299))));help.click();
+ portrait.splice(portrait.findIndex(e=>e.number===297),2);bar.remove();
  // Modern Android captures the current frame before hiding the UI and blocks a second choice.
  const captures=[];
  w.NauticAndroid.captureSavFeedback=(...args)=>{assert.ok(layer(),'numbers remain visible during frame capture');assert.equal(w.NauticSAV.isActive(),true);captures.push(args);};

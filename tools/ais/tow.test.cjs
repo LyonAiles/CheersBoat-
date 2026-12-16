@@ -22,4 +22,15 @@ s=scenario(0,-130);s.send(cargo,30,0,62000,4);s.send(tug,-100,0,63000,4);assert.
 s=scenario();s.send(cargo,30,0,62000,4,90,{own:{...own(0),t:t0-90000}});s.send(tug,160,0,63000,4,90,{own:{...own(0),t:t0-90000}});assert.equal(s.events.length,0,'no nearby alarm without recent GPS');
 s=scenario();s.send(cargo,40,0,180000,4);s.send(tug,170,0,181000,4);assert.equal(s.events.length,0,'freshness gap cannot cause a reconstructed departure');
 const initial=T.gate();assert.equal(initial.observe(p(cargo,30,0,62000,4),{now:t0+62000,own:own(62000)}).length,0);assert.equal(initial.observe(p(tug,160,0,63000,4),{now:t0+63000,own:own(63000)}).length,0,'already moving on startup does not alarm');
+const tug2='227100003';
+// A waiting nearer tug must not conceal the farther forward tug.
+s=scenario();s.send(tug2,190,0,37000,0);
+s.send(cargo,30,0,62000,4);s.send(tug2,220,0,63000,4);
+assert.equal(s.events.length,1);assert.equal(s.events[0].nearbyTugs,2);assert.deepEqual(s.events[0].tugs,[tug2]);
+s.send(tug,160,0,65000,4);assert.equal(s.events.length,1,'no repeat as a second tug begins to move');
+assert.match(s.gate.report(p(tug,160,0,65000,4),t0+65000).label,/probable/);
+// A second tug astern may be associated, but cannot independently trigger this alarm.
+s=scenario();s.send(tug2,-125,0,37000,0);s.send(cargo,30,0,62000,4);s.send(tug2,-95,0,63000,4);
+assert.equal(s.events.length,0);s.send(tug,160,0,65000,4);
+assert.equal(s.events.length,1);assert.equal(s.events[0].nearbyTugs,2);assert.equal(s.events[0].tugs.length,2);
 console.log('PASS forward tug and cargo coordinated departure, single notification, handoff, stationary/solo/lateral/astern/stale exclusions');

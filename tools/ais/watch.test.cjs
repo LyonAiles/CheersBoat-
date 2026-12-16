@@ -9,16 +9,17 @@ now+=1000;send(-.998,'SafetyBroadcastMessage',{Text:'MOB TEST'});assert.equal(al
 now+=120000;send(-.998,'SafetyBroadcastMessage',{Text:'NEW OBSTRUCTION'});assert.equal(alerts.filter(a=>a[0]==='safety').length,1,'stale GPS does not establish nearby alert');
 context.nauticWatchConfigure({fix:{...fix,t:now},minimum:10,movementSound:true,known:[['227123457',now]]});const count=alerts.filter(a=>a[0]==='movement').length;for(let i=0;i<3;i++){now+=1000;context.nauticWatchPacket({type:'event',mmsi:227123457,lat:47,lon:-1+i*.001,time:new Date(now).toISOString(),msg_type:'PositionReport',message:{Valid:true,Sog:5,Cog:90}});}assert.equal(alerts.filter(a=>a[0]==='movement').length,count,'foreground known IDs are quiet in background');
 // The assistance detector is the same in the native background WebView.
-const cId='227600001',tId='227600002';now+=300000;
+const cId='227600001',tId='227600002',tId2='227600003';now+=300000;
 const own2={lat:47,lon:-1,t:now,acc:8};context.nauticWatchConfigure({fix:own2,minimum:10,movementSound:true});
 const packet=(mmsi,lon,msg_type,message)=>context.nauticWatchPacket({type:'event',mmsi,lat:47,lon,time:new Date(now).toISOString(),msg_type,message});
 packet(cId,-1,'ShipStaticData',{Valid:true,Name:'Cargo test',Type:70,Dimension:{A:90,B:78,C:14,D:14}});
 packet(tId,-.9983,'ShipStaticData',{Valid:true,Name:'Remorqueur test',Type:52,Dimension:{A:15,B:15,C:5,D:5}});
+packet(tId2,-.9976,'ShipStaticData',{Valid:true,Name:'Second remorqueur',Type:52,Dimension:{A:15,B:15,C:5,D:5}});
 const pos=(mmsi,lon,sog)=>packet(mmsi,lon,'PositionReport',{Valid:true,Sog:sog,Cog:90,TrueHeading:90});
-pos(cId,-1,0);now+=1000;pos(tId,-.9983,0);now+=34000;pos(cId,-1,0);now+=1000;pos(tId,-.9983,0);
+pos(cId,-1,0);now+=1000;pos(tId,-.9983,0);now+=34000;pos(cId,-1,0);now+=1000;pos(tId,-.9983,0);now+=1000;pos(tId2,-.9976,0);
 assert.equal(alerts.filter(a=>a[0]==='tow').length,0);
-now+=14000;pos(tId,-.9980,3);now+=1000;pos(cId,-.9996,3);assert.equal(alerts.filter(a=>a[0]==='tow').length,1,'background assistance alert from declared type and two measured departures');
-now+=1000;pos(tId,-.9979,3);assert.equal(alerts.filter(a=>a[0]==='tow').length,1);assert.ok(records.some(e=>e.type==='nautic-tow'),'local event retained for foreground deduplication');
+now+=14000;pos(tId2,-.9973,3);now+=1000;pos(cId,-.9996,3);assert.equal(alerts.filter(a=>a[0]==='tow').length,1,'background assistance alert from declared type and two measured departures');
+assert.match(alerts.find(a=>a[0]==='tow')[1],/2 remorqueurs à proximité/);now+=1000;pos(tId,-.9979,3);assert.equal(alerts.filter(a=>a[0]==='tow').length,1);assert.ok(records.some(e=>e.type==='nautic-tow'),'local event retained for foreground deduplication');
 const native=fs.readFileSync('app/src/main/java/fr/nautic/test/WatchService.java','utf8'),activity=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8'),link=fs.readFileSync('app/src/main/java/fr/nautic/test/SonarPhoneLink.java','utf8');
 assert.ok(native.includes('startForeground(NOTICE'));assert.ok(native.includes('gps.removeUpdates(this)'));assert.ok(native.includes('setAction(STOP)'));assert.ok(native.includes('START_STICKY'));assert.ok(activity.includes('WatchService.background(this,sonarPhone)'));assert.ok(activity.includes('!WatchService.owns(sonarPhone)'));assert.ok(link.includes('backgroundListener!=null?backgroundListener:listener'));assert.ok(native.includes('sonarSound!=null||now-sonarSoundAt<46000'));
 console.log('PASS background AIS reception, safety/test distinction, fresh GPS, sound grouping, lifecycle handoff and explicit stop wiring');

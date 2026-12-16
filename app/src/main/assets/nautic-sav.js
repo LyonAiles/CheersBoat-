@@ -331,13 +331,22 @@
     if(clear(p)&&!own.some(b=>b.node?.id==='nauticSavHelp'&&overlap(p,b.r,1)))return p;
    }
   }
-  // Keep the entire sonar toolbar on one centreline and keep compact map labels readable.
+  // The sonar controls remain independently clickable in SAV mode. Their
+  // numbers occupy the intentional gap rather than covering either button.
   if(sonarAnchors.has(target.id)&&target.node?.closest('.sondeur-tools')){
    const bar=target.node.closest('.sondeur-tools').getBoundingClientRect();
+   const separate=target.id==='sondeurToggle'||target.id==='sondeurOptions';
    for(const [w,h] of [[32,28],[28,26],[24,24],[20,22]]){
     const y=Math.round((bar.top+bar.bottom-h)/2),cx=(r.left+r.right)/2;
-    const offsets=target.id==='sondeurTemperature'||target.id==='sondeurDepth'?[r.right+2,r.left-w-2,cx-w/2]:[cx-w/2];
-    for(const x0 of offsets){const x=Math.round(clamp(x0,bounds.left,bounds.right-w));const p=rect(x,y,x+w,y+h);if(clear(p))return p;}
+    const offsets=target.id==='sondeurToggle'?[r.right+2]:target.id==='sondeurOptions'?[r.left-w-2]:target.id==='sondeurTemperature'||target.id==='sondeurDepth'?[r.right+2,r.left-w-2,cx-w/2]:[cx-w/2];
+    for(const x0 of offsets){const x=Math.round(clamp(x0,bounds.left,bounds.right-w));const p=rect(x,y,x+w,y+h);if(clear(p)&&(!separate||distinct(p)))return p;}
+   }
+   if(separate){
+    for(const [w,h] of sizes){
+     const p=candidates(r,w,h).filter(p=>clear(p)&&distinct(p)).sort((p,q)=>gap(p,r)-gap(q,r))[0];
+     if(p)return p;
+    }
+    return null;
    }
   }
   if(labelAnchors.has(target.id)&&target.node?.closest('#mapWrap')){
