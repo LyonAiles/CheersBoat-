@@ -15,7 +15,7 @@ try{
  send(227123456,2.301,time);await new Promise(r=>setTimeout(r,300));assert.ok(frame.points.find(p=>p.id==='227123456-ghost'),'duplicate does not restart pause');send(227123456,2.301,clock,'ShipStaticData');await new Promise(r=>setTimeout(r,300));assert.ok(frame.points.find(p=>p.id==='227123456-ghost'),'static metadata does not restart pause');
  // Position reports every two seconds, each ~5 m, are a coherent movement
  // even though no individual report reaches the journal's 10 m threshold.
- const count=()=>w.document.getElementById('aisTrafficStatus').textContent.match(/(\d+) déplacement/)[1],counter=count();
+ const count=()=>w.document.getElementById('aisTrafficStatus').textContent.match(/(\d+) mouv\./)[1],counter=count();
  send(227123460,2.295,clock);clock+=2000;send(227123460,2.29507,clock);clock+=2000;send(227123460,2.29514,clock);clock+=1000;w.nauticAISForeground(true);await new Promise(r=>setTimeout(r,300));
  let fast=frame.points.find(p=>p.id==='227123460-ghost');assert.ok(fast,'rapid coherent sub-threshold reports restore the ghost before the next report');assert.equal(fast.color,frame.points.find(p=>p.id==='227123460').color);assert.equal(count(),counter,'visual continuity does not increment the journal counter');
  clock+=1000;send(227123460,2.29521,clock);clock+=1000;w.nauticAISForeground(true);await new Promise(r=>setTimeout(r,300));assert.ok(frame.points.find(p=>p.id==='227123460-ghost'),'another short interval does not suppress the ghost indefinitely');

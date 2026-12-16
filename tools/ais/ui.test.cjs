@@ -5,7 +5,7 @@ try{
  const w=dom.window,streams=[],features=[];w.map={};w.L={
   divIcon:x=>x,polyline:()=>({addTo(){}}),
   layerGroup:()=>({addTo(){return this},clearLayers(){},removeLayer(m){const i=features.indexOf(m);if(i>=0)features.splice(i,1)}}),
-  marker:p=>({p,bindPopup(){return this},addTo(){features.push(this);return this},setLatLng(q){this.p=q;return this},setIcon(){return this},setPopupContent(){return this}})
+  marker:p=>({p,bindPopup(content,options){this.content=content;this.options=options;return this},on(name,fn){this[name]=fn;return this},closePopup(){this.closedPopup=true;return this},addTo(){features.push(this);return this},setLatLng(q){this.p=q;return this},setIcon(){return this},setPopupContent(content){this.content=content;return this}})
  };
  w.EventSource=class{constructor(url){this.url=url;streams.push(this)}close(){this.closed=true}};
  w.localStorage.setItem('nautic-ais-smooth','false');
@@ -20,6 +20,7 @@ try{
  streams[0].onmessage({data:JSON.stringify({type:'welcome'})});await new Promise(r=>setTimeout(r,300));assert.equal(w.document.getElementById('aisTrafficStatus').hidden,true,'welcome without any valid position stays hidden');
  streams[0].onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:47.59,lon:2.75,time:new Date().toISOString(),message:{Valid:true},source:'test'})});
  await new Promise(r=>setTimeout(r,300));assert.equal(features.length,1);
+ assert.equal(features[0].options.closeButton,false);assert.equal(features[0].options.className,'nautic-ais-vessel-popup');const popup=w.document.createElement('div');popup.append(features[0].content);features[0].popupopen({popup:{getElement:()=>popup}});popup.firstChild.click();assert.equal(features[0].closedPopup,true,'tap anywhere on a Leaflet AIS popup to dismiss it');
  assert.equal(w.document.getElementById('aisTrafficStatus').hidden,true,'945 hidden for first positions without confirmed movement');streams[0].onerror();await new Promise(r=>setTimeout(r,300));assert.equal(w.document.getElementById('aisTrafficStatus').hidden,true,'connection retry cannot reveal an empty movement journal');
  const original=features[0];
  streams[0].onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:47.5901,lon:2.75,time:new Date().toISOString(),message:{Valid:true},source:'test'})});

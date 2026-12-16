@@ -469,6 +469,12 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 #app #mapWrap :is(#mapLayers,#mapRecenter){box-sizing:border-box;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;padding:4px!important;font-size:19px!important;border-radius:13px!important}
 
 #app #mapWrap #aisTrafficStatus[hidden]{display:none!important}
+/* AIS vessel and estimated-position cards dismiss by tapping the card itself. */
+#mapWrap .nautic-ais-vessel-popup .leaflet-popup-content-wrapper,
+#mapWrap .nautic-ais-vessel-popup .maplibregl-popup-content {cursor:pointer}
+#mapWrap .nautic-ais-vessel-popup .leaflet-popup-content {margin:8px 11px}
+#mapWrap .nautic-ais-vessel-popup .maplibregl-popup-content {padding:8px 11px}
+
 
 #app header .brand{position:relative;padding-bottom:11px}
 #app header .nautic-resource-monitor{position:absolute;left:25px;right:0;bottom:0;display:block;max-width:145px;pointer-events:none;line-height:1}
