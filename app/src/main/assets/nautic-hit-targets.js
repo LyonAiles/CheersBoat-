@@ -23,6 +23,7 @@
   frame=null;
   const modal=document.querySelector('dialog[open]');
   const nodes=[...document.querySelectorAll(selector)].filter(el=>{
+   if(el.closest('.nautic-sav-strip'))return false;
    const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&(!modal||modal.contains(el))&&getComputedStyle(el).visibility!=='hidden'&&!el.disabled;
   });
   const rects=nodes.map((el,i)=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,nested:nodes.flatMap((other,j)=>i!==j&&el.contains(other)?[j]:[])};});

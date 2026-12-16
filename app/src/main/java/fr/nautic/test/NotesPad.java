@@ -13,10 +13,10 @@ import java.io.*;
 /** Local draft, saved on edits and close. Export clears it only after successful file closure. */
 final class NotesPad {
  static final int SAVE_FILE=231;
- private final Activity activity;private final Runnable dismissed;
+ private final Activity activity;private final Runnable dismissed,showNumbers;
  private final android.content.SharedPreferences prefs;
  private Dialog dialog;private EditText editor;
- NotesPad(Activity activity,Runnable dismissed){this.activity=activity;this.dismissed=dismissed;prefs=activity.getSharedPreferences("nautic_notes",0);}
+ NotesPad(Activity activity,Runnable dismissed,Runnable showNumbers){this.activity=activity;this.dismissed=dismissed;this.showNumbers=showNumbers;prefs=activity.getSharedPreferences("nautic_notes",0);}
  boolean isShowing(){return dialog!=null&&dialog.isShowing();}
  private int dp(int n){return (int)(n*activity.getResources().getDisplayMetrics().density+.5f);}
  private void save(){if(editor!=null)prefs.edit().putString("draft",editor.getText().toString()).commit();}
@@ -40,14 +40,11 @@ final class NotesPad {
   });
   Button carry=new Button(activity);
   carry.setText("Emporter");
-  try{
-   String settings=activity.getSharedPreferences("nautic_settings",Context.MODE_PRIVATE).getString("nautic-extensions","{}");
-   if(new org.json.JSONObject(settings).optBoolean("objectNumbers",true))carry.setText("Emporter · 391");
-  }catch(org.json.JSONException ignored){}
   carry.setContentDescription("Emporter tout le texte du bloc-notes");
   carry.setOnClickListener(v->carryNotes());
   page.addView(carry,new LinearLayout.LayoutParams(-1,-2));
-  Button feedback=new Button(activity);feedback.setText("Envoyer au SAV");feedback.setOnClickListener(v->{save();String note=editor.getText().toString();if(note.trim().isEmpty()){Toast.makeText(activity,"Le bloc-notes est vide",Toast.LENGTH_SHORT).show();return;}SavFeedback.show(activity,39,"notesCard","Bloc-notes",note);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
+  Button feedback=new Button(activity);feedback.setText("Envoyer au SAV");feedback.setOnClickListener(v->{save();String note=editor.getText().toString();SavFeedback.show(activity,39,"notesCard","Bloc-notes et SAV général",note);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
+  Button numbers=new Button(activity);numbers.setText("Afficher les numéros SAV");numbers.setOnClickListener(v->{save();dialog.dismiss();showNumbers.run();});page.addView(numbers,new LinearLayout.LayoutParams(-1,-2));
   dialog.setContentView(page);dialog.setOnDismissListener(d->{save();((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(editor.getWindowToken(),0);dismissed.run();});
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);dialog.show();dialog.getWindow().setLayout(-1,-1);
   editor.requestFocus();editor.postDelayed(()->{if(isShowing())((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);},180);

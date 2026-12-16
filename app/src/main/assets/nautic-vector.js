@@ -438,8 +438,7 @@
     const detail=gap<0?'dépassement de '+metres(-gap):gap===0?'aucune marge':metres(gap)+' de marge théorique';
     return '<li>'+names[key]+' · bateau '+metres(value)+' · référence '+metres(limit)+' · '+detail+
      (origin?'<br><small>'+esc(origin)+'</small>':'')+'</li>';
-   }).join('')+'</ul><p class="muted">Références EuRIS de la section. Le niveau d’eau et la position des ouvrages peuvent modifier le passage.</p>'+
-   (options.objectNumbers!==false?'<small>Objet '+objectNumber+'</small>':''));
+   }).join('')+'</ul><p class="muted">Références EuRIS de la section. Le niveau d’eau et la position des ouvrages peuvent modifier le passage.</p>');
   return true;
  }
  const legacyTrip=map?L.geoJSON(null,{
@@ -1347,7 +1346,7 @@
     (p.noticeText?'<p>'+esc(p.noticeText)+'</p>':'')+
     (p.notice.some(code=>Object.hasOwn(window.NauticSignImages||{},code))?
      '<p class="muted">Illustrations de référence · <a href="https://wiki.openstreetmap.org/wiki/Seamarks/CEVNI_Notice_Marks">Catalogue CEVNI</a></p>':'')+
-    '<small>Source : © contributeurs OpenStreetMap'+(options.objectNumbers!==false?' · Objet 583':'')+'</small>');
+    '<small>Source : © contributeurs OpenStreetMap</small>');
    bindWorkRefresh(p);return;
   }
   const number=String(p.phone||'').split(';')[0].trim();

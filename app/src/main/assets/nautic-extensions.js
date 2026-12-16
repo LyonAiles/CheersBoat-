@@ -9,12 +9,13 @@ const readSetting=(key)=>{try{
  return old;
 }catch(e){try{return localStorage.getItem(key)||''}catch(_){return ''}}};
 const stored=(k,d)=>{try{return Object.assign({},d,JSON.parse(readSetting(k)||'{}'))}catch(e){return {...d}}};
-const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'none',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:true});
+const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'none',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:false});
 state.mapEngine=navigationMapEngine(state.mapEngine);
 mapPitch=clampMapPitch(state.mapPitch);
 // L'horloge reste affichée, indépendamment des anciens réglages de visibilité.
 state.buttons = state.buttons || {};
-if(!readSetting('nautic-object-numbers-v2')){state.objectNumbers=true;try{localStorage.setItem('nautic-object-numbers-v2','1')}catch(e){}}
+// SAV numbers are transient and never stored as an enabled preference.
+state.objectNumbers=false;
 const plugDefaults=[{label:'Prise 1',ip:'192.168.1.102'},{label:'Prise 2',ip:'192.168.1.103'},{label:'Prise 3',ip:'192.168.1.105'}];
 state.smartPlugs=plugDefaults.map((d,i)=>({...d,...(Array.isArray(state.smartPlugs)?state.smartPlugs[i]||{}:{})}));
 const persist=()=>{try{
@@ -519,7 +520,7 @@ document.addEventListener('pointercancel',()=>{if(dragging){dragging.el.classLis
 applyAppearance();
 
 function settingsDialog(){
- openModal('Paramètres',`<h3>Repérage des objets</h3><label class="settingRow"><input type="checkbox" id="settingObjectNumbers" ${state.objectNumbers?'checked':''}><span>Afficher les numéros temporaires des objets</span></label><p class="muted">Les petits numéros restent attachés à leur objet.</p><p id="nauticNumberDirectory" class="muted" style="font-size:11px;line-height:1.6"></p><p class="muted">Nautic accepte le redimensionnement Android. Le mode fenêtre flottante dépend du téléphone.</p><h3>Apparence et disposition</h3>
+ openModal('Paramètres',`<p class="muted">Nautic accepte le redimensionnement Android. Le mode fenêtre flottante dépend du téléphone.</p><h3>Apparence et disposition</h3>
  <label>Modèle de présentation<select class="nautic-select" id="settingLayout"><option value="navigation">Navigation</option><option value="manoeuvres">Manœuvres — caméras agrandies</option><option value="custom">Personnalisé</option></select></label>
  <button type="button" id="settingArrange">↔ Déplacer les panneaux</button>
  <label>Thème<select class="nautic-select" id="settingTheme"><option value="nautic">Nautic bleu</option><option value="day">Jour clair</option><option value="night">Nuit rouge</option><option value="contrast">Contraste élevé</option><option value="custom">Couleurs personnalisées</option></select></label>
@@ -606,7 +607,6 @@ function settingsDialog(){
  }
 
  dialog.querySelectorAll('[data-preview-sound]').forEach(button=>{button.onclick=()=>nativeCall('previewAlertSound',dialog.querySelector('[data-alert-sound="'+button.dataset.previewSound+'"]').value);});
- get('settingObjectNumbers').onchange=e=>{state.objectNumbers=e.target.checked;persist();applyObjectNumbers();};
  applyObjectNumbers();
 
  dialog.addEventListener('close',()=>window.nauticPreviewWorkSize?.(Number(state.waterwayIconSize)||120),{once:true});
@@ -778,21 +778,6 @@ if(brand){
 function applyObjectNumbers(){
  if(window.nauticNumberDashboard){window.nauticNumberDashboard();return;}
  document.querySelectorAll('.nautic-object-tag').forEach(e=>e.remove());
- if(!state.objectNumbers)return;
- const named=[['clock',10,'Horloge'],['clockDate',11,'Date'],['nauticSettingsButton',20,'Paramètres'],['nauticExitButton',21,'Réduire Nautic'],['gpsCard',31,'GPS'],['boatCard',32,'Mon bateau'],['logCard',33,'Journal'],['fuelCard',34,'Carburant'],['nauticCallsSlot',35,'Conteneur appels'],['speedCard',36,'Vitesse'],['weatherCard',37,'Météo'],['headingCard',38,'Cap'],['mapWrap',40,'Carte'],['cam1Card',41,'Caméra Roof'],['cam2Card',42,'Caméra Côté'],['cam3Card',43,'Caméra Fond']];
- const used=new Set(named.map(x=>x[0]));
- // Les commandes et les objets possédant un identifiant conservent un numéro stable.
- const extras=[...document.querySelectorAll('#app [id]')].filter(e=>!used.has(e.id)&&!e.closest('dialog')&&!e.closest('.leaflet-container')&&(/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.tagName)||e.classList.contains('mapWidget')));
- extras.forEach((el,i)=>named.push([el.id,String(50+i),el.title||el.textContent.trim().slice(0,35)||el.id]));
- const summary=get('nauticNumberDirectory');
- if(summary)summary.textContent=named.map(([id,n,label])=>n+' · '+label).join('  |  ');
- named.forEach(([id,num])=>{const el=get(id);if(!el||el.hidden||el.closest('[hidden]'))return;
-  if(getComputedStyle(el).position==='static')el.style.position='relative';
-  const tag=document.createElement('span');tag.className='nautic-object-tag';tag.textContent=num;
-  tag.style.cssText='position:absolute;top:1px;left:1px;z-index:500;background:#ffe24b;color:#111;font:bold 10px Arial;border-radius:3px;padding:1px 3px;pointer-events:none';
-  el.appendChild(tag);
- });
-
 }
 
 applyObjectNumbers();

@@ -199,8 +199,6 @@ body>#clock{pointer-events:auto!important;top:7px!important;height:32px!importan
  border-radius:3px;padding:1px 3px;pointer-events:none;
 }
 .nautic-field-number {position:static;display:inline-block;vertical-align:middle;width:max-content}
-.nautic-object-tag[data-sav-id]{pointer-events:auto!important;cursor:pointer;touch-action:manipulation}
-.nautic-object-tag[data-sav-id]:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .map-camera-view > .nautic-object-tag {left:50%;top:4px;transform:translateX(-50%)}
 .map-camera-label {
  position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
@@ -529,3 +527,25 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 #windWidget #windDirection{display:block!important;font-size:10px;font-weight:600;line-height:1.05}
 #app #mapWrap #mapShops{opacity:var(--nautic-dashboard-opacity,.3)}
 #windWidget #windSpeed{display:inline}
+
+
+/* SAV is an independent, transient strip, not a clickable overlay on the dashboard.
+   Reserve its own space; inside dialogs it is a separate row. */
+body.nautic-sav-active #app {height:calc(100dvh - 44px)!important}
+.nautic-sav-strip {
+ display:flex;align-items:center;gap:5px;flex:0 0 44px;height:44px;min-height:44px;
+ box-sizing:border-box;padding:3px 5px;background:#082438;color:#eaf8ff;
+ border:1px solid #33718c;min-width:0;width:100%;isolation:isolate;
+}
+body > .nautic-sav-strip{position:fixed;left:0;bottom:0;z-index:1100}
+dialog > .nautic-sav-strip{position:relative;max-width:100%;margin-bottom:4px}
+.nautic-sav-label{font-size:11px;font-weight:700;flex:none}
+.nautic-sav-rail {display:flex;flex:1;align-items:center;gap:5px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;touch-action:pan-x}
+.nautic-sav-strip button.nautic-sav-chip,.nautic-sav-strip button.nautic-sav-cancel {
+ flex:none;display:inline-flex;align-items:center;gap:4px;min-height:34px;height:34px;
+ padding:2px 6px;max-width:none;white-space:nowrap;font-size:11px;border-radius:5px;
+ background:#174c67;color:#fff;border:1px solid #4184a0;touch-action:manipulation
+}
+.nautic-sav-chip strong {background:#ffe24b;color:#111;padding:2px 4px;border-radius:3px;font-size:12px}
+.nautic-sav-strip button.nautic-sav-cancel{min-width:34px;justify-content:center}
+.nautic-sav-strip .nautic-hit-target::before{display:none!important}

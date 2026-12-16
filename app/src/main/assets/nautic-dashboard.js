@@ -46,43 +46,29 @@
  const hiddenNumbers=new Set([87,303,586,587]);
  const controls='button,[role=button],input:not([type=hidden]),select,textarea,summary,.leaflet-bar a';
  function numberButtons(){
-  let enabled=true;try{enabled=JSON.parse(call('readSetting','nautic-extensions')||localStorage.getItem('nautic-extensions')||'{}').objectNumbers!==false;}catch(_){}
   document.querySelector('.leaflet-control-zoom-in')?.setAttribute('id','mapZoomIn');
   document.querySelector('.leaflet-control-zoom-out')?.setAttribute('id','mapZoomOut');
   const extras=['app','dialog','nauticWeatherPopup','sonarDeviceDialog'].flatMap(id=>[...($(id)?.querySelectorAll(controls)||[])]);
-  const entries=new Map(Object.keys(fixedNumbers).map(id=>[$(id),id]).filter(([node])=>node));
+  const entries=new Map(Object.keys({...fixedNumbers,aisTrafficStatus:945}).map(id=>[$(id),id]).filter(([node])=>node&&!node.closest('.nautic-work-marker,.leaflet-marker-icon,.maplibregl-marker,[data-work],[data-sign]')));
   extras.forEach((node,i)=>{
    if(node.closest('.nautic-work-marker,.leaflet-marker-icon,.maplibregl-marker,[data-work],[data-sign]')) { node.querySelectorAll('.nautic-object-tag').forEach(tag=>tag.remove());delete node.dataset.objectNumber;return; }
    if(node.id==='dashboardPhone'||entries.has(node))return; // The phone already carries its container number.
    if(node.id&&Number.isInteger(birthNumbers[node.id]))entries.set(node,node.id);
    else {node.querySelectorAll('.nautic-object-tag').forEach(tag=>tag.remove());delete node.dataset.objectNumber;}
   });
+  const available=[];
   for(const [node,key] of entries){
    const number=birthNumbers[key];
    if(!Number.isInteger(number))continue;
-   // Resolve saved identifiers even when the number badges are switched off.
-   node.classList.toggle('nautic-control-hidden',(hiddenNumbers.has(number)||hiddenNumbers.has(extraNumbers[key])));
-   node.dataset.objectNumber=enabled?String(number):'';
-   const field=node.matches('input,select,textarea');
-   if(field){
-    let tag=node.previousElementSibling;
-    if(!tag?.classList.contains('nautic-field-number'))tag=null;
-    if(!enabled){tag?.remove();continue;}
-    if(!tag){tag=document.createElement('span');tag.className='nautic-object-tag nautic-field-number';node.before(tag);}
-    tag.setAttribute('aria-hidden','true');
-    if(tag.textContent!==String(number))tag.textContent=String(number);
-    window.NauticSAV?.tag(tag,number,key);
-    continue;
-   }
-   let tag=[...node.children].find(child=>child.classList.contains('nautic-object-tag')&&!child.classList.contains('nautic-field-number'));
-   if(!enabled){tag?.remove();continue;}
-   if(!tag){tag=document.createElement('span');tag.className='nautic-object-tag';tag.setAttribute('aria-hidden','true');node.appendChild(tag);}
-   if(tag.textContent!==String(number))tag.textContent=String(number);
-    window.NauticSAV?.tag(tag,number,key);
-   if(getComputedStyle(node).position==='static')node.style.position='relative';
+   const hidden=hiddenNumbers.has(number)||hiddenNumbers.has(extraNumbers[key]);
+   node.classList.toggle('nautic-control-hidden',hidden);
+   node.dataset.objectNumber=String(number);
+   if(!hidden)available.push({node,number,id:key});
   }
-  const directory=$('nauticNumberDirectory');
-  if(directory)directory.textContent=enabled?'41–43 · Caméras | 45 · Médaillon gauche | 46 · Vue centrale | 47 · Médaillon droit | 48 · Objectif central':'';
+  // The actual battery indicator is a native overlay, not an HTML control.
+  if(!available.some(entry=>entry.number===12))available.push({node:null,number:12,id:'batteryIndicator'});
+  if(!available.some(entry=>entry.number===391))available.push({node:null,number:391,id:'nativeNotesCarry'});
+  window.NauticSAV?.render(available);
  }
  window.nauticNumberDashboard=()=>{numberButtons();previews();};
  function refresh(){try{

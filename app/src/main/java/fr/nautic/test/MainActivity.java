@@ -78,9 +78,7 @@ public class MainActivity extends Activity {
  }
  private void updateBatteryNumber(){
   if(batteryNumber==null)return;
-  boolean numbered=true;
-  try{numbered=new JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}")).optBoolean("objectNumbers",true);}catch(Exception ignored){}
-  batteryNumber.setVisibility(numbered?View.VISIBLE:View.GONE);
+  batteryNumber.setVisibility(View.GONE); // Number 12 is offered in the isolated SAV strip.
  }
  private long lastTouchSignal;
  @Override public boolean dispatchTouchEvent(MotionEvent event){
@@ -111,7 +109,7 @@ public class MainActivity extends Activity {
   OperationLog.add(this,0,"APP","OPEN");
   if(state!=null)captureToMove=state.getString("captureToMove");
   if(RemoteTwinService.prefs(this).getBoolean("enabled",false))RemoteTwinService.apply(this);
-  notesPad=new NotesPad(this,()->{dashboardVisible=true;js("nauticDashboardResume","");});
+  notesPad=new NotesPad(this,()->{dashboardVisible=true;js("nauticDashboardResume","");},()->js("nauticShowSavNumbers",""));
   getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
   web=new WebView(this);web.setBackgroundColor(android.graphics.Color.rgb(7,29,47));
   WebSettings s=web.getSettings();
