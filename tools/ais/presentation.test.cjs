@@ -18,7 +18,7 @@ try{
  let frame=snapshots.at(-1);assert.equal(frame.points.length,7);assert.equal(frame.geo.features.length,3);assert.equal(calculations,3,'both approaching and departing moving boats run projection calculations');
  const colors=[];
  for(const line of frame.geo.features){const id=line.properties.mmsi,origin=frame.points.find(p=>p.id===id),ghost=frame.points.find(p=>p.id===id+'-ghost');
-  assert.ok(origin&&ghost,'a ghost always has its received origin and connecting line');assert.equal(origin.color,ghost.color);assert.equal(origin.color,line.properties.color);colors.push(origin.color);
+  assert.ok(origin&&ghost,'a ghost always has its received origin and connecting line');assert.equal(origin.color,ghost.color);const svgSize=(p,z)=>p.html(0,null,z).match(/<svg width="(\d+)" height="(\d+)"/).slice(1);assert.deepEqual(svgSize(origin,19),svgSize(ghost,19),'real and estimated hulls scale identically');assert.ok(Number(svgSize(origin,19)[1])>Number(svgSize(origin,10)[1]));assert.equal(origin.color,line.properties.color);colors.push(origin.color);
   assert.equal(line.geometry.coordinates[0][0],origin.lon);assert.equal(line.geometry.coordinates.at(-1)[0],ghost.lon);
   assert.ok(origin.html(0).includes('width="14" height="18"'));assert.ok(!origin.html(0).includes('stroke-width="2"'));assert.ok(!origin.html(0).includes('drop-shadow'));
   assert.equal(origin.html(0).includes(' min'),id!=='227123458','ETA is reserved for approaching boats');assert.ok(origin.label.split('\n').length<=6,'vessel card remains concise');assert.equal(ghost.label,'TRAJET ESTIMÉ\n'+origin.label);

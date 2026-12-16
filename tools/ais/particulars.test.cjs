@@ -19,3 +19,13 @@ assert.deepEqual(C.vesselIcon({}),{category:'inconnu',width:14,height:18});
 const small=C.vesselIcon({shipType:37,length:13.4,beam:4.3}),large=C.vesselIcon({shipType:60,length:69,beam:13});
 assert.equal(small.category,'plaisance');assert.equal(large.category,'passagers');assert.ok(large.width>small.width&&large.height>small.height);
 assert.equal(C.vesselIcon({shipType:70,length:1022,beam:126}).height,30);assert.equal(C.vesselIcon({shipType:80,length:1022,beam:126}).width,24);assert.equal(C.vesselIcon({shipType:36}).category,'voilier');
+
+const testHull={shipType:70,length:80,beam:10},distant=C.vesselIcon(testHull,9),medium=C.vesselIcon(testHull,14),close=C.vesselIcon(testHull,19);
+assert.ok(distant.height<medium.height&&medium.height<close.height,'symbol grows with zoom');
+assert.ok(close.width/close.height<medium.width/medium.height,'close view approaches the declared narrow hull ratio');
+assert.ok(C.vesselIcon(testHull,22).height<=88&&C.vesselIcon(testHull,22).width<=38,'close hull remains bounded');
+assert.deepEqual(C.vesselIcon(testHull,NaN),medium,'unknown zoom falls back to nominal rendering');
+assert.deepEqual(C.vesselHitSize({},9,0),[28,32],'minimum touch target is independent of far-view artwork');
+assert.ok(C.vesselHitSize(testHull,19,90)[0]>=close.height+4,'rotated broadside hull remains completely tappable');
+assert.ok(C.vesselHitSize(testHull,19,0)[1]>=close.height+4,'bow-on hull remains completely tappable');
+console.log('PASS progressive zoom, near-view proportions, size limits and rotated touch targets');
