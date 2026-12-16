@@ -49,6 +49,7 @@ window.NauticObjectNumbers=Object.freeze({
   "settingAisEta": 948,
   "settingAisTraffic": 944,
   "aisTrafficStatus": 945,
+  "aisRadius": 992,
   "settingAisTrafficState": 946,
   "gpsMapRefresh": 714,
   "sondeurTemperature": 941,

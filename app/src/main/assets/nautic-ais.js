@@ -11,6 +11,12 @@
  let showOld=localStorage.getItem('nautic-ais-show-old')==='true';
  let ghostMinutes=Math.max(5,Math.min(60,Number(localStorage.getItem('nautic-ais-ghost-minutes'))||30));const maxAge=()=>ghostMinutes*60000;
  let snapshotRequest=null,lastSnapshot=0,lastPosition=0,lastPacket=0,received=0,rejected=0;
+ // Local streaming and safety stay at 10 km. The expanded chart is a
+ // bounded, visual-only cache with its own slow snapshot and reception journal.
+ const localRadius=10000,wideLimit=160,wideEvery=60000,wideMinGap=5000;
+ let radiusKm=Math.max(10,Math.min(100,Math.round((Number(localStorage.getItem('nautic-ais-radius-km'))||10)/5)*5)),wideRequest=null,lastWideSnapshot=0,lastWideAttempt=0,wideTimer=0,wideTruncated=false;
+ const wideIds=new Set(),insideLocal=r=>C.valid(fix)&&C.valid(r)&&C.distance(fix,r)<=localRadius;
+
  let savedNotices=[];try{savedNotices=JSON.parse(localStorage.getItem('nautic-ais-known-movement')||'[]');}catch(_){}
  const movementNotice=window.NauticAISNotify?.movementGate(savedNotices);let movementSound=localStorage.getItem('nautic-ais-movement-sound')!=='false';
  let noticeRevision=movementNotice?.revision();
@@ -31,7 +37,7 @@
  window.addEventListener('pagehide',flushFerries);
  const J=window.NauticAISJournal;let savedJournal={};try{savedJournal=JSON.parse(localStorage.getItem('nautic-ais-journal')||'{}');}catch(_){}
  if(!savedJournal||typeof savedJournal!=='object')savedJournal={};
- const identity=J?.palette(savedJournal.colors||[]),journal=J?.journal(savedJournal.entries||[],id=>identity.get(id),savedJournal.rows||[]);let journalSave=0,journalPaint=0;
+ const identity=J?.palette(savedJournal.colors||[]),journal=J?.journal(savedJournal.entries||[],id=>identity.get(id),savedJournal.rows||[]),wideJournal=J?.journal([],id=>identity.get(id));let journalSave=0,journalPaint=0;
  movementNotice?.restore((journal?.rows()||[]).map(r=>[r.mmsi,r.time]),Date.now());saveNotices();
  function flushJournal(){if(!journal||!journalSave)return;clearTimeout(journalSave);journalSave=0;try{localStorage.setItem('nautic-ais-journal',JSON.stringify({entries:journal.entries(),rows:journal.rows(),colors:identity.saved()}));}catch(_){}}
  function saveJournal(){if(!journal||journalSave)return;journalSave=setTimeout(flushJournal,500);}
@@ -43,14 +49,14 @@
  let towTimer=null;const seenTow=new Set(),towBanner=document.createElement('button');towBanner.type='button';towBanner.id='aisTowAlert';towBanner.hidden=true;towBanner.style.cssText='position:absolute;left:8px;right:84px;bottom:100px;z-index:860;background:#653b0beb;color:#fff4d4;border:1px solid #ffc45c;border-radius:8px;text-align:left;padding:7px;white-space:normal;font-size:12px';towBanner.onclick=()=>{towBanner.hidden=true;clearTimeout(towTimer);};wrap.append(towBanner);
  function showTow(e,silent=false){const key=e.cargo+':'+e.time;if(seenTow.has(key))return;seenTow.add(key);if(seenTow.size>64)seenTow.delete(seenTow.values().next().value);towBanner.textContent='⚠ '+window.NauticAISTow.title(e)+' · '+e.tugName+' / '+e.cargoName+(e.nearbyTugs>1?' · '+e.nearbyTugs+' remorqueurs à proximité':'')+' · '+(e.distance>=1000?(e.distance/1000).toFixed(1)+' km':e.distance+' m')+' — '+window.NauticAISTow.guidance;towBanner.hidden=false;clearTimeout(towTimer);towTimer=setTimeout(()=>{towBanner.hidden=true;},25000);if(!silent){attention?.flash('orange');try{window.NauticAndroid?.aisSafetyAttention?.();}catch(_){}}}
 
- function behaviorOf(r){if(!r||!behavior)return null;const assist=tow?.report(r);if(assist)return assist;const key=r.time+':'+Math.floor(Date.now()/15000)+':'+(fix?.t||0),cached=behaviorCache.get(r.mmsi);if(cached?.key===key)return cached.value;const value=behavior.report(r,{now:Date.now(),shore:r.speed<=1?window.nauticAISWaterContext?.(r):null,ferry:ferryMemory?.get(r.mmsi),own:fix});behaviorCache.set(r.mmsi,{key,value});if(behaviorCache.size>128)behaviorCache.delete(behaviorCache.keys().next().value);return value;}
+ function behaviorOf(r){if(!r||!behavior||!insideLocal(r))return null;const assist=tow?.report(r);if(assist)return assist;const key=r.time+':'+Math.floor(Date.now()/15000)+':'+(fix?.t||0),cached=behaviorCache.get(r.mmsi);if(cached?.key===key)return cached.value;const value=behavior.report(r,{now:Date.now(),shore:r.speed<=1?window.nauticAISWaterContext?.(r):null,ferry:ferryMemory?.get(r.mmsi),own:fix});behaviorCache.set(r.mmsi,{key,value});if(behaviorCache.size>128)behaviorCache.delete(behaviorCache.keys().next().value);return value;}
  const vesselProfiles=new Map();
  function profile(id,update){const previous=vesselProfiles.get(id)||{},value=update(previous);vesselProfiles.set(id,value);if(vesselProfiles.size>300)vesselProfiles.delete(vesselProfiles.keys().next().value);return value;}
  function mergeProfile(r,meta){if(!r)return r;const values={...meta,name:r.name||meta.name||''};return Object.keys(values).some(key=>values[key]!==r[key])?{...r,...values}:r;}
  function parseReception(e,old,now,age){const id=String(e?.mmsi),time=Date.parse(e?.time);if(!/^\d{9}$/.test(id)||!Number.isFinite(time)||time>now+30000||now-time>2592000000||e.message?.Valid===false)return C.parse(e,old,now,age);const meta=profile(id,previous=>C.particulars(e,previous)),r=C.parse(e,old,now,age);return mergeProfile(r,meta);}
  function snapshotReception(f,old,now,age){const id=String(f?.properties?.mmsi??f?.id),meta=profile(id,previous=>C.featureParticulars(f,previous)),r=C.fromFeature(f,old,now,age);return mergeProfile(r,meta);}
  function recordReception(r,old,via){behavior?.observe(r);learnFerry(r);const canAlert=foreground&&!document.hidden,departures=tow?.observe(r,{now:Date.now(),own:canAlert?fix:null})||[];if(departures.length&&canAlert){for(const e of departures)showTow(e);}saveTow(departures.length>0);if(departures.length)window.nauticWatchSync?.();notifyMovement(r,via,!!tow?.associated(r));if(Date.now()-r.time<=300000)seenRecent.add(r.mmsi);if(M.measure(r,minimumMove).moving)beginCatchup(r,old);else{transitions.delete(r.mmsi);ghostResets.delete(r.mmsi);}if(M.measure(r,minimumMove).moving&&journal?.record(r,old,Date.now(),via,minimumMove)){saveJournal();if(!journalPaint&&document.getElementById('aisReceptionRows'))journalPaint=setTimeout(()=>{journalPaint=0;paintJournal();},500);}}
- function journalEntries(){const stored=journal?.rows()||[],known=new Set(stored.map(r=>r.mmsi));for(const r of rows.values())if(!known.has(r.mmsi)&&behaviorOf(r))stored.push({...r,received:r.receivedAt||r.time,color:vesselColor(r.mmsi),advance:null,interval:null});return stored.map(entry=>{const r=rows.get(entry.mmsi);return r&&behaviorOf(r)&&!M.measure(r,minimumMove).moving?{...entry,...r,received:r.receivedAt||r.time,advance:null,interval:null}:entry;}).filter(entry=>{const r=rows.get(entry.mmsi);return visibleVessels.has(entry.mmsi)&&r&&(behaviorOf(r)||M.measure(r,minimumMove).moving&&entry.time===r.time&&entry.advance!==null&&entry.advance>=minimumMove);});}
+ function journalEntries(){const latestEntries=new Map((journal?.rows()||[]).map(r=>[r.mmsi,r]));for(const r of wideJournal?.rows()||[])if(wideIds.has(r.mmsi)&&(!latestEntries.has(r.mmsi)||latestEntries.get(r.mmsi).time<r.time))latestEntries.set(r.mmsi,r);const stored=[...latestEntries.values()],known=new Set(stored.map(r=>r.mmsi));for(const r of rows.values())if(!known.has(r.mmsi)&&behaviorOf(r))stored.push({...r,received:r.receivedAt||r.time,color:vesselColor(r.mmsi),advance:null,interval:null});return stored.map(entry=>{const r=rows.get(entry.mmsi);return r&&behaviorOf(r)&&!M.measure(r,minimumMove).moving?{...entry,...r,received:r.receivedAt||r.time,advance:null,interval:null}:entry;}).filter(entry=>{const r=rows.get(entry.mmsi);return visibleVessels.has(entry.mmsi)&&r&&(behaviorOf(r)||M.measure(r,minimumMove).moving&&entry.time===r.time&&entry.advance!==null&&entry.advance>=minimumMove);});}
  function confirmedMove(entry){const r=rows.get(entry.mmsi);return !!r&&r.time===entry.time&&Number.isFinite(entry.advance)&&entry.advance>=minimumMove&&M.measure(r,minimumMove).moving;}
  function paintJournal(){const table=document.getElementById('aisReceptionRows');if(!table||!journal)return;const entries=journalEntries().map((entry,index)=>({...entry,index})).sort((a,b)=>b.received-a.received||b.index-a.index),ids=new Set(entries.map(r=>String(r.received)+':'+r.index));
   for(const row of [...table.children])if(!ids.has(row.dataset.mmsi))row.remove();
@@ -63,7 +69,9 @@
   }
   if(!entries.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=5;cell.textContent='Aucun déplacement confirmé dans le périmètre.';row.append(cell);table.append(row);}
  }
- function openJournal(){window.nauticCloseAISPopups?.();if(typeof modal!=='function')return;const dialog=document.getElementById('dialog');dialog?.classList.remove('nautic-settings','nautic-full');dialog?.querySelector('#settingsSave')?.remove();modal('AIS','<div style="max-height:55vh;overflow:auto"><table aria-label="Couleur, nom, intervalle entre relevés, distance parcourue, type ou comportement" style="width:100%;text-align:left;table-layout:fixed;border-spacing:3px 6px;font-size:12px"><colgroup><col style="width:20px"><col><col style="width:70px"><col style="width:54px"><col style="width:92px"></colgroup><tbody id="aisReceptionRows"></tbody></table></div>');paintJournal();}
+ function wideInfo(){const tip=document.getElementById('aisRadiusInfo');if(tip){const text=radiusKm>10?'Vue distante : interrogation ≈ 1 min'+(wideTruncated?' · '+wideLimit+' bateaux proches max.':''):'Veille locale en direct';if(tip.textContent!==text)tip.textContent=text;}}
+ function openJournal(){window.nauticCloseAISPopups?.();if(typeof modal!=='function')return;const dialog=document.getElementById('dialog');dialog?.classList.remove('nautic-settings','nautic-full');dialog?.querySelector('#settingsSave')?.remove();modal('AIS','<div style="padding:2px 0 8px"><label for="aisRadius" style="display:flex;justify-content:space-between;font-size:12px;gap:6px"><span>Rayon AIS</span><output id="aisRadiusValue"></output></label><input id="aisRadius" type="range" min="10" max="100" step="5" aria-label="Rayon de consultation AIS en kilomètres" style="width:100%;margin:6px 0 0"><small id="aisRadiusInfo" style="font-size:10px;opacity:.8"></small></div><div style="max-height:47vh;overflow:auto"><table aria-label="Couleur, nom, intervalle entre relevés, distance parcourue, type ou comportement" style="width:100%;text-align:left;table-layout:fixed;border-spacing:3px 6px;font-size:12px"><colgroup><col style="width:20px"><col><col style="width:70px"><col style="width:54px"><col style="width:92px"></colgroup><tbody id="aisReceptionRows"></tbody></table></div>');const slider=document.getElementById('aisRadius'),value=document.getElementById('aisRadiusValue');slider.value=String(radiusKm);value.textContent=radiusKm+' km';slider.oninput=()=>{value.textContent=slider.value+' km';};slider.onchange=()=>setRadius(Number(slider.value));wideInfo();paintJournal();}
+
 
  const status=document.createElement('button');status.type='button';status.title='Journal des réceptions AIS';status.onclick=openJournal;status.id='aisTrafficStatus';status.hidden=true;status.style.cssText='position:absolute;left:8px;bottom:62px;z-index:740;max-width:calc(100% - 16px);padding:3px 6px;border-radius:6px;background:var(--nautic-map-control,#103746cc);color:#d4eef5;font-size:10px;line-height:1.2;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;min-height:0;cursor:pointer';const statusLabel=document.createTextNode('');status.append(statusLabel);wrap.append(status);
  // Prefer the slot immediately below GPS 50, without moving or covering other controls.
@@ -82,11 +90,11 @@
  window.addEventListener('resize',positionStatus);
  function distanceLabel(id=null){const candidates=id?[rows.get(id)].filter(Boolean):[...rows.values()].filter(r=>Date.now()-r.time<=300000&&C.valid(fix)&&C.distance(r,fix)<=10000);const distances=candidates.map(r=>M.measure(r,minimumMove)).filter(m=>m.moving).map(m=>m.distance);return distances.length?'Entre relevés ≈ '+Math.round(distances.reduce((a,b)=>a+b,0)/distances.length)+' m':'Entre relevés : en attente de déplacement ≥ '+minimumMove+' m';}
  function intervalLabel(){const seconds=cadence.mean();return seconds===null?'Rafraîch. moy. : en mesure':'Rafraîch. moy. ≈ '+(seconds<60?Math.max(1,Math.round(seconds))+' s':(seconds/60).toLocaleString('fr-FR',{maximumFractionDigits:1})+' min');}
- function report(){const entries=journalEntries(),now=Date.now(),recentPosition=entries.some(entry=>now-entry.time<=300000),active=phase.startsWith('Flux actif');status.hidden=!enabled||!foreground||document.hidden||!recentPosition||wrap.classList.contains('nautic-no-chart');
+ function report(){const entries=journalEntries(),now=Date.now(),active=phase.startsWith('Flux actif');status.hidden=!enabled||!foreground||document.hidden||!C.valid(fix)||wrap.classList.contains('nautic-no-chart');
   const moved=entries.filter(confirmedMove),recent=moved.filter(entry=>now-entry.time<=300000).length,older=moved.length-recent,mean=intervalLabel().replace('Rafraîch. moy. : ','').replace('Rafraîch. moy. ≈ ','≈ ');
-  const compact='AIS · '+(active?recent+' mouv.'+(older?' · '+older+' anc.':'')+' · '+mean:phase);
+  const compact='AIS · '+(radiusKm>10?radiusKm+' km · ':'')+(active?recent+' mouv.'+(older?' · '+older+' anc.':'')+' · '+mean:phase);
   if(statusLabel.nodeValue!==compact)statusLabel.nodeValue=compact;
-  status.setAttribute('aria-label','Journal AIS · '+phase+(active?' · '+intervalLabel():''));positionStatus();const detail=document.getElementById('settingAisTrafficState');if(detail)detail.textContent=phase+' · '+intervalLabel()+' · '+received+' messages ; '+rejected+' non retenus (type, âge ou validité)'+(lastPacket?' ; dernier message il y a '+Math.max(0,Math.round((Date.now()-lastPacket)/1000))+' s':'')+' · couverture non garantie.';}
+  status.setAttribute('aria-label','Journal et rayon AIS '+radiusKm+' km · '+phase+(active?' · '+intervalLabel():''));positionStatus();const detail=document.getElementById('settingAisTrafficState');if(detail)detail.textContent=phase+' · '+intervalLabel()+' · '+received+' messages ; '+rejected+' non retenus (type, âge ou validité)'+(lastPacket?' ; dernier message il y a '+Math.max(0,Math.round((Date.now()-lastPacket)/1000))+' s':'')+' · couverture non garantie.';}
  function relation(r){if(!C.valid(fix)||Date.now()-fix.t>60000||Date.now()-r.time>180000)return '';const motion=M.motion(r);if(!Number.isFinite(motion.speed)||!Number.isFinite(motion.course))return '';if(motion.speed<.7)return 'À l’arrêt';const ownSpeed=Number.isFinite(fix.speed)?Math.max(0,fix.speed):0;if(ownSpeed>=.2&&!Number.isFinite(fix.head))return '';const toward=M.bearing(r,fix),radial=motion.speed/3.6*Math.cos((motion.course-toward)*Math.PI/180)-(ownSpeed>=.2?ownSpeed*Math.cos((fix.head-toward)*Math.PI/180):0);return radial>.2?"S’approche":radial<-.2?"S’éloigne":'';}
  const text=r=>{const observed=behaviorOf(r)?.label,direction=relation(r),status=ferryMemory?.get(r.mmsi)||observed==='Navette'?'Navette probable':observed==='Ancrage ?'||observed==='Immobile'||observed==='Arrêt'?'Arrêt':observed||(direction==='À l’arrêt'?'Arrêt':'Normal');return C.vesselCard(r,direction==='À l’arrêt'?'':direction,status);};
  const leafMarkers=new Map();let leafTrails=null;
@@ -126,20 +134,21 @@
  function render(){return window.nauticResources?window.nauticResources.measure('AIS',renderAIS):renderAIS();}
  function renderAIS(){
   paint=null;const operational=enabled&&foreground&&!document.hidden&&C.valid(fix),visible=operational&&!wrap.classList.contains('nautic-no-chart');
-  const now=Date.now(),list=operational?C.nearby([...rows.values()],fix,now,maxAge()).filter(r=>showOld||seenRecent.has(r.mmsi)||now-r.time<=300000):[],approachers=new Set(list.filter(r=>M.measure(r,minimumMove).moving&&M.approaching(r,fix,now,maxAge())).map(r=>r.mmsi)),visuals=new Map(list.map(r=>[r.mmsi,M.visualMeasure(r,minimumMove)])),movingVessels=new Set(list.filter(r=>{const m=visuals.get(r.mmsi),speed=M.motion(r).speed;return m.moving&&Number.isFinite(m.course)&&Number.isFinite(speed)&&speed>=.7;}).map(r=>r.mmsi)),ghostVessels=ghosts?movingVessels:new Set(),net=(approachers.size&&(eta||autoTrematage)||ghostVessels.size)?getNetwork():null,points=[],trails=[];
+  const now=Date.now(),list=operational?C.nearby([...rows.values()],fix,now,maxAge(),radiusKm*1000).filter(r=>showOld||seenRecent.has(r.mmsi)||now-r.time<=300000):[],approachers=new Set(list.filter(r=>r.distance<=localRadius&&M.measure(r,minimumMove).moving&&M.approaching(r,fix,now,maxAge())).map(r=>r.mmsi)),visuals=new Map(list.map(r=>[r.mmsi,M.visualMeasure(r,minimumMove)])),movingVessels=new Set(list.filter(r=>{const m=visuals.get(r.mmsi),speed=M.motion(r).speed;return m.moving&&Number.isFinite(m.course)&&Number.isFinite(speed)&&speed>=.7;}).map(r=>r.mmsi)),ghostVessels=ghosts?movingVessels:new Set(),net=(approachers.size&&(eta||autoTrematage)||list.some(r=>r.distance<=localRadius&&ghostVessels.has(r.mmsi)))?getNetwork():null,points=[],trails=[];
   presentFerries();visibleVessels=new Set(list.map(r=>r.mmsi));if(document.getElementById('aisReceptionRows'))paintJournal();
   for(const r of list){
-   const measured=M.measure(r,minimumMove);if(!measured.moving&&now-r.time<=90000&&behaviorOf(r))movementNotice?.remember(r.mmsi,r.time);const suspect=!!r.previous&&now-r.time<=120000&&((!measured.moving&&(!Number.isFinite(r.speed)||r.speed<2))||(Number.isFinite(r.previous.course)&&Number.isFinite(r.course)&&M.angle(r.previous.course,r.course)>=45&&(r.speed??0)<7));r.midstream=false;if(suspect){const prior=waterChecks.get(r.mmsi);if(!prior||now-prior.at>15000||C.distance(prior,r)>5){const clearance=window.nauticAISWaterContext?.(r);waterChecks.set(r.mmsi,{lat:r.lat,lon:r.lon,at:now,clearance});}r.midstream=(waterChecks.get(r.mmsi)?.clearance??0)>=30;}
-   const closing=approachers.has(r.mmsi),visual=visuals.get(r.mmsi),projecting=ghostVessels.has(r.mmsi)&&now>=(r.resetUntil||0),learned=ferryMemory?.get(r.mmsi);
+   const local=r.distance<=localRadius,localNet=local?net:null;
+   const measured=M.measure(r,minimumMove);if(local&&!measured.moving&&now-r.time<=90000&&behaviorOf(r))movementNotice?.remember(r.mmsi,r.time);const suspect=local&&!!r.previous&&now-r.time<=120000&&((!measured.moving&&(!Number.isFinite(r.speed)||r.speed<2))||(Number.isFinite(r.previous.course)&&Number.isFinite(r.course)&&M.angle(r.previous.course,r.course)>=45&&(r.speed??0)<7));r.midstream=false;if(suspect){const prior=waterChecks.get(r.mmsi);if(!prior||now-prior.at>15000||C.distance(prior,r)>5){const clearance=window.nauticAISWaterContext?.(r);waterChecks.set(r.mmsi,{lat:r.lat,lon:r.lon,at:now,clearance});}r.midstream=(waterChecks.get(r.mmsi)?.clearance??0)>=30;}
+   const closing=approachers.has(r.mmsi),visual=visuals.get(r.mmsi),projecting=ghostVessels.has(r.mmsi)&&now>=(r.resetUntil||0),learned=local?ferryMemory?.get(r.mmsi):null;
    // A learned ferry route may be temporarily unusable (e.g. ambiguous branch).
    // Retain a short, explicitly approximate last-course projection instead of losing the ghost.
    const reset=ghostResets.get(r.mmsi)===r.time&&ghostVessels.has(r.mmsi)&&smooth&&(!projecting||transitions.has(r.mmsi));
    // Recalage is a drawing only, never a new received position or an ETA.
    const near=reset?M.advance(r,visual.course,5):null;
-   const prediction=reset?{...near,course:visual.course,path:[{lat:r.lat,lon:r.lon},near],opacity:.42,approximate:true,reset:true}:projecting?(learned?(F.forecast(learned,r,now,ghostMinutes*60)||M.predict(null,r,now,ghostMinutes*60,visual.course)):M.predict(net,r,now,ghostMinutes*60,visual.course)):null;
+   const prediction=reset?{...near,course:visual.course,path:[{lat:r.lat,lon:r.lon},near],opacity:.42,approximate:true,reset:true}:projecting?(learned?(F.forecast(learned,r,now,ghostMinutes*60)||M.predict(null,r,now,ghostMinutes*60,visual.course)):M.predict(localNet,r,now,ghostMinutes*60,visual.course)):null;
    if(!reset)ghostResets.delete(r.mmsi);
    const meeting=closing&&eta&&net?(M.encounter(net,r,fix,now)||M.closestPassage(net,r,fix,now)):null,minutes=meeting?'≈ '+Math.max(1,Math.round(meeting.seconds/60))+' min':'';
-   if(autoTrematage)approachGate.update(r,!!(closing&&net&&M.rearApproach(net,r,fix,now,autoMinutes)),now,()=>window.nauticAISTrematage?.()===true);
+   if(autoTrematage&&local)approachGate.update(r,!!(closing&&net&&M.rearApproach(net,r,fix,now,autoMinutes)),now,()=>window.nauticAISTrematage?.()===true);
    if(!visible)continue;
    const color=visual.moving?vesselColor(r.mmsi):'#768188',label=text(r);
    // One snapshot holds all three linked objects. Confirmed markers are above their ghosts.
@@ -204,45 +213,87 @@
   const timeout=setTimeout(()=>controller.abort(),12000);
   try{const response=await fetch('https://ais.openwaters.io/v1/vessels?bbox='+C.box(center).join(',')+'&max_age='+(ghosts||showOld?ghostMinutes:5)+'m',{signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();
    if(reference!==stream||!enabled||!foreground)return;
-   for(const f of data.features||[]){const id=String(f.properties?.mmsi??f.id),old=rows.get(id),r=snapshotReception(f,old,Date.now(),maxAge());if(r&&r!==old){rows.set(r.mmsi,r);recordReception(r,old,'cache');lastPosition=Date.now();}}
+   for(const f of data.features||[]){const id=String(f.properties?.mmsi??f.id),old=rows.get(id),r=snapshotReception(f,old,Date.now(),maxAge());if(r&&r!==old){rows.set(r.mmsi,r);wideIds.delete(r.mmsi);recordReception(r,old,'cache');lastPosition=Date.now();}}
    draw();
   }catch(_){/* Keep live SSE and existing valid positions; no invented fallback. */}
   finally{clearTimeout(timeout);if(snapshotRequest===controller)snapshotRequest=null;}
  }
+ function clearWideRequest(){clearTimeout(wideTimer);wideTimer=0;wideRequest?.abort();wideRequest=null;}
+ function dropWide(id){wideIds.delete(id);rows.delete(id);seenRecent.delete(id);trailMemory.delete(id);transitions.delete(id);ghostResets.delete(id);}
+ function pruneWide(){
+  const candidates=[],now=Date.now();
+  for(const id of wideIds){const r=rows.get(id);if(!r||!C.valid(fix)||now-r.time>maxAge()||C.distance(fix,r)>radiusKm*1000){dropWide(id);continue;}if(insideLocal(r)){wideIds.delete(id);continue;}candidates.push({id,d:C.distance(fix,r)});}
+  candidates.sort((a,b)=>a.d-b.d);if(candidates.length>wideLimit)wideTruncated=true;for(const {id}of candidates.slice(wideLimit))dropWide(id);
+ }
+ function setRadius(km){
+  const next=Math.max(10,Math.min(100,Math.round(km/5)*5));if(!Number.isFinite(next)||next===radiusKm)return;
+  radiusKm=next;localStorage.setItem('nautic-ais-radius-km',String(radiusKm));clearWideRequest();lastWideSnapshot=0;wideTruncated=false;pruneWide();
+  if(radiusKm===10)wideJournal?.clear();wideInfo();draw();
+  // Only release/commit the slider, not every intermediate touch position.
+  if(radiusKm>10)wideTimer=setTimeout(()=>{wideTimer=0;wideSnapshot(true);},450);
+ }
+ async function wideSnapshot(force=false){
+  if(!enabled||!foreground||document.hidden||!C.valid(fix)||radiusKm<=10||wideRequest||wideTimer||typeof fetch!=='function')return;
+  const now=Date.now();if(!force&&now-lastWideSnapshot<wideEvery)return;
+  const wait=wideMinGap-(now-lastWideAttempt);if(wait>0){wideTimer=setTimeout(()=>{wideTimer=0;wideSnapshot(force);},wait);return;}
+  const centre={...fix},range=radiusKm,controller=new AbortController();let bbox;
+  try{bbox=C.box(centre,range*1000+1000);}catch(_){return;}
+  if((bbox[2]-bbox[0])*(bbox[3]-bbox[1])>100)return;
+  wideRequest=controller;lastWideSnapshot=now;lastWideAttempt=now;
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+   const response=await fetch('https://ais.openwaters.io/v1/vessels?bbox='+bbox.join(',')+'&max_age='+(ghosts||showOld?ghostMinutes:5)+'m&max_age_moving='+(ghosts||showOld?ghostMinutes:5)+'m&kind=vessel',{signal:controller.signal,cache:'no-store'});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const data=await response.json();if(wideRequest!==controller||!enabled||!foreground||document.hidden||range!==radiusKm||!C.valid(fix))return;
+   const candidates=[];
+   for(const f of data.features||[]){const xy=f.geometry?.coordinates,p={lat:xy?.[1],lon:xy?.[0]};if(!C.valid(p))continue;const d=C.distance(fix,p);if(d<=localRadius||d>radiusKm*1000)continue;candidates.push({f,d});}
+   candidates.sort((a,b)=>a.d-b.d);wideTruncated=!!data.truncated||candidates.length>wideLimit;
+   for(const {f}of candidates.slice(0,wideLimit)){
+    const id=String(f.properties?.mmsi??f.id),old=rows.get(id),r=snapshotReception(f,old,Date.now(),maxAge());if(!r||r===old||!C.valid(r)||insideLocal(r)||C.distance(fix,r)>radiusKm*1000)continue;
+    if(old&&r.time<old.time)continue;
+    rows.set(r.mmsi,r);wideIds.add(r.mmsi);
+    if(Date.now()-r.time<=300000)seenRecent.add(r.mmsi);
+    if(M.measure(r,minimumMove).moving)wideJournal?.record(r,old,Date.now(),'cache',minimumMove);
+    else{transitions.delete(r.mmsi);ghostResets.delete(r.mmsi);}
+   }
+   pruneWide();wideInfo();draw();
+  }catch(_){/* Existing positions expire normally; no fake data or notification. */}
+  finally{clearTimeout(timeout);if(wideRequest===controller)wideRequest=null;}
+ }
  function close(){snapshotRequest?.abort();snapshotRequest=null;cadence.pause();stream?.close();stream=null;subscribed=null;}
  function connect(){
-  if(!enabled||!foreground||document.hidden){close();draw();return;}
-  if(!C.valid(fix)){close();phase='Position GPS requise';draw();return;}
-  if(stream&&subscribed&&C.distance(fix,subscribed)<500){draw();return;}
+  if(!enabled||!foreground||document.hidden){clearWideRequest();close();draw();return;}
+  if(!C.valid(fix)){clearWideRequest();close();phase='Position GPS requise';draw();return;}
+  if(stream&&subscribed&&C.distance(fix,subscribed)<500){pruneWide();draw();return;}
   close();let bbox;try{bbox=C.box(fix);}catch(e){phase=e.message;draw();return;}
   subscribed={...fix};phase='Connexion…';report();
-  const source=new EventSource('https://ais.openwaters.io/v1/stream?bbox='+bbox.join(',')+'&snapshot=1');stream=source;snapshot(true);
+  const source=new EventSource('https://ais.openwaters.io/v1/stream?bbox='+bbox.join(',')+'&snapshot=1');stream=source;snapshot(true);wideSnapshot();
   source.onmessage=e=>{if(stream!==source)return;let v;try{v=JSON.parse(e.data);}catch(_){return;}
    if(v.type==='welcome'){phase='Flux actif · en attente de positions';draw();return;}
    if(v.type==='error'){phase='Flux refusé';close();draw();return;}
    if(v.type==='event'){phase='Flux actif';received++;lastPacket=Date.now();}
    if(enabled)safetyLog?.record(v);
    if(enabled&&foreground&&!document.hidden&&safetyNotice?.observe(v,{now:Date.now(),fix,previous:rows.get(String(v.mmsi)),core:C})){attention?.flash('red');}
-   const old=rows.get(String(v.mmsi)),r=parseReception(v,old,Date.now(),maxAge());if(r){rows.set(r.mmsi,r);recordReception(r,old,'flux');if(!old||r.time>old.time){lastPosition=Date.now();cadence.observe(r);}}if(v.type==='event'&&(!r||r===old))rejected++;draw();
+   const old=rows.get(String(v.mmsi)),r=parseReception(v,old,Date.now(),maxAge());if(r){rows.set(r.mmsi,r);wideIds.delete(r.mmsi);recordReception(r,old,'flux');if(!old||r.time>old.time){lastPosition=Date.now();cadence.observe(r);}}if(v.type==='event'&&(!r||r===old))rejected++;draw();
   };
   source.onerror=()=>{if(stream===source){cadence.pause();phase='Connexion interrompue · nouvelle tentative';draw();}};
  }
- function configure(value){enabled=value===true;localStorage.setItem('nautic-ais-enabled',String(enabled));if(!enabled){movementNotice?.clear();safetyNotice?.clear();tow?.clear();saveTow(true);towBanner.hidden=true;close();rows.clear();trailMemory.clear();transitions.clear();ghostResets.clear();cancelAnimationFrame(animationFrame);animationFrame=0;approachGate.clear();cadence.clear();received=0;rejected=0;lastPosition=0;lastPacket=0;phase='Arrêté';}connect();draw();}
- window.nauticAISReplayBackground=events=>{if(!Array.isArray(events))return;for(const e of events.slice(-500))if(e?.type==='nautic-tow'){tow?.remember(e.tow);saveTow(true);if(Date.now()-e.tow?.time<=90000&&Date.now()>=e.tow.time)showTow(e.tow,true);}for(const e of events.slice(-500)){if(e?.type==='nautic-tow')continue;const time=Date.parse(e?.time);if(!Number.isFinite(time)||time>Date.now()+30000||Date.now()-time>86400000)continue;if(e.msg_type==='SafetyBroadcastMessage'){safetyLog?.record(e,true);continue;}if(!enabled)continue;const old=rows.get(String(e.mmsi)),r=parseReception(e,old,Date.now(),maxAge());if(r&&r!==old){rows.set(r.mmsi,r);recordReception(r,old,'background');}}draw();};
+ function configure(value){enabled=value===true;localStorage.setItem('nautic-ais-enabled',String(enabled));if(!enabled){movementNotice?.clear();safetyNotice?.clear();tow?.clear();saveTow(true);towBanner.hidden=true;clearWideRequest();close();rows.clear();wideIds.clear();wideJournal?.clear();lastWideSnapshot=0;wideTruncated=false;trailMemory.clear();transitions.clear();ghostResets.clear();cancelAnimationFrame(animationFrame);animationFrame=0;approachGate.clear();cadence.clear();received=0;rejected=0;lastPosition=0;lastPacket=0;phase='Arrêté';}connect();draw();}
+ window.nauticAISReplayBackground=events=>{if(!Array.isArray(events))return;for(const e of events.slice(-500))if(e?.type==='nautic-tow'){tow?.remember(e.tow);saveTow(true);if(Date.now()-e.tow?.time<=90000&&Date.now()>=e.tow.time)showTow(e.tow,true);}for(const e of events.slice(-500)){if(e?.type==='nautic-tow')continue;const time=Date.parse(e?.time);if(!Number.isFinite(time)||time>Date.now()+30000||Date.now()-time>86400000)continue;if(e.msg_type==='SafetyBroadcastMessage'){safetyLog?.record(e,true);continue;}if(!enabled)continue;const old=rows.get(String(e.mmsi)),r=parseReception(e,old,Date.now(),maxAge());if(r&&r!==old){rows.set(r.mmsi,r);wideIds.delete(r.mmsi);recordReception(r,old,'background');}}draw();};
  window.nauticAISStopWatch=()=>configure(false);
- window.nauticAISWatchSeed=()=>[...rows.values()].slice(-300);
+ window.nauticAISWatchSeed=()=>[...rows.values()].filter(r=>C.valid(fix)&&C.distance(fix,r)<=11000).slice(-300);
  window.nauticAISWatchKnown=()=>movementNotice?.saved()||[];
  window.nauticAISWatchTow=()=>tow?.saved()||null;
  window.nauticAISForeground=value=>{foreground=String(value)!=='false';if(!foreground){saveTow(true);flushJournal();transitions.clear();ghostResets.clear();cancelAnimationFrame(animationFrame);animationFrame=0;}connect();};
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;connect();});
  document.addEventListener('visibilitychange',connect);
- window.addEventListener('pagehide',close);
- setInterval(()=>{if(!enabled)return;cadence.prune();for(const [id,r]of rows)if(Date.now()-r.time>maxAge()){rows.delete(id);seenRecent.delete(id);}connect();snapshot();draw();},15000);
+ window.addEventListener('pagehide',()=>{clearWideRequest();close();});
+ setInterval(()=>{if(!enabled)return;cadence.prune();for(const [id,r]of rows)if(Date.now()-r.time>maxAge()){rows.delete(id);wideIds.delete(id);seenRecent.delete(id);}pruneWide();connect();snapshot();wideSnapshot();draw();},15000);
  setInterval(()=>{if(enabled&&foreground&&!document.hidden&&rows.size)draw();},1000);
  const content=document.getElementById('dialogContent');
  function settings(){if(!content?.querySelector('#settingNetworkReport')||document.getElementById('settingAisTraffic'))return;
   const box=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');
-  input.type='checkbox';input.id='settingAisTraffic';input.checked=enabled;input.onchange=()=>configure(input.checked);label.append(input,' AIS expérimental · rayon 10 km (Open Waters)');
+  input.type='checkbox';input.id='settingAisTraffic';input.checked=enabled;input.onchange=()=>configure(input.checked);label.append(input,' AIS expérimental · veille locale 10 km (Open Waters)');
   const note=document.createElement('small');note.id='settingAisTrafficState';box.append(label,note);content.append(box);const journalButton=document.createElement('button');journalButton.type='button';journalButton.id='settingAisReceptionLog';journalButton.textContent='Journal des réceptions AIS';journalButton.onclick=openJournal;box.append(journalButton);
   const moveRow=document.createElement('label'),moveSlider=document.createElement('input'),moveValue=document.createElement('output');moveRow.style.display='block';moveSlider.type='range';moveSlider.id='settingAisMinimumMove';moveSlider.min='1';moveSlider.max='100';moveSlider.step='1';moveSlider.value=String(minimumMove);moveValue.id='settingAisMinimumMoveValue';moveValue.textContent=minimumMove+' m';moveSlider.oninput=()=>{minimumMove=Number(moveSlider.value);moveValue.textContent=minimumMove+' m';localStorage.setItem('nautic-ais-minimum-move',String(minimumMove));draw();paintJournal();};moveRow.append('Déplacement minimal entre relevés : ',moveValue,moveSlider);box.append(moveRow);
   for(const [id,valueId,title,key,value,set]of [['settingAisGhostTransparency','settingAisGhostTransparencyValue','Transparence du bateau fantôme','nautic-ais-ghost-transparency',ghostTransparency,v=>ghostTransparency=v],['settingAisLineTransparency','settingAisLineTransparencyValue','Transparence des lignes fantômes','nautic-ais-line-transparency',lineTransparency,v=>lineTransparency=v]]){const row=document.createElement('label'),slider=document.createElement('input'),readout=document.createElement('output');row.style.display='block';slider.type='range';slider.id=id;slider.min='0';slider.max='100';slider.step='1';slider.value=String(value);readout.id=valueId;readout.textContent=value+' %';slider.oninput=()=>{const v=Number(slider.value);set(v);readout.textContent=v+' %';localStorage.setItem(key,String(v));draw();};row.append(title+' : ',readout,slider);box.append(row);}

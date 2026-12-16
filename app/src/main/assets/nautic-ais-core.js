@@ -77,7 +77,7 @@
   const metres=Number.isFinite(r?.distance)?r.distance:null,distance=metres===null?'Distance inconnue':metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km',speed=Number.isFinite(r?.speed)?r.speed.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' km/h':'Vitesse inconnue';
   return [name+(relation?' · '+relation:''),type==='Passagers'?'Bateau passager':type==='non renseigné'?'Type inconnu':type,dimensions==='non renseignées'?'Dimensions inconnues':dimensions,status,distance,speed].filter(Boolean).join('\n');
  }
- function nearby(rows,p,now=Date.now(),maxAge=300000){if(!valid(p))return[];return rows.filter(r=>now-r.time<=maxAge&&distance(p,r)<=10000).map(r=>({...r,distance:distance(p,r),stale:now-r.time>120000}));}
+ function nearby(rows,p,now=Date.now(),maxAge=300000,radius=10000){if(!valid(p))return[];return rows.filter(r=>now-r.time<=maxAge&&distance(p,r)<=radius).map(r=>({...r,distance:distance(p,r),stale:now-r.time>120000}));}
  // Reception cadence per vessel, never the gap between messages from different boats.
  function cadence(){const vessels=new Map(),windowMs=300000;return {
   observe(r,now=Date.now()){
