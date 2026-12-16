@@ -3,6 +3,7 @@ package fr.nautic.test;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -80,6 +81,11 @@ final class SavFeedback {
   }
  }
  static void show(Activity activity,int number,String key,String description,String note){
+  show(activity,number,key,description,note,null);
+ }
+ static void show(Activity activity,int number,String key,String description,String note,Bitmap capture){
+  if(activity.isFinishing()||activity.isDestroyed()){SavScreenshot.discard(capture);return;}
+
   LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(activity,16),dp(activity,2),dp(activity,16),dp(activity,6));
   page.setFocusableInTouchMode(true);
   ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(true);scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
@@ -95,9 +101,26 @@ final class SavFeedback {
   comment.setHint("Commentaire (facultatif)");comment.setVerticalScrollBarEnabled(true);comment.setHorizontallyScrolling(false);
   if(note!=null)comment.setText(note);
   LinearLayout.LayoutParams commentLayout=new LinearLayout.LayoutParams(-1,dp(activity,88));commentLayout.setMargins(dp(activity,2),dp(activity,6),dp(activity,2),dp(activity,2));page.addView(comment,commentLayout);
+  // The snapshot is local and only in memory until the user expressly asks to attach it.
+  final CheckBox attachCapture=new CheckBox(activity);
+  attachCapture.setText("Joindre la capture d’écran");attachCapture.setTextSize(13);attachCapture.setChecked(false);
+  if(capture!=null&&!capture.isRecycled()){
+   LinearLayout attachmentRow=new LinearLayout(activity);attachmentRow.setOrientation(LinearLayout.HORIZONTAL);attachmentRow.setGravity(Gravity.CENTER_VERTICAL);
+   attachmentRow.addView(attachCapture,new LinearLayout.LayoutParams(0,dp(activity,38),1));
+   Button preview=new Button(activity);preview.setText("Voir");preview.setTextSize(12);preview.setAllCaps(false);preview.setMinHeight(0);preview.setMinimumHeight(0);preview.setPadding(dp(activity,8),0,dp(activity,8),0);preview.setContentDescription("Vérifier la capture d’écran avant l’envoi");
+   attachmentRow.addView(preview,new LinearLayout.LayoutParams(dp(activity,66),dp(activity,36)));page.addView(attachmentRow,new LinearLayout.LayoutParams(-1,-2));
+   preview.setOnClickListener(v->{
+    if(capture.isRecycled())return;
+    ImageView image=new ImageView(activity);image.setImageBitmap(capture);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    image.setContentDescription("Capture de Nautic au moment du choix SAV");
+    image.setMaxHeight(Math.max(dp(activity,100),activity.getResources().getDisplayMetrics().heightPixels-dp(activity,150)));
+    new AlertDialog.Builder(activity).setTitle("Capture SAV · "+number).setView(image).setPositiveButton("Fermer",null).show();
+   });
+  }
   label(activity,page,"Satisfaction (facultatif)",13,true);
   StarRating functionRating=new StarRating(activity,page,"Fonction");StarRating generalRating=new StarRating(activity,page,"Nautic");
   AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("SAV Nautic · "+number).setView(scroll).setNegativeButton("Fermer",null).setPositiveButton("Préparer le mail",null).create();
+  dialog.setOnDismissListener(d->SavScreenshot.discard(capture));
   dialog.setOnShowListener(d->{
    Window window=dialog.getWindow();
    if(window!=null){
@@ -112,15 +135,19 @@ final class SavFeedback {
    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
     String recipient=SAV_EMAIL;String version="inconnue";try{version=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception ignored){}
     String message=comment.getText().toString();
-    if(message.trim().isEmpty()&&functionRating.value==0&&generalRating.value==0){comment.setError("Saisir un commentaire ou une satisfaction");return;}
-    String kind=category.kind(message.trim().isEmpty());
+    boolean withCapture=capture!=null&&!capture.isRecycled()&&attachCapture.isChecked();
+    if(message.trim().isEmpty()&&functionRating.value==0&&generalRating.value==0&&!withCapture){comment.setError(capture==null?"Saisir un commentaire ou une satisfaction":"Saisir un commentaire, une satisfaction ou joindre une capture");return;}
+    String kind=category.kind(message.trim().isEmpty()&&!withCapture);
     String subject="[Nautic SAV] #"+number+" · "+kind+" · "+version;
     String body="NAUTIC SAV\nDate : "+new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ",Locale.ROOT).format(new Date())+"\nVersion : "+version+"\nFonction : "+number+" / "+key+"\nDescription : "+description+"\nType : "+kind+"\nSatisfaction fonction : "+functionRating.encoded()+"\nSatisfaction générale : "+generalRating.encoded()+"\n\nCommentaire :\n"+message;
     try{
+     if(withCapture){
+      SavScreenshot.prepareMail(activity,number,recipient,subject,body,capture);dialog.dismiss();return;
+     }
      Intent mail=new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:"+Uri.encode(recipient,"@")+"?subject="+Uri.encode(subject)+"&body="+Uri.encode(body)));
      mail.putExtra(Intent.EXTRA_SUBJECT,subject);mail.putExtra(Intent.EXTRA_TEXT,body);
      activity.startActivity(mail);dialog.dismiss();
-    }catch(Exception e){Toast.makeText(activity,"Application mail indisponible. Le contenu reste ici.",Toast.LENGTH_LONG).show();}
+    }catch(Exception e){Toast.makeText(activity,withCapture?"Impossible de joindre la capture. Le contenu reste ici ; tu peux décocher la capture.":"Application mail indisponible. Le contenu reste ici.",Toast.LENGTH_LONG).show();}
    });
   });
   dialog.show();

@@ -72,6 +72,15 @@ try{
  w.nauticChooseSavNumber('clock');assert.ok(layer(),'omitted numbers cannot open a feedback form');
  help.click();assert.equal(layer(),null);assert.equal(help.getAttribute('aria-pressed'),'false');
  help.click();w.nauticChooseSavNumber('nauticSettingsButton');assert.equal(layer(),null);assert.equal(help.getAttribute('aria-pressed'),'false','one-shot resets help toggle');
+ // Modern Android captures the current frame before hiding the UI and blocks a second choice.
+ const captures=[];
+ w.NauticAndroid.captureSavFeedback=(...args)=>{assert.ok(layer(),'numbers remain visible during frame capture');assert.equal(w.NauticSAV.isActive(),true);captures.push(args);};
+ dialog.setAttribute('open','');w.NauticSAV.render(nodes);w.nauticShowSavNumbers();assert.ok(chip(813));
+ chip(813).click();chip(813).click();assert.equal(captures.length,1,'an in-flight capture cannot trigger another report');assert.equal(captures[0][0],813);
+ w.NauticSAV.render(nodes);assert.ok(chip(813),'refresh cannot remove the target during capture');
+ w.nauticHideSavNumbers();assert.equal(layer(),null,'native completion hides the numbers before the form');
+ dialog.removeAttribute('open');w.NauticSAV.render(portrait);help.click();w.nauticChooseSavNumber('nauticSettingsButton');assert.equal(captures.length,2,'a fresh selection works after capture completion');w.nauticHideSavNumbers();
+ delete w.NauticAndroid.captureSavFeedback;
  const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');assert.ok(ext.includes('recenter.onclick=()=>{\n window.nauticCloseAISPopups?.();'));
  const java=fs.readFileSync('app/src/main/java/fr/nautic/test/SavFeedback.java','utf8'),notes=fs.readFileSync('app/src/main/java/fr/nautic/test/NotesPad.java','utf8'),main=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
  assert.ok(java.includes('SAV_EMAIL="nauticrescue@gmail.com"'));assert.ok(java.includes('Intent.ACTION_SENDTO'));assert.ok(java.includes('Satisfaction générale :'));
@@ -81,6 +90,15 @@ try{
  assert.ok(java.includes('filled?"★":"☆"'));assert.ok(java.includes('value=value==score?0:score'));assert.ok(java.includes('value==0?"Non renseignée":value+"/5"'));
  assert.ok(java.indexOf('label(activity,page,help,15,true)')<java.indexOf('new CategoryChoice(activity,page)'));assert.ok(java.indexOf('new CategoryChoice(activity,page)')<java.indexOf('new StarRating(activity,page,"Fonction")'));
  w.eval(fs.readFileSync('app/src/main/assets/nautic-object-numbers.js','utf8'));for(const id of Object.keys(w.NauticObjectNumbers))assert.ok(new RegExp('\\b'+id+':').test(fs.readFileSync('app/src/main/assets/nautic-sav.js','utf8')),'contextual help: '+id);assert.ok(notes.includes('SavFeedback.show(activity,39'));assert.ok(notes.includes('SavFeedback.show(activity,391'));assert.ok(notes.includes('save();dialog.dismiss();showNumbers.run();'));assert.ok(main.includes('js("nauticToggleSavNumbers","")'));assert.ok(!main.includes('batteryNumber'));assert.ok(!main.includes('updateBatteryNumber'));assert.ok(main.includes('bg.setColor(0x99ffe24b)'),'native badges are 40% transparent');assert.ok(main.includes('savMarkerLayer.bringToFront()'));assert.ok(main.includes('setSavMarkers(String json)'));
+ const screenshot=fs.readFileSync('app/src/main/java/fr/nautic/test/SavScreenshot.java','utf8'),provider=fs.readFileSync('app/src/main/res/xml/sondeur_attachment_paths.xml','utf8');
+ const captureFlow=main.slice(main.indexOf(' private void beginSavFeedback('),main.indexOf(' private long lastTouchSignal'));
+ assert.ok(captureFlow.indexOf('SavScreenshot.capture(this,getWindow()')<captureFlow.indexOf('clearSavMode();'));assert.ok(captureFlow.indexOf('clearSavMode();')<captureFlow.indexOf('SavFeedback.show('));
+ assert.ok(notes.indexOf('SavScreenshot.capture(activity,current.getWindow()')<notes.indexOf('hideNumbers.run();current.dismiss();SavFeedback.show(activity,391'));
+ assert.ok(java.includes('attachCapture.setChecked(false)'),'attachment requires opt-in');assert.ok(java.includes('preview.setOnClickListener'));assert.ok(java.includes('&&attachCapture.isChecked()'));
+ assert.ok(java.includes('if(withCapture){\n      SavScreenshot.prepareMail'));assert.ok(java.includes('dialog.setOnDismissListener(d->SavScreenshot.discard(capture))'));
+ assert.ok(screenshot.includes('PixelCopy.request(window,image'));assert.ok(screenshot.includes('handler.postDelayed(timeout,700)'));assert.ok(screenshot.includes('if(finished[0]){discard(image);return;}'));
+ assert.ok(screenshot.includes('File.createTempFile("Nautic-SAV-"'));assert.ok(screenshot.includes('Intent.EXTRA_STREAM,uri'));assert.ok(screenshot.includes('Intent.FLAG_GRANT_READ_URI_PERMISSION'));assert.ok(screenshot.includes('queryIntentActivities(mailto,PackageManager.MATCH_DEFAULT_ONLY)'));assert.ok(screenshot.includes('if(!handedOff)file.delete()'));
+ assert.ok(provider.includes('name="sav-captures" path="sav-captures/"'),'only dedicated cache path is shared');assert.ok(!provider.includes('path="."'));
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');assert.ok(css.includes('.nautic-sav-layer{position:fixed;inset:0;z-index:2147483640;pointer-events:none'));assert.ok(css.includes('rgba(255,226,75,.60)'));assert.ok(!css.includes('nautic-sav-active #app'));const html=fs.readFileSync('app/src/main/assets/index.html','utf8');const wind=html.slice(html.indexOf('id="windWidget"'),html.indexOf('id="compass"'));assert.ok(wind.indexOf('id="windDirection"')<wind.indexOf('id="windArrow"'),'compass direction is left of the wind arrow');assert.ok(wind.indexOf('id="windArrow"')<wind.indexOf('id="windSpeed"'),'speed remains right of wind arrow');
- console.log('PASS upper-right SAV anchors, enlarged distinct touch targets, dense layout completeness, native foreground, one-shot, help toggle, compact portrait alignment, passive number suppression and note preservation');
+ console.log('PASS upper-right SAV anchors, enlarged distinct touch targets, dense layout completeness, native foreground, one-shot, help toggle, compact portrait alignment, passive number suppression, pre-hide screenshot, opt-in attachment and note preservation');
 }finally{dom.window.close()}

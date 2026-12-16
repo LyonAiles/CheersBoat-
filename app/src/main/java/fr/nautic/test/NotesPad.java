@@ -45,9 +45,17 @@ final class NotesPad {
   if(savActive){
    LinearLayout carryRow=new LinearLayout(activity);carryRow.setGravity(Gravity.CENTER_VERTICAL);
    carryRow.addView(carry,new LinearLayout.LayoutParams(0,-2,1));
-   Button number=new Button(activity);number.setText("391");number.setTextSize(11);number.setTextColor(0xff071d2f);number.setBackgroundColor(0xdbffe24b);number.setPadding(0,0,0,0);number.setMinWidth(0);number.setMinimumWidth(0);number.setContentDescription("SAV 391 : Emporter le contenu du bloc-notes");
+   Button number=new Button(activity);number.setText("391");number.setTextSize(11);number.setTextColor(0xff071d2f);number.setBackgroundColor(0x99ffe24b);number.setPadding(0,0,0,0);number.setMinWidth(0);number.setMinimumWidth(0);number.setContentDescription("SAV 391 : Emporter le contenu du bloc-notes");
    LinearLayout.LayoutParams badge=new LinearLayout.LayoutParams(dp(42),dp(36));badge.leftMargin=dp(4);carryRow.addView(number,badge);
-   number.setOnClickListener(v->{save();hideNumbers.run();dialog.dismiss();SavFeedback.show(activity,391,"nativeNotesCarry","Emporter le contenu du bloc-notes",null);});
+   final boolean[] capturing={false};
+   number.setOnClickListener(v->{
+    if(capturing[0])return;
+    capturing[0]=true;Dialog current=dialog;
+    SavScreenshot.capture(activity,current.getWindow(),image->{
+     if(!current.isShowing()||activity.isFinishing()||activity.isDestroyed()){SavScreenshot.discard(image);return;}
+     save();hideNumbers.run();current.dismiss();SavFeedback.show(activity,391,"nativeNotesCarry","Emporter le contenu du bloc-notes",null,image);
+    });
+   });
    page.addView(carryRow,new LinearLayout.LayoutParams(-1,-2));
   }else page.addView(carry,new LinearLayout.LayoutParams(-1,-2));
   Button feedback=new Button(activity);feedback.setText("Envoyer au SAV");feedback.setOnClickListener(v->{save();String note=editor.getText().toString();SavFeedback.show(activity,39,"notesCard","Bloc-notes et SAV général",note);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));

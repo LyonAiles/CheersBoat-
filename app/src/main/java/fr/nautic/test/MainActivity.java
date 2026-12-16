@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
  private TimerPerformance timerPerformance;
  private SonarPhoneLink sonarPhone;
  private TextView batteryGauge;
- private boolean savSelectionActive,savDashboard;
+ private boolean savSelectionActive,savDashboard,savCapturePending;
  private android.widget.ProgressBar batteryLevel;
  private android.content.BroadcastReceiver batteryReceiver;
  private void showBattery(Intent status){
@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
  /** Top-level touch targets above both WebView and the native camera textures.
      The empty layer is not clickable, so gestures elsewhere reach the dashboard. */
  private void updateSavMarkers(String json){
-  if(!savSelectionActive||!savDashboard||savMarkerLayer==null)return;
+  if(!savSelectionActive||!savDashboard||savCapturePending||savMarkerLayer==null)return;
   try{
    JSONObject data=new JSONObject(json);double cssWidth=data.getDouble("width");
    if(cssWidth<=0||web.getWidth()<=0)return;
@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
     android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0x99ffe24b);bg.setStroke(Math.max(1,(int)density),0x616a5400);bg.setCornerRadius(4*density);label.setBackground(bg);
     int labelW=Math.min(w,Math.round((number>=100?26:24)*density)),labelH=Math.min(h,Math.round(22*density));
     hit.addView(label,new android.widget.FrameLayout.LayoutParams(labelW,labelH,Gravity.CENTER));
-    hit.setOnClickListener(v->{if(savSelectionActive&&savDashboard){clearSavMode();if(number==54||number==945)js("nauticCloseAISPopups","");SavFeedback.show(MainActivity.this,number,id,description,null);}});
+    hit.setOnClickListener(v->{if(savSelectionActive&&savDashboard)beginSavFeedback(number,id,description);});
     android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(w,h);lp.leftMargin=(int)Math.round(marker.getDouble("x")*scale);lp.topMargin=(int)Math.round(marker.getDouble("y")*scale);
     savMarkerLayer.addView(hit,lp);
    }
@@ -112,6 +112,18 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){}
  }
  private void clearSavMode(){setSavMode(false,false);js("nauticHideSavNumbers","");}
+ private void beginSavFeedback(int number,String key,String description){
+  if(savCapturePending||isFinishing()||isDestroyed())return;
+  savCapturePending=true;
+  SavScreenshot.capture(this,getWindow(),image->{
+   savCapturePending=false;
+   if(isFinishing()||isDestroyed()){SavScreenshot.discard(image);return;}
+   // The actual frame has been copied (or the bounded attempt failed), now hide all numbers.
+   clearSavMode();if(number==54||number==945)js("nauticCloseAISPopups","");
+   SavFeedback.show(this,number,key,description,null,image);
+  });
+ }
+
  private long lastTouchSignal;
  @Override public boolean dispatchTouchEvent(MotionEvent event){
   long now=android.os.SystemClock.uptimeMillis();
@@ -138,6 +150,7 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
   WatchService.clearLegacyAlerts(this);
+  SavScreenshot.prune(this);
   OperationLog.add(this,0,"APP","OPEN");
   if(state!=null)captureToMove=state.getString("captureToMove");
   if(RemoteTwinService.prefs(this).getBoolean("enabled",false))RemoteTwinService.apply(this);
@@ -332,6 +345,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void setSavMarkers(String json){runOnUiThread(()->updateSavMarkers(json));}
   @JavascriptInterface public void setSavSelectionActive(boolean active,boolean dashboard){runOnUiThread(()->setSavMode(active,dashboard));}
   @JavascriptInterface public void openSavFeedback(int number,String key,String description){runOnUiThread(()->SavFeedback.show(MainActivity.this,number,key,description,null));}
+  @JavascriptInterface public void captureSavFeedback(int number,String key,String description){runOnUiThread(()->beginSavFeedback(number,key,description));}
   @JavascriptInterface public void openNotes(){runOnUiThread(()->{dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show(savSelectionActive);});}
   @JavascriptInterface public void mapInteraction(boolean active){runOnUiThread(()->{mapManipulating=active;if(dashboardCameras!=null)dashboardCameras.pauseForMap(active);});}
   @JavascriptInterface public void searchMapCity(String name,int request){

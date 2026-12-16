@@ -225,7 +225,7 @@
  // Never copy input values, live GPS, camera URLs, vessel names or free-form notes into a report implicitly.
  function describe(id){return descriptions[id]||String(id||'Fonction Nautic').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[-_]/g,' ').replace(/^setting /,'Réglage : ');}
  const doc=root.document;
- let active=false,layer=null,lines=null,entries=[],frame=null,lastKey='',context=null,nativeKey='';
+ let active=false,capturePending=false,layer=null,lines=null,entries=[],frame=null,lastKey='',context=null,nativeKey='';
  // Identifiers stay in the registry; omit only passive readouts and redundant wrappers
  // from the help overlay. Keep the primary 35 (phone), 40 (chart) and the actual sonar controls.
  const omitted=new Set(['clock','clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap','dashboardPhone']);
@@ -246,15 +246,20 @@
  function signalNative(enabled,dashboard){root.NauticAndroid?.setSavSelectionActive?.(enabled,dashboard);}
  function hide(){
   if(!active)return;
-  active=false;syncHelp();layer?.remove();layer=null;lines=null;lastKey='';nativeKey='';badges.clear();
+  active=false;capturePending=false;syncHelp();layer?.remove();layer=null;lines=null;lastKey='';nativeKey='';badges.clear();
   context?.classList.remove('nautic-sav-context');context=null;
   signalNative(false,false);
  }
  function choose(number,id){
-  if(!active||omitted.has(id))return;
-  hide(); // One-shot: hide all markers before the native form, even when it is cancelled.
-  if(number===54||number===945)root.nauticCloseAISPopups?.();
+  if(!active||capturePending||omitted.has(id))return;
   const description=describe(id),bridge=root.NauticAndroid;
+  // Android requests its composed frame while the number is still visible.
+  // Its completion (or timeout) calls nauticHideSavNumbers before showing the form.
+  if(bridge?.captureSavFeedback){
+   try{capturePending=true;bridge.captureSavFeedback(number,id,description);return;}catch(_){capturePending=false;}
+  }
+  hide(); // Legacy/browser fallback without a capture.
+  if(number===54||number===945)root.nauticCloseAISPopups?.();
   if(bridge?.openSavFeedback)bridge.openSavFeedback(number,id,description);
   else root.alert?.('SAV '+number+' — '+description+' : disponible dans Nautic Android.');
  }
@@ -398,7 +403,7 @@
  }
  function render(list){
   if(list)entries=list;
-  if(!active)return;
+  if(!active||capturePending)return;
   const dialog=[...doc.querySelectorAll('dialog[open]')].pop()||null,host=dialog||doc.body;
   if(!layer||layer.parentElement!==host){
    context?.classList.remove('nautic-sav-context');context=dialog;context?.classList.add('nautic-sav-context');
@@ -437,7 +442,7 @@
 
  }
  function schedule(){
-  if(!active||frame!==null)return;
+  if(!active||capturePending||frame!==null)return;
   frame=root.requestAnimationFrame(()=>{frame=null;render();});
  }
  function show(){
