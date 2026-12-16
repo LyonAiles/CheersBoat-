@@ -12,7 +12,7 @@ import java.io.*;
 
 /** Local draft, saved on edits and close. Export clears it only after successful file closure. */
 final class NotesPad {
- static final int SAVE_FILE=231;
+ static final int SAVE_FILE=231, SAV_MAIL=232;
  private final Activity activity;private final Runnable dismissed,showNumbers,hideNumbers;
  private final android.content.SharedPreferences prefs;
  private Dialog dialog;private EditText editor;
@@ -31,13 +31,6 @@ final class NotesPad {
   editor.setText(prefs.getString("draft",""));editor.setSelection(editor.length());
   editor.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){prefs.edit().putString("draft",s.toString()).apply();}public void afterTextChanged(Editable e){}});
   page.addView(editor,new LinearLayout.LayoutParams(-1,0,1));
-  Button export=new Button(activity);export.setText("Copier dans un fichier et fermer");page.addView(export,new LinearLayout.LayoutParams(-1,-2));export.setOnClickListener(v->{
-   save();String text=editor.getText().toString();if(text.trim().isEmpty()){Toast.makeText(activity,"Le bloc-notes est vide",Toast.LENGTH_SHORT).show();return;}
-   if(!prefs.edit().putString("pendingExport",text).commit()){Toast.makeText(activity,"Mémorisation impossible : notes conservées",Toast.LENGTH_LONG).show();return;}
-   try{Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain");
-    intent.putExtra(Intent.EXTRA_TITLE,"Nautic-notes-"+new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",java.util.Locale.FRANCE).format(new java.util.Date())+".txt");activity.startActivityForResult(intent,SAVE_FILE);
-   }catch(Exception e){prefs.edit().remove("pendingExport").apply();Toast.makeText(activity,"Enregistrement de fichier indisponible : notes conservées",Toast.LENGTH_LONG).show();}
-  });
   Button carry=new Button(activity);
   carry.setText("Emporter");
   carry.setContentDescription("Emporter tout le texte du bloc-notes");
@@ -58,8 +51,8 @@ final class NotesPad {
    });
    page.addView(carryRow,new LinearLayout.LayoutParams(-1,-2));
   }else page.addView(carry,new LinearLayout.LayoutParams(-1,-2));
-  Button feedback=new Button(activity);feedback.setText("Envoyer au SAV");feedback.setOnClickListener(v->{save();String note=editor.getText().toString();SavFeedback.show(activity,39,"notesCard","Bloc-notes et SAV général",note);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
-  Button numbers=new Button(activity);numbers.setText(savActive?"Masquer les numéros SAV":"Afficher les numéros SAV");numbers.setOnClickListener(v->{save();dialog.dismiss();showNumbers.run();});page.addView(numbers,new LinearLayout.LayoutParams(-1,-2));
+  Button feedback=new Button(activity);feedback.setText("✉  Envoyer au SAV");feedback.setAllCaps(false);feedback.setTextColor(Color.WHITE);feedback.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff176c8a));feedback.setOnClickListener(v->{save();String note=editor.getText().toString();SavFeedback.show(activity,39,"notesCard","Bloc-notes et SAV général",note,null,SAV_MAIL);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
+  Button numbers=new Button(activity);numbers.setText("Liste des fonctions SAV");numbers.setAllCaps(false);numbers.setOnClickListener(v->{save();dialog.dismiss();showNumbers.run();});page.addView(numbers,new LinearLayout.LayoutParams(-1,-2));
   dialog.setContentView(page);dialog.setOnDismissListener(d->{save();((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(editor.getWindowToken(),0);dismissed.run();});
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);dialog.show();dialog.getWindow().setLayout(-1,-1);
   editor.requestFocus();editor.postDelayed(()->{if(isShowing())((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);},180);
@@ -82,6 +75,17 @@ final class NotesPad {
   }
  }
  boolean result(int request,int result,Intent data){
+  if(request==SAV_MAIL){
+   // ACTION_SENDTO does not give a reliable confirmation that Gmail really sent the mail.
+   // Preserve the draft on cancellation or loss of the external app.
+   if(isShowing())new AlertDialog.Builder(activity).setTitle("Mail envoyé ?").setMessage("Vider le bloc-notes et le fermer ?")
+    .setNegativeButton("Conserver",null).setPositiveButton("Vider et fermer",(d,w)->{
+     if(!isShowing())return;
+     if(!prefs.edit().putString("draft","").commit()){Toast.makeText(activity,"Note conservée",Toast.LENGTH_SHORT).show();return;}
+     editor.setText("");dialog.dismiss();
+    }).show();
+   return true;
+  }
   if(request!=SAVE_FILE)return false;
   if(result!=Activity.RESULT_OK||data==null||data.getData()==null){prefs.edit().remove("pendingExport").apply();return true;}
   String snapshot=prefs.getString("pendingExport",null);if(snapshot==null)return true;

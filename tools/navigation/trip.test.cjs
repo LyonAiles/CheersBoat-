@@ -16,6 +16,10 @@ const water = [
 const elements = [...water, pk(10, p(0), 42), pk(11, p(.009), 43), pk(12, p(.018, .004), 44.4)];
 const trip = create(elements, p(0), p(.0175, .004));
 assert.equal(trip.pk, 44.4);
+const exact=fromNetwork(elements,p(0),p(.0175,.004),150,true);
+assert.ok(Math.abs(exact.coordinates.at(-1).lat-.0175)<1e-8,"selected destination must not be moved to a PK marker");
+assert.ok(exact.arrivalOffset<1);
+assert.equal(fromNetwork(elements,p(0),p(.022,.004),150,true),null,"no route off the mapped waterway");
 assert.equal(trip.estimated, false);
 assert(Math.abs(trip.total - 2.4) < 1e-8);
 assert.equal(remaining(22, 5800), 16.2);

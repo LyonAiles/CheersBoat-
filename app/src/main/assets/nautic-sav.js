@@ -205,7 +205,9 @@
   tripAccessible:'Consulter l’accessibilité du trajet.',
   tripArchive:'Consulter les trajets archivés.',
   tripBottlenecks:'Consulter les passages contraignants du trajet.',
-  tripChange:'Modifier le trajet.',
+  tripChange:'Choisir un point sur la carte et tracer le trajet fluvial depuis le bateau.',
+  tripSelectedPoint:'Calculer le trajet fluvial jusqu’au dernier point touché sur la carte.',
+  tripWorkPoint:'Calculer le trajet fluvial jusqu’à cet ouvrage.',
   tripChooseStart:'Choisir le départ du trajet.',
   tripCity:'Rechercher une ville pour le trajet.',
   tripClear:'Effacer le trajet sélectionné.',
@@ -231,6 +233,8 @@
  const omitted=new Set(['clock','clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap','dashboardPhone']);
  const decorativeBlocks=new Set(['clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap']);
  const headerAnchors=new Set(['nauticSettingsButton','nauticExitButton']);
+ const sonarAnchors=new Set(['sondeurReplay','sondeurDepth','sondeurTemperature','sondeurToggle','sondeurOptions','sondeurPlay']);
+ const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus']);
  const mapAnchors=new Set(['mapRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
  let helpButton=null;
  function syncHelp(){if(helpButton){helpButton.setAttribute('aria-pressed',String(active));helpButton.title=active?'Masquer les numéros SAV':'Afficher les numéros SAV';helpButton.setAttribute('aria-label',helpButton.title);}}
@@ -246,7 +250,7 @@
  function signalNative(enabled,dashboard){root.NauticAndroid?.setSavSelectionActive?.(enabled,dashboard);}
  function hide(){
   if(!active)return;
-  active=false;capturePending=false;syncHelp();layer?.remove();layer=null;lines=null;lastKey='';nativeKey='';badges.clear();
+  active=false;capturePending=false;doc.getElementById('app')?.classList.remove('nautic-sav-reveal');syncHelp();layer?.remove();layer=null;lines=null;lastKey='';nativeKey='';badges.clear();
   context?.classList.remove('nautic-sav-context');context=null;
   signalNative(false,false);
  }
@@ -321,6 +325,21 @@
    for(const [w,h] of headerAnchors.has(target.id)?[[34,24],[30,22],[26,22]]:sizes.slice(0,4)){
     const x=Math.round((r.left+r.right-w)/2),y=Math.round((r.top+r.bottom-h)/2),p=rect(x,y,x+w,y+h);
     if(clear(p)&&!own.some(b=>b.node?.id==='nauticSavHelp'&&overlap(p,b.r,1)))return p;
+   }
+  }
+  // Keep the entire sonar toolbar on one centreline and keep compact map labels readable.
+  if(sonarAnchors.has(target.id)&&target.node?.closest('.sondeur-tools')){
+   const bar=target.node.closest('.sondeur-tools').getBoundingClientRect();
+   for(const [w,h] of [[32,28],[28,26],[24,24],[20,22]]){
+    const y=Math.round((bar.top+bar.bottom-h)/2),cx=(r.left+r.right)/2;
+    const offsets=target.id==='sondeurTemperature'||target.id==='sondeurDepth'?[r.right+2,r.left-w-2,cx-w/2]:[cx-w/2];
+    for(const x0 of offsets){const x=Math.round(clamp(x0,bounds.left,bounds.right-w));const p=rect(x,y,x+w,y+h);if(clear(p))return p;}
+   }
+  }
+  if(labelAnchors.has(target.id)&&target.node?.closest('#mapWrap')){
+   for(const [w,h] of [[34,28],[30,26],[26,24],[22,22]]){
+    const x=Math.round(r.right+3),y=Math.round((r.top+r.bottom-h)/2),p=rect(x,y,x+w,y+h);
+    if(clear(p)&&distinct(p))return p;
    }
   }
   // The chart's own number belongs INSIDE the chart, not on the card above it.
@@ -430,7 +449,7 @@
   const used=[],ids=new Set(),nativeMarkers=[];
   const native=!dialog&&typeof root.NauticAndroid?.setSavMarkers==='function';
   // Reserve the top-right corners before placing the smaller objects nearby.
-  visibleEntries.sort((a,b)=>Number(headerAnchors.has(b.id))-Number(headerAnchors.has(a.id))||Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
+  visibleEntries.sort((a,b)=>Number(headerAnchors.has(b.id))-Number(headerAnchors.has(a.id))||Number(sonarAnchors.has(b.id))-Number(sonarAnchors.has(a.id))||Number(labelAnchors.has(b.id))-Number(labelAnchors.has(a.id))||Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
   for(const entry of visibleEntries){
    const p=place(entry,blocks,used,bounds);
    if(p)used.push(p);
@@ -447,7 +466,7 @@
  }
  function show(){
   if(active){render();return;}
-  active=true;syncHelp();lastKey='';
+  active=true;doc.getElementById('app')?.classList.add('nautic-sav-reveal');syncHelp();lastKey='';
   if(root.nauticNumberDashboard)root.nauticNumberDashboard();else render();
  }
  // The layer never handles pointer events except its number buttons. Normal scroll/touch
@@ -458,6 +477,10 @@
  const observer=new root.MutationObserver(changes=>{if(active&&changes.some(c=>c.type==='attributes'&&c.target.matches('dialog')))schedule();});
  observer.observe(doc.body,{subtree:true,attributes:true,attributeFilter:['open']});
  root.NauticSAV={describe,render,show,hide,isActive:()=>active,place};
+ root.nauticShowSavIndex=()=>{
+  hide();const list=Object.entries(root.NauticObjectNumbers||{}).map(([id,number])=>({id,number,description:describe(id)})).sort((a,b)=>a.number-b.number);
+  root.NauticAndroid?.openSavIndex?.(JSON.stringify(list));
+ };
  root.nauticShowSavNumbers=show;
  root.nauticHideSavNumbers=hide;
  root.nauticChooseSavNumber=id=>{const entry=entries.find(e=>e.id===id);if(entry)choose(entry.number,entry.id);};

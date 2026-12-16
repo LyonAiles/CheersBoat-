@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id),native=window.NauticAndroid,W=window.NauticWaterways,I=window.NauticWorkIcons;
  const read=()=>{try{return JSON.parse(native?.readSetting('nautic-extensions')||localStorage.getItem('nautic-extensions')||'{}');}catch(_){return {};}};
  let options=read(),vector=null,loading=null,failed=false,active=false,request=0,cache=null,data=null,lastQuery=0,busy=false,lastList=[],lastRender='',lastCamera=null,lastWorksCompute=0;
- let selectedWorkPoint=null,localTileEntries=new Map(),workRegions=[],workMoveTimer=null;
+ let selectedMapPoint=null,selectedWorkPoint=null,localTileEntries=new Map(),workRegions=[],workMoveTimer=null;
  function viewportWorks(){
   if(!window.nauticMapFreePan)return;
   clearTimeout(workMoveTimer);workMoveTimer=setTimeout(()=>{
@@ -339,7 +339,7 @@
   renderTrip();
   if($('dialog').open&&$('nauticRefreshNotices'))showNavigationNotices();
  };
- function cachedRoute(start,end){
+ function cachedRoute(start,end,exactEnd=false){
   let local;
   try{local=JSON.parse(localStorage.getItem(networkKey)||'null');}catch(_){}
   const bundled=window.NauticLocalWaterways||[], regional=window.NauticRegionalWaterways||[];
@@ -347,12 +347,12 @@
    [fairways,'Réseau embarqué · EuRIS / Rijkswaterstaat'],
    [bundled,'Voie d’eau embarquée · OpenStreetMap'],
    [regional,'Voie d’eau embarquée · OpenStreetMap'],
-   [[...(cache?.elements||[]),...(Array.isArray(local)?local:[])],'Réseau en cache']
+   [[...(cache?.elements||[]),...workRegions.flatMap(row=>row.elements||[]),...Array.from(localTileEntries.values()).flatMap(row=>row.elements||[]),...(Array.isArray(local)?local:[])],'Réseau en cache']
   ];
   for(const [elements,note] of sources){
    if(!elements.length)continue;
    try{
-    const trip=calc.fromNetwork(elements,start,end,arrivalLimit);
+    const trip=calc.fromNetwork(elements,start,end,exactEnd?150:arrivalLimit,exactEnd);
     if(trip)return {trip,note};
    }catch(_){}
   }
@@ -531,7 +531,7 @@
     destinationStatus.append(line);
    }
   }
-  destinationStatus.hidden=(!selection&&!tripRequest&&!routeState?.trip&&!displayed.some(item=>item.trip))||(!selection&&destinationInfoDismissed)||(!message&&!destinationStatus.childElementCount);
+  destinationStatus.hidden=(!selection&&!tripRequest&&!routeState&&!displayed.some(item=>item.trip))||(!selection&&destinationInfoDismissed)||(!message&&!destinationStatus.childElementCount);
   tripProgress.hidden=!tripRequest;
   const blocked=routeState?.trip&&(currentClosures(routeState.closures).length>0||routeState.trip.restricted||
    applicableNotices().some(notice=>notice.active)||
@@ -565,6 +565,7 @@
   if(routeState.awaitingGps)parts.push(routeState.gpsMessage||'Départ en attente du GPS');
   if(note)parts.push(note);
   if(trip.arrivalOffset>150)parts.push('Arrivée sur l’eau à '+km(trip.arrivalOffset/1000)+' du point choisi');
+  else if(routeState.exactEnd&&trip.arrivalOffset>10)parts.push('Arrivée à '+Math.round(trip.arrivalOffset)+' m du point choisi');
   if(trip.pk!=null)parts.push('Arrivée PK '+formatPk.format(trip.pk));
   if(!routeState.awaitingGps)parts.push(distance);
   return parts.join(' · ');
@@ -652,10 +653,10 @@
   return date&&Number.isFinite(+date)?'Réouverture prévue '+formatDate.format(date):'Réouverture inconnue';
  }
  function selectionPrompt(type){
-  if(type==='start'||type==='startToCity')return 'Touche le point de départ';
+  if(type==='start'||type==='startToCity'||type==='pointStart')return 'Touche le point de départ';
   if(type==='closureStart')return 'Touche le début du tronçon fermé sur le tracé';
   if(type==='closureEnd')return 'Touche la fin du tronçon fermé sur le tracé';
-  return 'Touche la destination';
+  return 'Touche la destination sur la voie d’eau';
  }
  function choose(type,start=null){
   selection={type,start};
@@ -666,7 +667,8 @@
   if(selection){selection=null;showDestination(tripSummary());return;}
 
   modal('Destination',
-   '<div class="destination-menu"><button type="button" id="tripChange">Nouvelle destination</button> '+
+   '<div class="destination-menu"><button type="button" id="tripChange">Itinéraire vers un point de la carte</button> '+
+   (selectedMapPoint?'<button type="button" id="tripSelectedPoint">Itinéraire vers le dernier point touché</button> ':'')+
    '<button type="button" id="tripCity">Rechercher une ville</button> '+
    '<button type="button" id="tripArchive">Trajets enregistrés</button> '+
    (displayed.length||routeState?.trip?'<button type="button" id="tripBottlenecks">Points de gabarit limitants</button> ':'')+
@@ -697,9 +699,10 @@
   if($('tripGroupNotices'))$('tripGroupNotices').onclick=()=>{$('dialog').close();showNavigationNotices();};
   if($('tripFit'))$('tripFit').onclick=()=>{$('dialog').close();displayed=[];renderTrip();fitTrip();};
   if($('tripSave'))$('tripSave').onclick=()=>{$('dialog').close();saveToArchive();};
-  $('tripChange').onclick=()=>{$('dialog').close();displayed=[];renderTrip();choose(stableFix?'end':'start');};
+  $('tripChange').onclick=()=>{$('dialog').close();choose('end');};
+  if($('tripSelectedPoint'))$('tripSelectedPoint').onclick=()=>{$('dialog').close();routeToPoint(selectedMapPoint);};
   if($('tripChooseStart'))$('tripChooseStart').onclick=()=>{$('dialog').close();displayed=[];renderTrip();choose('start');};
-  if($('tripRetry'))$('tripRetry').onclick=()=>{$('dialog').close();calculateTrip(routeState.start,routeState.end,true);};
+  if($('tripRetry'))$('tripRetry').onclick=()=>{$('dialog').close();calculateTrip(routeState.start,routeState.end,true,!!routeState.exactEnd);};
   if($('tripNotices'))$('tripNotices').onclick=()=>{$('dialog').close();showNavigationNotices();};
   if($('tripClosure'))$('tripClosure').onclick=()=>{$('dialog').close();displayed=[];renderTrip();choose('closureStart');};
   $('dialog').querySelectorAll('[data-trip-closure]').forEach(button=>{
@@ -737,7 +740,7 @@
    const name=$('savedRouteName').value.trim();
    if(!name)return;
    const id=item.savedId||String(Date.now());
-   const saved={id,name,start:item.start,end:item.end,trip:item.trip,closures:item.closures};
+   const saved={id,name,start:item.start,end:item.end,trip:item.trip,closures:item.closures,exactEnd:!!item.exactEnd};
    if(!storeArchive({...archive,trips:[...archive.trips.filter(other=>other.id!==id),saved]})){
     $('saveRouteError').textContent='Impossible d’enregistrer le trajet';return;
    }
@@ -874,6 +877,7 @@
   const chosen={lat:position.lat,lon:position.lng};
   if(next.type==='start'){choose('end',chosen);return;}
   if(next.type==='startToCity')return calculateTrip(chosen,next.start);
+  if(next.type==='pointStart')return calculateTrip(chosen,next.start,false,true);
   if(next.type==='closureStart'||next.type==='closureEnd'){
    const coordinates=routeState.trip.coordinates;
    const hit=calc.locate(coordinates,chosen);
@@ -888,26 +892,32 @@
    showDestination(tripSummary());
    editClosure({from:start.point,to:hit.point,date:''});return;
   }
-  const departure=next.start||stableFix;
-  if(!departure){choose('start');return;}
-  return calculateTrip({lat:departure.lat,lon:departure.lon},chosen);
+  return routeToPoint(chosen,next.start);
  }
 
- function calculateTrip(start,end,keepExisting=false){
+ function routeToPoint(chosen,start=null){
+  if(!validPoint(chosen))return;
+  const departure=start||currentDeparture()||stableFix;
+  if(!departure){choose('pointStart',chosen);return;}
+  return calculateTrip({lat:departure.lat,lon:departure.lon},chosen,false,true);
+ }
+
+ function calculateTrip(start,end,keepExisting=false,exactEnd=false){
   destinationInfoDismissed=false;
   if(accessProfile.enabled)accessStatus.hidden=false;
   displayed=[];
   const request={};
   tripRequest=request;
-  if(!keepExisting)routeState={start,end,trip:null,closures:[],covered:0};
+  if(!keepExisting)routeState={start,end,trip:null,closures:[],covered:0,exactEnd};
   renderTrip();
   setTimeout(()=>{
    if(tripRequest!==request)return;
-   const cached=cachedRoute(start,end);
+   const cached=cachedRoute(start,end,exactEnd);
    if(cached)Object.assign(routeState,cached);
-   else if(!routeState.trip)routeState.note='Aucune liaison trouvée dans le réseau fluvial embarqué';
+   else if(!routeState.trip)routeState.note=exactEnd?'Aucun trajet fluvial connu vers ce point. Choisis un point sur une voie d’eau cartographiée.':'Aucune liaison trouvée dans le réseau fluvial embarqué';
    tripRequest=null;
    saveTrip();renderTrip();
+   if(exactEnd&&routeState.trip)fitTrip();
   },0);
  }
 
@@ -1033,6 +1043,7 @@
  new ResizeObserver(()=>{vector?.resize();sync();}).observe(wrap);
  function selectedSignature(){return W.categories.filter(([key])=>key!=='notice'&&options.waterwayTypes?.[key]!==false).map(([key])=>key).join(',');}
  function selectWorkPoint(point){
+  const chosen={lat:point.lat,lon:point.lng};if(validPoint(chosen))selectedMapPoint=chosen;
   if(options.waterwayWorks===false)return;
   selectedWorkPoint={lat:point.lat,lon:point.lng};
   lastWorksCompute=0;
@@ -1334,9 +1345,10 @@
  }
  function workMemoryTools(p){return '<p class="muted">Données mémorisées · dernière collecte : '+
   (p.updated?new Date(p.updated).toLocaleString('fr-FR'):'date non renseignée')+
-  '. Tarifs, horaires et accès à confirmer.</p><button type="button" id="nauticRefreshWork">↻ Rafraîchir cette fiche</button>';}
+  '. Tarifs, horaires et accès à confirmer.</p><button type="button" id="tripWorkPoint">Itinéraire jusqu’ici</button> <button type="button" id="nauticRefreshWork">↻ Rafraîchir cette fiche</button>';}
  function bindWorkRefresh(p){
   const content=$('dialogContent');content.dataset.workMemory=p.id;
+  if($('tripWorkPoint'))$('tripWorkPoint').onclick=()=>{$('dialog').close();routeToPoint({lat:p.lat,lon:p.lon});};
   const button=$('nauticRefreshWork');if(!button)return;
   button.onclick=async()=>{
    button.disabled=true;button.textContent='Actualisation de la zone…';
@@ -1387,7 +1399,7 @@
  try{cache=JSON.parse(localStorage.getItem('nautic-waterways-cache')||'null');if(cache&&Array.isArray(cache.elements)){try{workRegions=JSON.parse(localStorage.getItem('nautic-work-regions')||'[]').filter(row=>row?.center&&Array.isArray(row.elements)).slice(0,6);}catch(_){workRegions=[];}if(!workRegions.length)workRegions=[cache];data=W.parse(workRegions.flatMap(row=>row.elements));}else cache=null;}catch(_){cache=null;}
  try{if(workRegions.length)native?.importNavigationMemory?.(JSON.stringify(workRegions));}catch(_){}
  if(routeState&&(!routeState.trip?.closedEdges||routeState.trip.restrictionVersion!==3)){
-  const updated=cachedRoute(routeState.start,routeState.end);
+  const updated=cachedRoute(routeState.start,routeState.end,!!routeState.exactEnd);
   if(updated){Object.assign(routeState,updated);saveTrip();renderTrip();}
  }
  // Stored ferry paths are geographic layers, independent of expiring AIS marker/trail frames.

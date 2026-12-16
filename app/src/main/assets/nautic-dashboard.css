@@ -562,3 +562,6 @@ dialog.nautic-sav-context #dialogContent{padding-inline-end:28px!important;box-s
 }
 #app header #nauticSavHelp[aria-pressed="true"]{color:#ffe24b!important;border-color:#ffe24b99!important}
 @media(max-width:340px){#app header #nauticHeaderControls{gap:4px!important}#app header #nauticHeaderControls #nauticSavHelp{flex-basis:24px!important;width:24px!important;min-width:24px!important;max-width:24px!important}}
+
+/* In help mode, identifying labels must remain readable even when a camera has no stream. */
+#app.nautic-sav-reveal .nautic-camera-unavailable {opacity:.85!important}

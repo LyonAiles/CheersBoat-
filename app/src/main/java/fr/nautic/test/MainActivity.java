@@ -33,6 +33,10 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.graphics.PixelFormat;
 import android.widget.TextView;
+import android.widget.LinearLayout;
+import android.widget.EditText;
+import android.widget.ListView;
+import android.widget.ArrayAdapter;
 import android.graphics.drawable.GradientDrawable;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -154,7 +158,7 @@ public class MainActivity extends Activity {
   OperationLog.add(this,0,"APP","OPEN");
   if(state!=null)captureToMove=state.getString("captureToMove");
   if(RemoteTwinService.prefs(this).getBoolean("enabled",false))RemoteTwinService.apply(this);
-  notesPad=new NotesPad(this,()->{dashboardVisible=true;js("nauticDashboardResume","");},()->js("nauticToggleSavNumbers",""),()->clearSavMode());
+  notesPad=new NotesPad(this,()->{dashboardVisible=true;js("nauticDashboardResume","");},()->js("nauticShowSavIndex",""),()->clearSavMode());
   getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
   web=new WebView(this);web.setBackgroundColor(android.graphics.Color.rgb(7,29,47));
   WebSettings s=web.getSettings();
@@ -345,6 +349,34 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void setSavMarkers(String json){runOnUiThread(()->updateSavMarkers(json));}
   @JavascriptInterface public void setSavSelectionActive(boolean active,boolean dashboard){runOnUiThread(()->setSavMode(active,dashboard));}
   @JavascriptInterface public void openSavFeedback(int number,String key,String description){runOnUiThread(()->SavFeedback.show(MainActivity.this,number,key,description,null));}
+  @JavascriptInterface public void openSavIndex(String json){runOnUiThread(()->{
+   try{
+    if(isFinishing()||isDestroyed())return;clearSavMode();
+    JSONArray rows=new JSONArray(json);
+    java.util.LinkedHashMap<String,JSONObject> entries=new java.util.LinkedHashMap<>();
+    for(int i=0;i<rows.length();i++){
+     JSONObject row=rows.getJSONObject(i);
+     entries.put(row.getInt("number")+" · "+row.getString("description"),row);
+    }
+    LinearLayout page=new LinearLayout(MainActivity.this);page.setOrientation(LinearLayout.VERTICAL);
+    EditText search=new EditText(MainActivity.this);search.setSingleLine(true);search.setHint("Numéro ou fonction");
+    page.addView(search,new LinearLayout.LayoutParams(-1,-2));
+    ListView list=new ListView(MainActivity.this);
+    ArrayAdapter<String> adapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_list_item_1,new java.util.ArrayList<>(entries.keySet()));
+    list.setAdapter(adapter);page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+    AlertDialog index=new AlertDialog.Builder(MainActivity.this).setTitle("Liste des fonctions SAV").setView(page).setNegativeButton("Fermer",null).create();
+    search.addTextChangedListener(new android.text.TextWatcher(){
+     public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+     public void onTextChanged(CharSequence s,int start,int before,int count){adapter.getFilter().filter(s);}
+     public void afterTextChanged(android.text.Editable e){}
+    });
+    list.setOnItemClickListener((parent,view,position,id)->{
+     JSONObject row=entries.get(adapter.getItem(position));if(row==null)return;
+     index.dismiss();SavFeedback.show(MainActivity.this,row.optInt("number"),row.optString("id"),row.optString("description"),null);
+    });
+    index.show();if(index.getWindow()!=null){index.getWindow().setLayout(-1,Math.min(getResources().getDisplayMetrics().heightPixels*4/5,Math.round(600*getResources().getDisplayMetrics().density)));index.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+   }catch(Exception e){toast("Liste SAV indisponible");}
+  });}
   @JavascriptInterface public void captureSavFeedback(int number,String key,String description){runOnUiThread(()->beginSavFeedback(number,key,description));}
   @JavascriptInterface public void openNotes(){runOnUiThread(()->{dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show(savSelectionActive);});}
   @JavascriptInterface public void mapInteraction(boolean active){runOnUiThread(()->{mapManipulating=active;if(dashboardCameras!=null)dashboardCameras.pauseForMap(active);});}

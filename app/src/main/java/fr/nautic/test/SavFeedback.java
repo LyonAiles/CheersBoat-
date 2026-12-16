@@ -67,13 +67,13 @@ final class SavFeedback {
    group.addView(row,new LinearLayout.LayoutParams(-2,-2));page.addView(group,new LinearLayout.LayoutParams(-1,-2));
    refresh();
   }
-  void refresh(){for(int i=0;i<stars.length;i++){boolean filled=i<value;TextView star=stars[i];star.setText(filled?"★":"☆");star.setTextColor(filled?0xffb47b00:0xff77838d);star.setSelected(filled);star.setContentDescription(name+" : "+(i+1)+" étoile"+(i==0?"":"s")+" sur 5"+(i+1==value?", sélectionnée":""));}}
+  void refresh(){for(int i=0;i<stars.length;i++){boolean filled=i<value;TextView star=stars[i];star.setText(filled?"★":"☆");star.setTextColor(filled?0xffffde52:0xffb2c8d6);star.setSelected(filled);star.setContentDescription(name+" : "+(i+1)+" étoile"+(i==0?"":"s")+" sur 5"+(i+1==value?", sélectionnée":""));}}
   String encoded(){return value==0?"Non renseignée":value+"/5";}
  }
  private static String functionHelp(String key,String description){
   switch(key){
    case "gpsCard": return "Contact rapide des services d’urgence. Choisis le service à joindre et prépare, si nécessaire, un message avec ta localisation.";
-   case "notesCard": return "Rédige et conserve tes notes sur cet appareil. Tu peux en faire un fichier, les emporter dans le presse-papiers ou transmettre leur contenu au SAV.";
+   case "notesCard": return "Rédige et conserve tes notes sur cet appareil. Tu peux emporter le texte ou transmettre son contenu au SAV. La liste des fonctions permet de signaler un problème précis.";
    case "nativeNotesCarry": return "Copie le texte dans le presse-papiers pour l’utiliser ailleurs, puis vide le bloc-notes.";
    case "batteryIndicator": return "Affiche le niveau de charge de la batterie de l’appareil Android.";
    case "nauticSettingsButton": return "Personnalise Nautic : carte, position, équipements, affichage, alertes et réglages de navigation.";
@@ -81,9 +81,12 @@ final class SavFeedback {
   }
  }
  static void show(Activity activity,int number,String key,String description,String note){
-  show(activity,number,key,description,note,null);
+  show(activity,number,key,description,note,null,-1);
  }
  static void show(Activity activity,int number,String key,String description,String note,Bitmap capture){
+  show(activity,number,key,description,note,capture,-1);
+ }
+ static void show(Activity activity,int number,String key,String description,String note,Bitmap capture,int mailRequest){
   if(activity.isFinishing()||activity.isDestroyed()){SavScreenshot.discard(capture);return;}
 
   LinearLayout panel=new LinearLayout(activity);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(activity,16),0,dp(activity,16),dp(activity,4));
@@ -154,7 +157,7 @@ final class SavFeedback {
      }
      Intent mail=new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:"+Uri.encode(recipient,"@")+"?subject="+Uri.encode(subject)+"&body="+Uri.encode(body)));
      mail.putExtra(Intent.EXTRA_SUBJECT,subject);mail.putExtra(Intent.EXTRA_TEXT,body);
-     activity.startActivity(mail);dialog.dismiss();
+     if(mailRequest>=0)activity.startActivityForResult(mail,mailRequest);else activity.startActivity(mail);dialog.dismiss();
     }catch(Exception e){Toast.makeText(activity,withCapture?"Impossible de joindre la capture. Le contenu reste ici ; tu peux décocher la capture.":"Application mail indisponible. Le contenu reste ici.",Toast.LENGTH_LONG).show();}
    });
   });

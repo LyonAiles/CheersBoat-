@@ -86,7 +86,7 @@
   return null;
  }
 
- function create(elements, location, destination, destinationLimit = maxBankOffset) {
+ function create(elements, location, destination, destinationLimit = maxBankOffset, exactEnd = false) {
   const {edges} = W.parse(elements.filter(element => element.type === 'way'));
   const start=snap(edges,location);
   if(!start||start.d>maxBankOffset)return null;
@@ -101,7 +101,7 @@
    W.distance(p, target) <= maxPostDistance)
    .sort((a, b) => W.distance(a, destination) - W.distance(b, destination));
   const nearestPost = candidates[0];
-  let endPost=nearestPost;
+  let endPost=exactEnd?null:nearestPost;
   let legs = shortestPath(graph, start, endPost || target);
   if(!legs&&endPost){endPost=null;legs=shortestPath(graph,start,target);}
   if (!legs) return null;
@@ -158,9 +158,9 @@
   };
  }
 
- function fromNetwork(elements, start, end, destinationLimit) {
+ function fromNetwork(elements, start, end, destinationLimit, exactEnd=false) {
   // Access restrictions describe navigation, not the physical waterway graph.
-  const route=create(elements,start,end,destinationLimit);
+  const route=create(elements,start,end,destinationLimit,exactEnd);
   if(!route)return null;
   const coordinates=route.legs.length?[route.legs[0].a,...route.legs.map(leg=>leg.b)].map(point):[point(route.end)];
   const closedEdges=route.legs.flatMap((leg,i)=>leg.edge.restricted?[i]:[]);
