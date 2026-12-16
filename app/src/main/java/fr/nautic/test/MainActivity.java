@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
  });}
  private TimerPerformance timerPerformance;
  private SonarPhoneLink sonarPhone;
- private TextView batteryGauge,batteryNumber;
+ private TextView batteryGauge;
  private boolean savSelectionActive,savDashboard;
  private android.widget.ProgressBar batteryLevel;
  private android.content.BroadcastReceiver batteryReceiver;
@@ -77,12 +77,8 @@ public class MainActivity extends Activity {
   batteryGauge.setTextColor(percent<=15?0xffff7676:0xffe6f5ff);
   batteryGauge.setContentDescription("Batterie de l’appareil : "+percent+" pour cent"+(plugged?", branché":""));
  }
- private void updateBatteryNumber(){
-  if(batteryNumber==null)return;
-  batteryNumber.setVisibility(savSelectionActive&&savDashboard?View.VISIBLE:View.GONE);
- }
  private void setSavMode(boolean active,boolean dashboard){
-  savSelectionActive=active;savDashboard=dashboard;updateBatteryNumber();
+  savSelectionActive=active;savDashboard=dashboard;
   if(savMarkerLayer!=null){
    if(!active||!dashboard){savMarkerLayer.removeAllViews();savMarkerLayer.setVisibility(View.GONE);}
    else savMarkerLayer.setVisibility(View.VISIBLE);
@@ -105,7 +101,7 @@ public class MainActivity extends Activity {
     android.widget.FrameLayout hit=new android.widget.FrameLayout(this);
     hit.setClickable(true);hit.setFocusable(true);hit.setContentDescription("SAV "+number+" : "+description);
     TextView label=new TextView(this);label.setText(Integer.toString(number));label.setTextSize(10);label.setGravity(Gravity.CENTER);label.setTextColor(0xff15202a);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setIncludeFontPadding(false);label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-    android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xdbffe24b);bg.setStroke(Math.max(1,(int)density),0xb36a5400);bg.setCornerRadius(4*density);label.setBackground(bg);
+    android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0x99ffe24b);bg.setStroke(Math.max(1,(int)density),0x616a5400);bg.setCornerRadius(4*density);label.setBackground(bg);
     int labelW=Math.min(w,Math.round((number>=100?26:24)*density)),labelH=Math.min(h,Math.round(22*density));
     hit.addView(label,new android.widget.FrameLayout.LayoutParams(labelW,labelH,Gravity.CENTER));
     hit.setOnClickListener(v->{if(savSelectionActive&&savDashboard){clearSavMode();if(number==54||number==945)js("nauticCloseAISPopups","");SavFeedback.show(MainActivity.this,number,id,description,null);}});
@@ -189,10 +185,6 @@ public class MainActivity extends Activity {
   batteryGauge=new TextView(this);batteryGauge.setTextSize(10);batteryGauge.setPadding((int)(4*density),0,(int)(3*density),0);
   android.widget.LinearLayout batteryBox=new android.widget.LinearLayout(this);
   batteryBox.setGravity(Gravity.CENTER_VERTICAL);batteryBox.setPadding(0,0,0,0);batteryBox.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-  batteryNumber=new TextView(this);batteryNumber.setText("12");batteryNumber.setTextSize(9);batteryNumber.setTypeface(null,android.graphics.Typeface.BOLD);batteryNumber.setTextColor(0xff071d2f);batteryNumber.setBackgroundColor(0xdbffe24b);batteryNumber.setPadding((int)(2*density),0,(int)(2*density),0);
-  batteryNumber.setGravity(Gravity.CENTER);batteryNumber.setMinWidth((int)(34*density));batteryNumber.setMinHeight((int)(34*density));batteryNumber.setContentDescription("SAV 12 : batterie");
-  batteryNumber.setOnClickListener(v->{if(savSelectionActive&&savDashboard){clearSavMode();SavFeedback.show(MainActivity.this,12,"batteryIndicator","Batterie de l’appareil",null);}});
-  batteryBox.addView(batteryNumber);updateBatteryNumber();
   batteryLevel=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
   batteryLevel.setMax(100);batteryLevel.setIndeterminate(false);
   batteryBox.addView(batteryLevel,new android.widget.LinearLayout.LayoutParams((int)(24*density),(int)(6*density)));
@@ -502,7 +494,6 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public boolean writeSetting(String key,String value){
    boolean saved=getSharedPreferences("nautic_settings",MODE_PRIVATE).edit().putString(key,value).commit();
-   if(saved&&"nautic-extensions".equals(key))runOnUiThread(()->updateBatteryNumber());
    return saved;
   }
   @JavascriptInterface public String versionName(){

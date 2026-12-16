@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
-const dom=new JSDOM('<div id="app"><button id="mapRecenter">Carte</button><button id="aisTrafficStatus">AIS</button><input id="settingAisMinimumMove" value="secret"><button id="unrelated">Autre action</button><button id="boatCard" class="card">Bateau</button><section id="cam1Card" class="camCard" role="button">Camera</section></div><dialog><button id="dialogClose">Fermer</button></dialog>',{runScripts:'outside-only',pretendToBeVisual:true});
+const dom=new JSDOM('<div id="app"><header><div id="nauticHeaderControls"><button id="nauticSettingsButton">Paramètres</button><button id="nauticExitButton">Réduire</button></div><button id="clock">12:00<small id="clockDate">16/12</small></button></header><button id="mapRecenter">Carte</button><button id="aisTrafficStatus">AIS</button><input id="settingAisMinimumMove" value="secret"><button id="unrelated">Autre action</button><button id="boatCard" class="card">Bateau</button><section id="cam1Card" class="camCard" role="button">Camera</section></div><dialog><button id="dialogClose">Fermer</button></dialog>',{runScripts:'outside-only',pretendToBeVisual:true});
 try{
  const w=dom.window,d=w.document,calls=[],native=[];let parent=0,closed=0;
  const ref=id=>d.getElementById(id);
@@ -46,6 +46,32 @@ try{
  for(const e of dense)assert.ok(chip(e.number),'every visible numbered object remains visible');
  const positions=dense.map(e=>markerRect(chip(e.number)));for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++)assert.ok(!overlap(positions[i],positions[j]),'touch targets remain distinct in dense layout');
  w.NauticSAV.hide();
+ // Compact portrait dashboard resembling the Android layout. Passive and duplicate
+ // markers must not consume space, and the canonical numbers align with the controls.
+ Object.defineProperty(w,'innerWidth',{value:393,configurable:true});Object.defineProperty(w,'innerHeight',{value:840,configurable:true});
+ const help=ref('nauticSavHelp');assert.ok(help,'direct help button installed');assert.equal(help.nextElementSibling,ref('nauticSettingsButton'));assert.equal(help.textContent,'?');assert.equal(help.getAttribute('aria-pressed'),'false');
+ for(const e of dense)e.node.remove();
+ const portrait=[];
+ function entry(id,number,r,parent=ref('app'),tag='div'){let node=ref(id);if(!node){node=d.createElement(tag);node.id=id;parent.append(node);}node.getBoundingClientRect=()=>r;if(number!=null)portrait.push({id,number,node,r});return node;}
+ entry('nauticHeaderControls',835,rect(265,16,121,22));entry('clock',10,rect(156,6,76,28));entry('clockDate',11,rect(165,24,58,8));entry('nauticVersion',839,rect(72,10,75,12));entry('resourceLoad',967,rect(32,28,95,3));entry('resourceWarning',968,rect(32,31,95,8));
+ entry('nauticSettingsButton',20,rect(306,17,34,22));entry('nauticExitButton',21,rect(347,17,34,22));help.getBoundingClientRect=()=>rect(272,17,27,22);
+ const slot=entry('nauticCallsSlot',35,rect(132,135,125,70));slot.className='card';const phone=entry('dashboardPhone',811,rect(132,135,125,70),slot,'button');
+ const map=entry('mapWrap',40,rect(3,240,387,435));entry('nauticVectorMap',838,rect(3,282,387,393),map);entry('nauticSondeur',836,rect(3,240,387,42),map);
+ for(const id of ['mapRecenter','aisTrafficStatus','settingAisMinimumMove','unrelated','boatCard','cam1Card'])ref(id).getBoundingClientRect=()=>rect(0,0,0,0);
+ const mapRecenter=ref('mapRecenter');map.append(mapRecenter);entry('mapRecenter',54,rect(340,324,42,42),map,'button');entry('mapLayers',53,rect(340,378,42,42),map,'button');entry('mapShops',976,rect(340,432,42,42),map,'button');
+ w.NauticAndroid.setSavMarkers=json=>batches.push(JSON.parse(json));
+ w.NauticSAV.render(portrait);help.click();assert.equal(help.getAttribute('aria-pressed'),'true');assert.ok(layer());
+ const activeIds=batches.at(-1).markers.map(m=>m.number);
+ assert.deepEqual([...activeIds].sort((a,b)=>a-b),[20,21,35,40,53,54,976]);
+ for(const n of [10,11,811,835,836,838,839,967,968])assert.equal(chip(n),null,'no badge for passive or redundant '+n);
+ const center=p=>[p.left+p.width/2,p.top+p.height/2];
+ for(const n of [20,21,53,54,976]){const e=portrait.find(e=>e.number===n);assert.deepEqual(center(markerRect(chip(n))),center(e.r),'aligned marker '+n);}
+ for(const n of activeIds){const p=markerRect(chip(n));assert.ok(!overlap(p,help.getBoundingClientRect()),'help button always remains accessible');assert.ok(!overlap(p,ref('clock').getBoundingClientRect()),'clock remains unobstructed');}
+ const chartBadge=markerRect(chip(40));assert.ok(chartBadge.top>=282&&chartBadge.bottom<=675,'40 is inside chart rather than on a different card');
+ const phoneBadge=markerRect(chip(35));assert.ok(phoneBadge.right<=257&&phoneBadge.right>=254&&phoneBadge.top<=138,'35 uses phone card corner');
+ w.nauticChooseSavNumber('clock');assert.ok(layer(),'omitted numbers cannot open a feedback form');
+ help.click();assert.equal(layer(),null);assert.equal(help.getAttribute('aria-pressed'),'false');
+ help.click();w.nauticChooseSavNumber('nauticSettingsButton');assert.equal(layer(),null);assert.equal(help.getAttribute('aria-pressed'),'false','one-shot resets help toggle');
  const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');assert.ok(ext.includes('recenter.onclick=()=>{\n window.nauticCloseAISPopups?.();'));
  const java=fs.readFileSync('app/src/main/java/fr/nautic/test/SavFeedback.java','utf8'),notes=fs.readFileSync('app/src/main/java/fr/nautic/test/NotesPad.java','utf8'),main=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
  assert.ok(java.includes('SAV_EMAIL="nauticrescue@gmail.com"'));assert.ok(java.includes('Intent.ACTION_SENDTO'));assert.ok(java.includes('Satisfaction générale :'));
@@ -54,7 +80,7 @@ try{
  assert.ok(java.includes('SOFT_INPUT_ADJUST_RESIZE'));assert.ok(java.includes('Gravity.TOP|Gravity.CENTER_HORIZONTAL'));
  assert.ok(java.includes('filled?"★":"☆"'));assert.ok(java.includes('value=value==score?0:score'));assert.ok(java.includes('value==0?"Non renseignée":value+"/5"'));
  assert.ok(java.indexOf('label(activity,page,help,16,true)')<java.indexOf('new CategoryChoice(activity,page)'));assert.ok(java.indexOf('new CategoryChoice(activity,page)')<java.indexOf('new StarRating(activity,page,"Fonction")'));
- w.eval(fs.readFileSync('app/src/main/assets/nautic-object-numbers.js','utf8'));for(const id of Object.keys(w.NauticObjectNumbers))assert.ok(new RegExp('\\b'+id+':').test(fs.readFileSync('app/src/main/assets/nautic-sav.js','utf8')),'contextual help: '+id);assert.ok(notes.includes('SavFeedback.show(activity,39'));assert.ok(notes.includes('SavFeedback.show(activity,391'));assert.ok(notes.includes('save();dialog.dismiss();showNumbers.run();'));assert.ok(main.includes('js("nauticToggleSavNumbers","")'));assert.ok(main.includes('SavFeedback.show(MainActivity.this,12'));assert.ok(main.includes('savMarkerLayer.bringToFront()'));assert.ok(main.includes('setSavMarkers(String json)'));
- const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');assert.ok(css.includes('.nautic-sav-layer{position:fixed;inset:0;z-index:2147483640;pointer-events:none'));assert.ok(css.includes('rgba(255,226,75,.86)'));assert.ok(!css.includes('nautic-sav-active #app'));
- console.log('PASS upper-right SAV anchors, enlarged distinct touch targets, dense layout completeness, native foreground, one-shot and note preservation');
+ w.eval(fs.readFileSync('app/src/main/assets/nautic-object-numbers.js','utf8'));for(const id of Object.keys(w.NauticObjectNumbers))assert.ok(new RegExp('\\b'+id+':').test(fs.readFileSync('app/src/main/assets/nautic-sav.js','utf8')),'contextual help: '+id);assert.ok(notes.includes('SavFeedback.show(activity,39'));assert.ok(notes.includes('SavFeedback.show(activity,391'));assert.ok(notes.includes('save();dialog.dismiss();showNumbers.run();'));assert.ok(main.includes('js("nauticToggleSavNumbers","")'));assert.ok(!main.includes('batteryNumber'));assert.ok(!main.includes('updateBatteryNumber'));assert.ok(main.includes('bg.setColor(0x99ffe24b)'),'native badges are 40% transparent');assert.ok(main.includes('savMarkerLayer.bringToFront()'));assert.ok(main.includes('setSavMarkers(String json)'));
+ const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');assert.ok(css.includes('.nautic-sav-layer{position:fixed;inset:0;z-index:2147483640;pointer-events:none'));assert.ok(css.includes('rgba(255,226,75,.60)'));assert.ok(!css.includes('nautic-sav-active #app'));
+ console.log('PASS upper-right SAV anchors, enlarged distinct touch targets, dense layout completeness, native foreground, one-shot, help toggle, compact portrait alignment, passive number suppression and note preservation');
 }finally{dom.window.close()}

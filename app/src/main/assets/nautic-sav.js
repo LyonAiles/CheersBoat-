@@ -226,17 +226,32 @@
  function describe(id){return descriptions[id]||String(id||'Fonction Nautic').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[-_]/g,' ').replace(/^setting /,'Réglage : ');}
  const doc=root.document;
  let active=false,layer=null,lines=null,entries=[],frame=null,lastKey='',context=null,nativeKey='';
+ // Identifiers stay in the registry; omit only passive readouts and redundant wrappers
+ // from the help overlay. Keep the primary 35 (phone), 40 (chart) and the actual sonar controls.
+ const omitted=new Set(['clock','clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap','dashboardPhone']);
+ const decorativeBlocks=new Set(['clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap']);
+ const headerAnchors=new Set(['nauticSettingsButton','nauticExitButton']);
+ const mapAnchors=new Set(['mapRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
+ let helpButton=null;
+ function syncHelp(){if(helpButton){helpButton.setAttribute('aria-pressed',String(active));helpButton.title=active?'Masquer les numéros SAV':'Afficher les numéros SAV';helpButton.setAttribute('aria-label',helpButton.title);}}
+ function installHelp(){
+  const controls=doc.getElementById('nauticHeaderControls'),settings=doc.getElementById('nauticSettingsButton');
+  if(!controls||!settings||settings.parentElement!==controls)return;
+  helpButton=doc.createElement('button');helpButton.id='nauticSavHelp';helpButton.type='button';helpButton.textContent='?';
+  helpButton.onclick=e=>{e.preventDefault();e.stopPropagation();active?hide():show();};
+  controls.insertBefore(helpButton,settings);syncHelp();
+ }
  const badges=new Map();
  const selector='button,[role="button"],input:not([type=hidden]),select,textarea,summary,a,[data-object-number]';
  function signalNative(enabled,dashboard){root.NauticAndroid?.setSavSelectionActive?.(enabled,dashboard);}
  function hide(){
   if(!active)return;
-  active=false;layer?.remove();layer=null;lines=null;lastKey='';nativeKey='';badges.clear();
+  active=false;syncHelp();layer?.remove();layer=null;lines=null;lastKey='';nativeKey='';badges.clear();
   context?.classList.remove('nautic-sav-context');context=null;
   signalNative(false,false);
  }
  function choose(number,id){
-  if(!active)return;
+  if(!active||omitted.has(id))return;
   hide(); // One-shot: hide all markers before the native form, even when it is cancelled.
   if(number===54||number===945)root.nauticCloseAISPopups?.();
   const description=describe(id),bridge=root.NauticAndroid;
@@ -295,6 +310,25 @@
   const anchor=(w,h)=>rect(clamp(r.right-w-1,bounds.left,bounds.right-w),clamp(r.top+1,bounds.top,bounds.bottom-h),clamp(r.right-1,bounds.left+w,bounds.right),clamp(r.top+1+h,bounds.top+h,bounds.bottom));
   const near=(p,a)=>Math.hypot(p.left-a.left,p.top-a.top);
   const sizes=[[36,34],[34,32],[30,30],[26,26],[22,22],[18,18]];
+  // Align compact header controls and the chart rail on their true centreline.
+  // Reserve the help button, clock and battery strip before placing any markers.
+  if(headerAnchors.has(target.id)||mapAnchors.has(target.id)&&target.node?.closest('#mapWrap')){
+   for(const [w,h] of headerAnchors.has(target.id)?[[34,24],[30,22],[26,22]]:sizes.slice(0,4)){
+    const x=Math.round((r.left+r.right-w)/2),y=Math.round((r.top+r.bottom-h)/2),p=rect(x,y,x+w,y+h);
+    if(clear(p)&&!own.some(b=>b.node?.id==='nauticSavHelp'&&overlap(p,b.r,1)))return p;
+   }
+  }
+  // The chart's own number belongs INSIDE the chart, not on the card above it.
+  if(target.id==='mapWrap'){
+   for(const [w,h] of sizes.slice(0,4)){
+    for(const dy of [4,12,24,40,58,80,110]){
+     for(const dx of [4,12,26,44,66]){
+      const p=rect(r.left+dx,r.top+dy,r.left+dx+w,r.top+dy+h);
+      if(p.right<=r.right&&p.bottom<=r.bottom&&clear(p)&&!own.some(b=>overlap(p,b.r,1)))return p;
+     }
+    }
+   }
+  }
   // Large controls claim the upper-right corner first, even on a native video tile.
   if(isLarge){
    for(const [w,h] of sizes.slice(0,4)){
@@ -331,9 +365,9 @@
    }
    if(free.length)return free.sort((p,q)=>gap(p,r)-gap(q,r)||near(p,a)-near(q,a))[0];
   }
-  // Pathologically crowded view: keep an individual visible label rather than
-  // silently dropping an object. Normally the minimum 18px grid fits every visible ID.
-  return anchor(18,18);
+  // A pathological full screen must never bury the help toggle or create two
+  // conflicting touch targets. Only omit a badge if no safe placement exists.
+  return null;
  }
  function makeLayer(host){
   layer?.remove();badges.clear();lastKey='';nativeKey='';
@@ -372,17 +406,26 @@
   }
   const surface=screen();
   const dialogRect=dialog?.getBoundingClientRect(),bounds=dialogRect?.width&&dialogRect?.height?intersect(surface,dialogRect):surface;
-  const visibleEntries=entries.map(e=>({...e,r:visibleRect(e.node,dialog)})).filter(e=>e.r);
-  const blocks=[...new Set([...doc.querySelectorAll(selector),...visibleEntries.map(e=>e.node)])].map(node=>({node,r:visibleRect(node,dialog)})).filter(b=>b.r);
-  // Respect the non-WebView battery overlay, which has its separate number.
-  if(!dialog&&root.NauticAndroid)blocks.push({node:null,r:rect(root.innerWidth-112,0,root.innerWidth,36)});
+  const visibleEntries=entries.filter(e=>!omitted.has(e.id)).map(e=>{
+   // Target the actual phone button under its canonical number 35, without a second 811.
+   const node=e.id==='nauticCallsSlot'?(doc.getElementById('dashboardPhone')||e.node):e.node;
+   const r=e.id==='mapWrap'?(visibleRect(doc.getElementById('nauticVectorMap'),dialog)||visibleRect(doc.getElementById('map'),dialog)||visibleRect(node,dialog)):visibleRect(node,dialog);
+   return {...e,node,r};
+  }).filter(e=>e.r);
+  const blocks=[...new Set([...doc.querySelectorAll(selector),...visibleEntries.map(e=>e.node)])].filter(node=>!decorativeBlocks.has(node.id)).map(node=>({node,r:visibleRect(node,dialog)})).filter(b=>b.r);
+  // The battery remains visible without a badge. Avoid the actual thin top strip,
+  // the clock and the always-accessible ? button, even in a dense fallback.
+  if(!dialog){
+   if(root.NauticAndroid)blocks.push({node:null,r:rect(root.innerWidth-75,0,root.innerWidth,15)});
+   for(const id of ['clock','nauticSavHelp']){const r=visibleRect(doc.getElementById(id),dialog);if(r)blocks.push({node:null,r});}
+  }
   const key=visibleEntries.map(e=>e.id+':'+[e.r.left,e.r.top,e.r.right,e.r.bottom].map(Math.round).join(',')).join('|')+';'+blocks.map(e=>[e.r.left,e.r.top,e.r.right,e.r.bottom].map(Math.round).join(',')).join('|')+';'+bounds.width+':'+bounds.height;
   if(key===lastKey)return;
   lastKey=key;lines.replaceChildren();
   const used=[],ids=new Set(),nativeMarkers=[];
   const native=!dialog&&typeof root.NauticAndroid?.setSavMarkers==='function';
   // Reserve the top-right corners before placing the smaller objects nearby.
-  visibleEntries.sort((a,b)=>Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
+  visibleEntries.sort((a,b)=>Number(headerAnchors.has(b.id))-Number(headerAnchors.has(a.id))||Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
   for(const entry of visibleEntries){
    const p=place(entry,blocks,used,bounds);
    if(p)used.push(p);
@@ -399,7 +442,7 @@
  }
  function show(){
   if(active){render();return;}
-  active=true;lastKey='';
+  active=true;syncHelp();lastKey='';
   if(root.nauticNumberDashboard)root.nauticNumberDashboard();else render();
  }
  // The layer never handles pointer events except its number buttons. Normal scroll/touch
@@ -414,5 +457,6 @@
  root.nauticHideSavNumbers=hide;
  root.nauticChooseSavNumber=id=>{const entry=entries.find(e=>e.id===id);if(entry)choose(entry.number,entry.id);};
  root.nauticToggleSavNumbers=()=>active?hide():show();
+ installHelp();
  signalNative(false,false); // A WebView reload never leaves a native number visible.
 })(globalThis);
