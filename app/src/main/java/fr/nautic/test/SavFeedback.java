@@ -3,50 +3,112 @@ package fr.nautic.test;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.*;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Explicitly composed support feedback. No background collection or transmission. */
+/** Function help comes first; feedback and ratings are optional, explicitly sent by the user. */
 final class SavFeedback {
  private static final String SAV_EMAIL="nauticrescue@gmail.com";
  private static final String[] CATEGORIES={"Anomalie","Suggestion","Amélioration","Question","Satisfaction"};
- private static final String[] RATINGS={"Non renseignée","1 — Très insatisfait","2 — Insatisfait","3 — Moyen","4 — Satisfait","5 — Très satisfait"};
  private static int dp(Activity a,int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
- private static void label(Activity a,LinearLayout p,String text){TextView v=new TextView(a);v.setText(text);v.setTextSize(14);v.setPadding(0,dp(a,10),0,dp(a,2));p.addView(v);}
- private static Spinner spinner(Activity a,LinearLayout p,String[] values){
-  Spinner v=new Spinner(a);ArrayAdapter<String> adapter=new ArrayAdapter<>(a,android.R.layout.simple_spinner_item,values);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);v.setAdapter(adapter);p.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;
+ private static TextView label(Activity a,LinearLayout p,String text,int size,boolean bold){
+  TextView v=new TextView(a);v.setText(text);v.setTextSize(size);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+  v.setPadding(0,dp(a,7),0,dp(a,3));p.addView(v);return v;
+ }
+ private static GradientDrawable background(Activity a,int color,int stroke){
+  GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(a,8));d.setStroke(dp(a,1),stroke);return d;
+ }
+ private static final class CategoryChoice {
+  final Activity activity;final TextView[] chips=new TextView[CATEGORIES.length];int selected=-1;
+  CategoryChoice(Activity a,LinearLayout page){activity=a;
+   for(int start=0;start<CATEGORIES.length;start+=3){
+    LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setOrientation(LinearLayout.HORIZONTAL);
+    for(int i=start;i<Math.min(start+3,CATEGORIES.length);i++){
+     final int choice=i;TextView chip=new TextView(a);chips[i]=chip;chip.setText(CATEGORIES[i]);chip.setTextSize(12);chip.setGravity(Gravity.CENTER);chip.setMinHeight(dp(a,36));chip.setPadding(dp(a,3),dp(a,3),dp(a,3),dp(a,3));chip.setFocusable(true);chip.setClickable(true);
+     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(a,2),dp(a,2),dp(a,2),dp(a,2));row.addView(chip,lp);chip.setOnClickListener(v->{selected=selected==choice?-1:choice;refresh();});
+    }
+    page.addView(row,new LinearLayout.LayoutParams(-1,-2));
+   }
+   refresh();
+  }
+  void refresh(){for(int i=0;i<chips.length;i++){
+   boolean active=i==selected;TextView chip=chips[i];chip.setSelected(active);chip.setTextColor(active?Color.WHITE:0xff243949);
+   chip.setBackground(background(activity,active?0xff16758c:0xffeaf0f3,active?0xff16758c:0xffb5c6cf));
+   chip.setContentDescription(CATEGORIES[i]+(active?", sélectionné":""));
+  }}
+  String kind(boolean onlyRating){return selected>=0?CATEGORIES[selected]:(onlyRating?"Satisfaction":"Commentaire");}
+ }
+ /** Five full-sized touch targets; a second tap on the selected star clears the optional rating. */
+ private static final class StarRating {
+  final TextView[] stars=new TextView[5];int value=0;final String name;
+  StarRating(Activity a,LinearLayout page,String title){
+   name=title;LinearLayout group=new LinearLayout(a);group.setOrientation(LinearLayout.HORIZONTAL);group.setGravity(Gravity.CENTER_VERTICAL);
+   TextView titleView=new TextView(a);titleView.setText(title);titleView.setTextSize(13);group.addView(titleView,new LinearLayout.LayoutParams(0,-2,1));
+   LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
+   for(int i=0;i<5;i++){
+    final int score=i+1;TextView star=new TextView(a);stars[i]=star;star.setTextSize(25);star.setGravity(Gravity.CENTER);star.setFocusable(true);star.setClickable(true);
+    row.addView(star,new LinearLayout.LayoutParams(dp(a,36),dp(a,44)));star.setOnClickListener(v->{value=value==score?0:score;refresh();});
+   }
+   group.addView(row,new LinearLayout.LayoutParams(-2,-2));page.addView(group,new LinearLayout.LayoutParams(-1,-2));
+   refresh();
+  }
+  void refresh(){for(int i=0;i<stars.length;i++){boolean filled=i<value;TextView star=stars[i];star.setText(filled?"★":"☆");star.setTextColor(filled?0xffb47b00:0xff77838d);star.setSelected(filled);star.setContentDescription(name+" : "+(i+1)+" étoile"+(i==0?"":"s")+" sur 5"+(i+1==value?", sélectionnée":""));}}
+  String encoded(){return value==0?"Non renseignée":value+"/5";}
+ }
+ private static String functionHelp(String key,String description){
+  switch(key){
+   case "gpsCard": return "Contact rapide des services d’urgence. Choisis le service à joindre et prépare, si nécessaire, un message avec ta localisation.";
+   case "notesCard": return "Rédige et conserve tes notes sur cet appareil. Tu peux en faire un fichier, les emporter dans le presse-papiers ou transmettre leur contenu au SAV.";
+   case "nativeNotesCarry": return "Copie le texte dans le presse-papiers pour l’utiliser ailleurs, puis vide le bloc-notes.";
+   case "batteryIndicator": return "Affiche le niveau de charge de la batterie de l’appareil Android.";
+   case "nauticSettingsButton": return "Personnalise Nautic : carte, position, équipements, affichage, alertes et réglages de navigation.";
+   default: return description==null||description.trim().isEmpty()?"Fonction Nautic":description;
+  }
  }
  static void show(Activity activity,int number,String key,String description,String note){
-  LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(activity,20),dp(activity,6),dp(activity,20),dp(activity,12));
-  ScrollView scroll=new ScrollView(activity);scroll.addView(page);
-  label(activity,page,description+" · "+number);
-  label(activity,page,"Destinataire : "+SAV_EMAIL);
-  label(activity,page,"Nature du retour");Spinner category=spinner(activity,page,CATEGORIES);
-  label(activity,page,"Commentaire libre");
-  EditText comment=new EditText(activity);comment.setMinLines(3);comment.setGravity(Gravity.TOP);comment.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);comment.setHint("Ce qui se passe, ce qui serait utile…");if(note!=null)comment.setText(note);page.addView(comment,new LinearLayout.LayoutParams(-1,-2));
-  label(activity,page,"Satisfaction pour cette fonction (facultatif)");Spinner functionRating=spinner(activity,page,RATINGS);
-  label(activity,page,"Satisfaction générale (facultatif)");Spinner generalRating=spinner(activity,page,RATINGS);
-  label(activity,page,"Ton commentaire, les notes éventuellement incluses, la version et le numéro sont préparés dans ton application mail. Vérifie le message avant de l’envoyer. Aucun relevé GPS, mot de passe ni image n’est ajouté automatiquement.");
-  AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("SAV Nautic · "+number).setView(scroll).setNegativeButton("Annuler",null).setPositiveButton("Préparer le mail",null).create();
-  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-   String recipient=SAV_EMAIL;
-   String kind=String.valueOf(category.getSelectedItem()),version="inconnue";try{version=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception ignored){}
-   String message=comment.getText().toString();
-   if(message.trim().isEmpty()&&functionRating.getSelectedItemPosition()==0&&generalRating.getSelectedItemPosition()==0){comment.setError("Saisir un commentaire ou une note");return;}
-   String subject="[Nautic SAV] #"+number+" · "+kind+" · "+version;
-   String body="NAUTIC SAV\nDate : "+new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ",Locale.ROOT).format(new Date())+"\nVersion : "+version+"\nFonction : "+number+" / "+key+"\nDescription : "+description+"\nType : "+kind+"\nSatisfaction fonction : "+rating(functionRating)+"\nSatisfaction générale : "+rating(generalRating)+"\n\nCommentaire :\n"+message;
-   try{
-    Intent mail=new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:"+Uri.encode(recipient,"@")+"?subject="+Uri.encode(subject)+"&body="+Uri.encode(body)));
-    mail.putExtra(Intent.EXTRA_SUBJECT,subject);mail.putExtra(Intent.EXTRA_TEXT,body);
-    activity.startActivity(mail);dialog.dismiss();
-   }catch(Exception e){Toast.makeText(activity,"Application mail indisponible. Le contenu reste ici.",Toast.LENGTH_LONG).show();}
-  }));
+  LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(activity,16),dp(activity,2),dp(activity,16),dp(activity,6));
+  page.setFocusableInTouchMode(true);
+  ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(false);scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
+  // The number and recipient are retained in the mail metadata, not repeated in the dialog.
+  String help=functionHelp(key,description);
+  label(activity,page,help,16,true);
+  label(activity,page,"Ton retour",13,true);
+  CategoryChoice category=new CategoryChoice(activity,page);
+  EditText comment=new EditText(activity);comment.setMinLines(2);comment.setMaxLines(5);comment.setGravity(Gravity.TOP);comment.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);comment.setTextSize(14);comment.setHint("Commentaire (facultatif)");if(note!=null)comment.setText(note);page.addView(comment,new LinearLayout.LayoutParams(-1,-2));
+  label(activity,page,"Satisfaction (facultatif)",13,true);
+  StarRating functionRating=new StarRating(activity,page,"Fonction");StarRating generalRating=new StarRating(activity,page,"Nautic");
+  AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("SAV Nautic").setView(scroll).setNegativeButton("Fermer",null).setPositiveButton("Préparer le mail",null).create();
+  dialog.setOnShowListener(d->{
+   Window window=dialog.getWindow();
+   if(window!=null){
+    window.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+   }
+   page.requestFocus();
+   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+    String recipient=SAV_EMAIL;String version="inconnue";try{version=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception ignored){}
+    String message=comment.getText().toString();
+    if(message.trim().isEmpty()&&functionRating.value==0&&generalRating.value==0){comment.setError("Saisir un commentaire ou une satisfaction");return;}
+    String kind=category.kind(message.trim().isEmpty());
+    String subject="[Nautic SAV] #"+number+" · "+kind+" · "+version;
+    String body="NAUTIC SAV\nDate : "+new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ",Locale.ROOT).format(new Date())+"\nVersion : "+version+"\nFonction : "+number+" / "+key+"\nDescription : "+description+"\nType : "+kind+"\nSatisfaction fonction : "+functionRating.encoded()+"\nSatisfaction générale : "+generalRating.encoded()+"\n\nCommentaire :\n"+message;
+    try{
+     Intent mail=new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:"+Uri.encode(recipient,"@")+"?subject="+Uri.encode(subject)+"&body="+Uri.encode(body)));
+     mail.putExtra(Intent.EXTRA_SUBJECT,subject);mail.putExtra(Intent.EXTRA_TEXT,body);
+     activity.startActivity(mail);dialog.dismiss();
+    }catch(Exception e){Toast.makeText(activity,"Application mail indisponible. Le contenu reste ici.",Toast.LENGTH_LONG).show();}
+   });
+  });
   dialog.show();
  }
- private static String rating(Spinner s){int i=s.getSelectedItemPosition();return i>0?Integer.toString(i)+"/5":"Non renseignée";}
 }
