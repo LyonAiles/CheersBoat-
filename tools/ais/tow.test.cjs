@@ -39,10 +39,10 @@ s=scenario();s.send(tug,170,0,155000,3);s.send(cargo,40,0,161000,3);
 assert.equal(s.events.length,1);assert.equal(s.events[0].kind,'departure');
 // Restart while already underway: neither a single sample nor a single
 // calculated movement is sufficient; compare two measured intervals.
-function ongoing(tugX=130,tugY=0,coords2=null){
+function ongoing(tugX=130,tugY=0,coords2=null,cadence=66000){
  const gate=T.gate(),events=[];
  for(let i=0;i<5;i++){
-  const t=1000+i*66000,x=i*66;
+  const t=1000+i*cadence,x=i*cadence/1000;
   events.push(...gate.observe(p(cargo,x,0,t,3.6),{now:t0+t,own:own(t)}));
   events.push(...gate.observe(p(tug,tugX+x,tugY,t+3000,3.6),{now:t0+t+3000,own:own(t+3000)}));
   if(coords2)events.push(...gate.observe(p(tug2,coords2[0]+x,coords2[1],t+5000,3.6),{now:t0+t+5000,own:own(t+5000)}));
@@ -54,6 +54,7 @@ const active=ongoing(130,0,[-110,0]);assert.equal(active.events.length,1,'alread
 assert.equal(active.events[0].kind,'ongoing');assert.match(T.title(active.events[0]),/en cours/);
 assert.equal(ongoing(130,150).events.length,0,'parallel but unrelated outside corridor');
 assert.equal(ongoing(-110,0).events.length,0,'astern tug alone insufficient');
+assert.equal(ongoing(130,0,[-110,0],359000).events.length,1,'confirmed coordinated motion at six-minute historical intervals, with fresh paired latest reports');
 const persisted=T.gate();persisted.restore(active.gate.saved(),t0+266000);
 assert.equal(persisted.observe(p(cargo,330,0,331000,3.6),{now:t0+331000,own:own(331000)}).length,0,'no duplicate after restart');
 console.log('PASS forward tug and cargo coordinated departure, single notification, handoff, stationary/solo/lateral/astern/stale exclusions');

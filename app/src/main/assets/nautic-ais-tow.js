@@ -36,7 +36,7 @@
   if(cs.length<3||ts.length<3||!moving(c)||!moving(t)||Math.abs(c.speed-t.speed)>5)return null;
   const coherent=(ss,min)=>ss.slice(1).every((b,i)=>{
    const a=ss[i],dt=(b.time-a.time)/1000,d=C.distance(a,b);
-   return moving(a)&&moving(b)&&dt>=5&&dt<=180&&d>=min&&d/dt<=15;
+   return moving(a)&&moving(b)&&dt>=5&&dt<=420&&d>=min&&d/dt<=15;
   });
   if(!coherent(cs,25)||!coherent(ts,15))return null;
   const start=Math.max(cs[0].time,ts[0].time),end=Math.min(c.time,t.time);
@@ -62,7 +62,7 @@
    if(old&&r.time-old.row.time>180000)for(const [k,v]of sessions)if(!v.alerted&&(v.cargo===id||v.tug===id))sessions.delete(k);
    let still=stopped(r)?(old&&stopped(old.row)&&old.still&&r.time-old.row.time<=180000&&C.distance(old.still,r)<=30?old.still:{lat:r.lat,lon:r.lon,time:r.time}):null;
    const point={lat:r.lat,lon:r.lon,time:r.time,speed:r.speed};
-   const samples=old&&r.time-old.row.time<=180000?[...(old.samples||[{lat:old.row.lat,lon:old.row.lon,time:old.row.time,speed:old.row.speed}]),point].slice(-3):[point];
+   const samples=old&&r.time-old.row.time<=420000?[...(old.samples||[{lat:old.row.lat,lon:old.row.lon,time:old.row.time,speed:old.row.speed}]),point].slice(-3):[point];
    tracks.set(id,{row:r,still,samples});
    for(const [k,v]of tracks)if(now-v.row.time>600000)tracks.delete(k);
    while(tracks.size>300)tracks.delete(tracks.keys().next().value);
