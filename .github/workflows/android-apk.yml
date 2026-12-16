@@ -31,6 +31,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/sonarphone/startup.test.cjs
           node tools/ais/ais.test.cjs
           node tools/ais/particulars.test.cjs
+          node tools/ais/tow.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/particulars-ui.test.cjs
           node tools/ais/ferries.test.cjs
           node tools/ais/ferries-network.test.cjs

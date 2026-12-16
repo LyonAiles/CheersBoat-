@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict'),T=require('../../app/src/main/assets/nautic-ais-tow.js');
+const t0=Date.now(),cargo='227100001',tug='227100002';
+const p=(id,x,y,t,speed,heading=90)=>({mmsi:id,name:id===cargo?'CAP CARGO':'TYPHON',lat:47+y/111195,lon:-1+x/(111195*Math.cos(47*Math.PI/180)),time:t0+t,speed,course:heading,heading,shipType:id===cargo?70:52,length:id===cargo?168:30,beam:id===cargo?28:10,bowOffset:id===cargo?90:15});
+const own=t=>({lat:47,lon:-.95,t:t0+t,acc:10});
+function scenario(tugY=0,tugX=130){
+ const gate=T.gate(),events=[];
+ const send=(id,x,y,t,speed,heading=90,opts={})=>{const r=p(id,x,y,t,speed,heading);events.push(...gate.observe(r,{now:t0+t,own:own(t),...opts}));return r;};
+ send(cargo,0,0,0,0);send(tug,tugX,tugY,1000,0);
+ send(cargo,0,0,35000,0);const waiting=send(tug,tugX,tugY,36000,.2);
+ return {gate,events,send,waiting};
+}
+let s=scenario();assert.match(s.gate.report(s.waiting,t0+36000).label,/possible/);assert.equal(s.events.length,0,'no alarm while stopped');
+s.send(tug,150,0,50000,3);assert.equal(s.events.length,0,'tug moving alone does not alarm');
+s.send(cargo,30,0,62000,4);s.send(tug,160,0,63000,4);assert.equal(s.events.length,1,'coordinated departure alerts once');
+s.send(cargo,60,0,90000,4);s.send(tug,190,0,91000,4);assert.equal(s.events.length,1,'no repeat while moving');
+const other=T.gate();other.restore(s.gate.saved(),t0+91000);assert.equal(other.observe(p(cargo,80,0,110000,4),{now:t0+110000,own:own(110000)}).length,0,'foreground/background handoff suppresses repeats');
+// A genuinely new departure after both settle for three minutes is a distinct event.
+for(const t of [120000,180000,240000,300000]){s.send(cargo,60,0,t,0);s.send(tug,190,0,t+1000,0);}
+s.send(cargo,90,0,320000,4);s.send(tug,220,0,321000,4);assert.equal(s.events.length,2,'a genuine later departure can rearm');
+s=scenario(150);s.send(cargo,30,0,62000,4);s.send(tug,160,150,63000,4);assert.equal(s.events.length,0,'parallel but lateral unrelated vessels are excluded');
+s=scenario(0,-130);s.send(cargo,30,0,62000,4);s.send(tug,-100,0,63000,4);assert.equal(s.events.length,0,'tug astern is not this particular case');
+s=scenario();s.send(cargo,30,0,62000,4,90,{own:{...own(0),t:t0-90000}});s.send(tug,160,0,63000,4,90,{own:{...own(0),t:t0-90000}});assert.equal(s.events.length,0,'no nearby alarm without recent GPS');
+s=scenario();s.send(cargo,40,0,180000,4);s.send(tug,170,0,181000,4);assert.equal(s.events.length,0,'freshness gap cannot cause a reconstructed departure');
+const initial=T.gate();assert.equal(initial.observe(p(cargo,30,0,62000,4),{now:t0+62000,own:own(62000)}).length,0);assert.equal(initial.observe(p(tug,160,0,63000,4),{now:t0+63000,own:own(63000)}).length,0,'already moving on startup does not alarm');
+console.log('PASS forward tug and cargo coordinated departure, single notification, handoff, stationary/solo/lateral/astern/stale exclusions');

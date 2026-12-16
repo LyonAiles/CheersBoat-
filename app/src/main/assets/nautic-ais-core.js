@@ -15,7 +15,7 @@
   const type=m.Type??m.ShipType??b?.ShipType;if(Number.isInteger(type)&&type>0&&type<=99)out.shipType=type;
   const d=m.Dimension||b?.Dimension;
   if(d&&!String(event.mmsi).startsWith('98')){
-   if(finite(d.A,511)&&finite(d.B,511)&&d.A+d.B>0){out.length=d.A+d.B;out.lengthAtLeast=d.A===511||d.B===511;}
+   if(finite(d.A,511)&&finite(d.B,511)&&d.A+d.B>0){out.length=d.A+d.B;out.lengthAtLeast=d.A===511||d.B===511;if(!out.lengthAtLeast)out.bowOffset=d.A;else delete out.bowOffset;}
    if(finite(d.C,63)&&finite(d.D,63)&&d.C+d.D>0){out.beam=d.C+d.D;out.beamAtLeast=d.C===63||d.D===63;}
   }return out;
  }
@@ -54,7 +54,7 @@
  function parse(event,previous,now=Date.now(),maxAge=300000){
   if(event?.type!=='event'||!/^\d{9}$/.test(String(event.mmsi)))return previous||null;
   if(staticTypes.has(event.msg_type)){const stamp=Date.parse(event.time);if(!Number.isFinite(stamp)||stamp>now+30000||now-stamp>2592000000)return previous||null;}
-  const m=event.message||{},meta=particulars(event,previous?Object.fromEntries(['name','shipType','length','beam','lengthAtLeast','beamAtLeast'].filter(k=>previous[k]!==undefined).map(k=>[k,previous[k]])):{}),name=cleanName(m.Name||m.ShipName||m.VesselName)||meta.name||previous?.name||'';
+  const m=event.message||{},meta=particulars(event,previous?Object.fromEntries(['name','shipType','length','beam','lengthAtLeast','beamAtLeast','bowOffset'].filter(k=>previous[k]!==undefined).map(k=>[k,previous[k]])):{}),name=cleanName(m.Name||m.ShipName||m.VesselName)||meta.name||previous?.name||'';
   if(!positionTypes.has(event.msg_type))return m.Valid===false?previous||null:previous?{...previous,...meta,name}:null;
   const p={lat:event.lat,lon:event.lon},time=Date.parse(event.time);
   if(m.Valid===false||!valid(p)||!Number.isFinite(time)||time>now+30000||now-time>maxAge||time<(previous?.time||0))return previous||null;
@@ -63,7 +63,8 @@
   const gap=previous?time-previous.time:0,quiet=gap>0&&gap<=5000?Math.max(500,gap/4):3000;
   return {...meta,...p,receivedAt:changed||!previous?now:previous.receivedAt,history:changed?[...(previous.history||[]),{lat:previous.lat,lon:previous.lon,time:previous.time}].slice(-8):previous?.history||[],resetUntil:changed?now+quiet:previous?.resetUntil||0,previous:previous&&time>previous.time?{lat:previous.lat,lon:previous.lon,time:previous.time,course:previous.course,speed:previous.speed}:previous?.previous,mmsi:String(event.mmsi),name,time,source:String(event.source||'inconnue'),synthesized:event.synthesized===true,
    speed:Number.isFinite(m.Sog)&&m.Sog>=0&&m.Sog<102.3?m.Sog*1.852:null,
-   course:Number.isFinite(m.Cog)&&m.Cog>=0&&m.Cog<360?m.Cog:null};
+   course:Number.isFinite(m.Cog)&&m.Cog>=0&&m.Cog<360?m.Cog:null,
+   heading:Number.isFinite(m.TrueHeading)&&m.TrueHeading>=0&&m.TrueHeading<360?m.TrueHeading:Number.isFinite(m.Heading)&&m.Heading>=0&&m.Heading<360?m.Heading:null};
  }
  function fromFeature(feature,previous,now=Date.now(),maxAge=300000){
   const p=feature?.properties||{},xy=feature?.geometry?.coordinates;

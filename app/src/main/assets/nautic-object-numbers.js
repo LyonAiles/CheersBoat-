@@ -2,6 +2,10 @@
  * New durable controls require an explicit ID and a new unused number.
  * Temporary map features, list rows and anonymous controls remain unnumbered. */
 window.NauticObjectNumbers=Object.freeze({
+  "tripRoad": 988,
+  "tripFoot": 989,
+  "landRouteGps": 990,
+  "landRouteStart": 991,
   "tripSelectedPoint": 986,
   "tripWorkPoint": 987,
   "settingAisFerryRoutes": 984,

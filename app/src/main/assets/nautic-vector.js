@@ -653,6 +653,8 @@
   return date&&Number.isFinite(+date)?'Réouverture prévue '+formatDate.format(date):'Réouverture inconnue';
  }
  function selectionPrompt(type){
+  if(type==='landStart')return 'Touche le départ sur la route ou le chemin';
+  if(type==='roadEnd'||type==='footEnd')return 'Touche la destination terrestre';
   if(type==='start'||type==='startToCity'||type==='pointStart')return 'Touche le point de départ';
   if(type==='closureStart')return 'Touche le début du tronçon fermé sur le tracé';
   if(type==='closureEnd')return 'Touche la fin du tronçon fermé sur le tracé';
@@ -667,7 +669,7 @@
   if(selection){selection=null;showDestination(tripSummary());return;}
 
   modal('Destination',
-   '<div class="destination-menu"><button type="button" id="tripChange">Itinéraire vers un point de la carte</button> '+
+   '<div class="destination-menu"><button type="button" id="tripChange">Itinéraire fluvial</button> <button type="button" id="tripRoad">Itinéraire routier</button> <button type="button" id="tripFoot">Itinéraire à pied</button> '+
    (selectedMapPoint?'<button type="button" id="tripSelectedPoint">Itinéraire vers le dernier point touché</button> ':'')+
    '<button type="button" id="tripCity">Rechercher une ville</button> '+
    '<button type="button" id="tripArchive">Trajets enregistrés</button> '+
@@ -700,6 +702,8 @@
   if($('tripFit'))$('tripFit').onclick=()=>{$('dialog').close();displayed=[];renderTrip();fitTrip();};
   if($('tripSave'))$('tripSave').onclick=()=>{$('dialog').close();saveToArchive();};
   $('tripChange').onclick=()=>{$('dialog').close();choose('end');};
+  $('tripRoad').onclick=()=>{$('dialog').close();choose('roadEnd');};
+  $('tripFoot').onclick=()=>{$('dialog').close();choose('footEnd');};
   if($('tripSelectedPoint'))$('tripSelectedPoint').onclick=()=>{$('dialog').close();routeToPoint(selectedMapPoint);};
   if($('tripChooseStart'))$('tripChooseStart').onclick=()=>{$('dialog').close();displayed=[];renderTrip();choose('start');};
   if($('tripRetry'))$('tripRetry').onclick=()=>{$('dialog').close();calculateTrip(routeState.start,routeState.end,true,!!routeState.exactEnd);};
@@ -875,6 +879,8 @@
   if(!next)return;
   selection=null;
   const chosen={lat:position.lat,lon:position.lng};
+  if(next.type==='roadEnd'||next.type==='footEnd'){showDestination(tripSummary());return window.nauticLandRoute?.open(chosen,next.type==='roadEnd'?'car':'foot');}
+  if(next.type==='landStart'){showDestination(tripSummary());return window.nauticLandRoute?.start(next.start,chosen);}
   if(next.type==='start'){choose('end',chosen);return;}
   if(next.type==='startToCity')return calculateTrip(chosen,next.start);
   if(next.type==='pointStart')return calculateTrip(chosen,next.start,false,true);
@@ -895,6 +901,7 @@
   return routeToPoint(chosen,next.start);
  }
 
+ window.nauticSelectLandDeparture=item=>choose('landStart',item);
  function routeToPoint(chosen,start=null){
   if(!validPoint(chosen))return;
   const departure=start||currentDeparture()||stableFix;
@@ -1423,16 +1430,17 @@
     vector.addSource('nautic-walk',{type:'geojson',data:geo});source=vector.getSource('nautic-walk');
     const line=['==','$type','LineString'];
     vector.addLayer({id:'nautic-walk-halo',type:'line',source:'nautic-walk',filter:line,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#073a50','line-width':7,'line-opacity':['case',['==',['get','kind'],'done'],.12,.8]}});
-    vector.addLayer({id:'nautic-walk-path',type:'line',source:'nautic-walk',filter:line,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#39ddff','line-width':4,'line-opacity':['case',['==',['get','kind'],'done'],.23,1]}});
+    vector.addLayer({id:'nautic-walk-path',type:'line',source:'nautic-walk',filter:line,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','mode'],'car','#f5b955','#39ddff'],'line-width':4,'line-opacity':['case',['==',['get','kind'],'done'],.23,1]}});
     vector.addLayer({id:'nautic-walk-end',type:'circle',source:'nautic-walk',filter:['==','$type','Point'],paint:{'circle-radius':5,'circle-color':'#ffc95a','circle-stroke-color':'#073a50','circle-stroke-width':2}});
    }
    source?.setData(geo);
   }else if(map&&window.L&&navigationMapEngine(options.mapEngine)!=='none'){
    if(walkLegacy){walkLegacy.remove();walkLegacy=null;}
    walkLegacy=L.layerGroup().addTo(map);
-   for(const feature of geo.features){if(feature.geometry.type==='LineString'){const coords=feature.geometry.coordinates.map(c=>[c[1],c[0]]),done=feature.properties.kind==='done';L.polyline(coords,{color:'#073a50',weight:7,opacity:done?.12:.8,interactive:false}).addTo(walkLegacy);L.polyline(coords,{color:'#39ddff',weight:4,opacity:done?.23:1,interactive:false}).addTo(walkLegacy);}else{const c=feature.geometry.coordinates;L.circleMarker([c[1],c[0]],{radius:5,color:'#073a50',weight:2,fillColor:'#ffc95a',fillOpacity:1,interactive:false}).addTo(walkLegacy);}}
+   for(const feature of geo.features){if(feature.geometry.type==='LineString'){const coords=feature.geometry.coordinates.map(c=>[c[1],c[0]]),done=feature.properties.kind==='done';L.polyline(coords,{color:'#073a50',weight:7,opacity:done?.12:.8,interactive:false}).addTo(walkLegacy);L.polyline(coords,{color:walkRoute.mode==='car'?'#f5b955':'#39ddff',weight:4,opacity:done?.23:1,interactive:false}).addTo(walkLegacy);}else{const c=feature.geometry.coordinates;L.circleMarker([c[1],c[0]],{radius:5,color:'#073a50',weight:2,fillColor:'#ffc95a',fillOpacity:1,interactive:false}).addTo(walkLegacy);}}
   }else if(walkLegacy){walkLegacy.remove();walkLegacy=null;}
  }
+ window.nauticFitLandRoute=route=>{if(route?.segments?.length)fitPoints([route.segments[0].a,...route.segments.map(s=>s.b)]);};
  window.nauticDrawWalkRoute=(route,progress=0)=>{if(route===walkRenderedRoute&&Math.abs(progress-walkRenderedProgress)<2)return;walkRoute=route;walkProgress=progress;walkRenderedRoute=route;walkRenderedProgress=progress;paintWalkRoute();};
  window.addEventListener('nauticaisready',()=>paintWalkRoute(true));
  // Read actual bakery POIs from already loaded vector tiles; no extra network request.
