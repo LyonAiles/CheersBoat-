@@ -23,7 +23,7 @@ final class SavFeedback {
  private static int dp(Activity a,int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
  private static TextView label(Activity a,LinearLayout p,String text,int size,boolean bold){
   TextView v=new TextView(a);v.setText(text);v.setTextSize(size);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-  v.setPadding(0,dp(a,7),0,dp(a,3));p.addView(v);return v;
+  v.setPadding(0,dp(a,5),0,dp(a,2));p.addView(v);return v;
  }
  private static GradientDrawable background(Activity a,int color,int stroke){
   GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(a,8));d.setStroke(dp(a,1),stroke);return d;
@@ -34,8 +34,12 @@ final class SavFeedback {
    for(int start=0;start<CATEGORIES.length;start+=3){
     LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setOrientation(LinearLayout.HORIZONTAL);
     for(int i=start;i<Math.min(start+3,CATEGORIES.length);i++){
-     final int choice=i;TextView chip=new TextView(a);chips[i]=chip;chip.setText(CATEGORIES[i]);chip.setTextSize(12);chip.setGravity(Gravity.CENTER);chip.setMinHeight(dp(a,36));chip.setPadding(dp(a,3),dp(a,3),dp(a,3),dp(a,3));chip.setFocusable(true);chip.setClickable(true);
+     final int choice=i;TextView chip=new TextView(a);chips[i]=chip;chip.setText(CATEGORIES[i]);chip.setTextSize(12);chip.setGravity(Gravity.CENTER);chip.setMinHeight(dp(a,34));chip.setPadding(dp(a,3),dp(a,3),dp(a,3),dp(a,3));chip.setFocusable(true);chip.setClickable(true);
      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(a,2),dp(a,2),dp(a,2),dp(a,2));row.addView(chip,lp);chip.setOnClickListener(v->{selected=selected==choice?-1:choice;refresh();});
+    }
+    // Keep the second row in the same three columns as the first.
+    for(int i=Math.min(start+3,CATEGORIES.length);i<start+3;i++){
+     Space spacer=new Space(a);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(a,34),1);lp.setMargins(dp(a,2),dp(a,2),dp(a,2),dp(a,2));row.addView(spacer,lp);
     }
     page.addView(row,new LinearLayout.LayoutParams(-1,-2));
    }
@@ -48,7 +52,7 @@ final class SavFeedback {
   }}
   String kind(boolean onlyRating){return selected>=0?CATEGORIES[selected]:(onlyRating?"Satisfaction":"Commentaire");}
  }
- /** Five full-sized touch targets; a second tap on the selected star clears the optional rating. */
+ /** Five compact touch targets; a second tap on the selected star clears the optional rating. */
  private static final class StarRating {
   final TextView[] stars=new TextView[5];int value=0;final String name;
   StarRating(Activity a,LinearLayout page,String title){
@@ -56,8 +60,8 @@ final class SavFeedback {
    TextView titleView=new TextView(a);titleView.setText(title);titleView.setTextSize(13);group.addView(titleView,new LinearLayout.LayoutParams(0,-2,1));
    LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
    for(int i=0;i<5;i++){
-    final int score=i+1;TextView star=new TextView(a);stars[i]=star;star.setTextSize(25);star.setGravity(Gravity.CENTER);star.setFocusable(true);star.setClickable(true);
-    row.addView(star,new LinearLayout.LayoutParams(dp(a,36),dp(a,44)));star.setOnClickListener(v->{value=value==score?0:score;refresh();});
+    final int score=i+1;TextView star=new TextView(a);stars[i]=star;star.setTextSize(22);star.setGravity(Gravity.CENTER);star.setFocusable(true);star.setClickable(true);
+    row.addView(star,new LinearLayout.LayoutParams(dp(a,36),dp(a,36)));star.setOnClickListener(v->{value=value==score?0:score;refresh();});
    }
    group.addView(row,new LinearLayout.LayoutParams(-2,-2));page.addView(group,new LinearLayout.LayoutParams(-1,-2));
    refresh();
@@ -78,20 +82,30 @@ final class SavFeedback {
  static void show(Activity activity,int number,String key,String description,String note){
   LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(activity,16),dp(activity,2),dp(activity,16),dp(activity,6));
   page.setFocusableInTouchMode(true);
-  ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(false);scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
-  // The number and recipient are retained in the mail metadata, not repeated in the dialog.
+  ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(true);scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
+  // Number in the title for orientation; recipient remains only in the mail metadata.
   String help=functionHelp(key,description);
-  label(activity,page,help,16,true);
+  TextView helpView=label(activity,page,help,15,true);helpView.setTextColor(0xff14627a);
   label(activity,page,"Ton retour",13,true);
   CategoryChoice category=new CategoryChoice(activity,page);
-  EditText comment=new EditText(activity);comment.setMinLines(2);comment.setMaxLines(5);comment.setGravity(Gravity.TOP);comment.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);comment.setTextSize(14);comment.setHint("Commentaire (facultatif)");if(note!=null)comment.setText(note);page.addView(comment,new LinearLayout.LayoutParams(-1,-2));
+  EditText comment=new EditText(activity);
+  comment.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+  comment.setGravity(Gravity.TOP|Gravity.START);comment.setTextSize(14);comment.setTextColor(0xff15202a);comment.setHintTextColor(0xff657783);
+  comment.setBackground(background(activity,Color.WHITE,0xffb5c6cf));comment.setPadding(dp(activity,10),dp(activity,8),dp(activity,10),dp(activity,8));
+  comment.setHint("Commentaire (facultatif)");comment.setVerticalScrollBarEnabled(true);comment.setHorizontallyScrolling(false);
+  if(note!=null)comment.setText(note);
+  LinearLayout.LayoutParams commentLayout=new LinearLayout.LayoutParams(-1,dp(activity,88));commentLayout.setMargins(dp(activity,2),dp(activity,6),dp(activity,2),dp(activity,2));page.addView(comment,commentLayout);
   label(activity,page,"Satisfaction (facultatif)",13,true);
   StarRating functionRating=new StarRating(activity,page,"Fonction");StarRating generalRating=new StarRating(activity,page,"Nautic");
-  AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("SAV Nautic").setView(scroll).setNegativeButton("Fermer",null).setPositiveButton("Préparer le mail",null).create();
+  AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("SAV Nautic · "+number).setView(scroll).setNegativeButton("Fermer",null).setPositiveButton("Préparer le mail",null).create();
   dialog.setOnShowListener(d->{
    Window window=dialog.getWindow();
    if(window!=null){
     window.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+    // Stable height independent of category, comment length or number of stars.
+    // The content remains scrollable and the system may shrink it above the keyboard.
+    int available=activity.getResources().getDisplayMetrics().heightPixels-dp(activity,16);
+    window.setLayout(window.getAttributes().width,Math.min(dp(activity,450),Math.max(dp(activity,200),available)));
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
    }
    page.requestFocus();
