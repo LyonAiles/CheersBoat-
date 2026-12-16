@@ -195,14 +195,14 @@ public class MainActivity extends Activity {
   android.widget.FrameLayout dashboard=new android.widget.FrameLayout(this);dashboard.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
   dashboardLayer=new android.widget.FrameLayout(this);dashboard.addView(dashboardLayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
   float density=getResources().getDisplayMetrics().density;
-  batteryGauge=new TextView(this);batteryGauge.setTextSize(10);batteryGauge.setPadding((int)(4*density),0,(int)(3*density),0);
+  batteryGauge=new TextView(this);batteryGauge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,10);batteryGauge.setIncludeFontPadding(false);batteryGauge.setSingleLine(true);batteryGauge.setPadding((int)(4*density),0,(int)(3*density),0);
   android.widget.LinearLayout batteryBox=new android.widget.LinearLayout(this);
   batteryBox.setGravity(Gravity.CENTER_VERTICAL);batteryBox.setPadding(0,0,0,0);batteryBox.setBackgroundColor(android.graphics.Color.TRANSPARENT);
   batteryLevel=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
   batteryLevel.setMax(100);batteryLevel.setIndeterminate(false);
   batteryBox.addView(batteryLevel,new android.widget.LinearLayout.LayoutParams((int)(24*density),(int)(6*density)));
   batteryBox.addView(batteryGauge);
-  android.widget.FrameLayout.LayoutParams batteryLayout=new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT);
+  android.widget.FrameLayout.LayoutParams batteryLayout=new android.widget.FrameLayout.LayoutParams(-2,Math.round(14*density),Gravity.TOP|Gravity.RIGHT);
   batteryLayout.rightMargin=(int)(3*density);batteryLayout.topMargin=(int)density;
   dashboard.addView(batteryBox,batteryLayout);
   savMarkerLayer=new android.widget.FrameLayout(this);savMarkerLayer.setClickable(false);savMarkerLayer.setFocusable(false);savMarkerLayer.setVisibility(View.GONE);
