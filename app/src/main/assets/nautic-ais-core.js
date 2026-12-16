@@ -29,6 +29,14 @@
   const labels={30:'Pêche',31:'Remorquage',32:'Remorquage de grand convoi',33:'Dragage / travaux sous-marins',34:'Opérations de plongée',35:'Militaire',36:'Voilier',37:'Plaisance à moteur',50:'Pilotage',51:'Recherche et sauvetage',52:'Remorqueur',53:'Service portuaire',54:'Lutte antipollution',55:'Police / contrôle',58:'Transport médical',59:'Navire non combattant'};
   if(labels[code])return labels[code];if(code>=20&&code<=29)return 'Navire à effet de sol';if(code>=40&&code<=49)return 'Navire à grande vitesse';if(code>=60&&code<=69)return 'Passagers';if(code>=70&&code<=79)return 'Cargo';if(code>=80&&code<=89)return 'Navire-citerne';if(code>=90&&code<=99)return 'Autre navire';return Number.isInteger(code)&&code>0?'Code AIS '+code:'non renseigné';
  }
+ // The on-screen hull is categorical and bounded, not a chart-scale outline.
+ function vesselIcon(r){
+  const type=r?.shipType,category=type>=60&&type<=69?'passagers':type>=70&&type<=79?'cargo':type>=80&&type<=89?'citerne':type===36?'voilier':type===37?'plaisance':type===30?'peche':type===31||type===32||type===52?'remorqueur':type>=40&&type<=49||type>=20&&type<=29?'rapide':type>=50&&type<=59||type>=33&&type<=35?'service':'inconnu';
+  const fit=(n,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(n)));
+  const height=finite(r?.length,1022)&&r.length>0?fit(14+1.6*Math.sqrt(r.length),15,30):18;
+  const width=finite(r?.beam,126)&&r.beam>0?fit(8+2.4*Math.sqrt(r.beam),9,24):14;
+  return {category,width,height};
+ }
  function vesselDetails(r){const number=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1}),len=finite(r?.length,1022)&&r.length>0,beam=finite(r?.beam,126)&&r.beam>0;
   const dimensions=len&&beam?(r.lengthAtLeast?'≥ ':'')+number(r.length)+' × '+(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m (L × l)':len?'longueur '+(r.lengthAtLeast?'≥ ':'')+number(r.length)+' m ; largeur non renseignée':beam?'longueur non renseignée ; largeur '+(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m':'non renseignées';
   return 'Type déclaré : '+shipTypeLabel(r?.shipType)+' · Dimensions : '+dimensions;
@@ -75,5 +83,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselIcon,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);

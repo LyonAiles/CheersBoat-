@@ -71,12 +71,14 @@
     if(!tag){tag=document.createElement('span');tag.className='nautic-object-tag nautic-field-number';node.before(tag);}
     tag.setAttribute('aria-hidden','true');
     if(tag.textContent!==String(number))tag.textContent=String(number);
+    window.NauticSAV?.tag(tag,number,key);
     continue;
    }
    let tag=[...node.children].find(child=>child.classList.contains('nautic-object-tag')&&!child.classList.contains('nautic-field-number'));
    if(!enabled){tag?.remove();continue;}
    if(!tag){tag=document.createElement('span');tag.className='nautic-object-tag';tag.setAttribute('aria-hidden','true');node.appendChild(tag);}
    if(tag.textContent!==String(number))tag.textContent=String(number);
+    window.NauticSAV?.tag(tag,number,key);
    if(getComputedStyle(node).position==='static')node.style.position='relative';
   }
   const directory=$('nauticNumberDirectory');

@@ -47,6 +47,7 @@ final class NotesPad {
   carry.setContentDescription("Emporter tout le texte du bloc-notes");
   carry.setOnClickListener(v->carryNotes());
   page.addView(carry,new LinearLayout.LayoutParams(-1,-2));
+  Button feedback=new Button(activity);feedback.setText("Envoyer au SAV");feedback.setOnClickListener(v->{save();String note=editor.getText().toString();if(note.trim().isEmpty()){Toast.makeText(activity,"Le bloc-notes est vide",Toast.LENGTH_SHORT).show();return;}SavFeedback.show(activity,39,"notesCard","Bloc-notes",note);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
   dialog.setContentView(page);dialog.setOnDismissListener(d->{save();((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(editor.getWindowToken(),0);dismissed.run();});
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);dialog.show();dialog.getWindow().setLayout(-1,-1);
   editor.requestFocus();editor.postDelayed(()->{if(isShowing())((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);},180);

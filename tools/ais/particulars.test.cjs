@@ -14,3 +14,8 @@ console.log('PASS AIS class A/B particulars, metre dimensions, unavailable/inval
 assert.equal(C.parse({...stat,time:new Date(now+60000).toISOString()},r,now),r,'future static data rejected');assert.equal(C.parse({...stat,message:{Valid:false,Type:80}},r,now),r,'invalid static message rejected');
 
 assert.deepEqual(C.vesselCard({name:'Lola',shipType:60,length:69,beam:13,distance:9100,speed:5},'S’approche','Navette probable').split('\n'),['Lola · S’approche','Bateau passager','69 × 13 m','Navette probable','9,1 km','5,0 km/h']);
+
+assert.deepEqual(C.vesselIcon({}),{category:'inconnu',width:14,height:18});
+const small=C.vesselIcon({shipType:37,length:13.4,beam:4.3}),large=C.vesselIcon({shipType:60,length:69,beam:13});
+assert.equal(small.category,'plaisance');assert.equal(large.category,'passagers');assert.ok(large.width>small.width&&large.height>small.height);
+assert.equal(C.vesselIcon({shipType:70,length:1022,beam:126}).height,30);assert.equal(C.vesselIcon({shipType:80,length:1022,beam:126}).width,24);assert.equal(C.vesselIcon({shipType:36}).category,'voilier');

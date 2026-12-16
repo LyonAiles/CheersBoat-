@@ -299,6 +299,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void composeSondeurMail(String recipient, String subject, String body, double x, double y, double width, double height, double scale) {
    runOnUiThread(() -> captureSondeurMap(recipient, subject, body, x, y, width, height, scale));
   }
+  @JavascriptInterface public void openSavFeedback(int number,String key,String description){runOnUiThread(()->SavFeedback.show(MainActivity.this,number,key,description,null));}
   @JavascriptInterface public void openNotes(){runOnUiThread(()->{dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show();});}
   @JavascriptInterface public void mapInteraction(boolean active){runOnUiThread(()->{mapManipulating=active;if(dashboardCameras!=null)dashboardCameras.pauseForMap(active);});}
   @JavascriptInterface public void searchMapCity(String name,int request){

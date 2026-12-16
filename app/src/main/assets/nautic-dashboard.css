@@ -199,6 +199,8 @@ body>#clock{pointer-events:auto!important;top:7px!important;height:32px!importan
  border-radius:3px;padding:1px 3px;pointer-events:none;
 }
 .nautic-field-number {position:static;display:inline-block;vertical-align:middle;width:max-content}
+.nautic-object-tag[data-sav-id]{pointer-events:auto!important;cursor:pointer;touch-action:manipulation}
+.nautic-object-tag[data-sav-id]:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .map-camera-view > .nautic-object-tag {left:50%;top:4px;transform:translateX(-50%)}
 .map-camera-label {
  position:absolute;left:50%;bottom:6px;transform:translateX(-50%);

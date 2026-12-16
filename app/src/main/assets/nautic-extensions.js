@@ -125,6 +125,7 @@ window.nauticRecenterZoom=updateRecenterIcon;
 if(map)map.on('zoomend',()=>updateRecenterIcon());
 updateRecenterIcon();
 recenter.onclick=()=>{
+ window.nauticCloseAISPopups?.();
  if(!map||!latest)return;
  const zoom=map.getZoom()>=14?11:16;
  gpsFollowTarget={...latest};smoothCenter={lat:latest.lat,lon:latest.lon};
