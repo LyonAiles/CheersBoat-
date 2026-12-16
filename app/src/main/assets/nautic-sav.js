@@ -6,13 +6,13 @@
  // Never copy input values, live GPS, camera URLs, vessel names or free-form notes into a report implicitly.
  function describe(id){return descriptions[id]||String(id||'Fonction Nautic').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[-_]/g,' ').replace(/^setting /,'Réglage : ');}
  const doc=root.document;
- let active=false,layer=null,lines=null,entries=[],frame=null,lastKey='',context=null;
+ let active=false,layer=null,lines=null,entries=[],frame=null,lastKey='',context=null,nativeKey='';
  const badges=new Map();
  const selector='button,[role="button"],input:not([type=hidden]),select,textarea,summary,a,[data-object-number]';
  function signalNative(enabled,dashboard){root.NauticAndroid?.setSavSelectionActive?.(enabled,dashboard);}
  function hide(){
   if(!active)return;
-  active=false;layer?.remove();layer=null;lines=null;lastKey='';badges.clear();
+  active=false;layer?.remove();layer=null;lines=null;lastKey='';nativeKey='';badges.clear();
   context?.classList.remove('nautic-sav-context');context=null;
   signalNative(false,false);
  }
@@ -47,68 +47,96 @@
   return r;
  }
  function gap(a,b){return Math.hypot(Math.max(a.left-b.right,b.left-a.right,0),Math.max(a.top-b.bottom,b.top-a.bottom,0));}
- function candidates(r,w,h,near){
+ // The rectangle is the touch target, not merely the yellow visible label.
+ function large(entry){
+  const n=entry.node,r=entry.r;
+  return !!n&&r.width>=54&&r.height>=39&&!n.matches('input,select,textarea,#mapWrap')&&
+   n.matches('button,[role="button"],.card,.camCard,.gauge,.map-camera-view');
+ }
+ function candidates(r,w,h){
   const out=[],seen=new Set(),add=(x,y)=>{
    x=Math.round(x);y=Math.round(y);const k=x+':'+y;
    if(!seen.has(k)){seen.add(k);out.push(rect(x,y,x+w,y+h));}
   };
-  const xs=[r.left,r.right-w,(r.left+r.right-w)/2],ys=[r.top,r.bottom-h,(r.top+r.bottom-h)/2];
-  for(const d of near?[2,5,10,16,24,36,52]:[64,80,104,132]){
+  const xs=[r.right-w,r.left,(r.left+r.right-w)/2],ys=[r.top,r.bottom-h,(r.top+r.bottom-h)/2];
+  for(const d of [1,4,8,14,22,32]){
    for(const x of xs){add(x,r.top-h-d);add(x,r.bottom+d);}
-   for(const y of ys){add(r.left-w-d,y);add(r.right+d,y);}
-   for(const x of [r.left-w-d,r.right+d])for(const y of [r.top-h-d,r.bottom+d])add(x,y);
+   for(const y of ys){add(r.right+d,y);add(r.left-w-d,y);}
+   add(r.right+d,r.top-h-d);add(r.left-w-d,r.bottom+d);
   }
   return out;
  }
  function place(target,blocks,used,bounds){
-  const r=target.r;
-  const hard=blocks.filter(b=>b.node!==target.node&&!b.node?.contains(target.node)&&!target.node?.contains(b.node)&&b.node?.id!=='mapWrap');
-  // Descendant controls must also remain usable when placing a container's own marker.
-  const descendants=blocks.filter(b=>b.node&&b.node!==target.node&&target.node?.contains(b.node));
-  const others=[...hard,...descendants];
-  const fits=(p,inside=false)=>p.left>=bounds.left&&p.right<=bounds.right&&p.top>=bounds.top&&p.bottom<=bounds.bottom&&
-   (inside||!overlap(p,r,1))&&!others.some(b=>overlap(p,b.r,1))&&!used.some(b=>overlap(p,b,2));
-  function adjacent(w,h,near){return candidates(r,w,h,near).filter(p=>fits(p)).sort((a,b)=>gap(a,r)-gap(b,r))[0];}
-  let choice=adjacent(25,23,true)||adjacent(22,20,true)||adjacent(19,18,true);
-  if(choice)return choice;
-  // Dense rows: use only the very edge of the large referenced control, never its centre.
-  // Never cover a small button, a field, or a native camera viewport.
-  if(r.width>=58&&r.height>=44&&!target.node?.matches('input,select,textarea,.camCard,.map-camera-view,#mapWrap')){
-   for(const [x,y] of [[r.left+2,r.top+2],[r.right-24,r.top+2],[r.left+2,r.bottom-22],[r.right-24,r.bottom-22]]){
-    const p=rect(x,y,x+22,y+20);
-    if(fits(p,true))return p;
+  const r=target.r,isLarge=large(target);
+  const own=blocks.filter(b=>b.node!==target.node&&!b.node?.contains(target.node)&&b.node?.id!=='mapWrap');
+  const native=blocks.filter(b=>!b.node);
+  const within=p=>p.left>=bounds.left&&p.right<=bounds.right&&p.top>=bounds.top&&p.bottom<=bounds.bottom;
+  const clear=p=>within(p)&&!used.some(b=>overlap(p,b,1))&&!native.some(b=>overlap(p,b.r,1));
+  const distinct=p=>!overlap(p,r,1)&&!own.some(b=>overlap(p,b.r,1));
+  const anchor=(w,h)=>rect(clamp(r.right-w-1,bounds.left,bounds.right-w),clamp(r.top+1,bounds.top,bounds.bottom-h),clamp(r.right-1,bounds.left+w,bounds.right),clamp(r.top+1+h,bounds.top+h,bounds.bottom));
+  const near=(p,a)=>Math.hypot(p.left-a.left,p.top-a.top);
+  const sizes=[[36,34],[34,32],[30,30],[26,26],[22,22],[18,18]];
+  // Large controls claim the upper-right corner first, even on a native video tile.
+  if(isLarge){
+   for(const [w,h] of sizes.slice(0,4)){
+    const p=anchor(w,h);
+    if(clear(p))return p;
+    // A nested control or another SAV number may occupy the exact corner.
+    for(const delta of [4,8,12,16,22,30]){
+     for(const [dx,dy] of [[-delta,0],[0,delta],[-delta,delta]]){
+      const q=rect(p.left+dx,p.top+dy,p.right+dx,p.bottom+dy);
+      if(clear(q)&&q.right<=r.right+1&&q.top<r.bottom)return q;
+     }
+    }
    }
   }
-  choice=adjacent(22,20,false);
-  if(choice)return choice;
-  // Layouts with no free nearby pixels use a detached number and a short leader if possible.
-  const free=[];
-  for(let y=bounds.top;y+20<=bounds.bottom;y+=22)for(let x=bounds.left;x+22<=bounds.right;x+=24){
-   const p=rect(x,y,x+22,y+20);if(gap(p,r)<=82&&fits(p))free.push(p);
+  // Prefer a nearby free space for small objects, with a large independent touch area.
+  for(const [w,h] of sizes.slice(0,3)){
+   const a=anchor(w,h);
+   const p=candidates(r,w,h).filter(p=>clear(p)&&distinct(p)).sort((p,q)=>gap(p,r)-gap(q,r)||near(p,a)-near(q,a))[0];
+   if(p)return p;
   }
-  return free.sort((a,b)=>gap(a,r)-gap(b,r))[0]||null;
+  // No hiding: a SAV touch now wins over the underlying control. Keep the badges
+  // themselves separate so each identifier can always be selected.
+  for(const [w,h] of sizes){
+   const a=anchor(w,h);
+   if(clear(a))return a;
+   const nearPoints=candidates(r,w,h).filter(clear).sort((p,q)=>gap(p,r)-gap(q,r)||near(p,a)-near(q,a));
+   if(nearPoints.length)return nearPoints[0];
+  }
+  for(const [w,h] of sizes){
+   const a=anchor(w,h),free=[];
+   for(let y=bounds.top;y+h<=bounds.bottom;y+=Math.max(4,Math.floor(h/2)))for(let x=bounds.left;x+w<=bounds.right;x+=Math.max(4,Math.floor(w/2))){
+    const p=rect(x,y,x+w,y+h);
+    if(clear(p))free.push(p);
+   }
+   if(free.length)return free.sort((p,q)=>gap(p,r)-gap(q,r)||near(p,a)-near(q,a))[0];
+  }
+  // Pathologically crowded view: keep an individual visible label rather than
+  // silently dropping an object. Normally the minimum 18px grid fits every visible ID.
+  return anchor(18,18);
  }
  function makeLayer(host){
-  layer?.remove();badges.clear();lastKey='';
+  layer?.remove();badges.clear();lastKey='';nativeKey='';
   layer=doc.createElement('div');layer.className='nautic-sav-layer';layer.setAttribute('role','region');layer.setAttribute('aria-label','Numéros SAV');
   lines=doc.createElementNS('http://www.w3.org/2000/svg','svg');lines.setAttribute('class','nautic-sav-lines');lines.setAttribute('aria-hidden','true');
   layer.append(lines);host.append(layer);
  }
- function marker(entry,p){
+ function marker(entry,p,native){
   let b=badges.get(entry.id);
   if(!b){
    b=doc.createElement('button');b.type='button';b.className='nautic-sav-chip';b.dataset.savId=entry.id;b.dataset.savNumber=String(entry.number);
-   b.textContent=String(entry.number);b.title=describe(entry.id);b.setAttribute('aria-label','SAV '+entry.number+' : '+describe(entry.id));
+   const label=doc.createElement('span');label.className='nautic-sav-label';label.textContent=String(entry.number);b.append(label);b.title=describe(entry.id);b.setAttribute('aria-label','SAV '+entry.number+' : '+describe(entry.id));
    b.onclick=e=>{e.preventDefault();e.stopPropagation();choose(entry.number,entry.id);};
    for(const event of ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','dblclick','contextmenu'])b.addEventListener(event,e=>e.stopPropagation());
    layer.append(b);badges.set(entry.id,b);
   }
   if(p){
-   b.hidden=false;Object.assign(b.style,{left:p.left+'px',top:p.top+'px',width:p.width+'px',height:p.height+'px'});
+   b.hidden=false;Object.assign(b.style,{left:p.left+'px',top:p.top+'px',width:p.width+'px',height:p.height+'px',visibility:native?'hidden':'visible',pointerEvents:native?'none':''});
    // A leader makes ambiguous nearby badges attributable without covering the real control.
    const cx=(p.left+p.right)/2,cy=(p.top+p.bottom)/2,r=entry.r;
    const ex=clamp(cx,r.left,r.right),ey=clamp(cy,r.top,r.bottom);
-   if(!overlap(p,r)&&Math.hypot(ex-cx,ey-cy)>4){
+   if(!large(entry)&&!overlap(p,r)&&Math.hypot(ex-cx,ey-cy)>4){
     const line=doc.createElementNS('http://www.w3.org/2000/svg','line');
     for(const [key,value] of Object.entries({x1:cx,y1:cy,x2:ex,y2:ey}))line.setAttribute(key,String(value));
     lines.append(line);
@@ -128,19 +156,22 @@
   const visibleEntries=entries.map(e=>({...e,r:visibleRect(e.node,dialog)})).filter(e=>e.r);
   const blocks=[...new Set([...doc.querySelectorAll(selector),...visibleEntries.map(e=>e.node)])].map(node=>({node,r:visibleRect(node,dialog)})).filter(b=>b.r);
   // Respect the non-WebView battery overlay, which has its separate number.
-  if(!dialog&&root.NauticAndroid)blocks.push({node:null,r:rect(root.innerWidth-100,0,root.innerWidth,27)});
+  if(!dialog&&root.NauticAndroid)blocks.push({node:null,r:rect(root.innerWidth-112,0,root.innerWidth,36)});
   const key=visibleEntries.map(e=>e.id+':'+[e.r.left,e.r.top,e.r.right,e.r.bottom].map(Math.round).join(',')).join('|')+';'+blocks.map(e=>[e.r.left,e.r.top,e.r.right,e.r.bottom].map(Math.round).join(',')).join('|')+';'+bounds.width+':'+bounds.height;
   if(key===lastKey)return;
   lastKey=key;lines.replaceChildren();
-  const used=[],ids=new Set();
-  // Smallest targets first: large cards have more possible positions.
-  visibleEntries.sort((a,b)=>a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
+  const used=[],ids=new Set(),nativeMarkers=[];
+  const native=!dialog&&typeof root.NauticAndroid?.setSavMarkers==='function';
+  // Reserve the top-right corners before placing the smaller objects nearby.
+  visibleEntries.sort((a,b)=>Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
   for(const entry of visibleEntries){
    const p=place(entry,blocks,used,bounds);
    if(p)used.push(p);
-   marker(entry,p);ids.add(entry.id);
+   marker(entry,p,native);ids.add(entry.id);
+   if(native&&p)nativeMarkers.push({id:entry.id,number:entry.number,description:describe(entry.id),x:p.left,y:p.top,w:p.width,h:p.height});
   }
   for(const [id,b] of badges)if(!ids.has(id)){b.remove();badges.delete(id);}
+  if(native){const payload=JSON.stringify({width:root.innerWidth,markers:nativeMarkers});if(payload!==nativeKey){nativeKey=payload;root.NauticAndroid.setSavMarkers(payload);}}
 
  }
  function schedule(){
@@ -162,6 +193,7 @@
  root.NauticSAV={describe,render,show,hide,isActive:()=>active,place};
  root.nauticShowSavNumbers=show;
  root.nauticHideSavNumbers=hide;
+ root.nauticChooseSavNumber=id=>{const entry=entries.find(e=>e.id===id);if(entry)choose(entry.number,entry.id);};
  root.nauticToggleSavNumbers=()=>active?hide():show();
  signalNative(false,false); // A WebView reload never leaves a native number visible.
 })(globalThis);

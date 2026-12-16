@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
  private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, GPS=100, CAMERA=101, CALLS=103;
  private String captureToMove;
  private WebView web;
- private android.widget.FrameLayout dashboardLayer;
+ private android.widget.FrameLayout dashboardLayer,savMarkerLayer;
  private DashboardCameras dashboardCameras;
  private final java.util.concurrent.ExecutorService dashboardCommands=java.util.concurrent.Executors.newSingleThreadExecutor();
  private final java.util.concurrent.atomic.AtomicBoolean trematageBusy=new java.util.concurrent.atomic.AtomicBoolean();
@@ -81,7 +81,40 @@ public class MainActivity extends Activity {
   if(batteryNumber==null)return;
   batteryNumber.setVisibility(savSelectionActive&&savDashboard?View.VISIBLE:View.GONE);
  }
- private void setSavMode(boolean active,boolean dashboard){savSelectionActive=active;savDashboard=dashboard;updateBatteryNumber();}
+ private void setSavMode(boolean active,boolean dashboard){
+  savSelectionActive=active;savDashboard=dashboard;updateBatteryNumber();
+  if(savMarkerLayer!=null){
+   if(!active||!dashboard){savMarkerLayer.removeAllViews();savMarkerLayer.setVisibility(View.GONE);}
+   else savMarkerLayer.setVisibility(View.VISIBLE);
+  }
+ }
+ /** Top-level touch targets above both WebView and the native camera textures.
+     The empty layer is not clickable, so gestures elsewhere reach the dashboard. */
+ private void updateSavMarkers(String json){
+  if(!savSelectionActive||!savDashboard||savMarkerLayer==null)return;
+  try{
+   JSONObject data=new JSONObject(json);double cssWidth=data.getDouble("width");
+   if(cssWidth<=0||web.getWidth()<=0)return;
+   double scale=web.getWidth()/cssWidth;org.json.JSONArray markers=data.getJSONArray("markers");
+   float density=getResources().getDisplayMetrics().density;
+   savMarkerLayer.removeAllViews();
+   for(int i=0;i<markers.length();i++){
+    JSONObject marker=markers.getJSONObject(i);
+    String id=marker.getString("id");int number=marker.getInt("number");String description=marker.optString("description",id);
+    int w=Math.max(1,(int)Math.round(marker.getDouble("w")*scale)),h=Math.max(1,(int)Math.round(marker.getDouble("h")*scale));
+    android.widget.FrameLayout hit=new android.widget.FrameLayout(this);
+    hit.setClickable(true);hit.setFocusable(true);hit.setContentDescription("SAV "+number+" : "+description);
+    TextView label=new TextView(this);label.setText(Integer.toString(number));label.setTextSize(10);label.setGravity(Gravity.CENTER);label.setTextColor(0xff15202a);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setIncludeFontPadding(false);label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xdbffe24b);bg.setStroke(Math.max(1,(int)density),0xb36a5400);bg.setCornerRadius(4*density);label.setBackground(bg);
+    int labelW=Math.min(w,Math.round((number>=100?26:24)*density)),labelH=Math.min(h,Math.round(22*density));
+    hit.addView(label,new android.widget.FrameLayout.LayoutParams(labelW,labelH,Gravity.CENTER));
+    hit.setOnClickListener(v->{if(savSelectionActive&&savDashboard){clearSavMode();if(number==54||number==945)js("nauticCloseAISPopups","");SavFeedback.show(MainActivity.this,number,id,description,null);}});
+    android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(w,h);lp.leftMargin=(int)Math.round(marker.getDouble("x")*scale);lp.topMargin=(int)Math.round(marker.getDouble("y")*scale);
+    savMarkerLayer.addView(hit,lp);
+   }
+   savMarkerLayer.setVisibility(View.VISIBLE);savMarkerLayer.bringToFront();
+  }catch(Exception ignored){}
+ }
  private void clearSavMode(){setSavMode(false,false);js("nauticHideSavNumbers","");}
  private long lastTouchSignal;
  @Override public boolean dispatchTouchEvent(MotionEvent event){
@@ -156,8 +189,8 @@ public class MainActivity extends Activity {
   batteryGauge=new TextView(this);batteryGauge.setTextSize(10);batteryGauge.setPadding((int)(4*density),0,(int)(3*density),0);
   android.widget.LinearLayout batteryBox=new android.widget.LinearLayout(this);
   batteryBox.setGravity(Gravity.CENTER_VERTICAL);batteryBox.setPadding(0,0,0,0);batteryBox.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-  batteryNumber=new TextView(this);batteryNumber.setText("12");batteryNumber.setTextSize(9);batteryNumber.setTypeface(null,android.graphics.Typeface.BOLD);batteryNumber.setTextColor(0xff071d2f);batteryNumber.setBackgroundColor(0xffffe24b);batteryNumber.setPadding((int)(2*density),0,(int)(2*density),0);
-  batteryNumber.setGravity(Gravity.CENTER);batteryNumber.setMinWidth((int)(24*density));batteryNumber.setMinHeight((int)(24*density));batteryNumber.setContentDescription("SAV 12 : batterie");
+  batteryNumber=new TextView(this);batteryNumber.setText("12");batteryNumber.setTextSize(9);batteryNumber.setTypeface(null,android.graphics.Typeface.BOLD);batteryNumber.setTextColor(0xff071d2f);batteryNumber.setBackgroundColor(0xdbffe24b);batteryNumber.setPadding((int)(2*density),0,(int)(2*density),0);
+  batteryNumber.setGravity(Gravity.CENTER);batteryNumber.setMinWidth((int)(34*density));batteryNumber.setMinHeight((int)(34*density));batteryNumber.setContentDescription("SAV 12 : batterie");
   batteryNumber.setOnClickListener(v->{if(savSelectionActive&&savDashboard){clearSavMode();SavFeedback.show(MainActivity.this,12,"batteryIndicator","Batterie de l’appareil",null);}});
   batteryBox.addView(batteryNumber);updateBatteryNumber();
   batteryLevel=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -167,6 +200,8 @@ public class MainActivity extends Activity {
   android.widget.FrameLayout.LayoutParams batteryLayout=new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT);
   batteryLayout.rightMargin=(int)(3*density);batteryLayout.topMargin=(int)density;
   dashboard.addView(batteryBox,batteryLayout);
+  savMarkerLayer=new android.widget.FrameLayout(this);savMarkerLayer.setClickable(false);savMarkerLayer.setFocusable(false);savMarkerLayer.setVisibility(View.GONE);
+  dashboard.addView(savMarkerLayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
   batteryReceiver=new android.content.BroadcastReceiver(){@Override public void onReceive(android.content.Context context,Intent intent){showBattery(intent);}};
   showBattery(registerReceiver(batteryReceiver,new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
   setContentView(dashboard);
@@ -302,6 +337,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void composeSondeurMail(String recipient, String subject, String body, double x, double y, double width, double height, double scale) {
    runOnUiThread(() -> captureSondeurMap(recipient, subject, body, x, y, width, height, scale));
   }
+  @JavascriptInterface public void setSavMarkers(String json){runOnUiThread(()->updateSavMarkers(json));}
   @JavascriptInterface public void setSavSelectionActive(boolean active,boolean dashboard){runOnUiThread(()->setSavMode(active,dashboard));}
   @JavascriptInterface public void openSavFeedback(int number,String key,String description){runOnUiThread(()->SavFeedback.show(MainActivity.this,number,key,description,null));}
   @JavascriptInterface public void openNotes(){runOnUiThread(()->{dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show(savSelectionActive);});}

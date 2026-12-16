@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {JSDOM}=require('jsdom');
-const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button><button id="sonarPhoneControls">Commandes</button><div class="leaflet-marker-icon" role="button" id="temporaryMarker"></div><button data-work="work-1" id="temporaryWork">Ouvrage</button><div id="mapWrap"></div><div class="camCard" id="cam1Card"><div id="cam1Body"></div></div></div>',{url:'https://nautic.test/'});
+const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button><button id="sonarPhoneControls">Commandes</button><span id="nauticVersion">Version</span><div class="leaflet-marker-icon" role="button" id="temporaryMarker"></div><button data-work="work-1" id="temporaryWork">Ouvrage</button><div id="mapWrap"></div><div class="camCard" id="cam1Card"><div id="cam1Body"></div></div></div>',{url:'https://nautic.test/'});
 try {
  const w=dom.window,$=id=>w.document.getElementById(id);
  const source=fs.readFileSync('app/src/main/assets/nautic-dashboard.js','utf8');
@@ -9,7 +9,7 @@ try {
  const registry=w.NauticObjectNumbers,values=Object.values(registry);assert.equal(new Set(values).size,values.length,'permanent numbers are unique');
  assert.equal(registry.sondeurToggle,297);assert.equal(registry.gpsMapRefresh,714);assert.equal(registry.sondeurDepth,942);
  vm.runInContext('const extraNumbers={};'+source.slice(source.indexOf(' const fixedNumbers='),source.indexOf(' window.nauticNumberDashboard=')),c);
- c.numberButtons();const born=$('sonarPhoneControls').dataset.objectNumber;assert.equal(born,String(registry.sonarPhoneControls));
+ c.numberButtons();const born=$('sonarPhoneControls').dataset.objectNumber;assert.equal(born,String(registry.sonarPhoneControls));assert.equal($('nauticVersion').dataset.objectNumber,String(registry.nauticVersion),'non-button permanent objects are numbered as well');
  assert(!$('temporaryMarker').dataset.objectNumber);assert(!$('temporaryWork').dataset.objectNumber);
  const anonymous=w.document.createElement('button');$('app').prepend(anonymous);c.numberButtons();assert.equal($('sonarPhoneControls').dataset.objectNumber,born);assert(!anonymous.dataset.objectNumber,'anonymous objects never get a birth number at runtime');
  vm.runInContext(source.slice(source.indexOf(' window.nauticCameraVideoState='),source.indexOf(' const fixedNumbers=')),c);

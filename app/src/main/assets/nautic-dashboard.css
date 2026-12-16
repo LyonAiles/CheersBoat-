@@ -530,15 +530,20 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 
 
 /* Transient, independently positioned SAV markers. The layer itself is transparent to gestures. */
-.nautic-sav-layer{position:fixed;inset:0;z-index:2000;pointer-events:none;overflow:visible}
+.nautic-sav-layer{position:fixed;inset:0;z-index:2147483640;pointer-events:none;overflow:visible}
 .nautic-sav-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.nautic-sav-lines line{stroke:#ffe24b;stroke-width:1.2;opacity:.85}
+.nautic-sav-lines line{stroke:#ffe24b;stroke-width:1;opacity:.72}
 .nautic-sav-layer button.nautic-sav-chip{
  position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box;
  min-width:0!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;
- color:#15202a;background:#ffe24b!important;border:1px solid #6a5400!important;border-radius:4px;
- box-shadow:0 1px 3px #0009;font:bold 10px Arial,sans-serif;line-height:1;
+ color:#15202a;background:transparent!important;border:0!important;border-radius:4px;
+ box-shadow:none;font:bold 10px Arial,sans-serif;line-height:1;
  pointer-events:auto;touch-action:manipulation;cursor:pointer;opacity:1!important;z-index:1
+}
+.nautic-sav-chip .nautic-sav-label{
+ display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:min(23px,100%);height:min(22px,100%);
+ padding:1px 3px;color:#15202a;background:rgba(255,226,75,.86);border:1px solid rgba(106,84,0,.7);border-radius:4px;
+ box-shadow:0 1px 3px #0006;pointer-events:none;font:bold 10px Arial,sans-serif
 }
 .nautic-sav-layer button.nautic-sav-chip[hidden]{display:none!important}
 .nautic-sav-layer .nautic-hit-target::before{display:none!important}

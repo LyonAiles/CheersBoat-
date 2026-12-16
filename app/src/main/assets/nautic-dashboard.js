@@ -49,10 +49,10 @@
   document.querySelector('.leaflet-control-zoom-in')?.setAttribute('id','mapZoomIn');
   document.querySelector('.leaflet-control-zoom-out')?.setAttribute('id','mapZoomOut');
   const extras=['app','dialog','nauticWeatherPopup','sonarDeviceDialog'].flatMap(id=>[...($(id)?.querySelectorAll(controls)||[])]);
-  const entries=new Map(Object.keys({...fixedNumbers,aisTrafficStatus:945}).map(id=>[$(id),id]).filter(([node])=>node&&!node.closest('.nautic-work-marker,.leaflet-marker-icon,.maplibregl-marker,[data-work],[data-sign]')));
+  const entries=new Map(Object.keys({...fixedNumbers,...birthNumbers}).map(id=>[$(id),id]).filter(([node])=>node&&!node.closest('.nautic-work-marker,.leaflet-marker-icon,.maplibregl-marker,[data-work],[data-sign]')));
   extras.forEach((node,i)=>{
    if(node.closest('.nautic-work-marker,.leaflet-marker-icon,.maplibregl-marker,[data-work],[data-sign]')) { node.querySelectorAll('.nautic-object-tag').forEach(tag=>tag.remove());delete node.dataset.objectNumber;return; }
-   if(node.id==='dashboardPhone'||entries.has(node))return; // The phone already carries its container number.
+   if(entries.has(node))return;
    if(node.id&&Number.isInteger(birthNumbers[node.id]))entries.set(node,node.id);
    else {node.querySelectorAll('.nautic-object-tag').forEach(tag=>tag.remove());delete node.dataset.objectNumber;}
   });
