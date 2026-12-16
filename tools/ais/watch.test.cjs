@@ -20,8 +20,22 @@ pos(cId,-1,0);now+=1000;pos(tId,-.9983,0);now+=34000;pos(cId,-1,0);now+=1000;pos
 assert.equal(alerts.filter(a=>a[0]==='tow').length,0);
 now+=14000;pos(tId2,-.9973,3);now+=1000;pos(cId,-.9996,3);assert.equal(alerts.filter(a=>a[0]==='tow').length,1,'background assistance alert from declared type and two measured departures');
 assert.match(alerts.find(a=>a[0]==='tow')[1],/2 remorqueurs à proximité/);now+=1000;pos(tId,-.9979,3);assert.equal(alerts.filter(a=>a[0]==='tow').length,1);assert.ok(records.some(e=>e.type==='nautic-tow'),'local event retained for foreground deduplication');
+// Restart a background watch that never saw the cargo berthed. With the
+// observed ~66 s cadence, the actual repeated joint motion raises one alert.
+const oc='227600011',ot='227600012',ot2='227600013';now+=300000;
+packet(oc,-1,'ShipStaticData',{Valid:true,Name:'Cargo en route',Type:70,Dimension:{A:90,B:78,C:14,D:14}});
+packet(ot,-.9983,'ShipStaticData',{Valid:true,Name:'Remorqueur avant',Type:52,Dimension:{A:15,B:15,C:5,D:5}});
+packet(ot2,-1.0015,'ShipStaticData',{Valid:true,Name:'Remorqueur arrière',Type:52,Dimension:{A:15,B:15,C:5,D:5}});
+for(let i=0;i<5;i++){
+ now+=66000;context.nauticWatchFix({...fix,t:now});
+ const x=i*.0008;pos(oc,-1+x,2);now+=1000;pos(ot,-.9983+x,2);now+=1000;pos(ot2,-1.0015+x,2);
+ if(i<2)assert.equal(alerts.filter(a=>a[0]==='tow').length,1);
+}
+assert.equal(alerts.filter(a=>a[0]==='tow').length,2,'one ongoing assistance notification after restart');
+assert.match(alerts.filter(a=>a[0]==='tow').at(-1)[1],/Assistance en cours probable/);
+assert.match(alerts.filter(a=>a[0]==='tow').at(-1)[1],/2 remorqueurs à proximité/);
 const native=fs.readFileSync('app/src/main/java/fr/nautic/test/WatchService.java','utf8'),activity=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8'),link=fs.readFileSync('app/src/main/java/fr/nautic/test/SonarPhoneLink.java','utf8');
-assert.ok(native.includes('startForeground(NOTICE'));assert.ok(native.includes('gps.removeUpdates(this)'));assert.ok(native.includes('setAction(STOP)'));assert.ok(native.includes('START_STICKY'));assert.ok(activity.includes('WatchService.background(this,sonarPhone)'));assert.ok(activity.includes('!WatchService.owns(sonarPhone)'));assert.ok(link.includes('backgroundListener!=null?backgroundListener:listener'));assert.ok(native.includes('sonarSound!=null||now-sonarSoundAt<46000'));
+assert.ok(native.includes('startForeground(NOTICE'));assert.ok(native.includes('gps.removeUpdates(this)'));assert.ok(native.includes('gps.requestLocationUpdates(provider,2000,0,this)'),'fresh position even when the boat is stopped');assert.ok(native.includes('setAction(STOP)'));assert.ok(native.includes('START_STICKY'));assert.ok(activity.includes('WatchService.background(this,sonarPhone)'));assert.ok(activity.includes('!WatchService.owns(sonarPhone)'));assert.ok(link.includes('backgroundListener!=null?backgroundListener:listener'));assert.ok(native.includes('sonarSound!=null||now-sonarSoundAt<46000'));
 console.log('PASS background AIS reception, safety/test distinction, fresh GPS, sound grouping, lifecycle handoff and explicit stop wiring');
 const daily=fs.readFileSync('app/src/main/java/fr/nautic/test/WaterDailyReceiver.java','utf8');assert.ok(daily.includes('Europe/Paris'));assert.ok(daily.includes('Calendar.HOUR_OF_DAY,20'));assert.ok(daily.includes('schedule(c,true)'));assert.ok(daily.includes('refreshDaily()'));assert.ok(!daily.includes('depth'));
 assert.ok(native.includes('distance(subscribed,next)>500'),'subscription follows cumulative displacement');assert.ok(native.includes('if(fix!=null)call("nauticWatchFix",fix)'),'fresh fix delivered after engine load');

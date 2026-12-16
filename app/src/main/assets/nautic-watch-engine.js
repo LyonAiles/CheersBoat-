@@ -12,7 +12,7 @@
   root.WatchBridge.record(JSON.stringify(e));
   const fresh=C.valid(fix)&&now-fix.t<=60000&&now-r.time<=90000&&C.distance(fix,r)<=10000;
   const departures=tow?.observe(r,{now,own:fix})||[];
-  for(const d of departures){root.WatchBridge.record(JSON.stringify({type:'nautic-tow',time:new Date(d.time).toISOString(),tow:d}));root.WatchBridge.alert('tow','AIS · départ assisté probable · '+d.tugName+' / '+d.cargoName+(d.nearbyTugs>1?' · '+d.nearbyTugs+' remorqueurs à proximité':''),root.NauticAISTow.guidance);}
+  for(const d of departures){root.WatchBridge.record(JSON.stringify({type:'nautic-tow',time:new Date(d.time).toISOString(),tow:d}));root.WatchBridge.alert('tow','AIS · '+root.NauticAISTow.title(d)+' · '+d.tugName+' / '+d.cargoName+(d.nearbyTugs>1?' · '+d.nearbyTugs+' remorqueurs à proximité':''),root.NauticAISTow.guidance);}
   if(notice.observe(r,{moving:M.measure(r,options.minimum||10).moving,eligible:fresh,silent:options.movementSound===false||departures.length>0||!!tow?.associated(r),now}))root.WatchBridge.alert('movement','AIS · nouveau bateau en mouvement','');
   notice.prune(now);
   // A radial approach alone is not a reliable collision or overtaking alarm.

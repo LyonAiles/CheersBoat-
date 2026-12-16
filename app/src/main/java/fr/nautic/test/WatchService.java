@@ -50,7 +50,7 @@ public class WatchService extends Service implements LocationListener {
   if(sharedSonar==null&&getSharedPreferences("nautic_sonarphone",MODE_PRIVATE).getBoolean("enabled",false))sharedSonar=new SonarPhoneLink(this,null,false);
   ais=config.optBoolean("ais");if(sharedSonar!=null){sharedSonar.backgroundListener(this::sonar);sharedSonar.start();sonarState="recherche";}
   if(engine==null){engine=new WebView(this);engine.getSettings().setJavaScriptEnabled(true);engine.getSettings().setAllowFileAccess(true);engine.addJavascriptInterface(new Bridge(),"WatchBridge");engine.setWebViewClient(new WebViewClient(){public void onPageFinished(WebView v,String url){ready=true;call("nauticWatchConfigure",config);if(fix!=null)call("nauticWatchFix",fix);connect();}});engine.loadUrl("file:///android_asset/nautic-watch.html");}
-  try{gps=(LocationManager)getSystemService(LOCATION_SERVICE);if(ais&&checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER})if(gps.isProviderEnabled(provider))gps.requestLocationUpdates(provider,2000,2,this);}}catch(Exception e){lastGps=0;}
+  try{gps=(LocationManager)getSystemService(LOCATION_SERVICE);if(ais&&checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER})if(gps.isProviderEnabled(provider))gps.requestLocationUpdates(provider,2000,0,this);}}catch(Exception e){lastGps=0;}
   main.removeCallbacks(health);main.post(health);return START_STICKY;
  }
  private Notification notification(String text){

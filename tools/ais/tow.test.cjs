@@ -20,7 +20,7 @@ s.send(cargo,90,0,320000,4);s.send(tug,220,0,321000,4);assert.equal(s.events.len
 s=scenario(150);s.send(cargo,30,0,62000,4);s.send(tug,160,150,63000,4);assert.equal(s.events.length,0,'parallel but lateral unrelated vessels are excluded');
 s=scenario(0,-130);s.send(cargo,30,0,62000,4);s.send(tug,-100,0,63000,4);assert.equal(s.events.length,0,'tug astern is not this particular case');
 s=scenario();s.send(cargo,30,0,62000,4,90,{own:{...own(0),t:t0-90000}});s.send(tug,160,0,63000,4,90,{own:{...own(0),t:t0-90000}});assert.equal(s.events.length,0,'no nearby alarm without recent GPS');
-s=scenario();s.send(cargo,40,0,180000,4);s.send(tug,170,0,181000,4);assert.equal(s.events.length,0,'freshness gap cannot cause a reconstructed departure');
+s=scenario();s.send(cargo,40,0,250000,4);s.send(tug,170,0,251000,4);assert.equal(s.events.length,0,'freshness gap cannot cause a reconstructed departure');
 const initial=T.gate();assert.equal(initial.observe(p(cargo,30,0,62000,4),{now:t0+62000,own:own(62000)}).length,0);assert.equal(initial.observe(p(tug,160,0,63000,4),{now:t0+63000,own:own(63000)}).length,0,'already moving on startup does not alarm');
 const tug2='227100003';
 // A waiting nearer tug must not conceal the farther forward tug.
@@ -33,4 +33,27 @@ assert.match(s.gate.report(p(tug,160,0,65000,4),t0+65000).label,/probable/);
 s=scenario();s.send(tug2,-125,0,37000,0);s.send(cargo,30,0,62000,4);s.send(tug2,-95,0,63000,4);
 assert.equal(s.events.length,0);s.send(tug,160,0,65000,4);
 assert.equal(s.events.length,1);assert.equal(s.events[0].nearbyTugs,2);assert.equal(s.events[0].tugs.length,2);
+// Two- or three-minute report intervals at low speed are plausible on this feed.
+// The two-minute gap no longer discards an observed stationary configuration.
+s=scenario();s.send(tug,170,0,155000,3);s.send(cargo,40,0,161000,3);
+assert.equal(s.events.length,1);assert.equal(s.events[0].kind,'departure');
+// Restart while already underway: neither a single sample nor a single
+// calculated movement is sufficient; compare two measured intervals.
+function ongoing(tugX=130,tugY=0,coords2=null){
+ const gate=T.gate(),events=[];
+ for(let i=0;i<5;i++){
+  const t=1000+i*66000,x=i*66;
+  events.push(...gate.observe(p(cargo,x,0,t,3.6),{now:t0+t,own:own(t)}));
+  events.push(...gate.observe(p(tug,tugX+x,tugY,t+3000,3.6),{now:t0+t+3000,own:own(t+3000)}));
+  if(coords2)events.push(...gate.observe(p(tug2,coords2[0]+x,coords2[1],t+5000,3.6),{now:t0+t+5000,own:own(t+5000)}));
+  if(i<2)assert.equal(events.length,0,'no alert from one measured interval');
+ }
+ return {gate,events};
+}
+const active=ongoing(130,0,[-110,0]);assert.equal(active.events.length,1,'already underway, only one alarm');
+assert.equal(active.events[0].kind,'ongoing');assert.match(T.title(active.events[0]),/en cours/);
+assert.equal(ongoing(130,150).events.length,0,'parallel but unrelated outside corridor');
+assert.equal(ongoing(-110,0).events.length,0,'astern tug alone insufficient');
+const persisted=T.gate();persisted.restore(active.gate.saved(),t0+266000);
+assert.equal(persisted.observe(p(cargo,330,0,331000,3.6),{now:t0+331000,own:own(331000)}).length,0,'no duplicate after restart');
 console.log('PASS forward tug and cargo coordinated departure, single notification, handoff, stationary/solo/lateral/astern/stale exclusions');
