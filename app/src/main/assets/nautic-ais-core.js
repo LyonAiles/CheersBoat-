@@ -4,6 +4,41 @@
  const valid=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
  function distance(a,b){const x=rad(b.lat-a.lat),y=rad(b.lon-a.lon),q=Math.sin(x/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(y/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(q)));}
  function box(p,metres=11000){if(!valid(p)||Math.abs(p.lat)>85)throw Error('GPS hors zone prise en charge');const dy=metres/R*180/Math.PI,dx=dy/Math.cos(rad(p.lat));if(p.lon-dx< -180||p.lon+dx>180)throw Error('Zone traversant l’antiméridien');return [p.lat-dy,p.lon-dx,p.lat+dy,p.lon+dx];}
+ // The anonymous AIS API limits each area query. Split the wide, visual
+ // consultation into modest sectors; the stream used for safety is untouched.
+ function wideBoxes(p,metres,maxArea=45){
+  if(!valid(p)||Math.abs(p.lat)>85||!Number.isFinite(metres)||metres<=0)throw Error('Zone non prise en charge');
+  const angle=metres/R,dy=angle*180/Math.PI;
+  if(Math.abs(p.lat)+dy>=90)throw Error('Zone polaire non prise en charge');
+  const dx=Math.asin(Math.sin(angle)/Math.cos(rad(p.lat)))*180/Math.PI,b=[p.lat-dy,p.lon-dx,p.lat+dy,p.lon+dx];
+  if(b[1]<-180||b[3]>180)throw Error('Zone traversant l’antiméridien');
+  const pending=[b],out=[];
+  while(pending.length){
+   const q=pending.pop(),h=q[2]-q[0],w=q[3]-q[1];
+   if(h*w<=maxArea){out.push(q);continue;}
+   if(pending.length+out.length>=15)throw Error('Zone trop étendue');
+   if(w>=h){const m=(q[1]+q[3])/2;pending.push([q[0],m,q[2],q[3]],[q[0],q[1],q[2],m]);}
+   else{const m=(q[0]+q[2])/2;pending.push([m,q[1],q[2],q[3]],[q[0],q[1],m,q[3]]);}
+  }
+  return out;
+ }
+ // Above 100 km reserve a share of the marker budget for each distance
+ // band. At full range this prevents close ships from hiding the horizon.
+ function selectWide(items,radius,limit=160){
+  const ordered=[...items].sort((a,b)=>a.d-b.d);
+  if(ordered.length<=limit||radius<=100)return ordered.slice(0,limit);
+  const bands=Math.ceil(radius/100),quota=Math.floor(limit/bands),used=new Set(),chosen=[];
+  for(let i=0;i<bands;i++){const subset=ordered.filter(v=>Math.min(bands-1,Math.floor(v.d/100000))===i).slice(0,quota);for(const v of subset){used.add(v);chosen.push(v);}}
+  for(const v of ordered)if(chosen.length<limit&&!used.has(v))chosen.push(v);
+  return chosen;
+ }
+ function popupContent(doc,label){
+  const node=doc.createElement('div');node.className='nautic-ais-popup';
+  const prefix='TRAJET ESTIMÉ\n',value=String(label||'');
+  if(value.startsWith(prefix)){const heading=doc.createElement('span');heading.className='nautic-ais-estimate-title';heading.style.color='#ff2525';heading.style.fontWeight='700';heading.textContent='TRAJET ESTIMÉ';node.append(heading,doc.createTextNode('\n'+value.slice(prefix.length)));}
+  else node.textContent=value;
+  return node;
+ }
  const positionTypes=new Set(['PositionReport','StandardClassBPositionReport','ExtendedClassBPositionReport','LongRangeAisBroadcastMessage']);
  const staticTypes=new Set(['ShipStaticData','StaticDataReport','ExtendedClassBPositionReport']);
  const cleanName=v=>typeof v==='string'?v.replace(/@+$/,'').trim().slice(0,100):'';
@@ -94,5 +129,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselIcon,vesselHitSize,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselIcon,vesselHitSize,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);
