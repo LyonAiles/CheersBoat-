@@ -41,7 +41,7 @@ for(const f of ['nautic-current-core.js','nautic-current.js'])w.eval(fs.readFile
 w.nauticTidalCurrentResult(JSON.stringify({request:1,html:input.replace('49','40').replace('47','40'),flow:{data:[]}}));assert.match(chip.textContent,/PM 21:49/);assert.doesNotMatch(chip.textContent,/Flot|Jusant|Courant/,'no empty or invented current countdown when coefficients leave the model range');assert.match(chip.textContent,/Marée montante/);
 const arrows=w.document.querySelector('#nauticTidalArrows'),gradient=arrows.querySelector('#tidalBubbleGradient');
 assert.equal(arrows.dataset.current,'unknown');assert.ok(Number(arrows.querySelector('#tidalBubble').getAttribute('opacity'))>0,'published tide hours alone animate the bubble');assert.equal(arrows.dataset.clock,'tide');assert.equal(arrows.hidden,false,'tide arrows do not require a calculated current');
-assert.equal(Number(gradient.getAttribute('x2'))-Number(gradient.getAttribute('x1')),64);
+assert.ok(Math.abs(Number(gradient.getAttribute('x2'))-Number(gradient.getAttribute('x1'))-64)<1e-9,'fixed gradient width within floating-point precision');
 assert.equal(arrows.querySelectorAll('text').length,0,'times belong only in the label');
 assert.equal(arrows.style.top,'185px','anchor is on projected river centreline');
 assert.equal(w.getComputedStyle(arrows).pointerEvents,'none');
