@@ -43,10 +43,19 @@
   const html=root.document?.documentElement;if(!html)return false;
   const safe={};for(const side of ['top','right','bottom','left'])safe[side]=Math.ceil(clamp(options[side],0,512));
   const above=options.batteryAbove===true&&safe.top>=14;
-  const key=JSON.stringify({...safe,above});if(key===lastScreenInsets)return true;lastScreenInsets=key;
+  const flagsAbove=above&&safe.top>=22&&options.flagsAbove===true;
+  const flagsX=Math.ceil(clamp(options.flagsX,0,2048)),flagsY=Math.ceil(clamp(options.flagsY,0,safe.top));
+  const lift=flagsAbove?Math.floor(clamp(options.headerLift,0,Math.min(6,safe.top))):0;
+  const key=JSON.stringify({...safe,above,flagsAbove,flagsX,flagsY,lift});if(key===lastScreenInsets)return true;lastScreenInsets=key;
   for(const [side,n] of Object.entries(safe))html.style.setProperty('--nautic-safe-'+side,n+'px');
   html.classList.toggle('nautic-screen-insets',Object.values(safe).some(n=>n>0));
   html.classList.toggle('nautic-battery-above',above);
+  html.classList.toggle('nautic-flags-above',flagsAbove);
+  html.style.setProperty('--nautic-flags-x',flagsX+'px');
+  html.style.setProperty('--nautic-flags-y',flagsY+'px');
+  html.style.setProperty('--nautic-header-lift',lift+'px');
+  html.style.setProperty('--nautic-header-half-lift',(lift/2)+'px');
+  root.dispatchEvent(new root.Event('nautic-screen-insets-change'));
   // One layout pass refreshes the map, native camera bounds, and number tags.
   root.requestAnimationFrame?.(()=>root.dispatchEvent(new root.Event('resize')));
   return true;

@@ -109,7 +109,16 @@
    b.onclick=()=>catalog.setLanguage(lang);flags.append(b);
   }
   const italic=brand.querySelector('i');if(italic)italic.after(flags);else brand.prepend(flags);
-  updateFlags();
+  placeFlags();updateFlags();
+ }
+ function placeFlags(){
+  const flags=doc.getElementById('nauticLanguageFlags'),app=doc.getElementById('app'),brand=app?.querySelector('header .brand');
+  if(!flags||!brand)return;
+  if(doc.documentElement.classList.contains('nautic-flags-above')){
+   if(flags.parentElement!==app)app.append(flags);
+  }else if(flags.parentElement!==brand){
+   const italic=brand.querySelector('i');if(italic)italic.after(flags);else brand.prepend(flags);
+  }
  }
  function updateFlags(){
   const flags=doc.getElementById('nauticLanguageFlags');if(!flags)return;
@@ -120,7 +129,7 @@
   }
  }
  function initialise(){
-  addFlags();
+  addFlags();root.addEventListener('nautic-screen-insets-change',placeFlags);
   try{root.NauticAndroid?.writeSetting?.('nautic-language',catalog.language());}catch(_){}
   observer=new root.MutationObserver(changes=>{
    if(catalog.language()!=='en')return;

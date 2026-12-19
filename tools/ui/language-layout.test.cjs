@@ -57,9 +57,21 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  assert.equal(w.nauticScreenInsets('{"top":32,"left":0,"right":0,"bottom":0,"batteryAbove":true}'),true);
  assert.equal(d.documentElement.style.getPropertyValue('--nautic-safe-top'),'32px');
  assert.ok(d.documentElement.classList.contains('nautic-battery-above'));
+ w.nauticScreenInsets({top:34,left:0,right:0,bottom:0,batteryAbove:true,flagsAbove:true,flagsX:4,flagsY:5,headerLift:5});
+ assert.ok(d.documentElement.classList.contains('nautic-flags-above'));
+ assert.equal(get('nauticLanguageFlags').parentElement,get('app'));
+ assert.equal(d.documentElement.style.getPropertyValue('--nautic-header-lift'),'5px');
+ assert.equal(d.documentElement.style.getPropertyValue('--nautic-flags-x'),'4px');
+ get('nauticLanguageEnglish').click();assert.equal(w.NauticCatalog.language(),'en');
+ get('nauticLanguageFrench').click();assert.equal(w.NauticCatalog.language(),'fr');
+
  assert.equal(w.nauticScreenInsets({top:0,left:28,right:0,bottom:0,batteryAbove:false}),true);
  assert.ok(d.documentElement.classList.contains('nautic-screen-insets'));
  assert.ok(!d.documentElement.classList.contains('nautic-battery-above'));
+ assert.ok(!d.documentElement.classList.contains('nautic-flags-above'));
+ assert.ok(get('nauticLanguageFlags').parentElement.classList.contains('brand'));
+ assert.equal(d.documentElement.style.getPropertyValue('--nautic-header-lift'),'0px');
+
  assert.equal(d.documentElement.style.getPropertyValue('--nautic-safe-left'),'28px');
  w.nauticScreenInsets({});assert.ok(!d.documentElement.classList.contains('nautic-screen-insets'));
  assert.equal(w.nauticScreenInsets('malformed'),false);

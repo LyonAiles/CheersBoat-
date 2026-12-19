@@ -79,10 +79,10 @@ public class MainActivity extends Activity {
   // indicator. Move the gauge left of any physical camera/notch it intersects.
   int batteryRight=right+margin,batteryTop=top+Math.round(density);
   boolean above=false;
+  androidx.core.view.DisplayCutoutCompat displayCutout=insets.getDisplayCutout();
+  java.util.List<android.graphics.Rect> bounds=displayCutout==null?java.util.Collections.emptyList():displayCutout.getBoundingRects();
   if(top>=height+2*margin&&width>left+right+batteryWidth+Math.round(40*density)){
    int y=(top-height)/2,end=width-right-Math.round(40*density);
-   androidx.core.view.DisplayCutoutCompat displayCutout=insets.getDisplayCutout();
-   java.util.List<android.graphics.Rect> bounds=displayCutout==null?java.util.Collections.emptyList():displayCutout.getBoundingRects();
    boolean moved;
    do{
     moved=false;
@@ -94,12 +94,36 @@ public class MainActivity extends Activity {
    }while(moved&&end-batteryWidth>=left+margin);
    if(end-batteryWidth>=left+margin){above=true;batteryRight=width-end;batteryTop=y;}
   }
+  // The left side of the same strip can hold both language flags, but only
+  // if their entire touch rectangles fit outside the camera and battery.
+  int flagWidth=Math.round(56*density),flagHeight=Math.round(22*density);
+  int flagX=left+margin,flagY=Math.max(0,(top-flagHeight)/2),lift=0;
+  boolean flagsAbove=false;
+  if(above&&top>=flagHeight+2*margin){
+   int limit=width-batteryRight-batteryWidth-margin;
+   boolean moved;
+   do{
+    moved=false;
+    for(android.graphics.Rect r:bounds){
+     if(r.top<flagY+flagHeight+margin&&r.bottom>flagY-margin&&r.right>flagX-margin&&r.left<flagX+flagWidth+margin){
+      int next=r.right+margin;if(next>flagX){flagX=next;moved=true;}
+     }
+    }
+   }while(moved&&flagX+flagWidth<=limit);
+   flagsAbove=flagX+flagWidth<=limit;
+   if(flagsAbove){
+    // Lift only the background/outer header by the remaining safe gap.
+    // Its central controls stay below the physical cutout.
+    int unused=top-Math.max(flagY+flagHeight,batteryTop+height)-Math.round(density);
+    lift=Math.min(Math.round(6*density),Math.max(0,unused));
+   }
+  }
   android.widget.FrameLayout.LayoutParams lp=(android.widget.FrameLayout.LayoutParams)batteryBox.getLayoutParams();
   if(lp.rightMargin!=batteryRight||lp.topMargin!=batteryTop){
    lp.rightMargin=batteryRight;lp.topMargin=batteryTop;batteryBox.setLayoutParams(lp);
   }
   // CSS pixels are density-independent at the dashboard's viewport scale.
-  String json="{\"top\":"+(int)Math.ceil(top/density)+",\"left\":"+(int)Math.ceil(left/density)+",\"right\":"+(int)Math.ceil(right/density)+",\"bottom\":"+(int)Math.ceil(bottom/density)+",\"batteryAbove\":"+above+"}";
+  String json="{\"top\":"+(int)Math.ceil(top/density)+",\"left\":"+(int)Math.ceil(left/density)+",\"right\":"+(int)Math.ceil(right/density)+",\"bottom\":"+(int)Math.ceil(bottom/density)+",\"batteryAbove\":"+above+",\"flagsAbove\":"+flagsAbove+",\"flagsX\":"+(int)Math.ceil(flagX/density)+",\"flagsY\":"+(int)Math.ceil(flagY/density)+",\"headerLift\":"+(int)Math.floor(lift/density)+"}";
   if(!json.equals(dashboardInsetsJson)){dashboardInsetsJson=json;js("nauticScreenInsets",json);}
  }
  private void showBattery(Intent status){

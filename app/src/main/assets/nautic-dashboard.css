@@ -701,3 +701,30 @@ html.nautic-battery-above body>#clock{top:calc(var(--nautic-safe-top,0px) + 3px)
  #app #speedCard{container-type:size}
  #app #speedCard .gaugeTop{font-size:clamp(15px,34cqh,28px)!important}
 }
+
+/* Move the flags out of the brand when the native window reports a safe
+   top-left slot. The header's background can rise a few pixels while every
+   central interactive element remains below the cutout. */
+html.nautic-flags-above #app{
+ padding-top:max(clamp(2px,.35vw,5px),calc(var(--nautic-safe-top,0px) - var(--nautic-header-lift,0px)))!important;
+}
+html.nautic-flags-above #app #nauticLanguageFlags{
+ position:fixed;left:var(--nautic-flags-x,3px);top:var(--nautic-flags-y,0px);
+ z-index:40;gap:3px;display:inline-flex;
+}
+html.nautic-flags-above #app #nauticLanguageFlags button{
+ width:25px;height:22px;min-width:25px;min-height:22px;font-size:15px;
+}
+html.nautic-flags-above #app header{
+ padding-top:var(--nautic-header-lift,0px)!important;
+ margin-inline:-1px;
+}
+html.nautic-flags-above #app header .brand{
+ max-width:calc(50% - 48px)!important;
+ font-size:clamp(16px,4.4vw,20px)!important;
+}
+html.nautic-flags-above #app header #nauticHeaderControls,
+html.nautic-flags-above #app header #clock{
+ top:calc(50% + var(--nautic-header-half-lift,0px))!important;
+}
+html.nautic-flags-above body>#clock{top:calc(var(--nautic-safe-top,0px) + 3px - var(--nautic-header-half-lift,0px))!important}
