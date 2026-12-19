@@ -654,3 +654,39 @@ dialog .nautic-sav-dialog-help[hidden]{display:none!important}
  #app header .brand{gap:2px}
 }
 html[lang="en"] #app.nautic-sav-reveal #dashboardPhone:after{content:"Phone"}
+
+/* Edge-to-edge dashboard: the seabed extends into the status/cutout strip;
+   all interactive controls remain outside the actual cutout and waterfall. */
+html.nautic-screen-insets #app{
+ padding-top:max(clamp(2px,.35vw,5px),var(--nautic-safe-top,0px))!important;
+ padding-right:calc(clamp(2px,.35vw,5px) + var(--nautic-safe-right,0px))!important;
+ padding-bottom:calc(clamp(2px,.35vw,5px) + var(--nautic-safe-bottom,0px))!important;
+ padding-left:calc(clamp(2px,.35vw,5px) + var(--nautic-safe-left,0px))!important;
+}
+html.nautic-screen-insets dialog{
+ inset:var(--nautic-safe-top,0px) var(--nautic-safe-right,0px) var(--nautic-safe-bottom,0px) var(--nautic-safe-left,0px);
+ max-width:calc(100vw - var(--nautic-safe-left,0px) - var(--nautic-safe-right,0px) - 8px)!important;
+ max-height:min(88dvh,calc(100dvh - var(--nautic-safe-top,0px) - var(--nautic-safe-bottom,0px) - 8px))!important;
+}
+html.nautic-screen-insets dialog.nautic-full{
+ width:calc(100vw - var(--nautic-safe-left,0px) - var(--nautic-safe-right,0px))!important;
+ height:calc(100dvh - var(--nautic-safe-top,0px) - var(--nautic-safe-bottom,0px))!important;
+ max-width:100vw!important;max-height:100dvh!important;
+}
+/* When there is genuinely room for 12 above the header, reclaim its old
+   battery strip. Leave the normal layout intact on devices without room. */
+html.nautic-battery-above #app{grid-template-rows:34px minmax(0,1fr) 0!important}
+html.nautic-battery-above #app header{height:34px!important;align-items:center!important}
+html.nautic-battery-above #app header #nauticHeaderControls{
+ top:50%!important;bottom:auto!important;height:28px!important;transform:translateY(-50%)!important;
+}
+html.nautic-battery-above #app header #clock{
+ top:50%!important;transform:translate(-50%,-50%)!important;
+}
+html.nautic-battery-above body>#clock{top:calc(var(--nautic-safe-top,0px) + 3px)!important}
+/* One right-hand alignment axis for the diamond, chart tools and zoom. */
+#app #mapWrap #compass{right:18px!important}
+#app #mapWrap .leaflet-right .leaflet-control-zoom,
+#app #mapWrap .maplibregl-ctrl-right .maplibregl-ctrl-group,
+#app #mapWrap .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group,
+#app #mapWrap .maplibregl-ctrl-top-right .maplibregl-ctrl-group{margin-right:15px!important}

@@ -33,5 +33,25 @@
   app.style.setProperty('--nautic-landscape-factor',String(p.landscapeFactor));
   return p;
  }
+ // Native cutout insets describe the full dashboard window, not individual
+ // controls. Keep the WebView itself full-size so camera and SAV coordinates
+ // continue to match their native overlays.
+ let lastScreenInsets='';
+ function screenInsets(raw){
+  let options;try{options=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){return false;}
+  if(!options||typeof options!=='object')return false;
+  const html=root.document?.documentElement;if(!html)return false;
+  const safe={};for(const side of ['top','right','bottom','left'])safe[side]=Math.ceil(clamp(options[side],0,512));
+  const above=options.batteryAbove===true&&safe.top>=14;
+  const key=JSON.stringify({...safe,above});if(key===lastScreenInsets)return true;lastScreenInsets=key;
+  for(const [side,n] of Object.entries(safe))html.style.setProperty('--nautic-safe-'+side,n+'px');
+  html.classList.toggle('nautic-screen-insets',Object.values(safe).some(n=>n>0));
+  html.classList.toggle('nautic-battery-above',above);
+  // One layout pass refreshes the map, native camera bounds, and number tags.
+  root.requestAnimationFrame?.(()=>root.dispatchEvent(new root.Event('resize')));
+  return true;
+ }
+ root.nauticScreenInsets=screenInsets;
+ try{const raw=root.NauticAndroid?.readScreenInsets?.();if(raw)screenInsets(raw);}catch(_){}
  root.NauticCentralLayout=Object.freeze({calculate,apply});
 })(window);

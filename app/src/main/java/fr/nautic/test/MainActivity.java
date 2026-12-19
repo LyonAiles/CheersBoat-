@@ -68,6 +68,40 @@ public class MainActivity extends Activity {
  private boolean savSelectionActive,savDashboard,savCapturePending;
  private android.widget.ProgressBar batteryLevel;
  private android.content.BroadcastReceiver batteryReceiver;
+ private volatile String dashboardInsetsJson="{\"top\":0,\"left\":0,\"right\":0,\"bottom\":0,\"batteryAbove\":false}";
+ private void updateDashboardInsets(android.widget.FrameLayout dashboard,View batteryBox,androidx.core.view.WindowInsetsCompat insets){
+  int width=dashboard.getWidth();if(width<=0||insets==null)return;
+  float density=getResources().getDisplayMetrics().density;
+  androidx.core.graphics.Insets cutout=insets.getInsetsIgnoringVisibility(androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+  int top=cutout.top,left=cutout.left,right=cutout.right,bottom=cutout.bottom;
+  int height=Math.round(14*density),margin=Math.round(3*density),batteryWidth=Math.round(68*density);
+  // Reserve the rightmost portion of the cutout strip for Android's privacy
+  // indicator. Move the gauge left of any physical camera/notch it intersects.
+  int batteryRight=right+margin,batteryTop=top+Math.round(density);
+  boolean above=false;
+  if(top>=height+2*margin&&width>left+right+batteryWidth+Math.round(40*density)){
+   int y=(top-height)/2,end=width-right-Math.round(40*density);
+   androidx.core.view.DisplayCutoutCompat displayCutout=insets.getDisplayCutout();
+   java.util.List<android.graphics.Rect> bounds=displayCutout==null?java.util.Collections.emptyList():displayCutout.getBoundingRects();
+   boolean moved;
+   do{
+    moved=false;
+    for(android.graphics.Rect r:bounds){
+     if(r.top<y+height+margin&&r.bottom>y-margin&&r.left<end+margin&&r.right>end-batteryWidth-margin){
+      int next=r.left-margin;if(next<end){end=next;moved=true;}
+     }
+    }
+   }while(moved&&end-batteryWidth>=left+margin);
+   if(end-batteryWidth>=left+margin){above=true;batteryRight=width-end;batteryTop=y;}
+  }
+  android.widget.FrameLayout.LayoutParams lp=(android.widget.FrameLayout.LayoutParams)batteryBox.getLayoutParams();
+  if(lp.rightMargin!=batteryRight||lp.topMargin!=batteryTop){
+   lp.rightMargin=batteryRight;lp.topMargin=batteryTop;batteryBox.setLayoutParams(lp);
+  }
+  // CSS pixels are density-independent at the dashboard's viewport scale.
+  String json="{\"top\":"+(int)Math.ceil(top/density)+",\"left\":"+(int)Math.ceil(left/density)+",\"right\":"+(int)Math.ceil(right/density)+",\"bottom\":"+(int)Math.ceil(bottom/density)+",\"batteryAbove\":"+above+"}";
+  if(!json.equals(dashboardInsetsJson)){dashboardInsetsJson=json;js("nauticScreenInsets",json);}
+ }
  private void showBattery(Intent status){
   if(status==null||batteryGauge==null)return;
   int level=status.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL,-1),scale=status.getIntExtra(android.os.BatteryManager.EXTRA_SCALE,0);
@@ -175,6 +209,7 @@ public class MainActivity extends Activity {
   if(RemoteTwinService.prefs(this).getBoolean("enabled",false))RemoteTwinService.apply(this);
   notesPad=new NotesPad(this,()->{dashboardVisible=true;js("nauticDashboardResume","");},()->js("nauticShowSavIndex",""),()->clearSavMode());
   getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
+  NauticFullscreen.applyDashboard(this);
   web=new WebView(this);web.setBackgroundColor(android.graphics.Color.rgb(7,29,47));
   WebSettings s=web.getSettings();
   s.setUserAgentString(s.getUserAgentString()+" NauticAIS/1 (https://github.com/LyonAiles/CheersBoat-)");s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(true);
@@ -228,7 +263,16 @@ public class MainActivity extends Activity {
   dashboard.addView(savMarkerLayer,new android.widget.FrameLayout.LayoutParams(-1,-1));
   batteryReceiver=new android.content.BroadcastReceiver(){@Override public void onReceive(android.content.Context context,Intent intent){showBattery(intent);}};
   showBattery(registerReceiver(batteryReceiver,new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
+  // Keep the WebView, all camera layers and SAV markers in the same full
+  // window coordinate system. Insets are applied to the HTML layout instead.
+  androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(dashboard,(view,insets)->{
+   updateDashboardInsets(dashboard,batteryBox,insets);return insets;
+  });
+  dashboard.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
+   if(r-l!=or-ol||b-t!=ob-ot)updateDashboardInsets(dashboard,batteryBox,androidx.core.view.ViewCompat.getRootWindowInsets(dashboard));
+  });
   setContentView(dashboard);
+  androidx.core.view.ViewCompat.requestApplyInsets(dashboard);
   timerPerformance=new TimerPerformance(this);
   if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)
    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},GPS);
@@ -348,6 +392,7 @@ public class MainActivity extends Activity {
  }
 
  public class Bridge {
+  @JavascriptInterface public String readScreenInsets(){return dashboardInsetsJson;}
   @JavascriptInterface public void watchConfigure(String json){try{JSONObject o=new JSONObject(json);WatchService.prefs(MainActivity.this).edit().putString("config",o.toString()).apply();}catch(Exception ignored){}}
   @JavascriptInterface public String watchFix(){return WatchService.prefs(MainActivity.this).getString("fix","null");}
   @JavascriptInterface public String watchReplay(){return WatchService.prefs(MainActivity.this).getString("events","[]");}
@@ -815,7 +860,7 @@ public class MainActivity extends Activity {
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
  @Override protected void onDestroy(){AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
-  super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.apply(this);
+  super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.applyDashboard(this);
  }
 
 }

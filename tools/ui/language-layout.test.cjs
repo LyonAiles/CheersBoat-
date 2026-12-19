@@ -53,6 +53,16 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  assert.ok(layout.calculate(10,0).upperFactor<1);
  layout.apply(60,18);assert.ok(get('app').classList.contains('nautic-central-expanded'));assert.equal(get('app').style.getPropertyValue('--nautic-central-gap'),'0px');
  layout.apply(0,6);assert.ok(!get('app').classList.contains('nautic-central-expanded'));
+ // Insets update without moving the WebView/camera coordinate system.
+ assert.equal(w.nauticScreenInsets('{"top":32,"left":0,"right":0,"bottom":0,"batteryAbove":true}'),true);
+ assert.equal(d.documentElement.style.getPropertyValue('--nautic-safe-top'),'32px');
+ assert.ok(d.documentElement.classList.contains('nautic-battery-above'));
+ assert.equal(w.nauticScreenInsets({top:0,left:28,right:0,bottom:0,batteryAbove:false}),true);
+ assert.ok(d.documentElement.classList.contains('nautic-screen-insets'));
+ assert.ok(!d.documentElement.classList.contains('nautic-battery-above'));
+ assert.equal(d.documentElement.style.getPropertyValue('--nautic-safe-left'),'28px');
+ w.nauticScreenInsets({});assert.ok(!d.documentElement.classList.contains('nautic-screen-insets'));
+ assert.equal(w.nauticScreenInsets('malformed'),false);
  assert.equal(w.NauticCatalog.lookup(1007).id,'settingCentralHeight');
  console.log('PASS language flags, visible text, reversible updates, user data retained, gaps-first height adjustment.');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>dom.window.close());
