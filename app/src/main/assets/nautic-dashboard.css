@@ -730,3 +730,30 @@ html.nautic-flags-above #app header #clock{
  top:calc(50% + var(--nautic-header-half-lift,0px))!important;
 }
 html.nautic-flags-above body>#clock{top:calc(var(--nautic-safe-top,0px) + 3px - var(--nautic-header-half-lift,0px))!important}
+
+/* A little more breathing room for the header, not oversized controls.
+   Keep the same safe-area geometry and align the version with the word Nautic. */
+#app{grid-template-rows:48px minmax(0,1fr) 0!important}
+#app header{height:48px!important}
+html.nautic-battery-above #app{grid-template-rows:44px minmax(0,1fr) 0!important}
+html.nautic-battery-above #app header{height:44px!important}
+html.nautic-battery-above #app header #nauticHeaderControls{gap:9px!important;height:30px!important}
+html.nautic-battery-above #app header #nauticHeaderControls :is(#nauticSettingsButton,#nauticExitButton){height:25px!important;min-height:25px!important;max-height:25px!important}
+html.nautic-battery-above body>#clock{top:calc(var(--nautic-safe-top,0px) + 6px)!important;height:32px!important;line-height:32px!important}
+html.nautic-flags-above body>#clock{top:calc(var(--nautic-safe-top,0px) + 6px - var(--nautic-header-half-lift,0px))!important}
+html.nautic-flags-above #app header .brand{
+ display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;
+ column-gap:4px;row-gap:1px;align-items:center;padding:0;
+ max-width:calc(50% - 48px)!important;line-height:1;
+}
+html.nautic-flags-above #app header .brand #nauticAnchor{grid-column:1;grid-row:1}
+html.nautic-flags-above #app header .brand i{grid-column:2;grid-row:1}
+html.nautic-flags-above #app header .brand #nauticVersion{
+ position:static;grid-column:2;grid-row:2;margin:0!important;font-size:9px!important;line-height:10px;
+}
+html.nautic-flags-above #app header .nautic-resource-monitor{
+ position:relative;grid-column:2;grid-row:3;inset:auto;min-width:0;width:100%;margin:0;
+}
+html.nautic-flags-above #app header .nautic-resource-warning:empty{display:none}
+html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{position:absolute;top:100%;left:0;width:135px}
+@media(max-width:340px){html.nautic-battery-above #app header #nauticHeaderControls{gap:4px!important}}

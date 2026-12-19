@@ -25,6 +25,15 @@
  function reversals(tides,obs){const output=[];for(let i=0;i<tides.length;i++){let tide=tides[i],coef=tide.coef;if(tide.type==='BM'){const next=tides[i+1];if(next?.type!=='PM'||next.time-tide.time>9*hour)continue;coef=next.coef;}const q=flowAt(obs,tide.time-14*hour),c=correction(coef,q);if(!c)continue;const off=tide.type==='BM'?0:3,shift=tidalCorrection(tide.type,q);const lo=tide.time+(shift+c[off])*minute,hi=tide.time+(shift+c[off+1])*minute;output.push({type:tide.type,direction:tide.type==='BM'?'flot':'jusant',lo,hi,time:(lo+hi)/2,maxKmh:c[off+2]*1.852});}return output.sort((a,b)=>a.time-b.time);}
  // Published high/low water is independent from hydraulic current and its range limits.
  function tidalPhase(tides,now){const prev=tides.filter(e=>e.time<=now).at(-1),next=tides.find(e=>e.time>now);if(!prev||!next||prev.type===next.type||next.time-prev.time>10*hour)return null;return {rising:next.type==='PM',next,prev};}
+ // The active and following water-level intervals come only from the published
+ // high/low water table, irrespective of measured or estimated flow.
+ function tidalWindows(tides,now){
+  const phase=tidalPhase(tides,now);if(!phase)return null;
+  const current={start:phase.prev.time,end:phase.next.time};
+  const next=tides.find(e=>e.time>phase.next.time);
+  const following=next&&next.type!==phase.next.type&&next.time-phase.next.time<=10*hour?{start:phase.next.time,end:next.time}:null;
+  return {rising:phase.rising?current:following,falling:phase.rising?following:current,active:phase.rising?'rising':'falling'};
+ }
  function forecast(events,now){const prev=events.filter(e=>e.time<=now).at(-1),next=events.find(e=>e.time>now);if(!prev||!next||prev.type===next.type||next.time-prev.time>10*hour||now-prev.time>10*hour)return null;const later=events.find(e=>e.time>next.time&&e.type===prev.type&&e.time-next.time<=10*hour);const uncertain=now<=prev.hi||now>=next.lo;return {direction:uncertain?'étale probable':prev.direction,maxKmh:uncertain?null:prev.maxKmh,next,nextSame:later||null,uncertain};}
  const rad=x=>x*Math.PI/180;
  function distance(a,b){return Math.hypot((a.lon-b.lon)*Math.cos(rad((a.lat+b.lat)/2)),a.lat-b.lat)*111195;}
@@ -34,7 +43,7 @@
  // These are coarse candidate regions ONLY. Require the nearby named river for inference,
  // except for the immediate Nantes reference vicinity and positively tagged tidal edges.
  const zones=[['Loire',47.12,47.38,-2.36,-1.34],['Seine',49.26,49.57,-.2,1.18],['Gironde',44.83,45.64,-1.2,-.44],['Garonne',44.67,45.13,-.78,-.43],['Dordogne',44.82,45.15,-.65,-.16],['Vilaine',47.42,47.63,-2.55,-2.25],['Rance',48.51,48.66,-2.1,-1.92],['Adour',43.43,43.56,-1.56,-1.39],['Escaut|Schelde',51.02,51.47,3.55,4.52]];
- function context(p,edges=[]){if(!finite(p))return null;const candidates=[];for(const e of edges){if(!finite(e.a)||!finite(e.b)||e.tidal===false)continue;const q=projection(p,e.a,e.b);if(q.d>1500)continue;const label=String(e.waterway||'');const zone=zones.find(([name,s,n,w,east])=>q.lat>=s&&q.lat<=n&&q.lon>=w&&q.lon<=east&&new RegExp('(?:^|\\b)('+name+')(?:\\b|$)','i').test(label));if(e.tidal===true||zone)candidates.push({...q,edge:e,zone:zone?.[0]||null});}candidates.sort((a,b)=>a.d-b.d);const closest=candidates[0];const local=distance(p,station)<=9500;if(closest)return {kind:local&&closest.zone==='Loire'?'nantes':'tidal',nantesReference:local,anchor:closest,edge:closest.edge};if(local)return {kind:'nantes',anchor:null,edge:null};return null;}
+ function context(p,edges=[]){if(!finite(p))return null;const local=distance(p,station)<=9500,candidates=[];for(const e of edges){if(!finite(e.a)||!finite(e.b)||e.tidal===false)continue;const q=projection(p,e.a,e.b);if(q.d>(local?3500:1500))continue;const label=String(e.waterway||'');const zone=zones.find(([name,s,n,w,east])=>q.lat>=s&&q.lat<=n&&q.lon>=w&&q.lon<=east&&new RegExp('(?:^|\\b)('+name+')(?:\\b|$)','i').test(label));if(q.d>1500&&zone?.[0]!=='Loire')continue;if(e.tidal===true||zone)candidates.push({...q,edge:e,zone:zone?.[0]||null});}candidates.sort((a,b)=>a.d-b.d);const closest=(local&&candidates.find(c=>c.zone==='Loire'&&['river','tidal_channel'].includes(c.edge.waterwayKind)))||candidates[0];if(closest)return {kind:local&&closest.zone==='Loire'?'nantes':'tidal',nantesReference:local,anchor:closest,edge:closest.edge};if(local)return {kind:'nantes',anchor:null,edge:null};return null;}
  function countdown(t,now){if(!Number.isFinite(t))return '—';const m=Math.max(0,Math.round((t-now)/minute/5)*5);return m<60?`${m} min`:`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`;}
- const api={osmEdges,parseTable,fromHtml,flows,flowAt,correction,tidalCorrection,reversals,forecast,tidalPhase,context,countdown,distance,projection,station};root.NauticCurrentCore=api;if(typeof module!=='undefined')module.exports=api;
+ const api={osmEdges,parseTable,fromHtml,flows,flowAt,correction,tidalCorrection,reversals,forecast,tidalPhase,tidalWindows,context,countdown,distance,projection,station};root.NauticCurrentCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

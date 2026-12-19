@@ -3,15 +3,16 @@
  const C=window.NauticCurrentCore,wrap=document.getElementById('mapWrap');if(!C||!wrap)return;
  const chip=document.createElement('div');chip.id='nauticTidalStatus';chip.hidden=true;chip.setAttribute('role','status');chip.setAttribute('aria-live','off');wrap.append(chip);
  const marker=document.createElement('div');marker.id='nauticTidalArrows';marker.hidden=true;marker.setAttribute('aria-hidden','true');wrap.append(marker);
- // Paths point left/right; labels remain horizontal when the underlying map rotates.
- marker.innerHTML='<svg viewBox="0 0 120 34" width="120" height="34"><path id="tidalEbb" d="M1 17 26 3 26 10 59 10 59 24 26 24 26 31Z"/><path id="tidalFlood" d="M119 17 94 3 94 10 61 10 61 24 94 24 94 31Z"/></svg><span class="tidal-count left"></span><span class="tidal-count right"></span><small>COURANT ESTIMÉ</small>';
- const style=document.createElement('style');style.textContent=`#mapWrap #nauticTidalStatus{position:absolute;z-index:738;pointer-events:none;padding:3px 6px;border-radius:6px;width:max-content;max-width:min(225px,calc(100% - 84px));font-size:10px;line-height:1.2;color:#deeff3;background:var(--nautic-map-control,#103746cc);white-space:pre-line;overflow-wrap:anywhere}#mapWrap #nauticTidalStatus[data-unavailable=true]{color:#ffe3a2}#mapWrap #nauticTidalArrows{position:absolute;z-index:4;width:120px;height:48px;pointer-events:none;transform-origin:center 17px;color:#fff;filter:drop-shadow(0 1px 2px #09283e88)}#nauticTidalArrows svg{display:block;overflow:visible}#nauticTidalArrows path{fill:#217d9d;stroke:#e1faff;stroke-width:.75;opacity:.38}#nauticTidalArrows[data-direction=jusant] #tidalEbb,#nauticTidalArrows[data-direction=flot] #tidalFlood{opacity:.93;fill:#0b728c}#nauticTidalArrows .tidal-count{position:absolute;font:bold 10px sans-serif;top:11px;width:50px;text-align:center;line-height:12px;white-space:nowrap}#nauticTidalArrows .left{left:10px}#nauticTidalArrows .right{right:10px}#nauticTidalArrows small{display:block;text-align:center;font:bold 8px sans-serif;color:#fff;text-shadow:0 1px 3px #072333}#nauticTidalArrows[hidden],#nauticTidalStatus[hidden]{display:none!important}`;document.head.append(style);
+ // A pair of water-level arrows, not a current vector. SVG geometry follows
+ // the projected centreline, including in the inclined view; captions stay upright.
+ marker.innerHTML='<svg viewBox="-88 -34 176 68" width="176" height="68"><g id="tidalAxis"><path id="tidalRising" d="M-86 0 -66 -16 -66 -13 -3 -13 -3 13 -66 13 -66 16Z"/><path id="tidalFalling" d="M86 0 66 -16 66 -13 3 -13 3 13 66 13 66 16Z"/></g><g class="tidal-phase-label" id="tidalRisingLabel"><text y="-1"></text><text class="tidal-hours" y="9"></text></g><g class="tidal-phase-label" id="tidalFallingLabel"><text y="-1"></text><text class="tidal-hours" y="9"></text></g></svg>';
+ const style=document.createElement('style');style.textContent=`#mapWrap #nauticTidalStatus{position:absolute;z-index:738;pointer-events:none;padding:3px 6px;border-radius:6px;width:max-content;max-width:min(225px,calc(100% - 84px));font-size:10px;line-height:1.2;color:#deeff3;background:var(--nautic-map-control,#103746cc);white-space:pre-line;overflow-wrap:anywhere}#mapWrap #nauticTidalStatus[data-unavailable=true]{color:#ffe3a2}#mapWrap #nauticTidalArrows{position:absolute;z-index:4;width:176px;height:68px;pointer-events:none}#nauticTidalArrows svg{display:block;overflow:visible}#nauticTidalArrows path{fill:#083a68;stroke:#f2fbff;stroke-width:1;stroke-linejoin:round;opacity:.62}#nauticTidalArrows[data-phase=rising] #tidalRising,#nauticTidalArrows[data-phase=falling] #tidalFalling{opacity:.86}#nauticTidalArrows text{fill:#fff;stroke:#092a4b;stroke-width:2px;paint-order:stroke;font:600 10px sans-serif;text-anchor:middle}#nauticTidalArrows text.tidal-hours{font-size:9px;font-weight:500}#nauticTidalArrows[hidden],#nauticTidalStatus[hidden]{display:none!important}`;document.head.append(style);
  let fix=typeof latest!=='undefined'?latest:null,context=null,lastCtx=0,lastAttempt=0,request=0,pending=false,received=0,tidesReceived=0,tides=[],obs=[],events=[],foreground=true,osm=[],osmRequest=0,osmAttempt=0,osmCenter=null;
  const now=()=>Date.now(),validFix=()=>fix&&Number.isFinite(fix.t)&&now()-fix.t<1800000&&fix.acc<=500,freshFix=()=>validFix()&&now()-fix.t<120000&&fix.acc<=100,nantesReference=()=>context?.kind==='nantes'||context?.nantesReference;
  function hide(){chip.hidden=true;marker.hidden=true;}
  const network=()=>[...(window.nauticAISNetwork?.()?.local?.edges||[]),...osm];
  function detect(){if(!validFix()){context=null;return;}if(now()-lastCtx<5000&&context)return;context=C.context(fix,network());lastCtx=now();}
- function loadWaterways(){const bridge=window.NauticAndroid;if(!bridge?.tidalWaterways||!validFix()||context?.edge||now()-osmAttempt<30*60000||osmCenter&&C.distance(fix,osmCenter)<3500&&now()-osmAttempt<6*3600000)return;osmAttempt=now();osmCenter={lat:Math.round(fix.lat*100)/100,lon:Math.round(fix.lon*100)/100};try{bridge.tidalWaterways(++osmRequest,osmCenter.lat,osmCenter.lon,context?.kind==='nantes');}catch(_){}}
+ function loadWaterways(){const bridge=window.NauticAndroid;if(!bridge?.tidalWaterways||!validFix()||context?.edge&&['river','tidal_channel'].includes(context.edge.waterwayKind)&&(!context.nantesReference||context.kind==='nantes')||now()-osmAttempt<30*60000||osmCenter&&C.distance(fix,osmCenter)<3500&&now()-osmAttempt<6*3600000)return;osmAttempt=now();osmCenter={lat:Math.round(fix.lat*100)/100,lon:Math.round(fix.lon*100)/100};try{bridge.tidalWaterways(++osmRequest,osmCenter.lat,osmCenter.lon,context?.kind==='nantes');}catch(_){}}
  window.nauticTidalWaterwaysResult=raw=>{try{const r=JSON.parse(raw);if(r.request!==osmRequest||!Array.isArray(r.elements))return;osm=C.osmEdges(r.elements);lastCtx=0;paint();}catch(_){}};
  function load(){if(!nantesReference()||pending||now()-lastAttempt<(tides.length?20:5)*60000||document.hidden||!foreground)return;lastAttempt=now();const bridge=window.NauticAndroid;if(!bridge?.tidalCurrentNantes)return;pending=true;const id=++request;try{bridge.tidalCurrentNantes(id,!tides.length||now()-tidesReceived>12*3600000||tides.at(-1)?.time-now()<18*3600000);}catch(_){pending=false;}setTimeout(()=>{if(request===id)pending=false;},40000);}
  window.nauticTidalCurrentResult=raw=>{try{const r=JSON.parse(raw);if(r.request!==request)return;pending=false;if(typeof r.html==='string'){const parsed=C.fromHtml(r.html,DOMParser);if(parsed.length){tides=parsed;tidesReceived=now();}}const flow=C.flows(r.flow);if(flow.length){obs=flow;received=now();}events=C.reversals(tides,obs);paint();}catch(_){pending=false;}};
@@ -26,25 +27,47 @@
   // Compact fallback above the lower GPS strip, rather than a silent disappearance.
   const g=visible(gps)?rect(gps):null;chip.style.left='8px';chip.style.top=Math.round(Math.max(4,(g?g.top:b.bottom-8)-b.top-size.height-6))+'px';
  }
- function paintMarker(state,b,used){marker.hidden=true;const e=context?.edge,a=context?.anchor,project=window.nauticMapPOIProject;if(!e||!a||!project||e.waterwayKind!=='river'||state.uncertain)return;
-  // Use the nearest actual mapped river centre line, not a position invented from the GPS.
-  const p=project(a),p1=project(e.a),p2=project(e.b);if(!p||!p1||!p2||![p.x,p.y,p1.x,p1.y,p2.x,p2.y].every(Number.isFinite)||Math.hypot(p2.x-p1.x,p2.y-p1.y)<2)return;
-  const angle=Math.atan2(p1.y-p2.y,p1.x-p2.x)*180/Math.PI,offset=angle*Math.PI/180;
-  // Arrow to the left denotes ebb; OSM river geometry is downstream from a to b.
-  const rotate=(angle+360)%360,points=[p];for(const d of [38,-38,76,-76]){const x=p.x+Math.cos(offset)*d,y=p.y+Math.sin(offset)*d;const t=((x-p1.x)*(p2.x-p1.x)+(y-p1.y)*(p2.y-p1.y))/((p2.x-p1.x)**2+(p2.y-p1.y)**2);if(t>=0&&t<=1)points.push({x,y});}
-  const w=Math.abs(Math.cos(offset))*120+Math.abs(Math.sin(offset))*48,h=Math.abs(Math.sin(offset))*120+Math.abs(Math.cos(offset))*48;
-  for(const q of points){const x=b.left+q.x,y=b.top+q.y;if(!free({left:x-w/2,top:y-h/2,right:x+w/2,bottom:y+h/2},b,used))continue;marker.dataset.direction=state.direction;marker.style.left=Math.round(q.x-60)+'px';marker.style.top=Math.round(q.y-17)+'px';marker.style.transform=`rotate(${rotate}deg)`;marker.querySelectorAll('.tidal-count,small').forEach(el=>{el.style.transform=`rotate(${-rotate}deg)`});const ebb=state.next.direction==='jusant'?state.next:state.nextSame,flood=state.next.direction==='flot'?state.next:state.nextSame;marker.querySelector('.left').textContent=C.countdown(ebb?.time,now());marker.querySelector('.right').textContent=C.countdown(flood?.time,now());marker.hidden=false;return;}
+ const tidalClock=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),localTime=t=>tidalClock.format(t);
+ function paintMarker(windows,b,used){
+  marker.hidden=true;const e=context?.edge,a=context?.anchor,project=window.nauticMapPOIProject;
+  if(!windows||!e||!a||!project||context.kind!=='nantes'||!['river','tidal_channel'].includes(e.waterwayKind))return;
+  // Snap even an inland GPS fix to the mapped river centreline. Use only its
+  // visible projected geometry; do not put a tidal vector on an unrelated road/waterway.
+  const p=project(a),p1=project(e.a),p2=project(e.b);
+  if(!p||!p1||!p2||![p.x,p.y,p1.x,p1.y,p2.x,p2.y].every(Number.isFinite))return;
+  const dx=p2.x-p1.x,dy=p2.y-p1.y,len=Math.hypot(dx,dy);if(len<.1)return;
+  const ux=dx/len,uy=dy/len,angle=Math.atan2(dy,dx)*180/Math.PI;
+  const points=[p];
+  for(const d of [24,-24,48,-48,72,-72]){
+   const x=p.x+ux*d,y=p.y+uy*d,t=((x-p1.x)*ux+(y-p1.y)*uy)/len;
+   if(t>=0&&t<=1)points.push({x,y});
+  }
+  // Estimate the bounds of the two rotated arrows AND their horizontal labels.
+  const halfW=Math.max(86*Math.abs(ux)+16*Math.abs(uy),45*Math.abs(ux)+36),halfH=Math.max(86*Math.abs(uy)+16*Math.abs(ux),45*Math.abs(uy)+12);
+  for(const q of points){
+   const x=b.left+q.x,y=b.top+q.y;
+   if(!free({left:x-halfW,top:y-halfH,right:x+halfW,bottom:y+halfH},b,used))continue;
+   marker.style.left=Math.round(q.x-88)+'px';marker.style.top=Math.round(q.y-34)+'px';
+   marker.dataset.phase=windows.active;marker.querySelector('#tidalAxis').setAttribute('transform',`rotate(${angle})`);
+   const language=window.NauticCatalog?.language()||'fr',labels=({fr:['Montée','Descente'],en:['Rising','Falling'],nl:['Stijgend','Dalend']})[language]||['Montée','Descente'];
+   for(const [i,key] of ['rising','falling'].entries()){
+    const item=marker.querySelector(i?'#tidalFallingLabel':'#tidalRisingLabel'),offset=i?45:-45,period=windows[key];
+    item.setAttribute('transform',`translate(${ux*offset} ${uy*offset})`);
+    const labelsNodes=item.querySelectorAll('text');
+    labelsNodes[0].textContent=labels[i];labelsNodes[1].textContent=period?localTime(period.start)+'–'+localTime(period.end):'—';
+   }
+   marker.hidden=false;return;
+  }
  }
  function paint(){if(!foreground||document.hidden||wrap.classList.contains('nautic-no-chart')||!validFix()||window.nauticMapInteracting){hide();return;}detect();loadWaterways();if(!context){hide();return;}load();const state=context.kind==='nantes'&&freshFix()&&received&&now()-received<=2*3600000&&now()-obs.at(-1)?.t<=2*3600000?C.forecast(events,now()):null;
   const phase=nantesReference()?C.tidalPhase(tides,now()):null;
   chip.hidden=false;chip.dataset.unavailable=String(!phase&&!state);
-  const localTime=t=>new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t);
   const tideLine=phase?`Nantes · marée ${phase.rising?'montante':'descendante'} · ${phase.next.type} ${localTime(phase.next.time)}`:(nantesReference()?(pending?'Nantes · marée : recherche…':'Nantes · horaires de marée indisponibles'):'Marée probable');
   const currentLine=state?`Courant estim. ${state.direction==='étale probable'?'étale probable':state.direction==='flot'?'flot vers amont':'jusant vers aval'} · renverse ≈ ${C.countdown(state.next.time,now())}${state.maxKmh===null?'':' · max. ≈ '+state.maxKmh.toFixed(1).replace('.',',')+' km/h'}`:'courant non renseigné';
   chip.textContent=tideLine+(!freshFix()?' · GPS ancien/imprécis':'')+'\n'+currentLine;chip.title='Horaires : Port Nantes Saint-Nazaire. Courant indicatif : Port et Hub’Eau, uniquement dans les limites documentées. Les horaires ne déterminent pas le courant.';
-  const b=rect(wrap),used=obstacles();placeChip(b,used);if(!chip.hidden)used.push(rect(chip));paintMarker(state||{uncertain:true},b,used);
+  const b=rect(wrap),used=obstacles();placeChip(b,used);if(!chip.hidden)used.push(rect(chip));paintMarker(nantesReference()?C.tidalWindows(tides,now()):null,b,used);
  }
- window.addEventListener('nauticgpsfix',e=>{fix=e.detail;if(now()-lastCtx>=5000){detect();paint();}});window.addEventListener('nauticmapbusy',hide);window.addEventListener('nauticmapidle',paint);window.addEventListener('nauticmapfollow',paint);window.addEventListener('resize',paint);document.addEventListener('visibilitychange',paint);window.addEventListener('nauticvisibility',paint);
+ window.addEventListener('nauticgpsfix',e=>{fix=e.detail;if(now()-lastCtx>=5000){detect();paint();}});window.addEventListener('nauticmapbusy',hide);window.addEventListener('nauticmapidle',paint);window.addEventListener('nauticmapfollow',paint);window.addEventListener('resize',paint);window.addEventListener('nautic-language-change',paint);document.addEventListener('visibilitychange',paint);window.addEventListener('nauticvisibility',paint);
  // Native activity explicitly marks the dashboard foreground state, even in a paused WebView.
  window.nauticTidalForeground=v=>{foreground=v===true||v==='true';if(foreground)paint();else hide();};
  (window.nauticEvery||setInterval)(paint,5000,true);

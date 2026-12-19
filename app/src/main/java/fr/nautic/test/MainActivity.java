@@ -94,10 +94,10 @@ public class MainActivity extends Activity {
    }while(moved&&end-batteryWidth>=left+margin);
    if(end-batteryWidth>=left+margin){above=true;batteryRight=width-end;batteryTop=y;}
   }
-  // The left side of the same strip can hold both language flags, but only
+  // The left side of the same strip can hold the three language flags, but only
   // if their entire touch rectangles fit outside the camera and battery.
   int flagWidth=Math.round(84*density),flagHeight=Math.round(22*density);
-  int flagX=left+margin,flagY=Math.max(0,(top-flagHeight)/2),lift=0;
+  int flagX=left+Math.round(11*density),flagY=Math.max(0,(top-flagHeight)/2-Math.round(2*density)),lift=0;
   boolean flagsAbove=false;
   if(above&&top>=flagHeight+2*margin){
    int limit=width-batteryRight-batteryWidth-margin;
