@@ -11,4 +11,9 @@ assert.equal(ctx.gpsMovementConsistent(fix(0,0,2),fix(10,1000,2),fix(2000,2000,2
 assert.equal(ctx.gpsMovementConsistent(fix(0,0,2),fix(10,1000,2),fix(12,32000,2),5),false,'stale candidate cannot confirm');
 assert.equal(ctx.gpsMovementConsistent(fix(0,0,2),null,fix(12,2000,2),5),false);
 assert.ok(app.includes('if(gpsMovementConsistent(stableFix,movingCandidate,p,uncertainty))movementConfirm++'));
+assert.equal(ctx.gpsDisplaySpeed(18.8,0,50000,15),0,'GPS speed alone never starts the gauge');
+assert.equal(ctx.gpsDisplaySpeed(18.8,50000,50500,15),18.8,'confirmed movement shows speed');
+assert.equal(ctx.gpsDisplaySpeed(18.8,50000,70000,15),0,'stale position movement cannot leave spurious speed visible');
+assert.equal(ctx.gpsDisplaySpeed(3,50000,66000,10),3,'slow genuine navigation retained between confirmed movements');
+assert.equal(ctx.gpsDisplaySpeed(null,50000,50500,15),null,'missing or unreliable GPS speed remains unknown');
 console.log('PASS boat/train GPS confirmation at 5–300 km/h and 1–5s cadence, missing speed, jump and stale filters');

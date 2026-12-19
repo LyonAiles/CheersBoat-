@@ -22,5 +22,14 @@ try{
  context.window.nauticVectorAIS({features:[]},[]);assert.ok(markers[2].removed);assert.equal(overlay.children.length,0);
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');assert.ok(css.includes('#app.nautic-bg-seabed :is(#map,#nauticVectorMap){opacity:1}'));assert.ok(css.includes('#map .leaflet-tile-pane,#nauticVectorMap .maplibregl-canvas,#mapFallback'));
  context.vector.getStyle=()=>({layers:[{id:'water',type:'fill','source-layer':'water'}]});context.vector.queryRenderedFeatures=()=>[{geometry:{type:'Polygon',coordinates:[[[2.29,48.849],[2.31,48.849],[2.31,48.851],[2.29,48.851],[2.29,48.849]]]}}];assert.ok(context.window.nauticAISWaterContext({lat:48.85,lon:2.3})>100);
+ // Palette changes recreate the same vector engine, retaining the current
+ // geographic camera and reattaching all chart overlays on load.
+ const oldView={center:{lat:47.2,lng:-1.5},zoom:11,bearing:43,pitch:55};let startedView=null,detached=false,removed=false;
+ const oldVector={getCenter:()=>oldView.center,getZoom:()=>oldView.zoom,getBearing:()=>oldView.bearing,getPitch:()=>oldView.pitch,remove:()=>{removed=true},getLayer:()=>null};
+ const styleTest={options:{},vector:oldVector,vectorPalette:'liberty',palette:v=>['liberty','bright','positron','dark','fiord'].includes(v)?v:'liberty',lastQuery:0,signButton:{},signs:[],navigationMapEngine:v=>v,request:0,failed:false,active:true,host:{style:{}},$:()=>({style:{}}),window:{nauticWaterOnly:{detach:m=>{assert.equal(m,oldVector);detached=true}}},start:view=>{startedView=view},lastCamera:null,lastRender:'',renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){}};
+ vm.createContext(styleTest);vm.runInContext(s.slice(s.indexOf(' function settings(next)'),s.indexOf(' window.nauticApplyNavigation=settings;')),styleTest);
+ styleTest.settings({mapEngine:'vector',mapPalette:'liberty'});assert.equal(startedView,null,'unchanged palette does not reload the map');
+ styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.ok(detached&&removed);assert.equal(startedView.center,oldView.center);assert.equal(startedView.zoom,11);assert.equal(startedView.bearing,43);assert.equal(startedView.pitch,55);
+ assert.ok(s.includes("style:'https://tiles.openfreemap.org/styles/'+vectorPalette"));
  console.log('PASS vector silhouettes, stable markers, SVG trail contrast, camera/tilt reprojection, map replacement and chart-only transparency');
 }finally{dom.window.close()}

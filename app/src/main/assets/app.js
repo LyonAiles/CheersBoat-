@@ -223,6 +223,15 @@ function gpsMovementConsistent(anchor,candidate,point,uncertainty){
  const margin=Math.max(uncertainty*2,30);
  return distanceM(candidate,point)<=margin+estimated*dt*1.6;
 }
+// The speed sensor can report motion while a stationary GPS fix fluctuates.
+// Display speed only after the existing position filter confirms displacement.
+// Slower progress needs longer between confirmed position changes.
+function gpsDisplaySpeed(raw,lastMotion,now,uncertainty){
+ if(!Number.isFinite(raw))return null;
+ if(raw<1.5||!lastMotion)return 0;
+ const hold=Math.max(6500,Math.min(30000,2000+2*uncertainty/Math.max(.4,raw/3.6)*1000));
+ return now-lastMotion<=hold?raw:0;
+}
 function onPos(result){
  if(window.nauticMapInteracting){window.nauticDeferredPosition=result;return;}
  const c=result.coords,now=Date.now();
@@ -233,15 +242,12 @@ function onPos(result){
  if(speed!==null){
   speedSamples.push({v:speed,t:now});speedSamples=speedSamples.filter(x=>now-x.t<6500);
   const avg=speedSamples.reduce((a,x)=>a+x.v,0)/speedSamples.length;
-  if(avg>=1.5)speedLastMotion=now;
-  speed=(avg<1.5&&now-speedLastMotion>3500)?0:avg;
+  speed=avg;
  }
  $('coords').textContent=p.lat.toFixed(5)+'° N\n'+p.lon.toFixed(5)+'° E';
  $('connection').textContent='GPS actif · précision ±'+Math.round(p.acc)+' m';
  $('mapGps').textContent='GPS ±'+Math.round(p.acc)+' m';
- $('speedValue').textContent=speed==null?'—':speed.toFixed(1);
- window.nauticSpeedGauge?.(speed);
- if(!stableFix){if(p.acc>35)return;stableFix=p;gpsFollowTarget=p;smoothCenter={lat:p.lat,lon:p.lon};}
+ if(!stableFix){if(p.acc>35){$('speedValue').textContent='—';window.nauticSpeedGauge?.(null);return;}stableFix=p;gpsFollowTarget=p;smoothCenter={lat:p.lat,lon:p.lon};}
  const opt=motionConfig();
  const d=distanceM(stableFix,p);
  const uncertainty=Math.min(25,Math.max(opt.threshold,(p.acc+(stableFix.acc||p.acc))*.35));
@@ -254,6 +260,7 @@ function onPos(result){
   if(movementConfirm>=2){confirmed=true;movingCandidate=null;movementConfirm=0;}
  }else if(d<opt.threshold){movingCandidate=null;movementConfirm=0;}
  if(confirmed){
+  speedLastMotion=now;
   if(speed===null||speed>=2){
    if(Number.isFinite(c.heading)&&p.acc<=20&&speed!==null)updateCourse(c.heading,now);
    else if(d>=Math.max(12,p.acc,stableFix.acc||0))updateCourse(bearing(stableFix,p),now);
@@ -272,6 +279,9 @@ function onPos(result){
    }
   }
  }
+ speed=gpsDisplaySpeed(valid?speed:null,speedLastMotion,now,uncertainty);
+ $('speedValue').textContent=speed==null?'—':speed.toFixed(1);
+ window.nauticSpeedGauge?.(speed);
  if(!confirmed&&stationarySince===0)stationarySince=now;
  if(!confirmed&&now-stationarySince>=opt.stopMs)fuelPending=0;
  $('headingValue').textContent=heading==null?'—°':Math.round(heading)+'°';

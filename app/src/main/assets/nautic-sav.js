@@ -45,6 +45,7 @@
   aisReceptionDetail:'Consulter le détail des réceptions AIS.',
   settingAisReceptionLog:'Activer ou désactiver le journal AIS.',
   aisReceptionClear:'Effacer le journal des réceptions AIS.',
+  mapPaletteChoice:'Changer les couleurs du fond de carte MapLibre.',
   mapWaterOnly:'Régler la transparence de l’eau seule, indépendamment de la transparence générale (MapLibre). 0 % désactive l’effet.',
   mapShowScale:'Afficher l’échelle de distance au bas de la carte.',
   nauticMapScale:'Échelle estimée de la carte au niveau de la barre.',

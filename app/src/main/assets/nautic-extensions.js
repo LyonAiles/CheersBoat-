@@ -9,6 +9,8 @@ const readSetting=(key)=>{try{
  return old;
 }catch(e){try{return localStorage.getItem(key)||''}catch(_){return ''}}};
 const stored=(k,d)=>{try{return Object.assign({},d,JSON.parse(readSetting(k)||'{}'))}catch(e){return {...d}}};
+const vectorPalettes=Object.freeze({liberty:'Liberty · actuel',bright:'Bright · coloré',positron:'Positron · sobre',dark:'Dark · nuit',fiord:'Fiord · bleu sombre'});
+const selectedVectorPalette=value=>Object.prototype.hasOwnProperty.call(vectorPalettes,value)?value:'liberty';
 const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'none',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:false});
 state.mapEngine=navigationMapEngine(state.mapEngine);
 mapPitch=clampMapPitch(state.mapPitch);
@@ -165,6 +167,7 @@ function mapDialog(){
  const displayedTransparency=mapTransparency(state.mapTransparency);
  const waterTransparency=window.nauticWaterOnly?.getTransparency()??0;
  openModal('Choisir la carte',`<button type="button" id="chooseNoMap">Aucun fond de carte</button><button type="button" id="chooseVectorMap">MapLibre · vectorielle · libellés horizontaux</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
+ <label>Palette MapLibre <select id="mapPaletteChoice">${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${selectedVectorPalette(state.mapPalette)===id?'selected':''}>${label}</option>`).join('')}</select></label>
  <label>Inclinaison de la carte <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
  <label class="nautic-map-transparency">Transparence des boutons et pop-up <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
  <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> Échelle cartographique</label>
@@ -172,6 +175,7 @@ function mapDialog(){
  <p class="muted">Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.</p>`);
  get('chooseNoMap').onclick=()=>{state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{state.mapEngine='vector';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ get('mapPaletteChoice').onchange=e=>{state.mapPalette=selectedVectorPalette(e.target.value);persist();if(state.mapEngine==='vector')window.nauticApplyNavigation?.(state);};
  const waterOnly=get('mapWaterOnly');waterOnly.oninput=()=>{const percent=Number(waterOnly.value);waterOnly.previousElementSibling.textContent=percent+' %';window.nauticWaterOnly?.setTransparency(percent);};
  const scale=get('mapShowScale');scale.onchange=()=>{localStorage.setItem('nautic-map-scale',String(scale.checked));window.nauticUpdateMapScale?.();};
  const transparency=get('mapTransparency');

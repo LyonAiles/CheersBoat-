@@ -59,6 +59,7 @@ window.NauticObjectNumbers=Object.freeze({
   "nauticMapScale": 999,
   "aisLightFlight": 1000,
   "mapWaterOnly": 1001,
+  "mapPaletteChoice": 1002,
   "settingAisTrafficState": 946,
   "gpsMapRefresh": 714,
   "sondeurTemperature": 941,

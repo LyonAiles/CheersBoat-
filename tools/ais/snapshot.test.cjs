@@ -19,6 +19,7 @@ try{
  assert.equal(w.document.getElementById('aisTrafficStatus').hidden,false,'945 remains accessible to adjust the monitoring radius');assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('0 mouv.'));assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('en mesure'),'snapshot does not invent a live refresh interval');
  // The AIS popup remains accessible even when only one position has arrived.
  const localSse=source.url;w.document.getElementById('aisTrafficStatus').click();
+ assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('1 pos.'),'single received position counted even without confirmed movement');assert.equal(w.document.querySelectorAll('#aisReceptionRows tr').length,1,'first position is listed before movement is confirmed');
  const slider=w.document.getElementById('aisRadius');assert.ok(slider);assert.equal(slider.min,'10');assert.equal(slider.max,'500');assert.equal(slider.value,'10');
  slider.value='100';slider.dispatchEvent(new w.Event('input'));assert.equal(w.document.getElementById('aisRadiusValue').textContent,'100 km');assert.equal(wideRequests.length,0,'no network while dragging');
  slider.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,850));
