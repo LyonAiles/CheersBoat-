@@ -690,3 +690,14 @@ html.nautic-battery-above body>#clock{top:calc(var(--nautic-safe-top,0px) + 3px)
 #app #mapWrap .maplibregl-ctrl-right .maplibregl-ctrl-group,
 #app #mapWrap .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group,
 #app #mapWrap .maplibregl-ctrl-top-right .maplibregl-ctrl-group{margin-right:15px!important}
+
+/* Speed remains readable without taking space from the dial, even when
+   the central display is enlarged. No changes to the speed calculation. */
+#app #speedCard .gaugeTop{
+ font-size:clamp(17px,3dvh,26px)!important;
+ line-height:1.04;
+}
+@supports (font-size:1cqh){
+ #app #speedCard{container-type:size}
+ #app #speedCard .gaugeTop{font-size:clamp(15px,34cqh,28px)!important}
+}
