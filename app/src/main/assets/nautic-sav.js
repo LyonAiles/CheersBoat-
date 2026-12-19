@@ -46,6 +46,8 @@
   settingAisReceptionLog:'Activer ou désactiver le journal AIS.',
   aisReceptionClear:'Effacer le journal des réceptions AIS.',
   mapShowScale:'Afficher l’échelle de distance au bas de la carte.',
+  nauticMapScale:'Échelle estimée de la carte au niveau de la barre.',
+  aisLightFlight:'Alléger la carte temporairement pendant les animations.',
   aisAnimationSpeed:'Régler la rapidité des déplacements animés sur la carte.',
   aisRemotePoint:'Choisir un point sur la carte et consulter les dernières positions AIS dans un rayon de 50 km, indépendamment de la veille locale.',
   aisFullDetails:'Consulter les informations réellement reçues pour un bateau.',
@@ -244,7 +246,7 @@
  const decorativeBlocks=new Set(['clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap']);
  const headerAnchors=new Set(['nauticSettingsButton','nauticExitButton']);
  const sonarAnchors=new Set(['sondeurReplay','sondeurDepth','sondeurTemperature','sondeurToggle','sondeurOptions','sondeurPlay']);
- const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus']);
+ const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus','windWidget','nauticMapScale']);
  const mapAnchors=new Set(['mapRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
  let helpButton=null;
  function syncHelp(){if(helpButton){helpButton.setAttribute('aria-pressed',String(active));helpButton.title=active?'Masquer les numéros SAV':'Afficher les numéros SAV';helpButton.setAttribute('aria-label',helpButton.title);}}
@@ -357,7 +359,7 @@
   }
   if(labelAnchors.has(target.id)&&target.node?.closest('#mapWrap')){
    for(const [w,h] of [[34,28],[30,26],[26,24],[22,22]]){
-    const x=Math.round(r.right+3),y=Math.round((r.top+r.bottom-h)/2),p=rect(x,y,x+w,y+h);
+    const x=Math.round(target.id==='nauticMapScale'?r.left-w-3:r.right+3),y=Math.round((r.top+r.bottom-h)/2),p=rect(x,y,x+w,y+h);
     if(clear(p)&&distinct(p))return p;
    }
   }

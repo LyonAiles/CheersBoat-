@@ -7,6 +7,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
+import org.json.JSONArray;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.Locale;
 
 /** Fixed public endpoints; never sends boat GPS, and never loads remote HTML into the dashboard. */
 final class TidalCurrentData {
@@ -22,10 +26,27 @@ final class TidalCurrentData {
    }
   }finally{c.disconnect();}
  }
+ // Pass only the relevant table and fields through the WebView bridge, not an entire page.
+ private static String compactTable(String html){
+  Matcher tables=Pattern.compile("(?is)<table\\b[^>]*>.*?</table\\s*>").matcher(html);
+  while(tables.find()){String table=tables.group(),lower=table.toLowerCase(Locale.ROOT);
+   if(!lower.contains("nantes")||!lower.contains("cordemais")||!Pattern.compile("saint.nazaire",Pattern.CASE_INSENSITIVE).matcher(table).find())continue;
+   return table.replaceAll("(?is)<(table|tr|th|td)\\b[^>]*>","<$1>").replaceAll("(?is)<(?!/?(?:table|tr|th|td)\\b)[^>]+>"," ");
+  }
+  return "";
+ }
+ private static JSONObject compactFlow(String payload)throws Exception{
+  JSONArray data=new JSONObject(payload).optJSONArray("data"),out=new JSONArray();
+  if(data!=null)for(int i=0;i<data.length();i++){JSONObject source=data.optJSONObject(i);if(source==null)continue;JSONObject row=new JSONObject();
+   for(String key:new String[]{"date_obs","grandeur_hydro","code_station","resultat_obs","libelle_qualification_obs"})if(source.has(key))row.put(key,source.get(key));
+   out.put(row);
+  }
+  return new JSONObject().put("data",out);
+ }
  static JSONObject load(int request,boolean includeTides) throws Exception {
   JSONObject result=new JSONObject().put("request",request);
-  try{if(includeTides)result.put("html",read(PORT,1500000));}catch(Exception ignored){}
-  try{result.put("flow",new JSONObject(read(FLOW,2500000)));}catch(Exception ignored){}
+  try{if(includeTides)result.put("html",compactTable(read(PORT,1500000)));}catch(Exception ignored){}
+  try{result.put("flow",compactFlow(read(FLOW,2500000)));}catch(Exception ignored){}
   return result;
  }
  private TidalCurrentData(){}
