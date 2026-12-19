@@ -354,7 +354,7 @@
  }
  async function locateObject(value){
   cancelLocation();hide();const generation=locationGeneration;
-  const record=root.NauticCatalog?.lookup(value),lang=root.NauticCatalog?.language(),tr=(fr,en,nl)=>lang==='en'?en:lang==='nl'?nl:fr;
+  const record=root.NauticCatalog?.lookup(value),lang=root.NauticCatalog?.language(),tr=(fr,en,nl)=>{const label=root.NauticCatalog?.uiText?.(fr);return label&&label!==fr?label:lang==='en'?en:lang==='nl'?nl:fr;};
   if(!record){locationMessage(tr('Numéro non répertorié.','Unknown object number.','Onbekend objectnummer.'));return false;}
   const {id,number}=record,unavailable=()=>{locationMessage(tr('N° '+number+' : objet indisponible dans la situation actuelle.','No. '+number+': object unavailable in the current context.','Nr. '+number+': object niet beschikbaar in de huidige situatie.'));return false;};
   if(record.location.status==='retired')return unavailable();

@@ -12,14 +12,16 @@ const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2});
 const clockButton=$('clock'),clockTime=$('clockTime'),clockDate=$('clockDate');
 const clockShortFormat=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const clockTimeFormat=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const clockDateFormat=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+let clockDateLanguage='fr',clockDateFormat=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long'});
 function clock(){
  const now=new Date();
  const time=(clockDate.hidden?clockShortFormat:clockTimeFormat).format(now);
  if(clockTime.textContent!==time)clockTime.textContent=time;
  if(clockDate.hidden)return;
+ const lang=window.NauticCatalog?.language()||'fr',locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL'}[lang]||'fr-FR';
+ if(clockDateLanguage!==lang){clockDateLanguage=lang;clockDateFormat=new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long'});}
  const date=clockDateFormat.format(now);
- const label=date.charAt(0).toLocaleUpperCase('fr-FR')+date.slice(1);
+ const label=date.charAt(0).toLocaleUpperCase(locale)+date.slice(1);
  if(clockDate.textContent!==label)clockDate.textContent=label;
 }
 clockButton.addEventListener('click',()=>{
@@ -27,7 +29,7 @@ clockButton.addEventListener('click',()=>{
  clockButton.setAttribute('aria-expanded',String(!clockDate.hidden));
  clock();
 });
-clock();window.nauticEvery(clock,1000,true);
+clock();window.nauticEvery(clock,1000,true);window.addEventListener('nautic-language-change',clock);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)clock();});
 function modal(title,body){$('dialogTitle').textContent=title;$('dialogContent').innerHTML=body;$('dialog').showModal()}$('dialogClose').onclick=()=>$('dialog').close();
 function field(label,id,value,type='text'){return `<label class="formLabel">${label}<input id="${id}" type="${type}" value="${String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')}"></label>`}

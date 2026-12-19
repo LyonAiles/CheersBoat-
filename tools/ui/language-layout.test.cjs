@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
 const assets='app/src/main/assets/';
-const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><small id="nauticVersion">v?</small></div></header><div class="layout"><aside class="left"><p>Conso. <b id="consValue">4</b> L/h<br>Autonomie <b>10</b> h</p></aside><div class="gauges"><small id="weatherTime">Vent 17 · Raf. 32 km/h · 03:30</small></div><div id="mapWrap"><button id="nauticDestination">Destination</button><div id="aisTrafficStatus">AIS · 2 pos. · 1 mouv. · en mesure</div><small id="windDirection">SO</small><div id="nauticTidalStatus">Nantes · marée descendante · BM 20:12\ncourant non renseigné</div></div></div></div><dialog id="dialog"><h2>Paramètres</h2><select id="settingLanguage"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option></select><button id="nativeEnglish">Settings</button><button id="respond">Fermer</button><label>Écartement des boutons : <input value="6"></label><label>Nom du bateau <input id="boat" value="Carburant"></label><textarea id="notes">Carburant</textarea><button>Tout déplier</button><table><tr><td>Carburant</td></tr></table></dialog>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
+const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><small id="nauticVersion">v?</small></div></header><div class="layout"><aside class="left"><p>Conso. <b id="consValue">4</b> L/h<br>Autonomie <b>10</b> h</p></aside><div class="gauges"><small id="weatherTime">Vent 17 · Raf. 32 km/h · 03:30</small></div><div id="mapWrap"><button id="nauticDestination">Destination</button><div id="aisTrafficStatus">AIS · 2 pos. · 1 mouv. · en mesure</div><small id="windDirection">SO</small><div id="nauticTidalStatus">Nantes · marée descendante · BM 20:12\ncourant non renseigné</div></div></div></div><dialog id="dialog"><h2>Paramètres</h2><select id="settingLanguage"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option></select><button id="nativeEnglish">Settings</button><div id="testStaticCaption">Portée automatique</div><legend>Autres réglages</legend><button id="testTooltip" title="Rayon de consultation AIS en kilomètres">AIS</button><button id="respond">Fermer</button><label>Écartement des boutons : <input value="6"></label><label>Nom du bateau <input id="boat" value="Carburant"></label><textarea id="notes">Carburant</textarea><button>Tout déplier</button><table><tr><td>Carburant</td></tr></table></dialog>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
 (async()=>{
  const w=dom.window,d=w.document;const load=path=>w.eval(fs.readFileSync(assets+path,'utf8'));
  load('nautic-object-numbers.js');load('nautic-layout.js');load('nautic-ui-language.js');
@@ -14,7 +14,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  get('respond').click();assert.equal(clicks,1);
  get('nauticLanguageEnglish').click();
  assert.equal(w.NauticCatalog.language(),'en');assert.equal(get('nauticLanguageEnglish').getAttribute('aria-pressed'),'true');
- assert.equal(d.querySelector('#dialog h2').textContent,'Settings');
+ assert.equal(d.querySelector('#dialog h2').textContent,'Settings');assert.equal(get('testStaticCaption').textContent,'Automatic range');assert.equal(get('testTooltip').title,'AIS display radius in kilometres');
  assert.match(d.querySelector('#dialog label').textContent,/Button spacing/);
  assert.match(d.querySelector('.left p').textContent,/Cons\. 4 L\/hRange 10 h/);
  assert.equal(get('boat').value,'Carburant');assert.equal(get('notes').value,'Carburant');assert.equal(d.querySelector('td').textContent,'Carburant');
@@ -23,7 +23,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  await new Promise(resolve=>w.setTimeout(resolve,100));assert.match(get('weatherTime').textContent,/Wind 20 · Gust 40/);
  get('nauticLanguageDutch').click();assert.equal(w.NauticCatalog.language(),'nl');
  assert.equal(get('nauticLanguageDutch').getAttribute('aria-pressed'),'true');
- assert.equal(d.querySelector('#dialog h2').textContent,'Instellingen');
+ assert.equal(d.querySelector('#dialog h2').textContent,'Instellingen');assert.equal(get('testStaticCaption').textContent,'Automatisch bereik');
  assert.equal(get('windDirection').textContent,'ZW');assert.match(get('weatherTime').textContent,/Wind 20 · Windst. 40/);assert.match(get('nauticTidalStatus').textContent,/afgaand tij.*LW/);
  assert.equal(get('settingLanguage').value,'nl');assert.equal(get('boat').value,'Carburant');
  get('nauticLanguageFrench').click();assert.equal(get('windDirection').textContent,'SO');assert.equal(d.querySelector('#dialog h2').textContent,'Paramètres');assert.match(get('weatherTime').textContent,/Vent 20 · Raf. 40/);

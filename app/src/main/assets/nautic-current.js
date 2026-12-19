@@ -8,6 +8,8 @@
  marker.innerHTML='<svg viewBox="0 0 90 30" width="90" height="30"><defs><linearGradient id="tidalBubbleGradient" gradientUnits="userSpaceOnUse" x1="13" x2="77" y1="15" y2="15"><stop offset="0" stop-color="#ff302f" stop-opacity="0"/><stop offset=".31" stop-color="#f32929" stop-opacity=".8"/><stop offset=".5" stop-color="#ff2525"/><stop offset=".69" stop-color="#f32929" stop-opacity=".8"/><stop offset="1" stop-color="#ff302f" stop-opacity="0"/></linearGradient></defs><path d="'+arrowPath+'" fill="#083a68" opacity=".66"/><path id="tidalBubble" d="'+arrowPath+'" fill="url(#tidalBubbleGradient)" opacity="0"/></svg>';
  const style=document.createElement('style');style.textContent=`#mapWrap #nauticTidalStatus{position:absolute;z-index:738;pointer-events:none;padding:3px 6px;border-radius:6px;width:max-content;max-width:min(225px,calc(100% - 84px));font-size:10px;line-height:1.2;color:#deeff3;background:var(--nautic-map-control,#103746cc);white-space:pre-line;overflow-wrap:anywhere}#mapWrap #nauticTidalStatus[data-unavailable=true]{color:#ffe3a2}#mapWrap #nauticTidalArrows{position:absolute;z-index:735;width:90px;height:30px;pointer-events:none;transform-origin:center}#nauticTidalArrows svg{display:block}#nauticTidalArrows[hidden],#nauticTidalStatus[hidden]{display:none!important}`;document.head.append(style);
  let fix=typeof latest!=='undefined'?latest:null,context=null,lastCtx=0,lastAttempt=0,request=0,pending=false,received=0,tidesReceived=0,tides=[],obs=[],events=[],foreground=true,osm=[],osmRequest=0,osmAttempt=0,osmCenter=null;
+ const tideCacheKey='nautic-tidal-nantes-v1';
+ try{const saved=JSON.parse(localStorage.getItem(tideCacheKey)||'null');if(Array.isArray(saved?.tides)&&Number.isFinite(saved.received)&&saved.tides.every(e=>['PM','BM'].includes(e.type)&&Number.isFinite(e.time)&&(e.coef===null||Number.isFinite(e.coef)))){tides=saved.tides;tidesReceived=saved.received;}}catch(_){}
  const now=()=>Date.now(),validFix=()=>fix&&Number.isFinite(fix.t)&&now()-fix.t<1800000&&fix.acc<=500,freshFix=()=>validFix()&&now()-fix.t<120000&&fix.acc<=100,nantesReference=()=>context?.kind==='nantes'||context?.nantesReference;
  function hide(){chip.hidden=true;marker.hidden=true;}
  let fairwaySource=null,fairwayEdges=[];
@@ -21,7 +23,7 @@
  function loadWaterways(){const bridge=window.NauticAndroid;if(!bridge?.tidalWaterways||!validFix()||context?.edge&&context.edge.directionKnown!==false&&['river','tidal_channel'].includes(context.edge.waterwayKind)&&(!context.nantesReference||context.kind==='nantes')||now()-osmAttempt<30*60000||osmCenter&&C.distance(fix,osmCenter)<3500&&now()-osmAttempt<6*3600000)return;osmAttempt=now();osmCenter={lat:Math.round(fix.lat*100)/100,lon:Math.round(fix.lon*100)/100};try{bridge.tidalWaterways(++osmRequest,osmCenter.lat,osmCenter.lon,context?.kind==='nantes');}catch(_){}}
  window.nauticTidalWaterwaysResult=raw=>{try{const r=JSON.parse(raw);if(r.request!==osmRequest||!Array.isArray(r.elements))return;osm=C.osmEdges(r.elements);lastCtx=0;paint();}catch(_){}};
  function load(){if(!nantesReference()||pending||now()-lastAttempt<(tides.length?20:5)*60000||document.hidden||!foreground)return;lastAttempt=now();const bridge=window.NauticAndroid;if(!bridge?.tidalCurrentNantes)return;pending=true;const id=++request;try{bridge.tidalCurrentNantes(id,!tides.length||now()-tidesReceived>12*3600000||tides.at(-1)?.time-now()<18*3600000);}catch(_){pending=false;}setTimeout(()=>{if(request===id)pending=false;},40000);}
- window.nauticTidalCurrentResult=raw=>{try{const r=JSON.parse(raw);if(r.request!==request)return;pending=false;if(typeof r.html==='string'){const parsed=C.fromHtml(r.html,DOMParser);if(parsed.length){tides=parsed;tidesReceived=now();}}const flow=C.flows(r.flow);if(flow.length){obs=flow;received=now();}events=C.reversals(tides,obs);paint();}catch(_){pending=false;}};
+ window.nauticTidalCurrentResult=raw=>{try{const r=JSON.parse(raw);if(r.request!==request)return;pending=false;if(typeof r.html==='string'){const parsed=C.fromHtml(r.html,DOMParser);if(parsed.length){tides=parsed;tidesReceived=now();try{localStorage.setItem(tideCacheKey,JSON.stringify({tides,received:tidesReceived}));}catch(_){}}}const flow=C.flows(r.flow);if(flow.length){obs=flow;received=now();}events=C.reversals(tides,obs);paint();}catch(_){pending=false;}};
  const visible=el=>{if(!el||el.hidden||el===chip||el===marker)return false;const css=getComputedStyle(el);return css.display!=='none'&&css.visibility!=='hidden'&&el.getBoundingClientRect().width>0;};
  const rect=(el)=>el.getBoundingClientRect();const intersects=(a,b,pad=3)=>a.left<b.right+pad&&a.right>b.left-pad&&a.top<b.bottom+pad&&a.bottom>b.top-pad;
  function obstacles(){return [...wrap.querySelectorAll('button,.mapWidget,#mapBoat,#nauticDestinationStatus,#nauticTripProgress,.sondeur-tools,.nautic-walk,.leaflet-popup,.maplibregl-popup,.leaflet-control,.maplibregl-ctrl,.nautic-ais-map-marker,.nautic-ais-icon,.nautic-work-marker,.nautic-bakery')].filter(visible).map(rect);}
@@ -44,8 +46,8 @@
  }
  function paintMarker(state,b,used){
   marker.hidden=true;const project=window.nauticMapPOIProject,waterAt=window.nauticMapTidalWaterAt;
-  if(!project||!waterAt||!context?.edge)return false;
-  const list=[...(context.anchors?.length?context.anchors:[context.anchor])],projected=[];
+  if(!project||!context?.edge)return {visibleRiver:false,drawn:false};
+  const list=[...(context.anchors?.length?context.anchors:[context.anchor])],projected=[];let visibleRiver=false;
   if(state){const known=a=>a?.edge?.waterwayKind==='river'&&a.edge.directionKnown!==false;list.sort((a,b)=>Number(known(b))-Number(known(a)));}
   for(const a of list){
    if(!a)continue;const e=a.edge||context.edge;if(!e||!['river','tidal_channel','fairway'].includes(e.waterwayKind))continue;
@@ -55,17 +57,28 @@
    if(len<.1||meters<.1)continue;
    const ux=dx/len,uy=dy/len,angle=Math.atan2(dy,dx)*180/Math.PI;
    // Length in screen pixels follows the projected scale; no giant symbol at low zoom.
-   const width=Math.min(68,180*len/meters);if(width<8)continue;
+   const width=Math.min(68,180*len/meters);
    const points=[p];
+   // Clip even a very long river segment to the visible screen. Its midpoint
+   // may otherwise lie outside a zoomed-in chart.
+   let lo=0,hi=1,clipped=true;
+   for(const [a,d,max] of [[p1.x,dx,b.width],[p1.y,dy,b.height]]){
+    if(Math.abs(d)<1e-8){if(a<0||a>max){clipped=false;break;}continue;}
+    const r0=-a/d,r1=(max-a)/d;lo=Math.max(lo,Math.min(r0,r1));hi=Math.min(hi,Math.max(r0,r1));
+    if(lo>hi){clipped=false;break;}
+   }
+   if(clipped)for(const f of [.5,.25,.75]){const k=lo+(hi-lo)*f;points.push({x:p1.x+dx*k,y:p1.y+dy*k});}
    for(const d of [24,-24,48,-48,72,-72]){
     const x=p.x+ux*d,y=p.y+uy*d,t=((x-p1.x)*ux+(y-p1.y)*uy)/len;if(t>=0&&t<=1)points.push({x,y});
    }
    for(const f of [.25,.5,.75])points.push({x:p1.x+dx*f,y:p1.y+dy*f});
-   for(const q of points){if(q.x>=0&&q.x<=b.width&&q.y>=0&&q.y<=b.height)projected.push({q,e,ux,uy,angle,width});}
+   for(const q of points){if(q.x>=0&&q.x<=b.width&&q.y>=0&&q.y<=b.height){visibleRiver=true;if(width>=8)projected.push({q,e,ux,uy,angle,width});}}
    if(projected.length>=60)break;
   }
   // Sample the arrow's tip, shoulders and shaft against actual water polygons.
-  // If the engine cannot confirm water, do not draw, including in the label.
+  // If the engine cannot confirm water, do not draw the arrow; verified
+  // published hours are independent of its placement.
+  if(!waterAt)return {visibleRiver,drawn:false};
   const footprint=[[-44,0],[-20,-14],[-20,14],[-32,-7],[-32,7],[-10,-6],[-10,6],[0,0],[0,-6],[0,6],[10,-6],[10,6],[20,-14],[20,14],[32,-7],[32,7],[44,0]];
   const centerWet=new Map();let footprintChecks=0;
   for(const p of projected.slice(0,40))for(const factor of [1,.75,.5]){
@@ -75,18 +88,18 @@
    if(!free({left:Math.min(...xs),top:Math.min(...ys),right:Math.max(...xs),bottom:Math.max(...ys)},b,used))continue;
    if(!centerWet.has(p))centerWet.set(p,waterAt([[q.x,q.y]])===true);
    if(!centerWet.get(p))continue;
-   if(++footprintChecks>24)return false;
+   if(++footprintChecks>24)return {visibleRiver,drawn:false};
    if(waterAt(samples)!==true)continue;
    marker.dataset.placement='river';marker.style.left=(q.x-45)+'px';marker.style.top=(q.y-15)+'px';
-   drawMarker(e.waterwayKind==='river'&&e.directionKnown!==false?state:null,angle,scale);return true;
+   drawMarker(e.waterwayKind==='river'&&e.directionKnown!==false?state:null,angle,scale);return {visibleRiver:true,drawn:true};
   }
-  return false;
+  return {visibleRiver,drawn:false};
  }
  function paint(){if(!foreground||document.hidden||wrap.classList.contains('nautic-no-chart')||!validFix()||window.nauticMapInteracting){hide();return;}detect();loadWaterways();if(!context){hide();return;}load();const t=now(),state=context.kind==='nantes'&&freshFix()&&received&&t-received<=2*3600000&&t-obs.at(-1)?.t<=2*3600000?C.forecast(events,t):null;
-  const phase=nantesReference()?C.tidalPhase(tides,t):null;
+  const published=nantesReference()?C.nextPublishedTide(tides,t):null;
   // A mapped tidal river alone is not tide information. Until real hours or
   // a valid current estimate exist, display neither the label nor the arrow.
-  if(!phase&&!state){hide();return;}
+  if(!published&&!state){hide();return;}
   const upcoming=[state?.next,state?.nextSame].filter(e=>e&&e.time>t);
   const region=nantesReference()?'Nantes':(context.edge?.waterway||'Marée probable');
   const lines=[region];
@@ -94,12 +107,12 @@
    const event=upcoming.find(e=>e.direction===dir);if(event)lines.push(label+' dans '+C.countdown(event.time,t));
   }
   if(state)lines.push('Courant estim.');
-  if(phase)lines.push(phase.next.type+' '+localTime(phase.next.time));
+  if(published)lines.push(published.type+' '+localTime(published.time));
   const content=lines.join('\n');chip.hidden=false;chip.dataset.unavailable=String(!state);
   if(window.NauticUI?.setReadout)window.NauticUI.setReadout(chip,content);else if(chip.textContent!==content)chip.textContent=content;
   chip.title='Horaires de pleine et basse mer : Port Nantes Saint-Nazaire. Flot et jusant : heures estimées de renversement du courant, non mesurées. La bulle représente la phase, pas la vitesse. Hors limites documentées, le courant reste non renseigné.';
   const b=rect(wrap),used=obstacles();marker.hidden=true;placeChip(b,used);
-  if(!paintMarker(state,b,[...used,rect(chip)]))hide();
+  const placement=paintMarker(state,b,[...used,rect(chip)]);if(!placement.visibleRiver)hide();
  }
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;if(now()-lastCtx>=5000){detect();paint();}});window.addEventListener('nauticmapbusy',hide);window.addEventListener('nauticmapidle',paint);window.addEventListener('nauticmapfollow',paint);window.addEventListener('resize',paint);window.addEventListener('nautic-language-change',paint);document.addEventListener('visibilitychange',paint);window.addEventListener('nauticvisibility',paint);
  // Native activity explicitly marks the dashboard foreground state, even in a paused WebView.

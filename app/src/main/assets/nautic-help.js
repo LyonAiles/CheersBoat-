@@ -3,7 +3,7 @@
  const catalog=root.NauticCatalog,doc=root.document;
  if(!catalog||!doc)return;
  const langIndex=()=>({fr:0,en:1,nl:2})[catalog.language()]||0;
- const tr=(fr,en,nl)=>[fr,en,nl][langIndex()];
+ const tr=(fr,en,nl)=>{const label=catalog.uiText?.(fr);return label&&label!==fr?label:[fr,en,nl][langIndex()];};
  const locationNames={
   dashboard:['Accueil','Dashboard','Startscherm'],settings:['Paramètres','Settings','Instellingen'],chartOptions:['Choix de la carte','Chart selection','Kaartkeuze'],
   ais:['Fenêtre AIS','AIS window','AIS-venster'],shops:['Commerces','Shops','Winkels'],sounderSettings:['Réglages du sondeur','Sounder settings','Dieptemeterinstellingen'],

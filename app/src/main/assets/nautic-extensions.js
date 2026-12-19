@@ -161,7 +161,7 @@ function mapTransparency(value){
  return percent;
 }
 mapTransparency(state.mapTransparency);
-const tr=(fr,en,nl)=>window.NauticCatalog?.language()==="en"?en:window.NauticCatalog?.language()==="nl"?(nl||window.NauticUI?.translate(fr,"nl")||fr):fr;
+const tr=(fr,en,nl)=>{const translated=window.NauticCatalog?.uiText?.(fr);return translated&&translated!==fr?translated:window.NauticCatalog?.language()==="en"?en:window.NauticCatalog?.language()==="nl"?(nl||window.NauticUI?.translate(fr,"nl")||fr):fr;};
 const objectLabel=(id,fallback)=>window.NauticCatalog?.text(id)||fallback;
 function mapDialog(){
  const pitchLimit=()=>state.mapEngine==='legacy'?MAX_CLASSIC_PITCH:MAX_VECTOR_PITCH;

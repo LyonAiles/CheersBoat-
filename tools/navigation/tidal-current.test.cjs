@@ -5,6 +5,8 @@ const row=(day,type,coef,ref,nantes)=>`${day!==null?`<td>${day}</td>`:''}<td>${t
 const input='<table><tr><th>Saint-Nazaire</th><th>Cordemais</th><th>Nantes</th></tr>'+[
  row('Mercredi 16 décembre 2026','BM','','03h09','04h52'),row(null,'PM','49','08h45','09h33'),row(null,'BM','','15h36','17h16'),row(null,'PM','47','21h05','21h49'),row('Jeudi 17 décembre 2026','BM','','04h01','05h38'),row(null,'PM','45','09h49','10h25'),row(null,'BM','','16h29','18h05'),row(null,'PM','44','22h23','22h50')].map(x=>'<tr>'+x+'</tr>').join('')+'</table>';
 const tides=C.fromHtml(input,dom.window.DOMParser);assert.equal(tides.length,8);assert.equal(tides[0].time,Date.parse('2026-12-16T03:52:00Z'));assert.equal(tides[3].time,Date.parse('2026-12-16T20:49:00Z'));
+assert.equal(C.nextPublishedTide(tides,time).time,tides[3].time);assert.equal(C.nextPublishedTide(tides,time+72*3600000),null);
+const noCoefficient=C.fromHtml(input.replace('>47<','><'),dom.window.DOMParser);assert.equal(noCoefficient.length,8);assert.equal(noCoefficient[3].coef,null,'published height times survive missing coefficient');
 const midnight=C.fromHtml(input.replace('22h23','23h58').replace('22h50','00h21'),dom.window.DOMParser);assert.equal(midnight.at(-1).time,Date.parse('2026-12-17T23:21:00Z'));
 const obs=C.flows({data:Array.from({length:300},(_,i)=>({date_obs:new Date(time-i*600000).toISOString(),grandeur_hydro:'Q',code_station:'M530001010',resultat_obs:320000}))});assert.equal(obs.length,300);assert.equal(obs.at(-1).q,320);assert.equal(C.flowAt(obs,time-14*3600000),320);assert.equal(C.flowAt(obs,time+7200000),null);
 const windows=C.tidalWindows(tides,time);assert.equal(windows.active,'rising');assert.deepEqual(windows.rising,{start:tides[2].time,end:tides[3].time});assert.deepEqual(windows.falling,{start:tides[3].time,end:tides[4].time});assert.equal(C.tidalWindows(tides,time+72*3600000),null);
@@ -46,7 +48,7 @@ w.nauticMapPOIProject=()=>({x:-500,y:-500});w.dispatchEvent(new w.Event('nauticm
 assert.equal(arrows.hidden,true);assert.equal(chip.hidden,true);assert.ok(!chip.contains(arrows));
 w.nauticMapPOIProject=p=>({x:200+(p.lon-nantes.lon)*5000,y:200+(p.lat-loire.a.lat)*5000});w.dispatchEvent(new w.Event('nauticmapidle'));
 assert.equal(arrows.dataset.placement,'river');assert.equal(arrows.parentElement,w.document.querySelector('#mapWrap'));
-w.nauticMapTidalWaterAt=points=>points.length===1;w.dispatchEvent(new w.Event('nauticmapidle'));assert.equal(arrows.hidden,true,'centre alone does not establish a water-only footprint');assert.equal(chip.hidden,true);
+w.nauticMapTidalWaterAt=points=>points.length===1;w.dispatchEvent(new w.Event('nauticmapidle'));assert.equal(arrows.hidden,true,'centre alone does not establish a water-only footprint');assert.equal(chip.hidden,false,'published hours do not depend on fitting the arrow');assert.match(chip.textContent,/PM 21:49/);
 w.nauticMapTidalWaterAt=()=>true;w.dispatchEvent(new w.Event('nauticmapidle'));assert.equal(arrows.hidden,false);
 w.nauticTidalForeground('false');assert.equal(chip.hidden,true);assert.equal(w.document.querySelector('#nauticTidalArrows').hidden,true);ui.window.close();dom.window.close();
 console.log('PASS tidal source parsing, local time and midnight, flow delay, range checks, uncertain inversion, estuary inference, passive display');
