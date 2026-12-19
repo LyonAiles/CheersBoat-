@@ -468,7 +468,10 @@
   {"id":"mapWaterOnly","number":1001,"family":"carte","group":"display","location":{"screen":"chartOptions","steps":["mapLayers"],"status":"available"},"translations":{"fr":{"name":"Transparence de l’eau","help":"Régler la transparence de l’eau seule, indépendamment de la transparence générale (MapLibre). 0 % désactive l’effet."},"en":{"name":"Water transparency","help":"Adjust water-only transparency independently of general transparency (MapLibre). 0% disables the effect."}}},
   {"id":"mapPaletteChoice","number":1002,"family":"carte","group":"display","location":{"screen":"chartOptions","steps":["mapLayers"],"status":"available"},"translations":{"fr":{"name":"Palette de la carte","help":"Changer les couleurs du fond de carte MapLibre."},"en":{"name":"Chart palette","help":"Change the colours of the MapLibre chart."}}},
   {"id":"settingLanguage","number":1003,"family":"application","group":"technical","location":{"screen":"settings","steps":["nauticSettingsButton"],"status":"available"},"translations":{"fr":{"name":"Langue","help":"Choisir la langue de l’aide et des menus déjà traduits."},"en":{"name":"Language","help":"Choose the language for help and translated menus."}}},
-  {"id":"settingHelp","number":1004,"family":"application","group":"help","location":{"screen":"settings","steps":["nauticSettingsButton"],"status":"available"},"translations":{"fr":{"name":"Aide Nautic","help":"Parcourir les fonctions par famille, lire leur aide et retrouver un objet sur l’écran."},"en":{"name":"Nautic help","help":"Browse functions by family, read explanations and locate an object on screen."}}}
+  {"id":"settingHelp","number":1004,"family":"application","group":"help","location":{"screen":"settings","steps":["nauticSettingsButton"],"status":"available"},"translations":{"fr":{"name":"Aide Nautic","help":"Parcourir les fonctions par famille, lire leur aide et retrouver un objet sur l’écran."},"en":{"name":"Nautic help","help":"Browse functions by family, read explanations and locate an object on screen."}}},
+  {"id":"nauticLanguageFrench","number":1005,"family":"application","group":"technical","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Français","help":"Choisir le français pour les textes traduits de Nautic."},"en":{"name":"French","help":"Choose French for Nautic’s translated interface."}}},
+  {"id":"nauticLanguageEnglish","number":1006,"family":"application","group":"technical","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Anglais","help":"Choisir l’anglais pour les textes traduits de Nautic."},"en":{"name":"English","help":"Choose English for Nautic’s translated interface."}}},
+  {"id":"settingCentralHeight","number":1007,"family":"application","group":"appearance","location":{"screen":"settings","steps":["nauticSettingsButton"],"status":"available"},"translations":{"fr":{"name":"Hauteur de l’écran central","help":"Agrandir la zone carte, caméra centrale et sondeur. Les espaces diminuent d’abord, puis les rangées périphériques, avec une limite de taille tactile. 0 % restaure la disposition habituelle."},"en":{"name":"Central display height","help":"Enlarge the chart, central camera and sounder area. Reduce gaps first, then surrounding rows, with a touch-size limit. 0% restores the usual layout."}}}
  ];
  const byId=Object.create(null),byNumber=Object.create(null),numbers={};
  for(const row of records){
@@ -485,6 +488,7 @@
  function setLanguage(lang){
   if(!Object.prototype.hasOwnProperty.call(languages,lang))return false;
   language=lang;try{root.localStorage?.setItem('nautic-language',lang);}catch(_){}
+  try{root.NauticAndroid?.writeSetting?.('nautic-language',lang);}catch(_){}
   if(root.document?.documentElement)root.document.documentElement.lang=lang;
   if(root.dispatchEvent&&root.Event)root.dispatchEvent(new root.Event('nautic-language-change'));
   return true;

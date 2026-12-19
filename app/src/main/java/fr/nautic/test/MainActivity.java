@@ -385,12 +385,12 @@ public class MainActivity extends Activity {
      entries.put(row.getInt("number")+" · "+row.optString("name",row.getString("description")),row);
     }
     LinearLayout page=new LinearLayout(MainActivity.this);page.setOrientation(LinearLayout.VERTICAL);
-    EditText search=new EditText(MainActivity.this);search.setSingleLine(true);search.setHint("Numéro ou fonction");
+    EditText search=new EditText(MainActivity.this);search.setSingleLine(true);search.setHint(NauticLanguage.text(MainActivity.this,"Numéro ou fonction","Number or function"));
     page.addView(search,new LinearLayout.LayoutParams(-1,-2));
     ListView list=new ListView(MainActivity.this);
     ArrayAdapter<String> adapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_list_item_1,new java.util.ArrayList<>(entries.keySet()));
     list.setAdapter(adapter);page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-    AlertDialog index=new AlertDialog.Builder(MainActivity.this).setTitle("Liste des fonctions SAV").setView(page).setNegativeButton("Fermer",null).create();
+    AlertDialog index=new AlertDialog.Builder(MainActivity.this).setTitle(NauticLanguage.text(MainActivity.this,"Liste des fonctions SAV","Support function list")).setView(page).setNegativeButton(NauticLanguage.text(MainActivity.this,"Fermer","Close"),null).create();
     search.addTextChangedListener(new android.text.TextWatcher(){
      public void beforeTextChanged(CharSequence s,int start,int count,int after){}
      public void onTextChanged(CharSequence s,int start,int before,int count){adapter.getFilter().filter(s);}

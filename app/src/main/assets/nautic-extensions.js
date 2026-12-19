@@ -394,7 +394,7 @@ function updateCameras(){
  window.nauticBindCamera42?.();
 }
 updateCameras();
-const appearanceDefaults={theme:'nautic',dashboardTransparency:70,buttonGap:6,waterTimer:true,waterAmplitude:100,waterSpeed:100,waterTransparencyAmplitude:10,chartLinked:true,background:'seabed',buttons:'rounded',labels:'both',scale:100,accent:'#31b9e9',panel:'#09283e',layout:'navigation',order:[]};
+const appearanceDefaults={theme:'nautic',dashboardTransparency:70,buttonGap:6,centralHeight:0,waterTimer:true,waterAmplitude:100,waterSpeed:100,waterTransparencyAmplitude:10,chartLinked:true,background:'seabed',buttons:'rounded',labels:'both',scale:100,accent:'#31b9e9',panel:'#09283e',layout:'navigation',order:[]};
 state.appearance=Object.assign({},appearanceDefaults,state.appearance||{});
 // Restore the saved 703 value; 70% is only the first-use default.
 window.nauticWaterSettings=()=>state.appearance;
@@ -460,6 +460,7 @@ function applyAppearance(){
  if(!app)return;
  window.nauticSetDashboardTransparency(a.dashboardTransparency??70);
  document.documentElement.style.setProperty('--nautic-button-gap',Math.max(0,Math.min(24,Number(a.buttonGap) || 0))+'px');
+ window.NauticCentralLayout?.apply(a.centralHeight,a.buttonGap);
  document.documentElement.style.setProperty('--nautic-accent',a.accent);
  document.documentElement.style.setProperty('--nautic-panel',a.panel);
  document.documentElement.style.setProperty('--nautic-radius',a.buttons==='square'?'0px':a.buttons==='round'?'30px':'12px');
@@ -549,6 +550,8 @@ function settingsDialog(){
  <label>Variation de transparence : <output id="settingWaterTransparencyAmplitudeValue">±${state.appearance.waterTransparencyAmplitude} % de la valeur choisie</output><input type="range" id="settingWaterTransparencyAmplitude" min="0" max="30" step="1" value="${state.appearance.waterTransparencyAmplitude}"></label>
  <label><input type="checkbox" id="settingChartLinked" ${state.appearance.chartLinked?'checked':''}> Carte liée au 703 : 15 points d’opacité supplémentaires (désactivé : carte opaque)</label>
  <label>Écartement des boutons : <output id="settingButtonGapValue">${state.appearance.buttonGap} px</output><input type="range" id="settingButtonGap" min="0" max="24" step="1" value="${state.appearance.buttonGap}"></label>
+ <label><span>${objectLabel("settingCentralHeight","Hauteur de l’écran central")} :</span> <output id="settingCentralHeightValue">${Math.max(0,Math.min(100,Number(state.appearance.centralHeight)||0))} %</output><input type="range" id="settingCentralHeight" min="0" max="100" step="5" value="${Math.max(0,Math.min(100,Number(state.appearance.centralHeight)||0))}"></label>
+ <p class="muted">0 % : disposition habituelle. Le curseur réduit d’abord les espaces entre les boutons, puis leur hauteur, pour agrandir la carte, la caméra centrale et le sondeur.</p>
  <label>Taille générale : <output id="settingScaleValue">${state.appearance.scale}%</output><input type="range" id="settingScale" min="80" max="130" step="5" value="${state.appearance.scale}"></label>
  <h3>Carte · GPS</h3>
  <label>Rafraîchissement du point GPS : <output id="gpsMapRefreshValue">1 s</output><input type="range" id="gpsMapRefresh" data-object-number="714" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
@@ -688,6 +691,13 @@ function settingsDialog(){
  for(const [id,key] of [['settingWaterTimer','waterTimer'],['settingChartLinked','chartLinked']])get(id).onchange=e=>{state.appearance[key]=e.target.checked;window.nauticWater?.configure(state.appearance);persist();};
  get('settingButtonGap').oninput=e=>{state.appearance.buttonGap=Number(e.target.value);get('settingButtonGapValue').textContent=e.target.value+' px';applyAppearance();};
  get('settingButtonGap').onchange=()=>persist();
+ get('settingCentralHeight').oninput=e=>{
+  state.appearance.centralHeight=Number(e.target.value);
+  get('settingCentralHeightValue').textContent=e.target.value+' %';
+  window.NauticCentralLayout?.apply(state.appearance.centralHeight,state.appearance.buttonGap);
+ };
+ get('settingCentralHeight').onchange=()=>{persist();if(map)map.invalidateSize();window.nauticDashboardResume?.();};
+
  const gpsSteps=[250,500,1000,2000,5000];
  const gpsSlider=get('gpsMapRefresh'),gpsValue=get('gpsMapRefreshValue');
  const labelGps=ms=>gpsValue.textContent=(ms/1000).toLocaleString('fr-FR')+' s';
@@ -756,7 +766,7 @@ function settingsDialog(){
    layout:get('settingLayout').value,theme:get('settingTheme').value,
    accent:get('settingAccent').value,panel:get('settingPanel').value,
    background:get('settingBackground').value,buttons:get('settingButtons').value,
-   scale:Number(get('settingScale').value),buttonGap:Number(get('settingButtonGap').value),dashboardTransparency:Number(get('settingDashboardTransparency').value)};
+   scale:Number(get('settingScale').value),buttonGap:Number(get('settingButtonGap').value),centralHeight:Number(get('settingCentralHeight').value),dashboardTransparency:Number(get('settingDashboardTransparency').value)};
   if(!persist()){Object.assign(state,JSON.parse(previous));Object.assign(cfg,JSON.parse(previousCfg));return}
   try{
     saveCfg();

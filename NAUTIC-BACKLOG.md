@@ -10,7 +10,7 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 - Le fichier `app/src/main/assets/nautic-object-numbers.js` est le catalogue de référence : une ligne par objet permanent (ID, numéro historique, famille, sous-famille, localisation, chemin d’ouverture sûr, nom et aide par langue).
 - Tout nouvel objet permanent doit recevoir une ligne et un numéro inédit dans ce catalogue. Ne jamais renuméroter ni recycler. Ne pas numéroter les marqueurs et lignes de données éphémères.
 - L’aide et la liste SAV utilisent ce catalogue ; les chemins d’accès doivent uniquement ouvrir des menus, sans activer une action.
-- Première étape : catalogue et aide complets FR/EN, réglage mémorisé, traduction des premiers menus. Poursuivre les libellés, messages et écrans Android, puis ajouter ES, NL et DE. Examiner les objets contextuels et les commandes permanentes encore non recensées.
+- Catalogue et aide FR/EN, drapeaux mémorisés dans le bandeau, traduction locale des libellés de navigation et réglages courants via `nautic-ui-language.js`. Les données utilisateur ne sont pas traduites. Poursuivre les formulaires Android, les messages secondaires et les textes composés, puis ajouter ES, NL et DE. Examiner les objets contextuels et les commandes permanentes encore non recensées.
 
 ## Vérifications et ressources
 - Vérifier le SAV nauticrescue@gmail.com avant une MAJ explicite.

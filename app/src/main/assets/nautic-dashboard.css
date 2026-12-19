@@ -607,3 +607,43 @@ dialog .nautic-sav-dialog-heading .nautic-sav-dialog-help{
 }
 dialog .nautic-sav-dialog-help[aria-pressed="true"]{color:#ffe24b!important;border-color:#ffe24b99!important}
 dialog .nautic-sav-dialog-help[hidden]{display:none!important}
+
+/* Compression locale à la zone centrale. 0 conserve exactement la disposition existante. */
+#app.nautic-central-expanded :is(.layout,.left,.right,.gauges,.center){gap:var(--nautic-central-gap,0px)!important}
+@media (orientation:portrait){
+ #app.nautic-central-expanded .layout{
+  grid-template-rows:minmax(min(44px,20%),var(--nautic-upper-weight,1fr))
+   minmax(0,var(--nautic-center-weight,3fr))
+   minmax(min(48px,10%),var(--nautic-lower-weight,.5fr))
+   minmax(min(48px,10%),var(--nautic-lower-weight,.5fr))!important;
+ }
+}
+@media (orientation:portrait) and (max-width:480px){
+ #app.nautic-central-expanded .layout{
+  grid-template-rows:minmax(min(calc(88px + var(--nautic-central-gap,0px)),20%),var(--nautic-upper-weight,1fr))
+   minmax(0,var(--nautic-center-weight,3fr))
+   minmax(min(48px,10%),var(--nautic-lower-weight,.5fr))
+   minmax(min(48px,10%),var(--nautic-lower-weight,.5fr))!important;
+ }
+}
+@media (orientation:landscape){
+ #app.nautic-central-expanded .center{
+  grid-template-rows:minmax(0,1fr) clamp(calc(94px * var(--nautic-landscape-factor,1)),calc(23dvh * var(--nautic-landscape-factor,1)),calc(138px * var(--nautic-landscape-factor,1)))!important;
+ }
+}
+
+/* Language flags are separate controls immediately after the Nautic name. */
+#app header .brand{display:flex;align-items:center;gap:3px;position:relative;overflow:visible!important}
+#nauticLanguageFlags{display:inline-flex;flex:none;gap:2px;align-items:center;line-height:1}
+#nauticLanguageFlags button{box-sizing:border-box;display:grid;place-items:center;flex:none;width:25px;height:26px;min-width:0;min-height:0;padding:0;margin:0;font:normal 16px/1 system-ui,sans-serif;background:#143d52;border:1px solid #759aaa77;border-radius:4px;touch-action:manipulation}
+#nauticLanguageFlags button[aria-pressed="true"]{border:1px solid #ffdc65;box-shadow:0 0 0 1px #ffdc6566}
+@media(max-width:600px){
+ #app header .brand{max-width:calc((100vw - 90px)/2)!important;padding-bottom:10px;font-size:clamp(12px,4vw,16px)!important}
+ #app header .brand #nauticVersion{position:absolute;bottom:0;left:15px;margin-left:0!important;font-size:9px!important;line-height:1}
+ #nauticLanguageFlags button{width:23px;height:23px;font-size:15px}
+}
+@media(max-width:340px){
+ #nauticLanguageFlags button{width:20px;height:22px;font-size:14px}
+ #app header .brand{gap:2px}
+}
+html[lang="en"] #app.nautic-sav-reveal #dashboardPhone:after{content:"Phone"}

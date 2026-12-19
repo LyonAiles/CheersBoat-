@@ -112,22 +112,4 @@
  }
  root.nauticShowHelp=()=>{root.NauticSAV?.hide();view={kind:'home'};render();if(!dialog.open){dialog.showModal();close.focus();}};
  root.addEventListener('nautic-language-change',()=>{if(dialog?.open)render();});
- // The first translated interface surface is deliberately limited to stable labels.
- // Do not change live values, navigation data, safety messages or configuration.
- const translatedLabels=['nauticSettingsButton','nauticExitButton','nauticPlugsButton','gpsCard','boatCard','logCard','fuelCard','dashboardPhone','notesCard','speedCard','weatherCard','headingCard','mapLayers','mapRecenter','mapZoomIn','mapZoomOut','fullscreenToggle'];
- const originals=new WeakMap();
- function applyLabels(){
-  for(const id of translatedLabels){
-   const e=doc.getElementById(id);if(!e)continue;
-   if(!originals.has(e))originals.set(e,{title:e.getAttribute('title'),aria:e.getAttribute('aria-label')});
-   const original=originals.get(e),name=catalog.text(id);
-   for(const [attribute,value] of [['title',original.title],['aria-label',original.aria]]){
-    if(catalog.language()==='en')e.setAttribute(attribute,name);
-    else if(value===null)e.removeAttribute(attribute);
-    else e.setAttribute(attribute,value);
-   }
-  }
- }
- root.addEventListener('nautic-language-change',applyLabels);
- doc.addEventListener('DOMContentLoaded',applyLabels,{once:true});
 })(window);

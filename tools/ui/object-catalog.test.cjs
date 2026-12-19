@@ -9,7 +9,7 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  w.HTMLElement.prototype.scrollIntoView=function(){};
  w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));
  const c=w.NauticCatalog;
- assert.equal(c.records.length,265);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
+ assert.equal(c.records.length,268);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
  for(const row of c.records){
   assert.equal(w.NauticObjectNumbers[row.id],row.number);assert.equal(c.lookup(row.number),row);
   assert.ok(c.families[row.family]?.groups[row.group]);assert.ok(row.location.screen);assert.ok(Array.isArray(row.location.steps));
