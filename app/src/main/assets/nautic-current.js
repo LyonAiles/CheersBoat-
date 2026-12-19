@@ -5,7 +5,7 @@
  const marker=document.createElement('div');marker.id='nauticTidalArrows';marker.hidden=true;marker.setAttribute('aria-hidden','true');wrap.append(marker);
  // A single, compact double arrow. The gradient width never changes.
  const arrowPath='M1 15 L25 1 L25 9 L65 9 L65 1 L89 15 L65 29 L65 21 L25 21 L25 29 Z';
- marker.innerHTML='<svg viewBox="0 0 90 30" width="90" height="30"><defs><linearGradient id="tidalBubbleGradient" gradientUnits="userSpaceOnUse" x1="13" x2="77" y1="15" y2="15"><stop offset="0" stop-color="#ff302f" stop-opacity="0"/><stop offset=".31" stop-color="#f32929" stop-opacity=".8"/><stop offset=".5" stop-color="#ff2525"/><stop offset=".69" stop-color="#f32929" stop-opacity=".8"/><stop offset="1" stop-color="#ff302f" stop-opacity="0"/></linearGradient></defs><path d="'+arrowPath+'" fill="#083a68" opacity=".66"/><path id="tidalBubble" d="'+arrowPath+'" fill="url(#tidalBubbleGradient)" opacity="0"/></svg>';
+ marker.innerHTML='<svg viewBox="0 0 90 30" width="90" height="30"><defs><linearGradient id="tidalBubbleGradient" gradientUnits="userSpaceOnUse" x1="13" x2="77" y1="15" y2="15"><stop offset="0" stop-color="#ff302f" stop-opacity="0"/><stop offset=".31" stop-color="#f32929" stop-opacity=".8"/><stop offset=".5" stop-color="#ff2525"/><stop offset=".69" stop-color="#f32929" stop-opacity=".8"/><stop offset="1" stop-color="#ff302f" stop-opacity="0"/></linearGradient></defs><path d="'+arrowPath+'" fill="#124c82" opacity=".86"/><path id="tidalBubble" d="'+arrowPath+'" fill="url(#tidalBubbleGradient)" opacity="0"/></svg>';
  const style=document.createElement('style');style.textContent=`#mapWrap #nauticTidalStatus{position:absolute;z-index:738;pointer-events:none;padding:3px 6px;border-radius:6px;width:max-content;max-width:min(225px,calc(100% - 84px));font-size:10px;line-height:1.2;color:#deeff3;background:var(--nautic-map-control,#103746cc);white-space:pre-line;overflow-wrap:anywhere}#mapWrap #nauticTidalStatus[data-unavailable=true]{color:#ffe3a2}#mapWrap #nauticTidalArrows{position:absolute;z-index:735;width:90px;height:30px;pointer-events:none;transform-origin:center}#nauticTidalArrows svg{display:block}#nauticTidalArrows[hidden],#nauticTidalStatus[hidden]{display:none!important}`;document.head.append(style);
  let fix=typeof latest!=='undefined'?latest:null,context=null,lastCtx=0,lastAttempt=0,request=0,pending=false,received=0,tidesReceived=0,tides=[],obs=[],events=[],foreground=true,osm=[],osmRequest=0,osmAttempt=0,osmCenter=null;
  const tideCacheKey='nautic-tidal-nantes-v1';
@@ -45,7 +45,7 @@
   marker.style.transform=`rotate(${angle}deg) scale(${scale})`;marker.hidden=false;
  }
  function paintMarker(state,b,used){
-  marker.hidden=true;const project=window.nauticMapPOIProject,waterAt=window.nauticMapTidalWaterAt;
+  marker.hidden=true;const project=window.nauticMapPOIProject,waterAt=typeof window.nauticMapTidalWaterTester==='function'?window.nauticMapTidalWaterTester():window.nauticMapTidalWaterAt;
   if(!project||!context?.edge)return {visibleRiver:false,drawn:false};
   const list=[...(context.anchors?.length?context.anchors:[context.anchor])],projected=[];let visibleRiver=false;
   if(state){const known=a=>a?.edge?.waterwayKind==='river'&&a.edge.directionKnown!==false;list.sort((a,b)=>Number(known(b))-Number(known(a)));}
@@ -57,7 +57,7 @@
    if(len<.1||meters<.1)continue;
    const ux=dx/len,uy=dy/len,angle=Math.atan2(dy,dx)*180/Math.PI;
    // Length in screen pixels follows the projected scale; no giant symbol at low zoom.
-   const width=Math.min(68,180*len/meters);
+   const width=Math.max(12,Math.min(68,180*len/meters));
    const points=[p];
    // Clip even a very long river segment to the visible screen. Its midpoint
    // may otherwise lie outside a zoomed-in chart.
@@ -72,26 +72,15 @@
     const x=p.x+ux*d,y=p.y+uy*d,t=((x-p1.x)*ux+(y-p1.y)*uy)/len;if(t>=0&&t<=1)points.push({x,y});
    }
    for(const f of [.25,.5,.75])points.push({x:p1.x+dx*f,y:p1.y+dy*f});
-   for(const q of points){if(q.x>=0&&q.x<=b.width&&q.y>=0&&q.y<=b.height){visibleRiver=true;if(width>=8)projected.push({q,e,ux,uy,angle,width});}}
+   for(const q of points){if(q.x>=0&&q.x<=b.width&&q.y>=0&&q.y<=b.height){visibleRiver=true;projected.push({q,e,ux,uy,angle,width});}}
    if(projected.length>=60)break;
   }
-  // Sample the arrow's tip, shoulders and shaft against actual water polygons.
-  // If the engine cannot confirm water, do not draw the arrow; verified
-  // published hours are independent of its placement.
-  if(!waterAt)return {visibleRiver,drawn:false};
-  const footprint=[[-44,0],[-20,-14],[-20,14],[-32,-7],[-32,7],[-10,-6],[-10,6],[0,0],[0,-6],[0,6],[10,-6],[10,6],[20,-14],[20,14],[32,-7],[32,7],[44,0]];
-  const centerWet=new Map();let footprintChecks=0;
-  for(const p of projected.slice(0,40))for(const factor of [1,.75,.5]){
-   const {q,e,ux,uy,angle,width}=p,scale=width/90*factor;if(scale*90<8)continue;
-   const samples=footprint.map(([u,v])=>[q.x+scale*(u*ux-v*uy),q.y+scale*(u*uy+v*ux)]);
-   const xs=samples.map(p=>p[0]+b.left),ys=samples.map(p=>p[1]+b.top);
-   if(!free({left:Math.min(...xs),top:Math.min(...ys),right:Math.max(...xs),bottom:Math.max(...ys)},b,used))continue;
-   if(!centerWet.has(p))centerWet.set(p,waterAt([[q.x,q.y]])===true);
-   if(!centerWet.get(p))continue;
-   if(++footprintChecks>24)return {visibleRiver,drawn:false};
-   if(waterAt(samples)!==true)continue;
-   marker.dataset.placement='river';marker.style.left=(q.x-45)+'px';marker.style.top=(q.y-15)+'px';
-   drawMarker(e.waterwayKind==='river'&&e.directionKnown!==false?state:null,angle,scale);return {visibleRiver:true,drawn:true};
+  // Keep the published label independent of the water-only footprint.
+  const placement=C.placeArrow(projected,waterAt,r=>free({left:r.left+b.left,top:r.top+b.top,right:r.right+b.left,bottom:r.bottom+b.top},b,used));
+  if(placement){
+   const {q,e,angle,scale}=placement;marker.dataset.placement='river';marker.style.left=(q.x-45)+'px';marker.style.top=(q.y-15)+'px';
+   drawMarker(e.waterwayKind==='river'&&e.directionKnown!==false?state:null,angle,scale);
+   return {visibleRiver:true,drawn:true};
   }
   return {visibleRiver,drawn:false};
  }

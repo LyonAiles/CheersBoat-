@@ -69,6 +69,48 @@
   const strength=Math.sin(Math.PI*f),sign=state.prev.direction==='flot'?-1:1;
   return {center:45+sign*32*strength,opacity:.22+.7*strength,mode:state.transition?'turning':'established'};
  }
+ // Test geographic water polygons independently of their rendered colour
+ // and opacity. Ignore holes (islands), invalid geometry and unmapped land.
+ function waterIndex(geometries){
+  const indexed=[];
+  for(const geometry of geometries||[]){
+   const polygons=geometry?.type==='Polygon'?[geometry.coordinates]:geometry?.type==='MultiPolygon'?geometry.coordinates:[];
+   for(const polygon of polygons){
+    if(!Array.isArray(polygon?.[0])||polygon[0].length<4||!polygon.every(r=>Array.isArray(r)&&r.length>=4&&r.every(p=>Number.isFinite(p?.[0])&&Number.isFinite(p?.[1]))))continue;
+    let west=Infinity,east=-Infinity,south=Infinity,north=-Infinity;
+    for(const [x,y] of polygon[0]){west=Math.min(west,x);east=Math.max(east,x);south=Math.min(south,y);north=Math.max(north,y);}
+    indexed.push({polygon,west,east,south,north});
+   }
+  }
+  const inRing=(p,ring)=>{let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>p.lat)!==(b[1]>p.lat)&&p.lon<(b[0]-a[0])*(p.lat-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;};
+  return {size:indexed.length,contains:p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon)&&indexed.some(({polygon,west,east,south,north})=>p.lon>west&&p.lon<east&&p.lat>south&&p.lat<north&&inRing(p,polygon[0])&&!polygon.slice(1).some(ring=>inRing(p,ring)))};
+ }
+ // Screen-space placement follows the mapped river axis. Search laterally
+ // for the actual wetted channel, and reduce the complete arrow as needed.
+ // All footprint samples must be confirmed water, never only its centre.
+ function placeArrow(candidates,waterAt,free){
+  if(typeof waterAt!=='function')return null;
+  const footprint=[[-44,0],[-20,-14],[-20,14],[-32,-7],[-32,7],[-10,-6],[-10,6],[0,0],[0,-6],[0,6],[10,-6],[10,6],[20,-14],[20,14],[32,-7],[32,7],[44,0]];
+  const distinct=[],seen=new Set();for(const p of candidates||[]){const key=Math.round(p.q.x/5)+','+Math.round(p.q.y/5);if(seen.has(key))continue;seen.add(key);distinct.push(p);if(distinct.length>=32)break;}
+  let centers=0,checks=0;
+  for(const offset of [0,8,-8,16,-16,28,-28,42,-42])for(const p of distinct){
+   if(checks>=64)return null;
+   const {q,ux,uy,width}=p;
+   // limit shifts at regional zoom, when an apparent channel is only pixels wide
+   if(Math.abs(offset)>Math.max(8,Math.min(42,width*.8)))continue;
+   if(++centers>288)return null;
+   const center={x:q.x-offset*uy,y:q.y+offset*ux};
+   const wet=waterAt([[center.x,center.y]]);if(wet===null)return null;if(wet!==true)continue;
+   for(const wanted of [width,width*.75,width*.5,width*.34,10]){
+    const scale=Math.max(10,Math.min(68,wanted))/90;
+    const points=footprint.map(([u,v])=>[center.x+scale*(u*ux-v*uy),center.y+scale*(u*uy+v*ux)]);
+    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),bounds={left:Math.min(...xs),top:Math.min(...ys),right:Math.max(...xs),bottom:Math.max(...ys)};
+    if(!free(bounds))continue;if(++checks>64)return null;
+    const fits=waterAt(points);if(fits===null)return null;if(fits===true)return {...p,q:center,scale};
+   }
+  }
+  return null;
+ }
  const rad=x=>x*Math.PI/180;
  function distance(a,b){return Math.hypot((a.lon-b.lon)*Math.cos(rad((a.lat+b.lat)/2)),a.lat-b.lat)*111195;}
  function projection(p,a,b){const k=Math.cos(rad(p.lat)),x=(b.lon-a.lon)*k,y=b.lat-a.lat,t=Math.max(0,Math.min(1,((p.lon-a.lon)*k*x+(p.lat-a.lat)*y)/(x*x+y*y||1)));const q={lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t};return {...q,d:distance(p,q),t};}
@@ -86,5 +128,5 @@
  const zones=[['Loire',47.12,47.38,-2.36,-1.34],['Seine',49.26,49.57,-.2,1.18],['Gironde',44.83,45.64,-1.2,-.44],['Garonne',44.67,45.13,-.78,-.43],['Dordogne',44.82,45.15,-.65,-.16],['Vilaine',47.42,47.63,-2.55,-2.25],['Rance',48.51,48.66,-2.1,-1.92],['Adour',43.43,43.56,-1.56,-1.39],['Escaut|Schelde',51.02,51.47,3.55,4.52]];
  function context(p,edges=[]){if(!finite(p))return null;const local=distance(p,station)<=9500,candidates=[];for(const e of edges){if(!finite(e.a)||!finite(e.b)||e.tidal===false)continue;const q=projection(p,e.a,e.b);if(q.d>(local?3500:1500))continue;const label=String(e.waterway||'');const zone=zones.find(([name,s,n,w,east])=>q.lat>=s&&q.lat<=n&&q.lon>=w&&q.lon<=east&&new RegExp('(?:^|\\b)('+name+')(?:\\b|$)','i').test(label));if(q.d>1500&&zone?.[0]!=='Loire')continue;if(e.tidal===true||zone)candidates.push({...q,edge:e,zone:zone?.[0]||null});}candidates.sort((a,b)=>a.d-b.d);const closest=(local&&candidates.find(c=>c.zone==='Loire'&&['river','tidal_channel'].includes(c.edge.waterwayKind)))||(local&&candidates.find(c=>c.zone==='Loire'))||candidates[0];if(closest){const kind=local&&closest.zone==='Loire'?'nantes':'tidal';return {kind,nantesReference:local,anchor:closest,edge:closest.edge,anchors:candidates.filter(c=>kind==='nantes'?c.zone==='Loire':c.edge.waterway===closest.edge.waterway)};}if(local)return {kind:'nantes',anchor:null,edge:null,anchors:[]};return null;}
  function countdown(t,now){if(!Number.isFinite(t))return '—';const m=Math.max(0,Math.round((t-now)/minute/5)*5);return m<60?`${m} min`:`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`;}
- const api={osmEdges,referenceFairways,parseTable,fromHtml,flows,flowAt,correction,tidalCorrection,reversals,forecast,currentTones,currentBubble,tidalPhase,nextPublishedTide,tidalWindows,context,countdown,distance,projection,station};root.NauticCurrentCore=api;if(typeof module!=='undefined')module.exports=api;
+ const api={osmEdges,referenceFairways,parseTable,fromHtml,flows,flowAt,correction,tidalCorrection,reversals,forecast,currentTones,currentBubble,waterIndex,placeArrow,tidalPhase,nextPublishedTide,tidalWindows,context,countdown,distance,projection,station};root.NauticCurrentCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

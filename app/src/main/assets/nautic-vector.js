@@ -1500,15 +1500,32 @@
   }catch(_){}
   return tidalTileEdges;
  };
- // Only MapLibre water-fill polygons qualify. Never guess from palette colour.
- window.nauticMapTidalWaterAt=points=>{
-  if(!active||!vector||!Array.isArray(points)||!points.length)return null;
-  try{
-   const layers=(vector.getStyle().layers||[]).filter(l=>l.type==='fill'&&(l['source-layer']==='water'||/^water(?:$|[_-])/.test(l.id))).map(l=>l.id);
-   if(!layers.length)return null;
-   return points.every(p=>vector.queryRenderedFeatures(p,{layers}).some(f=>['Polygon','MultiPolygon'].includes(f.geometry?.type)));
+ // Use the source water polygons (including transparent fills) before
+ // trying rendered features. Create one snapshot for the whole placement,
+ // not a new tile query per footprint point.
+ window.nauticMapTidalWaterTester=()=>{
+  if(!active||!vector)return null;
+  const engine=vector;try{
+   const water=(engine.getStyle().layers||[]).filter(l=>l.type==='fill'&&(l['source-layer']==='water'||(!l['source-layer']&&/^water(?:$|[_-])/i.test(l.id||''))));
+   if(!water.length)return null;
+   const geometries=[],seen=new Set();
+   for(const l of water){
+    if(!l.source||!l['source-layer'])continue;
+    const key=l.source+':'+l['source-layer'];if(seen.has(key))continue;seen.add(key);
+    try{for(const feature of engine.querySourceFeatures(l.source,{sourceLayer:l['source-layer']}))if(feature.geometry)geometries.push(feature.geometry);}catch(_){}
+   }
+   const index=window.NauticCurrentCore?.waterIndex(geometries);
+   const layers=water.map(l=>l.id);
+   return points=>{
+    if(!active||engine!==vector||!Array.isArray(points)||!points.length)return null;
+    try{
+     if(index?.size)return points.every(point=>{const p=engine.unproject(point);return index.contains({lat:p.lat,lon:p.lng});});
+     return points.every(point=>engine.queryRenderedFeatures(point,{layers}).some(f=>['Polygon','MultiPolygon'].includes(f.geometry?.type)));
+    }catch(_){return null;}
+   };
   }catch(_){return null;}
  };
+ window.nauticMapTidalWaterAt=points=>window.nauticMapTidalWaterTester()?.(points)??null;
  window.nauticMapPOIProject=p=>active&&vector?vector.project([p.lon,p.lat]):window.nauticClassicProject?.(p);
  window.nauticMapPOIScale=p=>{
   const zoom=active&&vector?vector.getZoom():map?.getZoom?.(),base=Math.pow(2,((Number.isFinite(zoom)?zoom:16)-17)*.3);let perspective=1;

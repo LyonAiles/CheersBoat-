@@ -25,6 +25,13 @@ assert.equal(C.forecast(turns,time+5*M).transition,turns[1]);
 const bubble=t=>C.currentBubble(C.forecast(turns,t),t);
 assert.equal(bubble(time-3*H).center,13);assert.equal(bubble(time).center,45);assert.equal(bubble(time+3*H).center,77);
 assert.ok(bubble(time-3*H).opacity>bubble(time).opacity);assert.equal(C.currentBubble(null,time).opacity,0);
+// Water checks use real polygon geometry rather than visual palette/opacity.
+const waterGeometry={type:'Polygon',coordinates:[[[0,0],[20,0],[20,20],[0,20],[0,0]],[[7,7],[13,7],[13,13],[7,13],[7,7]]]};
+const waterIndex=C.waterIndex([waterGeometry]);assert.equal(waterIndex.contains({lon:2,lat:3}),true);assert.equal(waterIndex.contains({lon:10,lat:10}),false,'island is land');assert.equal(waterIndex.contains({lon:21,lat:3}),false);
+const axis={q:{x:100,y:100},ux:1,uy:0,width:68},waterChannel=pts=>pts.every(([x,y])=>x>5&&x<195&&y>=111&&y<=125);
+const fitted=C.placeArrow([axis],waterChannel,()=>true);assert.ok(fitted,'dry centreline can find the nearby water channel');assert.ok(fitted.q.y>110);assert.ok(fitted.scale<68/90,'arrow shrinks to fit a narrow channel');
+assert.equal(C.placeArrow([axis],pts=>pts.length===1,()=>true),null,'centre alone does not confirm the entire arrow');
+assert.equal(C.placeArrow([axis],()=>null,()=>true),null,'no water geometry: remain hidden');
 const nantes={lat:47.204,lon:-1.563},loire={a:{lat:47.204,lon:-1.54},b:{lat:47.204,lon:-1.58},waterway:'La Loire',waterwayKind:'river'};assert.equal(C.context(nantes,[loire]).kind,'nantes');assert.ok(C.context(nantes,[loire]).anchor);const inland={lat:47.222,lon:-1.563};assert.equal(C.context(inland,[loire]).anchor.lat,loire.a.lat,'snap a land position to the Loire, not to the GPS itself');assert.equal(C.context(nantes,[]).kind,'nantes');assert.equal(C.context({lat:48.86,lon:2.35},[]),null);
 const seine={a:{lat:49.432,lon:.1},b:{lat:49.432,lon:.2},waterway:'Seine',waterwayKind:'river'};assert.equal(C.context({lat:49.433,lon:.15},[seine]).kind,'tidal');assert.equal(C.context({lat:49.433,lon:.15},[{...seine,tidal:false}]),null);assert.equal(C.context({lat:49.433,lon:.15},[{...seine,waterway:'Unknown',tidal:true}]).kind,'tidal');
 assert.equal(C.countdown(time+84*60000,time),'1 h 25');
