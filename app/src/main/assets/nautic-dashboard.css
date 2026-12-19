@@ -471,7 +471,7 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 #app #mapWrap #aisTrafficStatus[hidden]{display:none!important}
 /* AIS vessel and estimated-position cards dismiss by tapping the card itself. */
 #mapWrap .nautic-ais-vessel-popup .leaflet-popup-content-wrapper,
-#mapWrap .nautic-ais-vessel-popup .maplibregl-popup-content {cursor:pointer}
+#mapWrap .nautic-ais-vessel-popup .maplibregl-popup-content {cursor:pointer;background:#244957;opacity:1;backdrop-filter:none}
 #mapWrap .nautic-ais-vessel-popup .leaflet-popup-content {margin:8px 11px}
 #mapWrap .nautic-ais-vessel-popup .maplibregl-popup-content {padding:8px 11px}
 
@@ -582,3 +582,5 @@ dialog.nautic-sav-context #dialogContent{padding-inline-end:28px!important;box-s
 #app.nautic-sav-reveal .sondeur-measures{width:100%;overflow:visible}
 #app.nautic-sav-reveal #sondeurTemperature{position:static;transform:none;display:block;font-size:10px;line-height:1}
 #app.nautic-sav-reveal #sondeurDepth{font-size:clamp(16px,5vw,24px);line-height:1}
+
+#mapWrap .nautic-ais-vessel-popup .leaflet-popup-tip {background:#244957}

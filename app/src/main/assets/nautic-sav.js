@@ -45,6 +45,7 @@
   aisReceptionDetail:'Consulter le détail des réceptions AIS.',
   settingAisReceptionLog:'Activer ou désactiver le journal AIS.',
   aisReceptionClear:'Effacer le journal des réceptions AIS.',
+  settingAisShowRear:'Afficher ou masquer la trace parcourue derrière les bateaux AIS.',
   settingAisShowOld:'Afficher ou masquer les anciennes positions AIS.',
   settingAisGhostDuration:'Afficher la durée de conservation des fantômes AIS.',
   settingAisTrematageMinutes:'Régler le délai estimé avant déclenchement du trématage AIS.',

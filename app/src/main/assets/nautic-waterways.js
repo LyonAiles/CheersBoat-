@@ -34,7 +34,7 @@
   const unique=new Map();for(const e of elements){const key=e.type+'/'+e.id,old=unique.get(key);if(!old||e.geometry||!old.geometry)unique.set(key,e);}elements=[...unique.values()];
   const edges=[],nodes=new Map(),items=[];
   const point=g=>({lat:g.lat,lon:g.lon});
-  for(const e of elements){const t=e.tags||{};if(e.type==='way'&&/^(canal|river|fairway)$/.test(t.waterway||'')&&e.geometry){for(let i=1;i<e.geometry.length;i++){const a=point(e.geometry[i-1]),b=point(e.geometry[i]),from=String(e.nodes?.[i-1]??`${a.lat},${a.lon}`),to=String(e.nodes?.[i]??`${b.lat},${b.lon}`);nodes.set(from,a);nodes.set(to,b);edges.push({from,to,a,b,length:distance(a,b),waterway:t.name||"way/"+e.id,wayId:e.sourceId??e.id,restricted:restrictedAccess(t),chartedOpen:/^(yes|designated)$/.test(t.motorboat??t.boat??'')});}}
+  for(const e of elements){const t=e.tags||{};if(e.type==='way'&&/^(canal|river|fairway)$/.test(t.waterway||'')&&e.geometry){for(let i=1;i<e.geometry.length;i++){const a=point(e.geometry[i-1]),b=point(e.geometry[i]),from=String(e.nodes?.[i-1]??`${a.lat},${a.lon}`),to=String(e.nodes?.[i]??`${b.lat},${b.lon}`);nodes.set(from,a);nodes.set(to,b);edges.push({from,to,a,b,length:distance(a,b),waterway:t.name||"way/"+e.id,wayId:e.sourceId??e.id,waterwayKind:t.waterway,...(t.tidal==='yes'?{tidal:true}:t.tidal==='no'?{tidal:false}:{}),restricted:restrictedAccess(t),chartedOpen:/^(yes|designated)$/.test(t.motorboat??t.boat??'')});}}
   }
   for(const e of elements){const t=e.tags||{};const notice=[...new Set(Object.entries(t)
     .filter(([key])=>/^seamark:notice:(?:\d+:)?category$/.test(key))

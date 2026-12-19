@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
  private NotesPad notesPad;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
- @Override protected void onPause(){AisMovementSound.stop();WatchService.background(this,sonarPhone);js("nauticAISForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
+ @Override protected void onPause(){AisMovementSound.stop();WatchService.background(this,sonarPhone);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -380,6 +380,16 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void captureSavFeedback(int number,String key,String description){runOnUiThread(()->beginSavFeedback(number,key,description));}
   @JavascriptInterface public void openNotes(){runOnUiThread(()->{dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show(savSelectionActive);});}
   @JavascriptInterface public void mapInteraction(boolean active){runOnUiThread(()->{mapManipulating=active;if(dashboardCameras!=null)dashboardCameras.pauseForMap(active);});}
+  @JavascriptInterface public void tidalWaterways(int request,double lat,double lon,boolean loire){
+   if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
+   // A coarse cell centre only: no exact GPS transmitted. Respect existing shared Overpass backoff.
+   String area="(around:3500,"+Math.round(lat*100.0)/100.0+","+Math.round(lon*100.0)/100.0+")";
+   String query="[out:json][timeout:18];(way[waterway][tidal=yes]"+area+";way[waterway=tidal_channel]"+area+";"+(loire?"way[waterway=river][name~\"Loire\",i]"+area+";":"")+");out body geom;";
+   new Thread(()->{try{JSONObject result=new JSONObject().put("request",request);try{result.put("elements",NauticSigns.lookupQuery(query));}catch(Exception ignored){}if(!isDestroyed())js("nauticTidalWaterwaysResult",result.toString());}catch(Exception ignored){}},"nautic-tidal-waterways").start();
+  }
+  @JavascriptInterface public void tidalCurrentNantes(int request,boolean includeTides){
+   new Thread(()->{try{if(!isDestroyed()){JSONObject data=TidalCurrentData.load(request,includeTides);if(!isDestroyed())js("nauticTidalCurrentResult",data.toString());}}catch(Exception ignored){}},"nautic-tidal-current").start();
+  }
   @JavascriptInterface public void searchMapCity(String name,int request){
    new Thread(()->{
     org.json.JSONObject result=new org.json.JSONObject();
@@ -657,7 +667,7 @@ public class MainActivity extends Activity {
   });}
  }
  @Override protected void onResume(){
-  super.onResume();WatchService.foreground(this);WaterDailyReceiver.schedule(this,false);js("nauticAISForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
+  super.onResume();WatchService.foreground(this);WaterDailyReceiver.schedule(this,false);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");
   if(reducedWithButton){reducedWithButton=false;NauticUpdates.check(this);}
