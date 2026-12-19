@@ -517,6 +517,7 @@
   frame=root.requestAnimationFrame(()=>{frame=null;render();});
  }
  function show(){
+  cancelLocation();
   if(active){render();return;}
   active=true;doc.getElementById('app')?.classList.add('nautic-sav-reveal');syncHelp();lastKey='';
   if(root.nauticNumberDashboard)root.nauticNumberDashboard();else render();
@@ -527,12 +528,132 @@
  root.addEventListener('resize',schedule);
  doc.addEventListener('keydown',e=>{if(active&&e.key==='Escape'&&!doc.querySelector('dialog[open]'))hide();});
  const observer=new root.MutationObserver(changes=>{
-  if(changes.some(c=>c.type==='attributes'&&c.target.matches('dialog'))){ensureDialogHelp(currentDialog());if(active)schedule();}
+  if(changes.some(c=>c.type==='attributes'&&c.target.matches('dialog'))){if(locationTarget)positionLocation();ensureDialogHelp(currentDialog());if(active)schedule();}
  });
  observer.observe(doc.body,{subtree:true,attributes:true,attributeFilter:['open']});
- root.NauticSAV={describe,render,show,hide,isActive:()=>active,place};
+ // The index and future help share this read-only navigation path. Never click
+ // the requested control: only explicitly known menu openers may be invoked.
+ const get=id=>doc.getElementById(id);
+ const wait=ms=>new Promise(resolve=>root.setTimeout(resolve,ms));
+ const setOf=ids=>new Set(ids.split(' '));
+ const mapOptions=setOf('chooseNoMap chooseVectorMap mapPitch mapTransparency mapShowScale mapWaterOnly mapPaletteChoice');
+ const aisOptions=setOf('aisRadius aisAnimationSpeed aisRemotePoint aisFullDetails aisLightFlight aisReceptionDetail aisReceptionClear');
+ const shopsOptions=setOf('shopsEnabled shopsRadius shopsRadiusValue shopsBakeries shopsFood missionCroissantStart');
+ const sonarOptions=setOf('sonarPhoneBeam sonarPhoneConnect sonarPhoneControls sondeurDemoStart sondeurAlert sondeurAlertList sondeurAlpha sondeurAuto sondeurAxis sondeurBarColor sondeurBottomDetail sondeurCaution sondeurDemo sondeurDraft sondeurHullOutline sondeurLiveSmooth sondeurMax sondeurPeriod sondeurScene sondeurScrollSteps sondeurShimmer sondeurSimulationRate sondeurSunRays sondeurTempoMode sondeurTestEmail sondeurWaterSpace sondeurWaveBackground sondeurWaveColor sondeurWaveThickness sondeurWideMarks sondeurWidth');
+ const sonarSettings=()=>{if(get('sondeurSettings')?.hidden)get('sondeurOptions')?.click();};
+ const open=(name)=>()=>root.nauticLocatorOpeners?.[name]?.();
+ function routeTo(id){
+  if(id.startsWith('setting')||setOf('gpsMapRefresh toggleEmergency contactList dialogClose').has(id))return ['nauticSettingsButton'];
+  if(mapOptions.has(id))return ['mapLayers'];
+  if(aisOptions.has(id))return ['aisTrafficStatus'];
+  if(shopsOptions.has(id))return ['mapShops'];
+  if(id==='sondeurResetAlerts')return [sonarSettings,'sondeurAlertList'];
+  if(id.startsWith('sonarDevice'))return [sonarSettings,'sonarPhoneControls'];
+  if(sonarOptions.has(id))return [sonarSettings];
+  if(id==='cityName')return ['nauticDestination','tripCity'];
+  if(id==='savedRouteName')return ['nauticDestination','tripSave'];
+  if(id==='showSavedRoutes')return ['nauticDestination','tripArchive'];
+  if(/^nauticAccess(Air|Draught|Enabled|Width)$/.test(id))return ['nauticDestination','tripAccessible'];
+  if(id==='nauticRefreshNotices')return ['nauticDestination',()=>{(get('tripNotices')||get('tripGroupNotices'))?.click();}];
+  if(id.startsWith('trip')&&!setOf('tripWorkPoint tripReopenDate tripSaveClosure tripClearClosure').has(id))return ['nauticDestination'];
+  if(id==='equipmentSearch')return [open('equipment')];
+  if(setOf('emPhone emAction emContacts').has(id))return ['gpsCard'];
+  if(setOf('emText emAttachPhoto smsSend').has(id))return [open('sms')];
+  if(setOf('csvBtn eraseBtn recordBtn').has(id))return ['logCard'];
+  if(setOf('saveFuel inHeatingActive').has(id))return ['fuelCard'];
+  if(id==='nauticWeatherPopup')return ['weatherCard'];
+  return null;
+ }
+ let locationGeneration=0,locationMarker=null,locationTimer=null,locationTarget=null;
+ function cancelLocation(){
+  locationGeneration++;root.clearTimeout(locationTimer);locationTimer=null;
+  locationMarker?.remove();locationMarker=null;locationTarget=null;
+  root.NauticAndroid?.hideLocatedObject?.();
+ }
+ function locationMessage(message){
+  if(root.NauticAndroid?.objectLocationMessage){root.NauticAndroid.objectLocationMessage(message);return;}
+  const note=doc.createElement('span');note.textContent=message;
+  note.style.cssText='position:fixed;bottom:12px;left:8px;right:8px;padding:8px;color:white;background:#12384c;border-radius:7px;z-index:2147483647;pointer-events:none;text-align:center';
+  (currentDialog()||doc.body).append(note);root.setTimeout(()=>note.remove(),3500);
+ }
+ function targetNode(id){return id==='nauticCallsSlot'?(get('dashboardPhone')||get(id)):get(id);}
+ function available(n){
+  if(!n?.isConnected||n.closest('[hidden],.nautic-control-hidden,.nautic-hidden'))return false;
+  const dialog=currentDialog(),owner=n.closest('dialog');
+  if(dialog?owner!==dialog:!!owner)return false;
+  // Expand folded sections, without changing any saved preference or input.
+  for(let el=n.parentElement;el;el=el.parentElement)if(el.matches('details:not([open])'))el.open=true;
+  for(let el=n;el&&el!==doc.body;el=el.parentElement){
+   const style=root.getComputedStyle(el);
+   if(style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse')return false;
+  }
+  return true;
+ }
+ function positionLocation(){
+  if(!locationTarget)return;
+  const {node,number}=locationTarget,dialog=currentDialog(),r=visibleRect(node,dialog);
+  if(!r){cancelLocation();return;}
+  const bounds=dialog?intersect(screen(),dialog.getBoundingClientRect()):screen(),w=40,h=25;
+  const right=r.right+4,left=r.left-w-4;
+  const x=clamp(right+w<=bounds.right?right:left>=bounds.left?left:r.right-w,bounds.left,Math.max(bounds.left,bounds.right-w));
+  const y=clamp(right+w<=bounds.right||left>=bounds.left?r.top:r.top-h-4>=bounds.top?r.top-h-4:r.bottom+4,bounds.top,Math.max(bounds.top,bounds.bottom-h));
+  if(!dialog&&root.NauticAndroid?.showLocatedObject){
+   root.NauticAndroid.showLocatedObject(number,x,y,root.innerWidth);return;
+  }
+  if(!locationMarker){
+   locationMarker=doc.createElement('span');locationMarker.className='nautic-locate-marker';locationMarker.textContent=String(number);
+   locationMarker.setAttribute('role','status');
+   locationMarker.style.cssText='position:fixed!important;z-index:2147483647!important;pointer-events:none!important;display:flex;align-items:center;justify-content:center;width:40px;height:25px;border:1px solid #6a5400;border-radius:5px;background:#ffe24be8;color:#15202a;font:bold 13px sans-serif;box-shadow:0 2px 6px #0006;box-sizing:border-box';
+   (dialog||doc.body).append(locationMarker);
+  }
+  locationMarker.style.left=x+'px';locationMarker.style.top=y+'px';
+ }
+ async function locateObject(value){
+  cancelLocation();hide();const generation=locationGeneration;
+  const registry=root.NauticObjectNumbers||{},key=String(value);
+  const id=Object.prototype.hasOwnProperty.call(registry,key)?key:Object.keys(registry).find(k=>String(registry[k])===key);
+  if(!id){locationMessage('Numéro non répertorié.');return false;}
+  const number=registry[id],unavailable=()=>{locationMessage('N° '+number+' : objet indisponible dans la situation actuelle.');return false;};
+  let node=targetNode(id);
+  if(!available(node)){
+   const dialog=currentDialog();
+   if(dialog?.querySelector('#settingsSave.nautic-dirty')){locationMessage('Enregistre ou ferme les paramètres avant de changer de menu.');return false;}
+   if(id==='nativeNotesCarry'||id==='batteryIndicator'){
+    if(dialog)dialog.close();
+    if(root.NauticAndroid?.locateNativeObject){root.NauticAndroid.locateNativeObject(id);return true;}
+    return unavailable();
+   }
+   const route=routeTo(id);
+   // Dashboard controls may be visible once the unrelated popup is closed.
+   if(dialog&&(route||node&&!node.closest('dialog')))dialog.close();
+   if(!available(targetNode(id))&&route){
+    for(const step of route){
+     if(generation!==locationGeneration)return false;
+     if(typeof step==='function')step();
+     else if(get(step))get(step).click();
+     else break;
+     await wait(80);
+     if(available(targetNode(id)))break;
+    }
+   }
+   node=targetNode(id);
+  }
+  if(generation!==locationGeneration)return false;
+  if(!available(node))return unavailable();
+  node.scrollIntoView?.({block:'center',inline:'nearest',behavior:'auto'});
+  await wait(50);
+  if(generation!==locationGeneration)return false;
+  if(!visibleRect(node,currentDialog()))return unavailable();
+  locationTarget={node,number};positionLocation();
+  locationTimer=root.setTimeout(cancelLocation,5000);
+  return true;
+ }
+ doc.addEventListener('scroll',()=>{if(locationTarget)positionLocation();},{capture:true,passive:true});
+ root.addEventListener('resize',()=>{if(locationTarget)positionLocation();});
+ root.nauticLocateObject=locateObject;
+  root.NauticSAV={describe,render,show,hide,isActive:()=>active,place};
  root.nauticShowSavIndex=()=>{
-  hide();const list=Object.entries(root.NauticObjectNumbers||{}).map(([id,number])=>({id,number,description:describe(id)})).sort((a,b)=>a.number-b.number);
+  cancelLocation();hide();const list=Object.entries(root.NauticObjectNumbers||{}).map(([id,number])=>({id,number,description:describe(id)})).sort((a,b)=>a.number-b.number);
   root.NauticAndroid?.openSavIndex?.(JSON.stringify(list));
  };
  root.nauticShowSavNumbers=show;

@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
  });}
  private TimerPerformance timerPerformance;
  private SonarPhoneLink sonarPhone;
- private TextView batteryGauge;
+ private TextView batteryGauge,locatedObjectBadge;
  private boolean savSelectionActive,savDashboard,savCapturePending;
  private android.widget.ProgressBar batteryLevel;
  private android.content.BroadcastReceiver batteryReceiver;
@@ -114,6 +114,21 @@ public class MainActivity extends Activity {
    }
    savMarkerLayer.setVisibility(View.VISIBLE);savMarkerLayer.bringToFront();
   }catch(Exception ignored){}
+ }
+ /** A temporary, non-interactive locator above the native camera views. */
+ private void clearLocatedObject(){
+  if(locatedObjectBadge!=null){dashboardLayer.removeView(locatedObjectBadge);locatedObjectBadge=null;}
+ }
+ private void showLocatedObjectBadge(int number,double x,double y,double cssWidth){
+  if(dashboardLayer==null||web==null||cssWidth<=0||web.getWidth()<=0)return;
+  clearLocatedObject();
+  double scale=web.getWidth()/cssWidth;
+  int w=Math.max(1,(int)Math.round(40*scale)),h=Math.max(1,(int)Math.round(25*scale));
+  TextView label=new TextView(this);label.setText(Integer.toString(number));label.setGravity(Gravity.CENTER);label.setTextSize(12);label.setTextColor(0xff15202a);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setBackgroundColor(0xe8ffe24b);label.setClickable(false);label.setFocusable(false);
+  android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(w,h);
+  lp.leftMargin=Math.max(0,Math.min(dashboardLayer.getWidth()-w,(int)Math.round(x*scale)));lp.topMargin=Math.max(0,Math.min(dashboardLayer.getHeight()-h,(int)Math.round(y*scale)));
+  locatedObjectBadge=label;dashboardLayer.addView(label,lp);label.bringToFront();
+  label.postDelayed(()->{if(locatedObjectBadge==label)clearLocatedObject();},5000);
  }
  private void clearSavMode(){setSavMode(false,false);js("nauticHideSavNumbers","");}
  private void beginSavFeedback(int number,String key,String description){
@@ -349,6 +364,17 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void setSavMarkers(String json){runOnUiThread(()->updateSavMarkers(json));}
   @JavascriptInterface public void setSavSelectionActive(boolean active,boolean dashboard){runOnUiThread(()->setSavMode(active,dashboard));}
   @JavascriptInterface public void openSavFeedback(int number,String key,String description){runOnUiThread(()->SavFeedback.show(MainActivity.this,number,key,description,null));}
+  @JavascriptInterface public void showLocatedObject(int number,double x,double y,double cssWidth){runOnUiThread(()->showLocatedObjectBadge(number,x,y,cssWidth));}
+  @JavascriptInterface public void hideLocatedObject(){runOnUiThread(()->clearLocatedObject());}
+  @JavascriptInterface public void objectLocationMessage(String message){toast(message);}
+  @JavascriptInterface public void locateNativeObject(String id){runOnUiThread(()->{
+   if("nativeNotesCarry".equals(id)){
+    dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show(false,true);
+   }else if("batteryIndicator".equals(id)&&batteryGauge!=null&&batteryGauge.isShown()){
+    int[] at=new int[2],base=new int[2];batteryGauge.getLocationOnScreen(at);dashboardLayer.getLocationOnScreen(base);
+    showLocatedObjectBadge(12,at[0]-base[0]-40*getResources().getDisplayMetrics().density,at[1]-base[1],web.getWidth());
+   }else toast("Objet indisponible dans la situation actuelle.");
+  });}
   @JavascriptInterface public void openSavIndex(String json){runOnUiThread(()->{
    try{
     if(isFinishing()||isDestroyed())return;clearSavMode();
@@ -372,7 +398,7 @@ public class MainActivity extends Activity {
     });
     list.setOnItemClickListener((parent,view,position,id)->{
      JSONObject row=entries.get(adapter.getItem(position));if(row==null)return;
-     index.dismiss();SavFeedback.show(MainActivity.this,row.optInt("number"),row.optString("id"),row.optString("description"),null);
+     index.dismiss();js("nauticLocateObject",row.optString("id"));
     });
     index.show();if(index.getWindow()!=null){index.getWindow().setLayout(-1,Math.min(getResources().getDisplayMetrics().heightPixels*4/5,Math.round(600*getResources().getDisplayMetrics().density)));index.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
    }catch(Exception e){toast("Liste SAV indisponible");}

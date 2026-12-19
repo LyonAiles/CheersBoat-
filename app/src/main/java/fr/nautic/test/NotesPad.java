@@ -20,7 +20,8 @@ final class NotesPad {
  boolean isShowing(){return dialog!=null&&dialog.isShowing();}
  private int dp(int n){return (int)(n*activity.getResources().getDisplayMetrics().density+.5f);}
  private void save(){if(editor!=null)prefs.edit().putString("draft",editor.getText().toString()).commit();}
- void show(boolean savActive){
+ void show(boolean savActive){show(savActive,false);}
+ void show(boolean savActive,boolean locating){
   if(isShowing())return;
   dialog=new Dialog(activity);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
   LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(12),dp(10),dp(12),dp(10));page.setBackgroundColor(0xff082438);
@@ -36,13 +37,14 @@ final class NotesPad {
   carry.setText("Emporter");
   carry.setContentDescription("Emporter tout le texte du bloc-notes");
   carry.setOnClickListener(v->carryNotes());
-  if(savActive){
+  if(savActive||locating){
    LinearLayout carryRow=new LinearLayout(activity);carryRow.setGravity(Gravity.CENTER_VERTICAL);
    carryRow.addView(carry,new LinearLayout.LayoutParams(0,-2,1));
    Button number=new Button(activity);number.setText("391");number.setTextSize(11);number.setTextColor(0xff071d2f);number.setBackgroundColor(0x99ffe24b);number.setPadding(0,0,0,0);number.setMinWidth(0);number.setMinimumWidth(0);number.setContentDescription("SAV 391 : Emporter le contenu du bloc-notes");
    LinearLayout.LayoutParams badge=new LinearLayout.LayoutParams(dp(42),dp(36));badge.leftMargin=dp(4);carryRow.addView(number,badge);
    final boolean[] capturing={false};
-   number.setOnClickListener(v->{
+   if(locating){number.setClickable(false);number.setFocusable(false);number.postDelayed(()->carryRow.removeView(number),5000);}
+   else number.setOnClickListener(v->{
     if(capturing[0])return;
     capturing[0]=true;Dialog current=dialog;
     SavScreenshot.capture(activity,current.getWindow(),image->{
@@ -55,8 +57,8 @@ final class NotesPad {
   Button feedback=new Button(activity);feedback.setText("✉  Envoyer au SAV");feedback.setAllCaps(false);feedback.setTextColor(Color.WHITE);feedback.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff176c8a));feedback.setOnClickListener(v->{save();String note=editor.getText().toString();SavFeedback.show(activity,39,"notesCard","Bloc-notes et SAV général",note,null,SAV_MAIL);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
   Button numbers=new Button(activity);numbers.setText("Liste des fonctions SAV");numbers.setAllCaps(false);numbers.setOnClickListener(v->{save();dialog.dismiss();showNumbers.run();});page.addView(numbers,new LinearLayout.LayoutParams(-1,-2));
   dialog.setContentView(page);dialog.setOnDismissListener(d->{save();((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(editor.getWindowToken(),0);dismissed.run();});
-  dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);dialog.show();dialog.getWindow().setLayout(-1,-1);
-  editor.requestFocus();editor.postDelayed(()->{if(isShowing())((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);},180);
+  dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|(locating?WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN:WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE));dialog.show();dialog.getWindow().setLayout(-1,-1);
+  if(!locating){editor.requestFocus();editor.postDelayed(()->{if(isShowing())((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);},180);}
  }
  private void dictate(){
   save();

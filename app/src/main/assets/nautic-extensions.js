@@ -255,9 +255,9 @@ async function resolveEmergencyAddress(){
 window.nauticSelectedContact=number=>{let input=get('emPhone');if(input)input.value=number};
 let phoneHistory=[];
 window.nauticPhoneCallHistory=json=>{try{phoneHistory=JSON.parse(json).filter(c=>c.number);const box=get('recentCalls');if(box&&dialog.open)box.dispatchEvent(new Event('nautic-history-ready'))}catch(e){phoneHistory=[]}};
-function emergencyDialog(mode='urgent'){
+function emergencyDialog(mode='urgent',locateSms=false){
  const contacts=[...contactDefaults,...state.contacts.map(c=>({...c,mode:'call'}))];
- let selected=mode==='urgent'?0:Math.max(0,contacts.findIndex(c=>!c.urgent)),selectedRecent=null,autoMessage='';
+ let selected=locateSms?Math.max(0,contacts.findIndex(c=>c.urgent&&c.mode==='sms')):mode==='urgent'?0:Math.max(0,contacts.findIndex(c=>!c.urgent)),selectedRecent=null,autoMessage='';
  openModal(mode==='urgent'?'Urgences':'Derniers appels',`${mode==='urgent'?`<p class="${state.testMode?'testBadge':'muted'}">${state.testMode?'MODE TEST — aucun appel aux secours : numéro personnel uniquement':'MODE RÉEL — vérifie avant de contacter les secours'}</p>`:''}
  ${mode==='urgent'?'<h3>🚨 URGENCES</h3><div id="emUrgent" class="emChoices"></div>':''}
 
@@ -791,6 +791,7 @@ function applyObjectNumbers(){
 }
 
 applyObjectNumbers();
+window.nauticLocatorOpeners={equipment:()=>equipmentDialog(),sms:()=>emergencyDialog('urgent',true)};
 settingsButton.onclick=settingsDialog;applyVisibility();
 if(state.mapEngine==='legacy')setLayer(state.map);
 })();
