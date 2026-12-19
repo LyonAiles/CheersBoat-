@@ -25,6 +25,14 @@ assert.equal(C.forecast(turns,time+5*M).transition,turns[1]);
 const bubble=t=>C.currentBubble(C.forecast(turns,t),t);
 assert.equal(bubble(time-3*H).center,13);assert.equal(bubble(time).center,45);assert.equal(bubble(time+3*H).center,77);
 assert.ok(bubble(time-3*H).opacity>bubble(time).opacity);assert.equal(C.currentBubble(null,time).opacity,0);
+const outgoing=C.cometStyle(bubble(time-3*H)),returning=C.cometStyle(bubble(time-60*M)),turning=C.cometStyle(bubble(time)),incoming=C.cometStyle(bubble(time+3*H));
+assert.ok(outgoing.x2<outgoing.x1&&returning.x2<returning.x1&&incoming.x2>incoming.x1,'comet head stays in the active direction until reversal');
+assert.ok(outgoing.stops[4]>outgoing.stops[2],'red head is stronger than its tail');
+assert.ok(turning.blueOpacity>outgoing.blueOpacity&&turning.redOpacity<outgoing.redOpacity&&turning.redBlur>outgoing.redBlur);
+assert.equal(outgoing.redBlur,0);
+for(const c of [outgoing,returning,turning,incoming])assert.ok(Math.abs(Math.abs(c.x2-c.x1)-64)<1e-9,'fixed comet width');
+assert.equal(C.cometStyle(C.currentBubble(null,time)).redOpacity,0);
+
 const phaseOnly=C.tidalPhase(tides,time),tideClock=C.tideBubble(phaseOnly,time);assert.equal(tideClock.mode,'tide');assert.ok(tideClock.opacity>0);assert.equal(C.tideBubble(null,time).opacity,0);
 // Water checks use real polygon geometry rather than visual palette/opacity.
 const waterGeometry={type:'Polygon',coordinates:[[[0,0],[20,0],[20,20],[0,20],[0,0]],[[7,7],[13,7],[13,13],[7,13],[7,7]]]};
@@ -41,7 +49,7 @@ for(const f of ['nautic-current-core.js','nautic-current.js'])w.eval(fs.readFile
 w.nauticTidalCurrentResult(JSON.stringify({request:1,html:input.replace('49','40').replace('47','40'),flow:{data:[]}}));assert.match(chip.textContent,/PM 21:49/);assert.doesNotMatch(chip.textContent,/Flot|Jusant|Courant/,'no empty or invented current countdown when coefficients leave the model range');assert.match(chip.textContent,/Marée montante/);
 const arrows=w.document.querySelector('#nauticTidalArrows'),gradient=arrows.querySelector('#tidalBubbleGradient');
 assert.equal(arrows.dataset.current,'unknown');assert.ok(Number(arrows.querySelector('#tidalBubble').getAttribute('opacity'))>0,'published tide hours alone animate the bubble');assert.equal(arrows.dataset.clock,'tide');assert.equal(arrows.hidden,false,'tide arrows do not require a calculated current');
-assert.ok(Math.abs(Number(gradient.getAttribute('x2'))-Number(gradient.getAttribute('x1'))-64)<1e-9,'fixed gradient width within floating-point precision');
+assert.ok(Math.abs(Math.abs(Number(gradient.getAttribute('x2'))-Number(gradient.getAttribute('x1')))-64)<1e-9,'fixed gradient width');
 assert.equal(arrows.querySelectorAll('text').length,0,'times belong only in the label');
 assert.equal(arrows.style.top,'185px','anchor is on projected river centreline');
 assert.equal(w.getComputedStyle(arrows).pointerEvents,'none');

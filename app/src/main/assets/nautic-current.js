@@ -5,7 +5,8 @@
  const marker=document.createElement('div');marker.id='nauticTidalArrows';marker.hidden=true;marker.setAttribute('aria-hidden','true');wrap.append(marker);
  // A single, compact double arrow. The gradient width never changes.
  const arrowPath='M1 15 L25 1 L25 9 L65 9 L65 1 L89 15 L65 29 L65 21 L25 21 L25 29 Z';
- marker.innerHTML='<svg viewBox="0 0 90 30" width="90" height="30"><defs><linearGradient id="tidalBubbleGradient" gradientUnits="userSpaceOnUse" x1="13" x2="77" y1="15" y2="15"><stop offset="0" stop-color="#ff302f" stop-opacity="0"/><stop offset=".31" stop-color="#f32929" stop-opacity=".8"/><stop offset=".5" stop-color="#ff2525"/><stop offset=".69" stop-color="#f32929" stop-opacity=".8"/><stop offset="1" stop-color="#ff302f" stop-opacity="0"/></linearGradient></defs><path d="'+arrowPath+'" fill="#124c82" opacity=".86"/><path id="tidalBubble" d="'+arrowPath+'" fill="url(#tidalBubbleGradient)" opacity="0"/></svg>';
+ const cometStops=[0,.15,.30,.50,.68,.85,1].map(offset=>'<stop offset="'+offset+'" stop-color="#ff2929" stop-opacity="0"/>').join('');
+ marker.innerHTML='<svg viewBox="0 0 90 30" width="90" height="30"><defs><linearGradient id="tidalBubbleGradient" gradientUnits="userSpaceOnUse" x1="13" x2="77" y1="15" y2="15">'+cometStops+'</linearGradient><clipPath id="tidalArrowClip"><path d="'+arrowPath+'"/></clipPath><filter id="tidalRedBlur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur id="tidalBlurAmount" stdDeviation="0"/></filter></defs><path id="tidalBody" d="'+arrowPath+'" fill="#368ed0" opacity=".92"/><g clip-path="url(#tidalArrowClip)"><path id="tidalBubble" d="'+arrowPath+'" fill="url(#tidalBubbleGradient)" opacity="0"/></g></svg>';
  const style=document.createElement('style');style.textContent=`#mapWrap #nauticTidalStatus{position:absolute;z-index:738;pointer-events:none;padding:3px 6px;border-radius:6px;width:max-content;max-width:min(225px,calc(100% - 84px));font-size:10px;line-height:1.2;color:#deeff3;background:var(--nautic-map-control,#103746cc);white-space:pre-line;overflow-wrap:anywhere}#mapWrap #nauticTidalStatus[data-unavailable=true]{color:#ffe3a2}#mapWrap #nauticTidalArrows{position:absolute;z-index:735;width:90px;height:30px;pointer-events:none;transform-origin:center}#nauticTidalArrows svg{display:block}#nauticTidalArrows[hidden],#nauticTidalStatus[hidden]{display:none!important}`;document.head.append(style);
  let fix=typeof latest!=='undefined'?latest:null,context=null,lastCtx=0,lastAttempt=0,request=0,pending=false,received=0,tidesReceived=0,tides=[],obs=[],events=[],foreground=true,osm=[],osmRequest=0,osmAttempt=0,osmCenter=null;
  const tideCacheKey='nautic-tidal-nantes-v1';
@@ -40,8 +41,13 @@
   const current=C.currentBubble(state,now()),bubble=current.mode==='unknown'?C.tideBubble(phase,now()):current,gradient=marker.querySelector('#tidalBubbleGradient');
   marker.dataset.current=current.mode;marker.dataset.clock=current.mode!=='unknown'?'current':bubble.mode==='tide'?'tide':'none';
   // 64 units across, including the fading ends, even at either extreme.
-  gradient.setAttribute('x1',bubble.center-32);gradient.setAttribute('x2',bubble.center+32);
-  marker.querySelector('#tidalBubble').setAttribute('opacity',bubble.opacity.toFixed(3));
+  const comet=C.cometStyle(bubble),red=marker.querySelector('#tidalBubble');
+  gradient.setAttribute('x1',comet.x1);gradient.setAttribute('x2',comet.x2);
+  gradient.querySelectorAll('stop').forEach((stop,i)=>stop.setAttribute('stop-opacity',comet.stops[i].toFixed(3)));
+  marker.querySelector('#tidalBody').setAttribute('opacity',comet.blueOpacity.toFixed(3));
+  red.setAttribute('opacity',comet.redOpacity.toFixed(3));
+  if(comet.redBlur>.05){marker.querySelector('#tidalBlurAmount').setAttribute('stdDeviation',comet.redBlur.toFixed(2));red.setAttribute('filter','url(#tidalRedBlur)');}
+  else red.removeAttribute('filter');
   marker.style.transform=`rotate(${angle}deg) scale(${scale})`;marker.hidden=false;
  }
  function paintMarker(state,phase,b,used){

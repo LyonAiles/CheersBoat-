@@ -80,6 +80,20 @@
   const f=(t-phase.prev.time)/span,strength=Math.sin(Math.PI*f);
   return {center:45+(phase.rising?-1:1)*32*strength,opacity:.30+.62*strength,mode:'tide'};
  }
+ // During one phase the comet head always faces its active tip, including
+ // when the fixed-width phase clock returns towards the centre.
+ function cometStyle(bubble){
+  const center=bubble.center,sign=center<45?-1:1;
+  const known=bubble.mode!=='unknown';
+  const position=Math.min(1,Math.abs(center-45)/32);
+  const strength=known?Math.min(1,position/.42)*(bubble.mode==='turning'?.2:1):0;
+  const neutral=[0,.12,.55,.92,.55,.12,0],comet=[0,.035,.16,.60,1,.92,0];
+  return {x1:center-sign*32,x2:center+sign*32,
+   blueOpacity:.18+.74*(1-strength),
+   redOpacity:known?.12+.86*strength:0,
+   redBlur:1.75*(1-strength),
+   stops:neutral.map((v,i)=>v+(comet[i]-v)*strength)};
+ }
  // Test geographic water polygons independently of their rendered colour
  // and opacity. Ignore holes (islands), invalid geometry and unmapped land.
  function waterIndex(geometries){
@@ -139,5 +153,5 @@
  const zones=[['Loire',47.12,47.38,-2.36,-1.34],['Seine',49.26,49.57,-.2,1.18],['Gironde',44.83,45.64,-1.2,-.44],['Garonne',44.67,45.13,-.78,-.43],['Dordogne',44.82,45.15,-.65,-.16],['Vilaine',47.42,47.63,-2.55,-2.25],['Rance',48.51,48.66,-2.1,-1.92],['Adour',43.43,43.56,-1.56,-1.39],['Escaut|Schelde',51.02,51.47,3.55,4.52]];
  function context(p,edges=[]){if(!finite(p))return null;const local=distance(p,station)<=9500,candidates=[];for(const e of edges){if(!finite(e.a)||!finite(e.b)||e.tidal===false)continue;const q=projection(p,e.a,e.b);if(q.d>(local?3500:1500))continue;const label=String(e.waterway||'');const zone=zones.find(([name,s,n,w,east])=>q.lat>=s&&q.lat<=n&&q.lon>=w&&q.lon<=east&&new RegExp('(?:^|\\b)('+name+')(?:\\b|$)','i').test(label));if(q.d>1500&&zone?.[0]!=='Loire')continue;if(e.tidal===true||zone)candidates.push({...q,edge:e,zone:zone?.[0]||null});}candidates.sort((a,b)=>a.d-b.d);const closest=(local&&candidates.find(c=>c.zone==='Loire'&&['river','tidal_channel'].includes(c.edge.waterwayKind)))||(local&&candidates.find(c=>c.zone==='Loire'))||candidates[0];if(closest){const kind=local&&closest.zone==='Loire'?'nantes':'tidal';return {kind,nantesReference:local,anchor:closest,edge:closest.edge,anchors:candidates.filter(c=>kind==='nantes'?c.zone==='Loire':c.edge.waterway===closest.edge.waterway)};}if(local)return {kind:'nantes',anchor:null,edge:null,anchors:[]};return null;}
  function countdown(t,now){if(!Number.isFinite(t))return '—';const m=Math.max(0,Math.round((t-now)/minute/5)*5);return m<60?`${m} min`:`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`;}
- const api={osmEdges,referenceFairways,parseTable,fromHtml,flows,flowAt,correction,tidalCorrection,reversals,forecast,currentTones,currentBubble,tideBubble,waterIndex,placeArrow,tidalPhase,nextPublishedTide,tidalWindows,context,countdown,distance,projection,station};root.NauticCurrentCore=api;if(typeof module!=='undefined')module.exports=api;
+ const api={osmEdges,referenceFairways,parseTable,fromHtml,flows,flowAt,correction,tidalCorrection,reversals,forecast,currentTones,currentBubble,tideBubble,cometStyle,waterIndex,placeArrow,tidalPhase,nextPublishedTide,tidalWindows,context,countdown,distance,projection,station};root.NauticCurrentCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
