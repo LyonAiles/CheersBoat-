@@ -11,7 +11,7 @@
  const decorativeBlocks=new Set(['clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap']);
  const headerAnchors=new Set(['nauticSettingsButton','nauticExitButton']);
  const sonarAnchors=new Set(['sondeurReplay','sondeurDepth','sondeurTemperature','sondeurToggle','sondeurOptions','sondeurPlay']);
- const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus','windWidget','nauticMapScale']);
+ const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus','windWidget','nauticMapScale','nauticTidalStatus']);
  const mapAnchors=new Set(['mapRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
  let helpButton=null;
  function syncHelp(){

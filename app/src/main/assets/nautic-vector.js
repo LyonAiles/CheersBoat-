@@ -1500,6 +1500,15 @@
   }catch(_){}
   return tidalTileEdges;
  };
+ // Only MapLibre water-fill polygons qualify. Never guess from palette colour.
+ window.nauticMapTidalWaterAt=points=>{
+  if(!active||!vector||!Array.isArray(points)||!points.length)return null;
+  try{
+   const layers=(vector.getStyle().layers||[]).filter(l=>l.type==='fill'&&(l['source-layer']==='water'||/^water(?:$|[_-])/.test(l.id))).map(l=>l.id);
+   if(!layers.length)return null;
+   return points.every(p=>vector.queryRenderedFeatures(p,{layers}).some(f=>['Polygon','MultiPolygon'].includes(f.geometry?.type)));
+  }catch(_){return null;}
+ };
  window.nauticMapPOIProject=p=>active&&vector?vector.project([p.lon,p.lat]):window.nauticClassicProject?.(p);
  window.nauticMapPOIScale=p=>{
   const zoom=active&&vector?vector.getZoom():map?.getZoom?.(),base=Math.pow(2,((Number.isFinite(zoom)?zoom:16)-17)*.3);let perspective=1;
