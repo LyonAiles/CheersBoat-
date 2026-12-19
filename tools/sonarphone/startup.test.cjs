@@ -35,6 +35,7 @@ try {
  assert.deepEqual(calls.at(-1),{enabled:false,beam:8},'297 stops the physical link');
  assert.equal(w.nauticSondeur.addReading(1),false,'disabled sonar cannot trigger readings or alarms');
  w.nauticSondeurSetEnabled(true);assert.equal(get('nauticSondeur').hidden,false);
+ get('sondeurDemoStart').click();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');get('sondeurDemoStart').click();assert.equal(get('sondeurTitle').textContent,'Sonde');
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');
  console.log('PASS: full sonar DOM startup, native ready/connect, external dialog, apply and sample rendering');
 } finally {dom.window.close();}

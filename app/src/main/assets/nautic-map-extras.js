@@ -1,0 +1,28 @@
+/* Engine-independent explicit zoom controls and local scale. No external requests. */
+(()=>{
+ const wrap=document.getElementById('mapWrap');if(!wrap)return;
+ const known=new WeakSet();let down=null,hold=0,repeat=0,suppressUntil=0;
+ const stop=()=>{clearTimeout(hold);clearInterval(repeat);down=null;};
+ const zoom=d=>window.nauticMapZoomBy?.(d);
+ window.nauticBindMapZoom=()=>{
+  const host=document.getElementById('nauticVectorMap'),vectorVisible=host&&host.style.display!=='none'&&host.querySelector('.maplibregl-ctrl-zoom-in');
+  for(const [id,standard,styled,d]of [['mapZoomIn','.leaflet-control-zoom-in','.maplibregl-ctrl-zoom-in',1],['mapZoomOut','.leaflet-control-zoom-out','.maplibregl-ctrl-zoom-out',-1]]){
+   const all=[...wrap.querySelectorAll(standard+','+styled)],chosen=vectorVisible?host.querySelector(styled):wrap.querySelector(standard);
+   for(const node of all){if(node!==chosen&&node.id===id)node.removeAttribute('id');if(known.has(node))continue;known.add(node);
+    node.addEventListener('click',e=>{if(e.detail!==0&&Date.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();return;}e.preventDefault();e.stopImmediatePropagation();zoom(d);},true);
+    node.addEventListener('pointerdown',e=>{if(e.button!==0)return;stop();down=node;hold=setTimeout(()=>{if(down!==node)return;zoom(d);suppressUntil=Date.now()+1000;repeat=setInterval(()=>{zoom(d);suppressUntil=Date.now()+1000;},Math.max(180,420/(window.nauticAnimationSpeed?.()||1)));},350);});
+    node.addEventListener('contextmenu',e=>e.preventDefault());
+   }if(chosen)chosen.id=id;
+  }
+ };
+ for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,stop,true);
+ document.addEventListener('visibilitychange',stop);window.nauticBindMapZoom();
+ const scale=document.createElement('div');scale.hidden=true;scale.id='nauticMapScale';scale.style.cssText='position:absolute;z-index:737;right:13px;bottom:112px;pointer-events:none;color:#f6feff;font-size:10px;text-shadow:0 1px 3px #000;background:#143b4dcc;padding:2px 5px;border-radius:4px;text-align:center';wrap.append(scale);
+ window.nauticUpdateMapScale=()=>{
+  scale.hidden=localStorage.getItem('nautic-map-scale')!=='true'||wrap.classList.contains('nautic-no-chart');if(scale.hidden)return;
+  try{const span=Math.min(90,wrap.clientWidth/3),m=window.nauticScaleDistance?.(span);if(!Number.isFinite(m)||m<=0){scale.hidden=true;return;}const mag=10**Math.floor(Math.log10(m)),n=[5,2,1].find(n=>n*mag<=m)*mag;scale.textContent=n>=1000?(n/1000).toLocaleString('fr-FR')+' km':n.toLocaleString('fr-FR')+' m';scale.style.borderBottom='2px solid #fff';scale.style.width=Math.max(12,span*n/m)+'px';}catch(_){scale.hidden=true;}
+ };
+ window.addEventListener('nauticaisready',()=>{window.nauticBindMapZoom();window.nauticUpdateMapScale();});
+ window.addEventListener('nauticmapidle',window.nauticUpdateMapScale);window.addEventListener('resize',window.nauticUpdateMapScale);
+ (window.nauticEvery||setInterval)(window.nauticUpdateMapScale,1000,true);
+})();

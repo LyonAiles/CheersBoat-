@@ -131,7 +131,8 @@ recenter.onclick=()=>{
  const zoom=map.getZoom()>=14?11:16;
  gpsFollowTarget={...latest};smoothCenter={lat:latest.lat,lon:latest.lon};
  manualRotationUntil=0;userMapRotation=0;
- map.setView([latest.lat,latest.lon],Math.min(map.getMaxZoom(),Math.max(map.getMinZoom(),zoom)),{animate:false});
+ if(window.nauticAnimatedRecenter?.(latest,zoom)){updateRecenterIcon(zoom);return;}
+ map.setView([latest.lat,latest.lon],Math.min(map.getMaxZoom(),Math.max(map.getMinZoom(),zoom)),{animate:true,duration:.9/(window.nauticAnimationSpeed?.()||1)});
  rotateMap();window.nauticResumeMapFollow?.();
  updateRecenterIcon(zoom);
 };
@@ -165,9 +166,11 @@ function mapDialog(){
  openModal('Choisir la carte',`<button type="button" id="chooseNoMap">Aucun fond de carte</button><button type="button" id="chooseVectorMap">MapLibre · vectorielle · libellés horizontaux</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
  <label>Inclinaison de la carte <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
  <label class="nautic-map-transparency">Transparence des boutons et pop-up <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
+ <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> Échelle cartographique</label>
  <p class="muted">Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.</p>`);
  get('chooseNoMap').onclick=()=>{state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{state.mapEngine='vector';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ const scale=get('mapShowScale');scale.onchange=()=>{localStorage.setItem('nautic-map-scale',String(scale.checked));window.nauticUpdateMapScale?.();};
  const transparency=get('mapTransparency');
  transparency.oninput=()=>{
   state.mapTransparency=mapTransparency(Number(transparency.value));

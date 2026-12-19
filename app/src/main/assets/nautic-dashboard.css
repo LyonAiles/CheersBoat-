@@ -584,3 +584,9 @@ dialog.nautic-sav-context #dialogContent{padding-inline-end:28px!important;box-s
 #app.nautic-sav-reveal #sondeurDepth{font-size:clamp(16px,5vw,24px);line-height:1}
 
 #mapWrap .nautic-ais-vessel-popup .leaflet-popup-tip {background:#244957}
+
+/* Help text is local to the object and never intercepts touches. */
+.nautic-resource-help{display:none;pointer-events:none;color:#ffe45c;font-size:8px;line-height:1;background:#15394aee;padding:2px 3px;border-radius:4px;white-space:normal}
+#app.nautic-sav-reveal .nautic-resource-help{display:block}
+#app.nautic-sav-reveal #dashboardPhone:after{content:"Téléphone";position:absolute;bottom:2px;left:8px;color:#ffe45c;font-size:10px;pointer-events:none}
+#nauticMapScale[hidden],#mapWrap button[hidden]{display:none}

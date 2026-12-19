@@ -25,6 +25,7 @@
       <output id="sonarPhoneStatus" role="status">Liaison arrêtée</output>
       <label>Faisceau <select id="sonarPhoneBeam"><option value="8">20° · étroit</option><option value="2">40° · large</option></select></label>
       <button type="button" id="sonarPhoneConnect">Connecter le SP200A</button>
+      <button type="button" id="sondeurDemoStart">Démonstration sans sonde</button>
       <button type="button" id="sonarPhoneControls">Commandes et trames du SP200A…</button>
       <p>Rester connecté au Wi-Fi SonarPhone. Mesure reçue sous la sonde, sans correction d’inclinaison ni d’immersion.</p>
       <h3>Profondeur et seuils</h3>
@@ -184,7 +185,7 @@
   } catch (_) { recordings = []; }
   let lastSave = 0, saveTask = null, saveIdle = false;
   let alertRecorded = false;
-  let simulatedAlertCount = 0;
+  let simulatedAlertCount = 0, quietDemo=false;
 
   function alertPosition(simulated) {
     const fix = typeof latest === 'undefined' ? null : latest;
@@ -378,7 +379,7 @@
     if (!missing) {
       if (depth >= settings.alert) alertRecorded = false;
       else if (!alertRecorded) {
-        const gps = alertPosition(simulated);
+        const gps = simulated&&quietDemo?null:alertPosition(simulated);
         if (gps) {
           entry.gps = gps;
           if (!simulated) {
@@ -510,7 +511,7 @@
   }
 
   function updateSound(depth) {
-    if (document.hidden || depth === undefined) {
+    if (document.hidden || depth === undefined || quietDemo) {
       for (const sound of [cautionSound, alertSound]) { sound.pause(); sound.currentTime = 0; }
       activeThresholdSound = null;
       return;
@@ -1105,6 +1106,7 @@
     inputs.alert.max = settings.caution;
     inputs.caution.min = settings.alert;
     const current = replay ? history.at(-1) : currentReading || history.at(-1);
+    get('sondeurTitle').textContent=quietDemo?'DÉMO · FICTIF':'Sonde';get('sondeurDemoStart').textContent=quietDemo?'Arrêter la démonstration':'Démonstration sans sonde';
     const latest = current?.depth;
     const missing = current?.missing;
     const lastValid = history.findLast(entry => !entry.missing && Number.isFinite(entry.depth))?.depth;
@@ -1137,7 +1139,7 @@
   });
   let holdTimer = null, suppressSondeClick = false;
   function stopSondeCompletely() {
-    sonarRequested = false;manualPlot = false;autoSuppressed = true;
+    quietDemo=false;sonarRequested = false;manualPlot = false;autoSuppressed = true;
     endReplay();stop();clearTimeout(missingTimer);lastArrival = null;lastSensorTime = null;
     delete get('sondeurTitle').dataset.live;
     history.length = 0;currentReading = null;lastDisplayedDepth = null;
@@ -1148,6 +1150,7 @@
   }
   toggle.onclick = () => {
     if (suppressSondeClick) {suppressSondeClick = false;return;}
+    if(quietDemo){stopSondeCompletely();return;}
     if (!sonarRequested) {
       manualPlot = true;connectSonar(true);
     } else manualPlot = !manualPlot;
@@ -1167,6 +1170,13 @@
     else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
   });
   playButton.onclick = play;
+  get('sondeurDemoStart').onclick=()=>{
+    if(quietDemo){stopSondeCompletely();return;}
+    // Choice is explicit, never automatically switch real measurements to fictitious ones.
+    stopSondeCompletely();quietDemo=true;manualPlot=true;autoSuppressed=false;
+    get('sondeurSettings').hidden=true;get('sondeurOptions').setAttribute('aria-expanded','false');
+    play();manualPlot=true;refreshView();
+  };
   function positionSettings() {
     panel.style.setProperty('--sondeur-settings-top', Math.round(toolbar.getBoundingClientRect().bottom) + 'px');
   }
@@ -1307,6 +1317,7 @@
     }
   };
   const connectSonar = enabled => {
+    if(quietDemo)stopSondeCompletely();
     sonarRequested = enabled;
     if (!enabled) {stopSondeCompletely();return;}
     manualPlot = true;
@@ -1322,7 +1333,7 @@
     sonarEnabled = enabled;panel.hidden = !enabled;
     window.nauticSondeurEnabled = enabled;
     if (!enabled) {
-      endReplay();stop();clearTimeout(missingTimer);lastArrival = null;
+      quietDemo=false;endReplay();stop();clearTimeout(missingTimer);lastArrival = null;
       sonarRequested = false;currentReading = null;lastDisplayedDepth = null;
       delete get('sondeurTitle').dataset.live;history.length = 0;
       manualPlot = false;get('sondeurSettings').hidden = true;

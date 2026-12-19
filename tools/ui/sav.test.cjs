@@ -1,10 +1,10 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
-const dom=new JSDOM('<div id="app"><header><div id="nauticHeaderControls"><button id="nauticSettingsButton">Paramètres</button><button id="nauticExitButton">Réduire</button></div><button id="clock">12:00<small id="clockDate">16/12</small></button></header><button id="mapRecenter">Carte</button><button id="aisTrafficStatus">AIS</button><input id="settingAisMinimumMove" value="secret"><button id="unrelated">Autre action</button><button id="boatCard" class="card">Bateau</button><section id="cam1Card" class="camCard" role="button">Camera</section></div><dialog><button id="dialogClose">Fermer</button></dialog>',{runScripts:'outside-only',pretendToBeVisual:true});
+const dom=new JSDOM('<div id="app"><header><div id="nauticHeaderControls"><button id="nauticSettingsButton">Paramètres</button><button id="nauticExitButton">Réduire</button></div><button id="clock">12:00<small id="clockDate">16/12</small></button></header><button id="mapRecenter">Carte</button><button id="aisTrafficStatus">AIS</button><input id="settingAisMinimumMove" value="secret"><button id="unrelated">Autre action</button><button id="boatCard" class="card">Bateau</button><section id="cam1Card" class="camCard" role="button">Camera</section></div><dialog><button id="dialogClose">Fermer</button><button id="settingsSave">Enregistrer</button></dialog>',{runScripts:'outside-only',pretendToBeVisual:true});
 try{
  const w=dom.window,d=w.document,calls=[],native=[];let parent=0,closed=0;
  const ref=id=>d.getElementById(id);
  const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
- const nodes=[[54,'mapRecenter',rect(45,50,48,38)],[945,'aisTrafficStatus',rect(104,50,48,38)],[961,'settingAisMinimumMove',rect(45,140,170,28)],[813,'dialogClose',rect(110,90,90,48)],[32,'boatCard',rect(230,40,130,92)],[41,'cam1Card',rect(230,160,130,92)]].map(([number,id,r])=>({node:ref(id),number,id,r}));
+ const nodes=[[54,'mapRecenter',rect(45,50,48,38)],[945,'aisTrafficStatus',rect(104,50,48,38)],[961,'settingAisMinimumMove',rect(45,140,170,28)],[813,'dialogClose',rect(110,90,90,48)],[873,'settingsSave',rect(220,90,90,48)],[32,'boatCard',rect(230,40,130,92)],[41,'cam1Card',rect(230,160,130,92)]].map(([number,id,r])=>({node:ref(id),number,id,r}));
  for(const {node,r} of nodes)node.getBoundingClientRect=()=>r;
  ref('unrelated').getBoundingClientRect=()=>rect(45,90,100,35);
  w.NauticAndroid={setSavSelectionActive:(...args)=>native.push(args),openSavFeedback:(...args)=>{assert.equal(w.NauticSAV.isActive(),false,'one-shot hides before native form');assert.equal(d.querySelector('.nautic-sav-layer'),null);calls.push(args)}};
@@ -28,7 +28,7 @@ try{
   for(const m of [54,945,961,32,41].filter(x=>x!==n))assert.ok(!overlap(p,markerRect(chip(m))),'no badge overlap');
  }
  ref('mapRecenter').click();assert.equal(parent,1,'ordinary control works with SAV active');assert.ok(layer());
- dialog.setAttribute('open','');w.NauticSAV.render(nodes);assert.equal(layer().parentElement,dialog);assert.ok(chip(813));assert.equal(chip(54),null);assert.ok(dialog.classList.contains('nautic-sav-context'));assert.deepEqual(native.at(-1),[true,false]);
+ dialog.setAttribute('open','');w.NauticSAV.render(nodes);assert.equal(layer().parentElement,dialog);assert.equal(chip(813),null);assert.ok(chip(873));assert.equal(chip(54),null);assert.ok(dialog.classList.contains('nautic-sav-context'));assert.deepEqual(native.at(-1),[true,false]);
  dialog.removeAttribute('open');w.NauticSAV.render(nodes);assert.equal(layer().parentElement,d.body);assert.ok(chip(54));assert.ok(!dialog.classList.contains('nautic-sav-context'));
  chip(54).click();assert.deepEqual(calls[0],[54,'mapRecenter','Recentrer la carte et alterner le niveau de zoom']);assert.equal(parent,1);assert.equal(closed,1);assert.deepEqual(native.at(-1),[false,false]);
  w.NauticSAV.render(nodes);assert.equal(layer(),null,'refresh must never restore one-shot selection');
@@ -82,16 +82,16 @@ try{
  // Modern Android captures the current frame before hiding the UI and blocks a second choice.
  const captures=[];
  w.NauticAndroid.captureSavFeedback=(...args)=>{assert.ok(layer(),'numbers remain visible during frame capture');assert.equal(w.NauticSAV.isActive(),true);captures.push(args);};
- dialog.setAttribute('open','');w.NauticSAV.render(nodes);w.nauticShowSavNumbers();assert.ok(chip(813));
- chip(813).click();chip(813).click();assert.equal(captures.length,1,'an in-flight capture cannot trigger another report');assert.equal(captures[0][0],813);
- w.NauticSAV.render(nodes);assert.ok(chip(813),'refresh cannot remove the target during capture');
+ dialog.setAttribute('open','');w.NauticSAV.render(nodes);w.nauticShowSavNumbers();assert.equal(chip(813),null);assert.ok(chip(873));
+ chip(873).click();chip(873).click();assert.equal(captures.length,1,'an in-flight capture cannot trigger another report');assert.equal(captures[0][0],873);
+ w.NauticSAV.render(nodes);assert.ok(chip(873),'refresh cannot remove the target during capture');
  w.nauticHideSavNumbers();assert.equal(layer(),null,'native completion hides the numbers before the form');
  dialog.removeAttribute('open');w.NauticSAV.render(portrait);help.click();w.nauticChooseSavNumber('nauticSettingsButton');assert.equal(captures.length,2,'a fresh selection works after capture completion');w.nauticHideSavNumbers();
  delete w.NauticAndroid.captureSavFeedback;
  const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');assert.ok(ext.includes('recenter.onclick=()=>{\n window.nauticCloseAISPopups?.();'));
  const java=fs.readFileSync('app/src/main/java/fr/nautic/test/SavFeedback.java','utf8'),notes=fs.readFileSync('app/src/main/java/fr/nautic/test/NotesPad.java','utf8'),main=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
  assert.ok(java.includes('SAV_EMAIL="nauticrescue@gmail.com"'));assert.ok(java.includes('Intent.ACTION_SENDTO'));assert.ok(java.includes('Satisfaction générale :'));
- assert.ok(java.includes('title.setText("SAV Nautic · "+number)'));assert.ok(java.includes('helpView.setTextColor(0xff81d4fa)'));assert.ok(java.includes('comment.setBackground(background(activity,Color.WHITE'));assert.ok(java.includes('new LinearLayout.LayoutParams(-1,dp(activity,88))'));assert.ok(java.includes('dp(a,36),dp(a,32)'));assert.ok(java.includes('window.setLayout(window.getAttributes().width,Math.min(dp(activity,520)'));
+ assert.ok(java.includes('title.setText("SAV Nautic · "+number)'));assert.ok(java.includes('helpView.setTextColor(0xffffdf54)'));assert.ok(java.includes('comment.setBackground(background(activity,Color.WHITE'));assert.ok(java.includes('new LinearLayout.LayoutParams(-1,dp(activity,88))'));assert.ok(java.includes('dp(a,36),dp(a,32)'));assert.ok(java.includes('window.setLayout(window.getAttributes().width,Math.min(dp(activity,520)'));
  assert.ok(java.includes('panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1))'));
  assert.ok(java.includes('panel.addView(ratings,new LinearLayout.LayoutParams(-1,-2))'));
  assert.ok(java.includes('new StarRating(activity,ratings,"Générale")'));

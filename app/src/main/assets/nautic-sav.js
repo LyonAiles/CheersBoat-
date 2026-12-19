@@ -45,6 +45,11 @@
   aisReceptionDetail:'Consulter le détail des réceptions AIS.',
   settingAisReceptionLog:'Activer ou désactiver le journal AIS.',
   aisReceptionClear:'Effacer le journal des réceptions AIS.',
+  mapShowScale:'Afficher l’échelle de distance au bas de la carte.',
+  aisAnimationSpeed:'Régler la rapidité des déplacements animés sur la carte.',
+  aisRemotePoint:'Choisir un point sur la carte et consulter les dernières positions AIS dans un rayon de 50 km, indépendamment de la veille locale.',
+  aisFullDetails:'Consulter les informations réellement reçues pour un bateau.',
+  sondeurDemoStart:'Démarrer ou arrêter le sondeur simulé, sans alertes réelles.',
   settingAisShowRear:'Afficher ou masquer la trace parcourue derrière les bateaux AIS.',
   settingAisShowOld:'Afficher ou masquer les anciennes positions AIS.',
   settingAisGhostDuration:'Afficher la durée de conservation des fantômes AIS.',
@@ -65,7 +70,7 @@
   missionRecalc:'Recalculer le trajet piéton.',
   missionArrow:'Afficher la direction à suivre.',
   missionInstruction:'Afficher la prochaine instruction de guidage.',
-  resourceLoad:'Afficher l’état du chargement des ressources.',
+  resourceLoad:'Charge estimée de l’interface : vert fluide, jaune charge moyenne, rouge ralentissement. Ce n’est ni la batterie ni le forfait.',
   resourceWarning:'Afficher une information sur une ressource indisponible.',
   gpsMapRefresh:'Régler la fréquence d’actualisation de la position GPS sur la carte.',
   sonarDeviceDepthScale:'Régler l’échelle de profondeur du sondeur.',
@@ -235,7 +240,7 @@
  let active=false,capturePending=false,layer=null,lines=null,entries=[],frame=null,lastKey='',context=null,nativeKey='';
  // Identifiers stay in the registry; omit only passive readouts and redundant wrappers
  // from the help overlay. Keep the primary 35 (phone), 40 (chart) and the actual sonar controls.
- const omitted=new Set(['clock','clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap','dashboardPhone']);
+ const omitted=new Set(['dialogClose','clock','clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap','dashboardPhone']);
  const decorativeBlocks=new Set(['clockDate','batteryIndicator','nauticVersion','resourceLoad','resourceWarning','nauticHeaderControls','nauticSondeur','nauticVectorMap']);
  const headerAnchors=new Set(['nauticSettingsButton','nauticExitButton']);
  const sonarAnchors=new Set(['sondeurReplay','sondeurDepth','sondeurTemperature','sondeurToggle','sondeurOptions','sondeurPlay']);

@@ -96,7 +96,7 @@ final class SavFeedback {
   panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   // Number in the title for orientation; recipient remains only in the mail metadata.
   String help=functionHelp(key,description);
-  TextView helpView=label(activity,page,help,15,true);helpView.setTextColor(0xff81d4fa);helpView.setGravity(Gravity.START);
+  TextView helpView=label(activity,page,help,15,true);helpView.setTextColor(0xffffdf54);helpView.setGravity(Gravity.START);
   label(activity,page,"Ton retour",13,true);
   CategoryChoice category=new CategoryChoice(activity,page);
   EditText comment=new EditText(activity);

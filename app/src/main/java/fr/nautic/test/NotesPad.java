@@ -12,7 +12,7 @@ import java.io.*;
 
 /** Local draft, saved on edits and close. Export clears it only after successful file closure. */
 final class NotesPad {
- static final int SAVE_FILE=231, SAV_MAIL=232;
+ static final int SAVE_FILE=231, SAV_MAIL=232, DICTATION=233;
  private final Activity activity;private final Runnable dismissed,showNumbers,hideNumbers;
  private final android.content.SharedPreferences prefs;
  private Dialog dialog;private EditText editor;
@@ -31,6 +31,7 @@ final class NotesPad {
   editor.setText(prefs.getString("draft",""));editor.setSelection(editor.length());
   editor.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){prefs.edit().putString("draft",s.toString()).apply();}public void afterTextChanged(Editable e){}});
   page.addView(editor,new LinearLayout.LayoutParams(-1,0,1));
+  Button voice=new Button(activity);voice.setText("🎙 Dicter une note");voice.setAllCaps(false);voice.setContentDescription("Dicter une note avec la reconnaissance vocale Android");voice.setOnClickListener(v->dictate());page.addView(voice,new LinearLayout.LayoutParams(-1,-2));
   Button carry=new Button(activity);
   carry.setText("Emporter");
   carry.setContentDescription("Emporter tout le texte du bloc-notes");
@@ -57,6 +58,16 @@ final class NotesPad {
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);dialog.show();dialog.getWindow().setLayout(-1,-1);
   editor.requestFocus();editor.postDelayed(()->{if(isShowing())((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);},180);
  }
+ private void dictate(){
+  save();
+  Intent request=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+   .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+   .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,java.util.Locale.getDefault().toLanguageTag())
+   .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+   .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Dicte ta note Nautic");
+  try{activity.startActivityForResult(request,DICTATION);}
+  catch(ActivityNotFoundException|SecurityException ex){Toast.makeText(activity,"Reconnaissance vocale indisponible sur cet appareil",Toast.LENGTH_LONG).show();}
+ }
  private void carryNotes(){
   String text=editor.getText().toString();
   if(text.isEmpty()){
@@ -75,6 +86,16 @@ final class NotesPad {
   }
  }
  boolean result(int request,int result,Intent data){
+  if(request==DICTATION){
+   if(result==Activity.RESULT_OK&&data!=null){
+    java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+    if(words!=null&&!words.isEmpty()&&words.get(0)!=null&&!words.get(0).trim().isEmpty()){
+     String speech=words.get(0).trim();
+     if(isShowing()&&editor!=null){int start=Math.max(0,editor.getSelectionEnd());start=Math.min(start,editor.length());String prefix=start>0&&!Character.isWhitespace(editor.getText().charAt(start-1))?" ":"";editor.getText().insert(start,prefix+speech);editor.setSelection(start+prefix.length()+speech.length());save();}
+     else{String prior=prefs.getString("draft","");prefs.edit().putString("draft",prior+(prior.isEmpty()?"":"\n")+speech).apply();}
+    }
+   }return true;
+  }
   if(request==SAV_MAIL){
    // ACTION_SENDTO does not give a reliable confirmation that Gmail really sent the mail.
    // Preserve the draft on cancellation or loss of the external app.
