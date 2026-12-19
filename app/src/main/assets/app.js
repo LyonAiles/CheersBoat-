@@ -381,6 +381,7 @@ function weatherDialog(){
  }
  if(popup.open){popup.close();return;}
  popup.showModal();
+ window.NauticUI?.refresh?.();
  window.nauticDashboardResume?.();
  $('weatherCard').setAttribute('aria-expanded','true');
  renderWeatherForecast();
