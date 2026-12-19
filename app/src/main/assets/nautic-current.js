@@ -36,15 +36,15 @@
   const g=visible(gps)?rect(gps):null;chip.style.left='8px';chip.style.top=Math.round(Math.max(4,(g?g.top:b.bottom-8)-b.top-size.height-6))+'px';
  }
  const tidalClock=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),localTime=t=>tidalClock.format(t);
- function drawMarker(state,angle,scale){
-  const bubble=C.currentBubble(state,now()),gradient=marker.querySelector('#tidalBubbleGradient');
-  marker.dataset.current=bubble.mode;
+ function drawMarker(state,phase,angle,scale){
+  const current=C.currentBubble(state,now()),bubble=current.mode==='unknown'?C.tideBubble(phase,now()):current,gradient=marker.querySelector('#tidalBubbleGradient');
+  marker.dataset.current=current.mode;marker.dataset.clock=current.mode!=='unknown'?'current':bubble.mode==='tide'?'tide':'none';
   // 64 units across, including the fading ends, even at either extreme.
   gradient.setAttribute('x1',bubble.center-32);gradient.setAttribute('x2',bubble.center+32);
   marker.querySelector('#tidalBubble').setAttribute('opacity',bubble.opacity.toFixed(3));
   marker.style.transform=`rotate(${angle}deg) scale(${scale})`;marker.hidden=false;
  }
- function paintMarker(state,b,used){
+ function paintMarker(state,phase,b,used){
   marker.hidden=true;const project=window.nauticMapPOIProject,waterAt=typeof window.nauticMapTidalWaterTester==='function'?window.nauticMapTidalWaterTester():window.nauticMapTidalWaterAt;
   if(!project||!context?.edge)return {visibleRiver:false,drawn:false};
   const list=[...(context.anchors?.length?context.anchors:[context.anchor])],projected=[];let visibleRiver=false;
@@ -79,13 +79,17 @@
   const placement=C.placeArrow(projected,waterAt,r=>free({left:r.left+b.left,top:r.top+b.top,right:r.right+b.left,bottom:r.bottom+b.top},b,used));
   if(placement){
    const {q,e,angle,scale}=placement;marker.dataset.placement='river';marker.style.left=(q.x-45)+'px';marker.style.top=(q.y-15)+'px';
-   drawMarker(e.waterwayKind==='river'&&e.directionKnown!==false?state:null,angle,scale);
+   const directionKnown=e.waterwayKind==='river'&&e.directionKnown!==false;
+   // For an unoriented tile/fairway line, choose a stable geographic end
+   // of the symbol for the water-level clock, not a current direction.
+   const clockAngle=!directionKnown&&(e.a.lon<e.b.lon||e.a.lon===e.b.lon&&e.a.lat<e.b.lat)?angle+180:angle;
+   drawMarker(directionKnown?state:null,phase,clockAngle,scale);
    return {visibleRiver:true,drawn:true};
   }
   return {visibleRiver,drawn:false};
  }
  function paint(){if(!foreground||document.hidden||wrap.classList.contains('nautic-no-chart')||!validFix()||window.nauticMapInteracting){hide();return;}detect();loadWaterways();if(!context){hide();return;}load();const t=now(),state=context.kind==='nantes'&&freshFix()&&received&&t-received<=2*3600000&&t-obs.at(-1)?.t<=2*3600000?C.forecast(events,t):null;
-  const published=nantesReference()?C.nextPublishedTide(tides,t):null;
+  const published=nantesReference()?C.nextPublishedTide(tides,t):null,phase=nantesReference()?C.tidalPhase(tides,t):null;
   // A mapped tidal river alone is not tide information. Until real hours or
   // a valid current estimate exist, display neither the label nor the arrow.
   if(!published&&!state){hide();return;}
@@ -95,13 +99,24 @@
   for(const [dir,label] of [['flot','Flot'],['jusant','Jusant']]){
    const event=upcoming.find(e=>e.direction===dir);if(event)lines.push(label+' dans '+C.countdown(event.time,t));
   }
-  if(state)lines.push('Courant estim.');
-  if(published)lines.push(published.type+' '+localTime(published.time));
-  const content=lines.join('\n');chip.hidden=false;chip.dataset.unavailable=String(!state);
-  if(window.NauticUI?.setReadout)window.NauticUI.setReadout(chip,content);else if(chip.textContent!==content)chip.textContent=content;
-  chip.title='Horaires de pleine et basse mer : Port Nantes Saint-Nazaire. Flot et jusant : heures estimées de renversement du courant, non mesurées. La bulle représente la phase, pas la vitesse. Hors limites documentées, le courant reste non renseigné.';
+  // If both estimates exist, identify which one drives this symbol.
+  // Keep the text stable across periodic updates; only rewrite when mode changes.
+  const textFor=clock=>{
+   const out=[...lines];
+   if(state)out.push(phase&&clock==='current'?'Bulle : Courant estim.':'Courant estim.');
+   if(phase)out.push((state&&clock==='tide'?'Bulle : ':'')+(phase.rising?'Marée montante':'Marée descendante'));
+   if(published)out.push(published.type+' '+localTime(published.time));
+   return out.join('\n');
+  };
+  const predicted=marker.dataset.clock||(state?'current':phase?'tide':'none');
+  const setLabel=clock=>{const content=textFor(clock);if(window.NauticUI?.setReadout)window.NauticUI.setReadout(chip,content);else if(chip.textContent!==content)chip.textContent=content;};
+  chip.hidden=false;chip.dataset.unavailable=String(!state&&!phase);setLabel(predicted);
+  chip.title='Horaires de pleine et basse mer : Port Nantes Saint-Nazaire. La bulle indique le courant estimé quand il est disponible, sinon le cycle de hauteur d’eau. La marée ne permet pas à elle seule de connaître le courant. La bulle n’indique pas une vitesse.';
   const b=rect(wrap),used=obstacles();marker.hidden=true;placeChip(b,used);
-  const placement=paintMarker(state,b,[...used,rect(chip)]);if(!placement.visibleRiver)hide();
+  const placement=paintMarker(state,phase,b,[...used,rect(chip)]);if(!placement.visibleRiver){hide();return;}
+  const actual=placement.drawn?marker.dataset.clock:'none';marker.dataset.clock=actual;
+  if(textFor(actual)!==textFor(predicted)){setLabel(actual);placeChip(b,placement.drawn?[...used,rect(marker)]:used);}
+
  }
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;if(now()-lastCtx>=5000){detect();paint();}});window.addEventListener('nauticmapbusy',hide);window.addEventListener('nauticmapidle',paint);window.addEventListener('nauticmapfollow',paint);window.addEventListener('resize',paint);window.addEventListener('nautic-language-change',paint);document.addEventListener('visibilitychange',paint);window.addEventListener('nauticvisibility',paint);
  // Native activity explicitly marks the dashboard foreground state, even in a paused WebView.
