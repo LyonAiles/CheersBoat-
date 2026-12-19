@@ -1,245 +1,8 @@
 /* A number is a stable function identifier. Feedback is an explicit action, never telemetry. */
 (function(root){
- const descriptions={
-  batteryIndicator:'Batterie de l’appareil',clock:'Horloge',clockDate:'Date',mapCameraPort:'Médaillon gauche',mapCameraPreview:'Vue caméra centrale',mapCameraStarboard:'Médaillon droit',mapZoomIn:'Zoom avant',mapZoomOut:'Zoom arrière',fullscreenToggle:'Plein écran',nauticSignButton:'Panneaux fluviaux',dialogClose:'Fermer le menu',mapWrap:'Carte et navigation',mapGps:'Position GPS et précision',windWidget:'Vitesse et direction du vent',compass:'Orientation de la carte',mapRecenter:'Recentrer la carte et alterner le niveau de zoom',mapLayers:'Choisir le fond de carte',aisTrafficStatus:'Journal des réceptions AIS et cadence moyenne',aisRadius:'Élargir le rayon de consultation AIS (10 à 500 km)',settingAisTraffic:'Activer la réception AIS',settingAisGhosts:'Bateau fantôme et parcours estimé',settingAisGhostMinutes:'Durée de survie du fantôme AIS',settingAisGhostTransparency:'Transparence du fantôme AIS',settingAisMinimumMove:'Déplacement AIS minimal',settingAisSmooth:'Rattrapage visuel des positions AIS',settingAisEta:'Temps estimé de rapprochement',settingAisTrematage:'Trématage automatique sur rattrapage AIS',notesCard:'Bloc-notes local',nativeNotesCarry:'Emporter le contenu du bloc-notes',gpsCard:'Urgences et localisation',boatCard:'Informations sur mon bateau',logCard:'Journal de bord',fuelCard:'Consommation et autonomie',speedCard:'Vitesse du bateau',weatherCard:'Prévisions météo',headingCard:'Cap du bateau',cam1Card:'Caméra 41',cam2Card:'Caméra 42',cam3Card:'Caméra 43',trematageCard:'Veille Trématage',nauticSettingsButton:'Paramètres de Nautic',nauticExitButton:'Réduire Nautic',nauticPlugsButton:'Équipements connectés',nauticCallsSlot:'Téléphone',sondeurToggle:'Activer ou désactiver le sondeur',sondeurDepth:'Profondeur mesurée',sondeurTemperature:'Température de l’eau',settingDashboardTransparency:'Transparence générale du tableau de bord'
- };
- // Contextual help for permanent objects. Keep explanations concise and avoid live values.
- Object.assign(descriptions,{
-  gpsCard:'Accès rapide aux services d’urgence et préparation d’un message avec ta localisation.',
-  notesCard:'Rédiger, conserver et emporter des notes, ou transmettre leur contenu au SAV.',
-  nauticSettingsButton:'Personnaliser la carte, le tableau de bord, les équipements et les alertes.',
-  boatCard:'Consulter et modifier les caractéristiques du bateau.',
-  logCard:'Consulter les relevés et le journal de navigation.',
-  fuelCard:'Consulter le carburant, la consommation et l’autonomie ; ajuster les relevés.',
-  nauticCallsSlot:'Ouvrir les contacts et les commandes d’appel.',
-  dashboardPhone:'Ouvrir les commandes d’appel et le carnet de contacts.',
-  speedCard:'Afficher la vitesse et consulter les informations de déplacement.',
-  weatherCard:'Consulter les prévisions météo du secteur.',
-  headingCard:'Afficher le cap de déplacement du bateau.',
-  cam1Card:'Afficher et commander la caméra Roof.',
-  cam2Card:'Afficher et commander la caméra Côté.',
-  cam3Card:'Afficher et commander la caméra Fond.',
-  trematageCard:'Activer ou consulter la veille de trématage.',
-  nauticExitButton:'Réduire Nautic et revenir à Android.',
-  nauticPlugsButton:'Accéder aux prises connectées et commandes des équipements.',
-  mapWrap:'Afficher la carte et les informations de navigation.',
-  nauticSondeur:'Afficher la représentation du sondeur.',
-  nauticVectorMap:'Afficher le fond de carte vectoriel.',
-  nauticVersion:'Afficher la version de Nautic installée.',
-  nauticHeaderControls:'Accéder aux commandes principales de Nautic.',
-  nauticDestination:'Choisir une destination et préparer un trajet.',
-  nauticDestinationStatus:'Consulter l’état du trajet et de la destination.',
-  nauticAccessibleStatus:'Consulter les informations d’accessibilité de la voie navigable.',
-  nauticTripProgress:'Suivre l’avancement du trajet.',
-  nauticWaterwayStatus:'Consulter l’état des informations fluviales.',
-  nauticWeatherPopup:'Consulter les informations météo détaillées.',
-  settingAisFerryRoutes:'Afficher ou masquer les trajets de navettes identifiés.',
-  settingAisFerryMemory:'Régler la mémoire des trajets de navettes.',
-  settingAisMovementSound:'Activer ou désactiver le son de mouvement AIS.',
-  settingAisGhostTransparencyValue:'Afficher la transparence choisie pour les fantômes AIS.',
-  settingAisLineTransparency:'Régler la transparence des lignes AIS.',
-  settingAisLineTransparencyValue:'Afficher la transparence choisie pour les lignes AIS.',
-  settingAisMinimumMoveValue:'Afficher le seuil de déplacement significatif AIS.',
-  settingAisLineOutline:'Afficher ou masquer le contour des lignes AIS.',
-  settingAisLineDotted:'Choisir les lignes AIS en pointillés.',
-  aisReceptionDetail:'Consulter le détail des réceptions AIS.',
-  settingAisReceptionLog:'Activer ou désactiver le journal AIS.',
-  aisReceptionClear:'Effacer le journal des réceptions AIS.',
-  mapPaletteChoice:'Changer les couleurs du fond de carte MapLibre.',
-  mapWaterOnly:'Régler la transparence de l’eau seule, indépendamment de la transparence générale (MapLibre). 0 % désactive l’effet.',
-  mapShowScale:'Afficher l’échelle de distance au bas de la carte.',
-  nauticMapScale:'Échelle estimée de la carte au niveau de la barre.',
-  aisLightFlight:'Alléger la carte temporairement pendant les animations.',
-  aisAnimationSpeed:'Régler la rapidité des déplacements animés sur la carte.',
-  aisRemotePoint:'Choisir un point sur la carte et consulter les dernières positions AIS dans un rayon de 50 km, indépendamment de la veille locale.',
-  aisFullDetails:'Consulter les informations réellement reçues pour un bateau.',
-  sondeurDemoStart:'Démarrer ou arrêter le sondeur simulé, sans alertes réelles.',
-  settingAisShowRear:'Afficher ou masquer la trace parcourue derrière les bateaux AIS.',
-  settingAisShowOld:'Afficher ou masquer les anciennes positions AIS.',
-  settingAisGhostDuration:'Afficher la durée de conservation des fantômes AIS.',
-  settingAisTrematageMinutes:'Régler le délai estimé avant déclenchement du trématage AIS.',
-  settingAisTrematageDelay:'Régler le délai associé au déclenchement du trématage AIS.',
-  settingAisTrafficState:'Afficher l’état de réception du trafic AIS.',
-  mapShops:'Afficher les commerces et boulangeries proches.',
-  shopsEnabled:'Activer ou désactiver l’affichage des commerces.',
-  shopsRadius:'Régler le rayon de recherche des commerces.',
-  shopsRadiusValue:'Afficher le rayon de recherche sélectionné.',
-  shopsBakeries:'Afficher ou masquer les boulangeries.',
-  shopsFood:'Afficher ou masquer les commerces alimentaires.',
-  missionDetails:'Consulter le détail de la recherche ou du trajet piéton.',
-  bakerySearchStatus:'Afficher l’état de la recherche de boulangeries.',
-  missionCroissantStart:'Démarrer une recherche avec trajet vers une boulangerie.',
-  missionGuidance:'Afficher les indications de guidage.',
-  missionStop:'Arrêter le guidage piéton.',
-  missionRecalc:'Recalculer le trajet piéton.',
-  missionArrow:'Afficher la direction à suivre.',
-  missionInstruction:'Afficher la prochaine instruction de guidage.',
-  resourceLoad:'Charge estimée de l’interface : vert fluide, jaune charge moyenne, rouge ralentissement. Ce n’est ni la batterie ni le forfait.',
-  resourceWarning:'Afficher une information sur une ressource indisponible.',
-  gpsMapRefresh:'Régler la fréquence d’actualisation de la position GPS sur la carte.',
-  sonarDeviceDepthScale:'Régler l’échelle de profondeur du sondeur.',
-  settingButtonGap:'Régler l’espacement des boutons.',
-  settingBoatLocation:'Choisir le mode de localisation du bateau.',
-  settingBoatLat:'Renseigner la latitude du bateau.',
-  settingBoatLon:'Renseigner la longitude du bateau.',
-  settingBoatRemember:'Mémoriser la position du bateau.',
-  settingWaterAmplitude:'Régler l’amplitude du mouvement du fond aquatique.',
-  settingWaterSpeed:'Régler la vitesse du mouvement de l’eau.',
-  settingWaterTransparencyAmplitude:'Régler la variation de transparence liée au mouvement de l’eau.',
-  settingWaterTimer:'Activer ou désactiver l’animation automatique de l’eau.',
-  settingChartLinked:'Lier la transparence de la carte au réglage général.',
-  mapCameraQuality:'Régler la qualité du flux caméra.',
-  mapCameraAxis:'Choisir l’orientation de la caméra.',
-  mapCameraCaptureMenu:'Accéder aux commandes de capture photo et vidéo.',
-  mapCameraMedallionToggle:'Afficher ou masquer les médaillons vidéo.',
-  waterwayCall:'Préparer un appel à un ouvrage ou service fluvial.',
-  waterwayWebsite:'Ouvrir le site d’information de l’ouvrage.',
-  nauticRefreshWorks:'Actualiser les ouvrages affichés.',
-  nauticDataCounter:'Afficher le nombre de données fluviales chargées.',
-  nauticRefreshWork:'Actualiser les informations de l’ouvrage sélectionné.',
-  nauticRefreshNotices:'Actualiser les avis fluviaux.',
-  sondeurReplay:'Accéder à la relecture du sondeur.',
-  sondeurOptions:'Ouvrir les réglages du sondeur.',
-  boatImage:'Afficher la photo du bateau.',
-  boatOpen:'Ouvrir la fiche du bateau.',
-  camClose:'Fermer la vue caméra.',
-  camPTZ:'Accéder aux commandes d’orientation de la caméra.',
-  camPhone:'Afficher la caméra du téléphone.',
-  camQuality:'Régler la qualité de l’image caméra.',
-  chooseNoMap:'Utiliser Nautic sans fond de carte.',
-  chooseVectorMap:'Choisir la carte vectorielle.',
-  cityName:'Rechercher une ville.',
-  contactList:'Afficher le carnet de contacts.',
-  csvBtn:'Exporter les données au format CSV.',
-  deviceCam:'Accéder à la caméra de l’appareil.',
-  emAction:'Préparer l’action de contact sélectionnée.',
-  emAttachPhoto:'Choisir si une photo du bateau accompagne le message.',
-  emContacts:'Sélectionner un contact.',
-  emPhone:'Afficher ou saisir le numéro à joindre.',
-  emText:'Préparer le texte du message de contact.',
-  embedBoat:'Afficher Mon bateau directement dans Nautic.',
-  equipmentSearch:'Rechercher des équipements connectés.',
-  eraseBtn:'Effacer les relevés de la vue concernée.',
-  fullCamera:'Afficher la caméra en plein écran.',
-  inHeatingActive:'Indiquer ou régler l’état du chauffage.',
-  mapCameraOverlay:'Afficher les vues caméra sur la carte.',
-  mapPitch:'Régler l’inclinaison de la carte.',
-  mapTransparency:'Régler la transparence de la carte.',
-  nauticAccessAir:'Renseigner le tirant d’air du bateau.',
-  nauticAccessDraught:'Renseigner le tirant d’eau du bateau.',
-  nauticAccessEnabled:'Activer ou désactiver les informations d’accessibilité.',
-  nauticAccessWidth:'Renseigner la largeur du bateau.',
-  nauticContactsButton:'Ouvrir les contacts.',
-  nauticEditBanner:'Indiquer que la disposition des commandes est modifiable.',
-  nauticEditDone:'Terminer la modification de la disposition.',
-  openBoat:'Ouvrir les informations du bateau.',
-  recordBtn:'Démarrer ou arrêter un enregistrement.',
-  saveCamera:'Mémoriser les réglages de la caméra.',
-  saveFuel:'Mémoriser les données de carburant.',
-  savedRouteName:'Nommer le trajet à mémoriser.',
-  showSavedRoutes:'Consulter les trajets mémorisés.',
-  settingAccent:'Choisir la couleur d’accent de l’interface.',
-  settingArrange:'Modifier la disposition des commandes.',
-  settingBackground:'Choisir le fond du tableau de bord.',
-  settingButtons:'Choisir l’affichage des boutons.',
-  settingCallMode:'Régler le mode de contact.',
-  settingCameraSimulation42:'Régler la simulation de la caméra Côté.',
-  settingDiscoverDevices:'Rechercher les équipements connectés.',
-  settingLayout:'Choisir la disposition de l’interface.',
-  settingMapEngine:'Choisir le moteur cartographique.',
-  settingNavigationBase:'Renseigner l’adresse HTTPS de la base partagée de navigation.',
-  settingObjectNumbers:'Accéder au réglage des numéros des objets.',
-  settingOperationLog:'Régler le journal des opérations.',
-  settingPanel:'Configurer le tableau de bord.',
-  settingPlugsButton:'Régler l’accès aux prises connectées.',
-  settingRemoteTwin:'Configurer l’accès distant à Nautic.',
-  settingScale:'Régler l’échelle de l’interface.',
-  settingSipEmergency:'Configurer le mode de contact SIP pour les urgences.',
-  settingTheme:'Choisir le thème de l’interface.',
-  settingTimerMeasure:'Mesurer les performances du minuteur.',
-  settingTimerResult:'Afficher le résultat du test du minuteur.',
-  settingWaterLevel:'Renseigner le niveau d’eau.',
-  settingWaterwayIconSize:'Régler la taille des pictogrammes fluviaux.',
-  settingWaterwayRadius:'Régler le rayon de recherche des ouvrages.',
-  settingWaterwayWorks:'Choisir les ouvrages fluviaux affichés.',
-  settingsMaps:'Accéder aux réglages cartographiques.',
-  settingsReset:'Réinitialiser les paramètres concernés.',
-  settingsSave:'Mémoriser les paramètres.',
-  settingsToggleSections:'Afficher ou replier les sections de réglages.',
-  smsSend:'Préparer le message SMS à transmettre.',
-  sonarDeviceApply:'Appliquer les réglages du sondeur.',
-  sonarDeviceAuto:'Choisir le mode automatique du sondeur.',
-  sonarDeviceBeam:'Choisir le faisceau du sondeur.',
-  sonarDeviceClose:'Fermer le panneau de configuration du sondeur.',
-  sonarDeviceDialog:'Configurer le sondeur connecté.',
-  sonarDeviceHz:'Régler la fréquence de relevé.',
-  sonarDeviceMax:'Régler la profondeur maximale.',
-  sonarDeviceMin:'Régler la profondeur minimale.',
-  sonarPhoneBeam:'Sélectionner le faisceau SonarPhone.',
-  sonarPhoneConnect:'Connecter ou déconnecter le SonarPhone.',
-  sonarPhoneControls:'Accéder aux réglages SonarPhone.',
-  sondeurAlert:'Régler les alertes de profondeur.',
-  sondeurAlertList:'Consulter les alertes de profondeur.',
-  sondeurAlpha:'Régler la transparence du sondeur.',
-  sondeurAuto:'Activer ou désactiver le mode automatique.',
-  sondeurAxis:'Régler la position horizontale du relevé sur le sondeur.',
-  sondeurBack:'Revenir à la vue précédente du sondeur.',
-  sondeurBarColor:'Régler la couleur des barres de profondeur.',
-  sondeurBottomDetail:'Régler le détail du fond représenté.',
-  sondeurCaution:'Régler le seuil de prudence.',
-  sondeurDemo:'Activer ou désactiver la démonstration.',
-  sondeurDraft:'Régler le tirant d’eau utilisé pour le sondeur.',
-  sondeurHullOutline:'Afficher ou masquer la silhouette du bateau.',
-  sondeurLiveSmooth:'Régler le lissage des mesures en direct.',
-  sondeurMax:'Régler la profondeur maximale affichée.',
-  sondeurPeriod:'Régler la période de rafraîchissement.',
-  sondeurPlay:'Démarrer ou interrompre le défilement du sondeur.',
-  sondeurReplayClose:'Fermer la relecture du sondeur.',
-  sondeurReplayGps:'Consulter la position GPS associée à la relecture.',
-  sondeurReplayPlay:'Démarrer ou interrompre la relecture.',
-  sondeurResetAlerts:'Réinitialiser les alertes du sondeur.',
-  sondeurScene:'Choisir la représentation de la vision sous-marine.',
-  sondeurScrollSteps:'Régler le défilement des relevés.',
-  sondeurShimmer:'Régler l’effet de scintillement.',
-  sondeurSimulationRate:'Régler la vitesse de simulation.',
-  sondeurSunRays:'Régler l’effet de rayons du soleil.',
-  sondeurTempoMode:'Choisir le mode de cadence du sondeur.',
-  sondeurTestEmail:'Préparer un test de mail du sondeur.',
-  sondeurWaterSpace:'Régler la représentation de l’espace aquatique.',
-  sondeurWaveBackground:'Régler le fond aquatique.',
-  sondeurWaveColor:'Régler la couleur des ondes.',
-  sondeurWaveThickness:'Régler l’épaisseur des ondes.',
-  sondeurWideMarks:'Afficher les repères sur toute la largeur du sondeur.',
-  sondeurWidth:'Régler la largeur de représentation du sondeur.',
-  toggleEmergency:'Basculer le mode de contact d’urgence.',
-  tripAccessible:'Consulter l’accessibilité du trajet.',
-  tripArchive:'Consulter les trajets archivés.',
-  tripBottlenecks:'Consulter les passages contraignants du trajet.',
-  tripChange:'Choisir un point sur la carte et tracer le trajet fluvial depuis le bateau.',
-  tripRoad:'Choisir la destination pour un itinéraire routier en voiture.',
-  tripFoot:'Choisir la destination pour un itinéraire à pied.',
-  landRouteGps:'Calculer un itinéraire terrestre depuis le GPS.',
-  landRouteStart:'Choisir un point de départ terrestre sur la carte.',
-  tripSelectedPoint:'Calculer le trajet fluvial jusqu’au dernier point touché sur la carte.',
-  tripWorkPoint:'Calculer le trajet fluvial jusqu’à cet ouvrage.',
-  tripChooseStart:'Choisir le départ du trajet.',
-  tripCity:'Rechercher une ville pour le trajet.',
-  tripClear:'Effacer le trajet sélectionné.',
-  tripClearAccessible:'Effacer le calcul d’accessibilité.',
-  tripClearClosure:'Effacer la fermeture renseignée.',
-  tripClosure:'Renseigner ou consulter une fermeture de voie.',
-  tripFit:'Adapter le cadrage de la carte au trajet.',
-  tripGroupNotices:'Regrouper les avis du trajet.',
-  tripHideGroup:'Masquer le groupe d’avis sélectionné.',
-  tripNotices:'Consulter les avis applicables au trajet.',
-  tripReopenDate:'Renseigner la date de réouverture.',
-  tripRetry:'Relancer le calcul du trajet.',
-  tripSave:'Mémoriser le trajet.',
-  tripSaveClosure:'Mémoriser la fermeture renseignée.',
-  waterwaySondeurAlerts:'Afficher les points d’alerte sondeur sur la voie navigable.'
- });
- // Never copy input values, live GPS, camera URLs, vessel names or free-form notes into a report implicitly.
- function describe(id){return descriptions[id]||String(id||'Fonction Nautic').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[-_]/g,' ').replace(/^setting /,'Réglage : ');}
+ // The object catalogue is the single source of names, help and navigation.
+ // Never copy input values, live GPS, camera URLs, vessel names or notes into a report implicitly.
+ function describe(id){return root.NauticCatalog?.text(id,'help')||String(id||'Fonction Nautic');}
  const doc=root.document;
  let active=false,capturePending=false,layer=null,lines=null,entries=[],frame=null,lastKey='',context=null,nativeKey='';
  // Identifiers stay in the registry; omit only passive readouts and redundant wrappers
@@ -535,34 +298,15 @@
  // the requested control: only explicitly known menu openers may be invoked.
  const get=id=>doc.getElementById(id);
  const wait=ms=>new Promise(resolve=>root.setTimeout(resolve,ms));
- const setOf=ids=>new Set(ids.split(' '));
- const mapOptions=setOf('chooseNoMap chooseVectorMap mapPitch mapTransparency mapShowScale mapWaterOnly mapPaletteChoice');
- const aisOptions=setOf('aisRadius aisAnimationSpeed aisRemotePoint aisFullDetails aisLightFlight aisReceptionDetail aisReceptionClear');
- const shopsOptions=setOf('shopsEnabled shopsRadius shopsRadiusValue shopsBakeries shopsFood missionCroissantStart');
- const sonarOptions=setOf('sonarPhoneBeam sonarPhoneConnect sonarPhoneControls sondeurDemoStart sondeurAlert sondeurAlertList sondeurAlpha sondeurAuto sondeurAxis sondeurBarColor sondeurBottomDetail sondeurCaution sondeurDemo sondeurDraft sondeurHullOutline sondeurLiveSmooth sondeurMax sondeurPeriod sondeurScene sondeurScrollSteps sondeurShimmer sondeurSimulationRate sondeurSunRays sondeurTempoMode sondeurTestEmail sondeurWaterSpace sondeurWaveBackground sondeurWaveColor sondeurWaveThickness sondeurWideMarks sondeurWidth');
- const sonarSettings=()=>{if(get('sondeurSettings')?.hidden)get('sondeurOptions')?.click();};
- const open=(name)=>()=>root.nauticLocatorOpeners?.[name]?.();
+ const safeOpeners={
+  '@sonarSettings':()=>{if(get('sondeurSettings')?.hidden)get('sondeurOptions')?.click();},
+  '@equipment':()=>root.nauticLocatorOpeners?.equipment?.(),
+  '@sms':()=>root.nauticLocatorOpeners?.sms?.(),
+  '@tripNotices':()=>{(get('tripNotices')||get('tripGroupNotices'))?.click();}
+ };
  function routeTo(id){
-  if(id.startsWith('setting')||setOf('gpsMapRefresh toggleEmergency contactList dialogClose').has(id))return ['nauticSettingsButton'];
-  if(mapOptions.has(id))return ['mapLayers'];
-  if(aisOptions.has(id))return ['aisTrafficStatus'];
-  if(shopsOptions.has(id))return ['mapShops'];
-  if(id==='sondeurResetAlerts')return [sonarSettings,'sondeurAlertList'];
-  if(id.startsWith('sonarDevice'))return [sonarSettings,'sonarPhoneControls'];
-  if(sonarOptions.has(id))return [sonarSettings];
-  if(id==='cityName')return ['nauticDestination','tripCity'];
-  if(id==='savedRouteName')return ['nauticDestination','tripSave'];
-  if(id==='showSavedRoutes')return ['nauticDestination','tripArchive'];
-  if(/^nauticAccess(Air|Draught|Enabled|Width)$/.test(id))return ['nauticDestination','tripAccessible'];
-  if(id==='nauticRefreshNotices')return ['nauticDestination',()=>{(get('tripNotices')||get('tripGroupNotices'))?.click();}];
-  if(id.startsWith('trip')&&!setOf('tripWorkPoint tripReopenDate tripSaveClosure tripClearClosure').has(id))return ['nauticDestination'];
-  if(id==='equipmentSearch')return [open('equipment')];
-  if(setOf('emPhone emAction emContacts').has(id))return ['gpsCard'];
-  if(setOf('emText emAttachPhoto smsSend').has(id))return [open('sms')];
-  if(setOf('csvBtn eraseBtn recordBtn').has(id))return ['logCard'];
-  if(setOf('saveFuel inHeatingActive').has(id))return ['fuelCard'];
-  if(id==='nauticWeatherPopup')return ['weatherCard'];
-  return null;
+  const steps=root.NauticCatalog?.lookup(id)?.location.steps;
+  return steps?.length?steps.map(step=>safeOpeners[step]||step):null;
  }
  let locationGeneration=0,locationMarker=null,locationTimer=null,locationTarget=null;
  function cancelLocation(){
@@ -610,14 +354,14 @@
  }
  async function locateObject(value){
   cancelLocation();hide();const generation=locationGeneration;
-  const registry=root.NauticObjectNumbers||{},key=String(value);
-  const id=Object.prototype.hasOwnProperty.call(registry,key)?key:Object.keys(registry).find(k=>String(registry[k])===key);
-  if(!id){locationMessage('Numéro non répertorié.');return false;}
-  const number=registry[id],unavailable=()=>{locationMessage('N° '+number+' : objet indisponible dans la situation actuelle.');return false;};
+  const record=root.NauticCatalog?.lookup(value),en=root.NauticCatalog?.language()==='en';
+  if(!record){locationMessage(en?'Unknown object number.':'Numéro non répertorié.');return false;}
+  const {id,number}=record,unavailable=()=>{locationMessage(en?'No. '+number+': object unavailable in the current context.':'N° '+number+' : objet indisponible dans la situation actuelle.');return false;};
+  if(record.location.status==='retired')return unavailable();
   let node=targetNode(id);
   if(!available(node)){
    const dialog=currentDialog();
-   if(dialog?.querySelector('#settingsSave.nautic-dirty')){locationMessage('Enregistre ou ferme les paramètres avant de changer de menu.');return false;}
+   if(dialog?.querySelector('#settingsSave.nautic-dirty')){locationMessage(en?'Save or close settings before changing menu.':'Enregistre ou ferme les paramètres avant de changer de menu.');return false;}
    if(id==='nativeNotesCarry'||id==='batteryIndicator'){
     if(dialog)dialog.close();
     if(root.NauticAndroid?.locateNativeObject){root.NauticAndroid.locateNativeObject(id);return true;}
@@ -653,7 +397,7 @@
  root.nauticLocateObject=locateObject;
   root.NauticSAV={describe,render,show,hide,isActive:()=>active,place};
  root.nauticShowSavIndex=()=>{
-  cancelLocation();hide();const list=Object.entries(root.NauticObjectNumbers||{}).map(([id,number])=>({id,number,description:describe(id)})).sort((a,b)=>a.number-b.number);
+  cancelLocation();hide();const list=(root.NauticCatalog?.records||[]).map(({id,number})=>({id,number,description:describe(id),name:root.NauticCatalog.text(id)})).sort((a,b)=>a.number-b.number);
   root.NauticAndroid?.openSavIndex?.(JSON.stringify(list));
  };
  root.nauticShowSavNumbers=show;

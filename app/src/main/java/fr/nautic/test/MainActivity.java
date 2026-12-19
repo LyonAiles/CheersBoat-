@@ -382,7 +382,7 @@ public class MainActivity extends Activity {
     java.util.LinkedHashMap<String,JSONObject> entries=new java.util.LinkedHashMap<>();
     for(int i=0;i<rows.length();i++){
      JSONObject row=rows.getJSONObject(i);
-     entries.put(row.getInt("number")+" · "+row.getString("description"),row);
+     entries.put(row.getInt("number")+" · "+row.optString("name",row.getString("description")),row);
     }
     LinearLayout page=new LinearLayout(MainActivity.this);page.setOrientation(LinearLayout.VERTICAL);
     EditText search=new EditText(MainActivity.this);search.setSingleLine(true);search.setHint("Numéro ou fonction");

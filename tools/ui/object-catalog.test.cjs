@@ -1,0 +1,46 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
+const assets='app/src/main/assets/';
+const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><dialog id="dialog"><div id="content"></div></dialog>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
+(async()=>{
+ const w=dom.window,d=w.document,get=id=>d.getElementById(id);
+ w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+ w.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
+ w.HTMLElement.prototype.getBoundingClientRect=function(){return {left:20,top:40,right:300,bottom:120,width:280,height:80};};
+ w.HTMLElement.prototype.scrollIntoView=function(){};
+ w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));
+ const c=w.NauticCatalog;
+ assert.equal(c.records.length,265);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
+ for(const row of c.records){
+  assert.equal(w.NauticObjectNumbers[row.id],row.number);assert.equal(c.lookup(row.number),row);
+  assert.ok(c.families[row.family]?.groups[row.group]);assert.ok(row.location.screen);assert.ok(Array.isArray(row.location.steps));
+  for(const lang of ['fr','en']){assert.ok(row.translations[lang].name);assert.ok(row.translations[lang].help);}
+ }
+ assert.equal(c.lookup(1001).id,'mapWaterOnly');assert.deepEqual(Array.from(c.lookup(1001).location.steps),['mapLayers']);
+ assert.equal(c.lookup(956).location.status,'retired');
+ assert.equal(c.language(),'fr');
+ w.eval(fs.readFileSync(assets+'nautic-sav.js','utf8'));
+ w.eval(fs.readFileSync(assets+'nautic-help.js','utf8'));
+ let clickCount=0;
+ get('mapLayers').onclick=()=>{get('content').innerHTML='<input id="mapWaterOnly" value="35">';get('mapWaterOnly').onclick=()=>clickCount++;get('dialog').showModal();};
+ w.nauticShowHelp();
+ assert.equal(d.querySelectorAll('[data-help-family]').length,10);
+ d.querySelector('[data-help-family="carte"]').click();
+ d.querySelector('[data-help-group="display"]').click();
+ d.querySelector('[data-help-object="mapWaterOnly"]').click();
+ assert.ok(d.getElementById('nauticHelpTitle').textContent.includes('Transparence'));
+ d.querySelector('[data-help-locate="mapWaterOnly"]').click();
+ await new Promise(resolve=>setTimeout(resolve,200));
+ assert.equal(d.querySelector('.nautic-locate-marker').textContent,'1001');
+ assert.equal(get('mapWaterOnly').value,'35');assert.equal(clickCount,0);assert.equal(get('nauticHelpDialog').open,false);
+ get('dialog').close();
+ assert.equal(c.setLanguage('en'),true);assert.equal(w.localStorage.getItem('nautic-language'),'en');assert.equal(d.documentElement.lang,'en');
+ assert.equal(c.text(1001),'Water transparency');
+ w.nauticShowHelp();assert.equal(get('nauticHelpTitle').textContent,'Nautic help');
+ const search=d.querySelector('.nautic-help-search');search.value='1001';search.dispatchEvent(new w.Event('input'));
+ d.querySelector('[data-help-object="mapWaterOnly"]').click();
+ assert.ok(d.querySelector('.nautic-help-body').textContent.includes('Water-only')||d.querySelector('.nautic-help-body').textContent.includes('water-only'));
+ assert.equal(c.setLanguage('es'),false);assert.equal(c.language(),'en');
+ // Reloading the catalogue preserves the user-selected locale.
+ w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));assert.equal(w.NauticCatalog.language(),'en');
+ console.log('PASS: single bilingual catalogue, unique IDs, family navigation, search, object localisation without action and persistent language');
+})().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>dom.window.close());

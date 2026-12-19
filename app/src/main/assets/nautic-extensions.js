@@ -161,18 +161,20 @@ function mapTransparency(value){
  return percent;
 }
 mapTransparency(state.mapTransparency);
+const tr=(fr,en)=>window.NauticCatalog?.language()==="en"?en:fr;
+const objectLabel=(id,fallback)=>window.NauticCatalog?.text(id)||fallback;
 function mapDialog(){
  const pitchLimit=()=>state.mapEngine==='legacy'?MAX_CLASSIC_PITCH:MAX_VECTOR_PITCH;
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
  const displayedTransparency=mapTransparency(state.mapTransparency);
  const waterTransparency=window.nauticWaterOnly?.getTransparency()??0;
- openModal('Choisir la carte',`<button type="button" id="chooseNoMap">Aucun fond de carte</button><button type="button" id="chooseVectorMap">MapLibre · vectorielle · libellés horizontaux</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
- <label>Palette MapLibre <select id="mapPaletteChoice">${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${selectedVectorPalette(state.mapPalette)===id?'selected':''}>${label}</option>`).join('')}</select></label>
- <label>Inclinaison de la carte <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
- <label class="nautic-map-transparency">Transparence des boutons et pop-up <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
- <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> Échelle cartographique</label>
- <label>Transparence de l’eau seule (MapLibre · expérimental) <output>${waterTransparency} %</output><input id="mapWaterOnly" type="range" min="0" max="100" step="5" value="${waterTransparency}"></label>
- <p class="muted">Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.</p>`);
+ openModal(tr('Choisir la carte','Choose chart'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
+ <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice">${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${selectedVectorPalette(state.mapPalette)===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label)}</option>`).join('')}</select></label>
+ <label>${objectLabel("mapPitch","Inclinaison de la carte")} <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
+ <label class="nautic-map-transparency">${objectLabel("mapTransparency","Transparence des boutons et pop-up")} <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
+ <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> ${objectLabel('mapShowScale','Échelle cartographique')}</label>
+ <label>${objectLabel("mapWaterOnly","Transparence de l’eau")} ${tr("(MapLibre · expérimental)","(MapLibre · experimental)")} <output>${waterTransparency} %</output><input id="mapWaterOnly" type="range" min="0" max="100" step="5" value="${waterTransparency}"></label>
+ <p class="muted">${tr("Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.","Perspective view. OpenSeaMap adds available navigation marks. Internet connection required.")}</p>`);
  get('chooseNoMap').onclick=()=>{state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{state.mapEngine='vector';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('mapPaletteChoice').onchange=e=>{state.mapPalette=selectedVectorPalette(e.target.value);persist();if(state.mapEngine==='vector')window.nauticApplyNavigation?.(state);};
@@ -530,7 +532,7 @@ document.addEventListener('pointercancel',()=>{if(dragging){dragging.el.classLis
 applyAppearance();
 
 function settingsDialog(){
- openModal('Paramètres',`<p class="muted">Nautic accepte le redimensionnement Android. Le mode fenêtre flottante dépend du téléphone.</p><h3>Apparence et disposition</h3>
+ openModal(tr('Paramètres','Settings'),`<p class="muted">Nautic accepte le redimensionnement Android. Le mode fenêtre flottante dépend du téléphone.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide Nautic")}</button></div><h3>Apparence et disposition</h3>
  <label>Modèle de présentation<select class="nautic-select" id="settingLayout"><option value="navigation">Navigation</option><option value="manoeuvres">Manœuvres — caméras agrandies</option><option value="custom">Personnalisé</option></select></label>
  <button type="button" id="settingArrange">↔ Déplacer les panneaux</button>
  <label>Thème<select class="nautic-select" id="settingTheme"><option value="nautic">Nautic bleu</option><option value="day">Jour clair</option><option value="night">Nuit rouge</option><option value="contrast">Contraste élevé</option><option value="custom">Couleurs personnalisées</option></select></label>
@@ -660,8 +662,17 @@ function settingsDialog(){
  }
  const a=state.appearance;
  for(const [id,value] of [['settingLayout',a.layout],['settingTheme',a.theme],['settingBackground',a.background],['settingButtons',a.buttons]])get(id).value=value;
+ const locale=window.NauticCatalog;
+ get('settingLanguage').value=locale?.language()||'fr';
+ get('settingLanguage').onchange=e=>{
+  locale?.setLanguage(e.target.value);
+  get('dialogTitle').textContent=tr('Paramètres','Settings');
+  get('settingLanguageLabel').textContent=tr('Langue (aide et menus traduits)','Language (help and translated menus)');
+  get('settingHelp').textContent=objectLabel('settingHelp','Aide Nautic');
+ };
+ get('settingHelp').onclick=()=>window.nauticShowHelp?.();
  const markDirty=()=>{saveButton.disabled=false;saveButton.textContent='● Enregistrer';saveButton.classList.add('nautic-dirty')};
- dialog.querySelectorAll('#dialogContent input,#dialogContent select,#dialogContent textarea').forEach(el=>{el.addEventListener('input',markDirty);el.addEventListener('change',markDirty)});
+ dialog.querySelectorAll('#dialogContent input,#dialogContent select,#dialogContent textarea').forEach(el=>{if(el.id==='settingLanguage')return;el.addEventListener('input',markDirty);el.addEventListener('change',markDirty)});
  get('settingTimerMeasure').onclick=()=>{dialog.close();setTimeout(()=>window.nauticWater.measure(),250)};
  get('settingOperationLog').onclick=()=>nativeCall('openOperationLog');
  get('settingTimerResult').onclick=()=>window.nauticWater.lastMeasurement();

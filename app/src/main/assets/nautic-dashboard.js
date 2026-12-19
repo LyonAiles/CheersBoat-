@@ -41,15 +41,14 @@
   const target=node.closest('.camCard')||(state.id==='trematagePreview'?$('trematageCard'):node);
   target?.classList.toggle('nautic-camera-unavailable',state.unavailable===true);
  }catch(_){}};
- const fixedNumbers={sondeurDepth:942,sondeurTemperature:941,gpsMapRefresh:714,batteryIndicator:12,settingButtonGap:709,settingBoatLocation:710,settingBoatLat:711,settingBoatLon:712,settingBoatRemember:713,settingDashboardTransparency:703,settingWaterAmplitude:704,settingWaterSpeed:705,settingWaterTransparencyAmplitude:706,settingWaterTimer:707,settingChartLinked:708,clock:10,clockDate:11,nauticSettingsButton:20,nauticExitButton:21,nauticPlugsButton:22,gpsCard:31,boatCard:32,logCard:33,fuelCard:34,nauticCallsSlot:35,speedCard:36,weatherCard:37,headingCard:38,notesCard:39,nativeNotesCarry:391,mapWrap:40,cam1Card:41,cam2Card:42,cam3Card:43,trematageCard:44,mapCameraPort:45,mapCameraPreview:46,mapCameraStarboard:47,mapCameraQuality:146,mapCameraAxis:148,mapCameraCaptureMenu:149,mapCameraMedallionToggle:147,nauticSignButton:583,waterwayCall:584,waterwayWebsite:585,nauticRefreshWorks:586,nauticDataCounter:587,nauticRefreshWork:588,nauticRefreshNotices:589,mapGps:50,windWidget:51,compass:52,mapLayers:53,mapRecenter:54,fullscreenToggle:55,mapZoomIn:56,mapZoomOut:57,nauticDestinationStatus:58,nauticAccessibleStatus:59,sondeurReplay:294,sondeurToggle:297,sondeurOptions:299};
- const birthNumbers=window.NauticObjectNumbers||fixedNumbers;
+ const birthNumbers=window.NauticObjectNumbers||{};
  const hiddenNumbers=new Set([87,303,586,587]);
  const controls='button,[role=button],input:not([type=hidden]),select,textarea,summary,.leaflet-bar a';
  function numberButtons(){
   window.nauticBindMapZoom?.();
   if(!window.nauticBindMapZoom){document.querySelector('.leaflet-control-zoom-in')?.setAttribute('id','mapZoomIn');document.querySelector('.leaflet-control-zoom-out')?.setAttribute('id','mapZoomOut');}
   const extras=['app','dialog','nauticWeatherPopup','sonarDeviceDialog'].flatMap(id=>[...($(id)?.querySelectorAll(controls)||[])]);
-  const entries=new Map(Object.keys({...fixedNumbers,...birthNumbers}).map(id=>[$(id),id]).filter(([node])=>node&&!node.closest('.nautic-work-marker,.leaflet-marker-icon,.maplibregl-marker,[data-work],[data-sign]')));
+  const entries=new Map(Object.keys(birthNumbers).map(id=>[$(id),id]).filter(([node])=>node&&!node.closest('.nautic-work-marker,.leaflet-marker-icon,.maplibregl-marker,[data-work],[data-sign]')));
   extras.forEach((node,i)=>{
    if(node.closest('.nautic-work-marker,.leaflet-marker-icon,.maplibregl-marker,[data-work],[data-sign]')) { node.querySelectorAll('.nautic-object-tag').forEach(tag=>tag.remove());delete node.dataset.objectNumber;return; }
    if(entries.has(node))return;

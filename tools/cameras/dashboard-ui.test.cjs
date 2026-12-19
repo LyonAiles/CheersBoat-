@@ -8,11 +8,11 @@ try {
  vm.createContext(c);vm.runInContext(fs.readFileSync('app/src/main/assets/nautic-object-numbers.js','utf8'),c);
  const registry=w.NauticObjectNumbers,values=Object.values(registry);assert.equal(new Set(values).size,values.length,'permanent numbers are unique');
  assert.equal(registry.sondeurToggle,297);assert.equal(registry.gpsMapRefresh,714);assert.equal(registry.sondeurDepth,942);
- vm.runInContext('const extraNumbers={};'+source.slice(source.indexOf(' const fixedNumbers='),source.indexOf(' window.nauticNumberDashboard=')),c);
+ vm.runInContext('const extraNumbers={};'+source.slice(source.indexOf(' const birthNumbers='),source.indexOf(' window.nauticNumberDashboard=')),c);
  c.numberButtons();const born=$('sonarPhoneControls').dataset.objectNumber;assert.equal(born,String(registry.sonarPhoneControls));assert.equal($('nauticVersion').dataset.objectNumber,String(registry.nauticVersion),'non-button permanent objects are numbered as well');
  assert(!$('temporaryMarker').dataset.objectNumber);assert(!$('temporaryWork').dataset.objectNumber);
  const anonymous=w.document.createElement('button');$('app').prepend(anonymous);c.numberButtons();assert.equal($('sonarPhoneControls').dataset.objectNumber,born);assert(!anonymous.dataset.objectNumber,'anonymous objects never get a birth number at runtime');
- vm.runInContext(source.slice(source.indexOf(' window.nauticCameraVideoState='),source.indexOf(' const fixedNumbers=')),c);
+ vm.runInContext(source.slice(source.indexOf(' window.nauticCameraVideoState='),source.indexOf(' const birthNumbers=')),c);
  w.nauticCameraVideoState(JSON.stringify({id:'cam1Body',unavailable:true}));assert($('cam1Card').classList.contains('nautic-camera-unavailable'));
  w.nauticCameraVideoState(JSON.stringify({id:'cam1Body',unavailable:false}));assert(!$('cam1Card').classList.contains('nautic-camera-unavailable'));
  const extensions=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');c.mapWrap=$('mapWrap');c.navigationMapEngine=v=>v||'none';
