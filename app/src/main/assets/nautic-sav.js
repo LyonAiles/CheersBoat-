@@ -354,14 +354,14 @@
  }
  async function locateObject(value){
   cancelLocation();hide();const generation=locationGeneration;
-  const record=root.NauticCatalog?.lookup(value),en=root.NauticCatalog?.language()==='en';
-  if(!record){locationMessage(en?'Unknown object number.':'Numéro non répertorié.');return false;}
-  const {id,number}=record,unavailable=()=>{locationMessage(en?'No. '+number+': object unavailable in the current context.':'N° '+number+' : objet indisponible dans la situation actuelle.');return false;};
+  const record=root.NauticCatalog?.lookup(value),lang=root.NauticCatalog?.language(),tr=(fr,en,nl)=>lang==='en'?en:lang==='nl'?nl:fr;
+  if(!record){locationMessage(tr('Numéro non répertorié.','Unknown object number.','Onbekend objectnummer.'));return false;}
+  const {id,number}=record,unavailable=()=>{locationMessage(tr('N° '+number+' : objet indisponible dans la situation actuelle.','No. '+number+': object unavailable in the current context.','Nr. '+number+': object niet beschikbaar in de huidige situatie.'));return false;};
   if(record.location.status==='retired')return unavailable();
   let node=targetNode(id);
   if(!available(node)){
    const dialog=currentDialog();
-   if(dialog?.querySelector('#settingsSave.nautic-dirty')){locationMessage(en?'Save or close settings before changing menu.':'Enregistre ou ferme les paramètres avant de changer de menu.');return false;}
+   if(dialog?.querySelector('#settingsSave.nautic-dirty')){locationMessage(tr('Enregistre ou ferme les paramètres avant de changer de menu.','Save or close settings before changing menu.','Sla de instellingen op of sluit ze voordat je van menu wisselt.'));return false;}
    if(id==='nativeNotesCarry'||id==='batteryIndicator'){
     if(dialog)dialog.close();
     if(root.NauticAndroid?.locateNativeObject){root.NauticAndroid.locateNativeObject(id);return true;}

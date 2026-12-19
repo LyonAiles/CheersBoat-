@@ -647,13 +647,15 @@ dialog .nautic-sav-dialog-help[hidden]{display:none!important}
 @media(max-width:600px){
  #app header .brand{max-width:calc((100vw - 90px)/2)!important;padding-bottom:10px;font-size:clamp(12px,4vw,16px)!important}
  #app header .brand #nauticVersion{position:absolute;bottom:0;left:15px;margin-left:0!important;font-size:9px!important;line-height:1}
- #nauticLanguageFlags button{width:23px;height:23px;font-size:15px}
+ #nauticLanguageFlags{gap:1px}
+ #nauticLanguageFlags button{width:20px;height:23px;font-size:14px}
 }
 @media(max-width:340px){
- #nauticLanguageFlags button{width:20px;height:22px;font-size:14px}
+ #nauticLanguageFlags button{width:17px;height:22px;font-size:13px}
  #app header .brand{gap:2px}
 }
 html[lang="en"] #app.nautic-sav-reveal #dashboardPhone:after{content:"Phone"}
+html[lang="nl"] #app.nautic-sav-reveal #dashboardPhone:after{content:"Telefoon"}
 
 /* Edge-to-edge dashboard: the seabed extends into the status/cutout strip;
    all interactive controls remain outside the actual cutout and waterfall. */

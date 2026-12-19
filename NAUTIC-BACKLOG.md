@@ -10,9 +10,9 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 - Le fichier `app/src/main/assets/nautic-object-numbers.js` est le catalogue de référence : une ligne par objet permanent (ID, numéro historique, famille, sous-famille, localisation, chemin d’ouverture sûr, nom et aide par langue).
 - Tout nouvel objet permanent doit recevoir une ligne et un numéro inédit dans ce catalogue. Ne jamais renuméroter ni recycler. Ne pas numéroter les marqueurs et lignes de données éphémères.
 - L’aide et la liste SAV utilisent ce catalogue ; les chemins d’accès doivent uniquement ouvrir des menus, sans activer une action.
-- Catalogue et aide FR/EN, drapeaux mémorisés dans le bandeau, traduction locale des libellés de navigation et réglages courants via `nautic-ui-language.js`. Les données utilisateur ne sont pas traduites. Poursuivre les formulaires Android, les messages secondaires et les textes composés, puis ajouter ES, NL et DE. Examiner les objets contextuels et les commandes permanentes encore non recensées.
+- Catalogue et aide FR/EN/NL, drapeaux mémorisés dans le bandeau, traduction locale des libellés de navigation et réglages courants via `nautic-ui-language.js`. Les données utilisateur ne sont pas traduites. Poursuivre les formulaires Android, les messages secondaires et les textes composés, puis ajouter ES et DE. Examiner les objets contextuels et les commandes permanentes encore non recensées.
 
-- Blocage v0.4.422 : la traduction inverse et le MutationObserver pouvaient se relancer indéfiniment. Le français conserve ses libellés sans observateur ; en anglais les mutations sont traitées par lots, sur les écrans utiles uniquement. Test de réactivité et de va-et-vient FR/EN ajouté.
+- Blocage v0.4.422 : la traduction inverse et le MutationObserver pouvaient se relancer indéfiniment. Le français conserve ses libellés sans observateur ; en anglais et néerlandais les mutations sont traitées par lots, sur les écrans utiles uniquement. Test de réactivité et de va-et-vient FR/EN/NL ajouté.
 
 ## Vérifications et ressources
 - Vérifier le SAV nauticrescue@gmail.com avant une MAJ explicite.

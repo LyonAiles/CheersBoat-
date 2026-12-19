@@ -9,11 +9,11 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  w.HTMLElement.prototype.scrollIntoView=function(){};
  w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));
  const c=w.NauticCatalog;
- assert.equal(c.records.length,268);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
+ assert.equal(c.records.length,269);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
  for(const row of c.records){
   assert.equal(w.NauticObjectNumbers[row.id],row.number);assert.equal(c.lookup(row.number),row);
   assert.ok(c.families[row.family]?.groups[row.group]);assert.ok(row.location.screen);assert.ok(Array.isArray(row.location.steps));
-  for(const lang of ['fr','en']){assert.ok(row.translations[lang].name);assert.ok(row.translations[lang].help);}
+  for(const lang of ['fr','en','nl']){assert.ok(row.translations[lang].name);assert.ok(row.translations[lang].help);}
  }
  assert.equal(c.lookup(1001).id,'mapWaterOnly');assert.deepEqual(Array.from(c.lookup(1001).location.steps),['mapLayers']);
  assert.equal(c.lookup(956).location.status,'retired');
@@ -40,7 +40,13 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  d.querySelector('[data-help-object="mapWaterOnly"]').click();
  assert.ok(d.querySelector('.nautic-help-body').textContent.includes('Water-only')||d.querySelector('.nautic-help-body').textContent.includes('water-only'));
  assert.equal(c.setLanguage('es'),false);assert.equal(c.language(),'en');
+ assert.equal(c.setLanguage('nl'),true);
+ assert.equal(c.text(1001),'Watertransparantie');assert.equal(c.lookup(1008).id,'nauticLanguageDutch');
+ w.nauticShowHelp();assert.equal(get('nauticHelpTitle').textContent,'Nautic-hulp');
+ const dutch=d.querySelector('.nautic-help-search');dutch.value='Watertransparantie';dutch.dispatchEvent(new w.Event('input'));
+ d.querySelector('[data-help-object="mapWaterOnly"]').click();
+ assert.match(d.querySelector('.nautic-help-body').textContent,/Locatie: Kaartkeuze/);
  // Reloading the catalogue preserves the user-selected locale.
- w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));assert.equal(w.NauticCatalog.language(),'en');
- console.log('PASS: single bilingual catalogue, unique IDs, family navigation, search, object localisation without action and persistent language');
+ w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));assert.equal(w.NauticCatalog.language(),'nl');
+ console.log('PASS: single trilingual catalogue, unique IDs, family navigation, search, object localisation without action and persistent language');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>dom.window.close());

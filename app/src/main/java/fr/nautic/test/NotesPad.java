@@ -18,7 +18,7 @@ final class NotesPad {
  private Dialog dialog;private EditText editor;
  NotesPad(Activity activity,Runnable dismissed,Runnable showNumbers,Runnable hideNumbers){this.activity=activity;this.dismissed=dismissed;this.showNumbers=showNumbers;this.hideNumbers=hideNumbers;prefs=activity.getSharedPreferences("nautic_notes",0);}
  boolean isShowing(){return dialog!=null&&dialog.isShowing();}
- private String tr(String fr,String en){return NauticLanguage.text(activity,fr,en);}
+ private String tr(String fr,String en,String nl){return NauticLanguage.text(activity,fr,en,nl);}
  private int dp(int n){return (int)(n*activity.getResources().getDisplayMetrics().density+.5f);}
  private void save(){if(editor!=null)prefs.edit().putString("draft",editor.getText().toString()).commit();}
  void show(boolean savActive){show(savActive,false);}
@@ -27,16 +27,16 @@ final class NotesPad {
   dialog=new Dialog(activity);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
   LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(12),dp(10),dp(12),dp(10));page.setBackgroundColor(0xff082438);
   LinearLayout bar=new LinearLayout(activity);bar.setGravity(Gravity.CENTER_VERTICAL);
-  TextView title=new TextView(activity);title.setText(tr("Bloc-notes","Notepad"));title.setTextColor(Color.WHITE);title.setTextSize(21);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  Button close=new Button(activity);close.setText("✕");close.setContentDescription(tr("Mémoriser et fermer","Save and close"));close.setOnClickListener(v->dialog.dismiss());bar.addView(close,new LinearLayout.LayoutParams(dp(56),dp(48)));page.addView(bar);
-  editor=new EditText(activity);editor.setTextColor(Color.WHITE);editor.setHintTextColor(0xffa4c2d5);editor.setHint(tr("Écrire une note…","Write a note…"));editor.setGravity(Gravity.TOP);editor.setTextSize(18);editor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);editor.setHorizontallyScrolling(false);editor.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+  TextView title=new TextView(activity);title.setText(tr("Bloc-notes","Notepad","Notitieblok"));title.setTextColor(Color.WHITE);title.setTextSize(21);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  Button close=new Button(activity);close.setText("✕");close.setContentDescription(tr("Mémoriser et fermer","Save and close","Opslaan en sluiten"));close.setOnClickListener(v->dialog.dismiss());bar.addView(close,new LinearLayout.LayoutParams(dp(56),dp(48)));page.addView(bar);
+  editor=new EditText(activity);editor.setTextColor(Color.WHITE);editor.setHintTextColor(0xffa4c2d5);editor.setHint(tr("Écrire une note…","Write a note…","Schrijf een notitie…"));editor.setGravity(Gravity.TOP);editor.setTextSize(18);editor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);editor.setHorizontallyScrolling(false);editor.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
   editor.setText(prefs.getString("draft",""));editor.setSelection(editor.length());
   editor.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){prefs.edit().putString("draft",s.toString()).apply();}public void afterTextChanged(Editable e){}});
   page.addView(editor,new LinearLayout.LayoutParams(-1,0,1));
-  Button voice=new Button(activity);voice.setText(tr("🎙 Dicter une note","🎙 Dictate a note"));voice.setAllCaps(false);voice.setContentDescription(tr("Dicter une note avec la reconnaissance vocale Android","Dictate a note with Android speech recognition"));voice.setOnClickListener(v->dictate());page.addView(voice,new LinearLayout.LayoutParams(-1,-2));
+  Button voice=new Button(activity);voice.setText(tr("🎙 Dicter une note","🎙 Dictate a note","🎙 Dicteer een notitie"));voice.setAllCaps(false);voice.setContentDescription(tr("Dicter une note avec la reconnaissance vocale Android","Dictate a note with Android speech recognition","Dicteer een notitie met Android-spraakherkenning"));voice.setOnClickListener(v->dictate());page.addView(voice,new LinearLayout.LayoutParams(-1,-2));
   Button carry=new Button(activity);
-  carry.setText(tr("Emporter","Copy and clear"));
-  carry.setContentDescription(tr("Emporter tout le texte du bloc-notes","Copy all notepad text and clear it"));
+  carry.setText(tr("Emporter","Copy and clear","Kopiëren en wissen"));
+  carry.setContentDescription(tr("Emporter tout le texte du bloc-notes","Copy all notepad text and clear it","Kopieer alle tekst en wis het notitieblok"));
   carry.setOnClickListener(v->carryNotes());
   if(savActive||locating){
    LinearLayout carryRow=new LinearLayout(activity);carryRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -55,8 +55,8 @@ final class NotesPad {
    });
    page.addView(carryRow,new LinearLayout.LayoutParams(-1,-2));
   }else page.addView(carry,new LinearLayout.LayoutParams(-1,-2));
-  Button feedback=new Button(activity);feedback.setText(tr("✉  Envoyer au SAV","✉  Send to support"));feedback.setAllCaps(false);feedback.setTextColor(Color.WHITE);feedback.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff176c8a));feedback.setOnClickListener(v->{save();String note=editor.getText().toString();SavFeedback.show(activity,39,"notesCard","Bloc-notes et SAV général",note,null,SAV_MAIL);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
-  Button numbers=new Button(activity);numbers.setText(tr("Liste des fonctions SAV","Support function list"));numbers.setAllCaps(false);numbers.setOnClickListener(v->{save();dialog.dismiss();showNumbers.run();});page.addView(numbers,new LinearLayout.LayoutParams(-1,-2));
+  Button feedback=new Button(activity);feedback.setText(tr("✉  Envoyer au SAV","✉  Send to support","✉  Naar support verzenden"));feedback.setAllCaps(false);feedback.setTextColor(Color.WHITE);feedback.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff176c8a));feedback.setOnClickListener(v->{save();String note=editor.getText().toString();SavFeedback.show(activity,39,"notesCard","Bloc-notes et SAV général",note,null,SAV_MAIL);});page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
+  Button numbers=new Button(activity);numbers.setText(tr("Liste des fonctions SAV","Support function list","Lijst met supportfuncties"));numbers.setAllCaps(false);numbers.setOnClickListener(v->{save();dialog.dismiss();showNumbers.run();});page.addView(numbers,new LinearLayout.LayoutParams(-1,-2));
   dialog.setContentView(page);dialog.setOnDismissListener(d->{save();((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(editor.getWindowToken(),0);dismissed.run();});
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|(locating?WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN:WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE));dialog.show();dialog.getWindow().setLayout(-1,-1);
   if(!locating){editor.requestFocus();editor.postDelayed(()->{if(isShowing())((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);},180);}

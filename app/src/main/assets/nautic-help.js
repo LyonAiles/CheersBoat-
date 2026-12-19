@@ -2,13 +2,14 @@
 (function(root){
  const catalog=root.NauticCatalog,doc=root.document;
  if(!catalog||!doc)return;
- const tr=(fr,en)=>catalog.language()==='en'?en:fr;
+ const langIndex=()=>({fr:0,en:1,nl:2})[catalog.language()]||0;
+ const tr=(fr,en,nl)=>[fr,en,nl][langIndex()];
  const locationNames={
-  dashboard:['Accueil','Dashboard'],settings:['Paramètres','Settings'],chartOptions:['Choix de la carte','Chart selection'],
-  ais:['Fenêtre AIS','AIS window'],shops:['Commerces','Shops'],sounderSettings:['Réglages du sondeur','Sounder settings'],
-  destination:['Menu Destination','Destination menu'],equipment:['Équipements','Equipment'],emergency:['Urgences','Emergency contacts'],
-  logbook:['Journal de bord','Logbook'],fuel:['Carburant','Fuel'],weather:['Météo détaillée','Weather details'],notes:['Bloc-notes','Notepad'],
-  context:['Selon l’écran ou la situation','Depending on the screen or context']
+  dashboard:['Accueil','Dashboard','Startscherm'],settings:['Paramètres','Settings','Instellingen'],chartOptions:['Choix de la carte','Chart selection','Kaartkeuze'],
+  ais:['Fenêtre AIS','AIS window','AIS-venster'],shops:['Commerces','Shops','Winkels'],sounderSettings:['Réglages du sondeur','Sounder settings','Dieptemeterinstellingen'],
+  destination:['Menu Destination','Destination menu','Bestemmingsmenu'],equipment:['Équipements','Equipment','Apparatuur'],emergency:['Urgences','Emergency contacts','Noodcontacten'],
+  logbook:['Journal de bord','Logbook','Logboek'],fuel:['Carburant','Fuel','Brandstof'],weather:['Météo détaillée','Weather details','Weerdetails'],notes:['Bloc-notes','Notepad','Notitieblok'],
+  context:['Selon l’écran ou la situation','Depending on the screen or context','Afhankelijk van het scherm of de situatie']
  };
  let dialog,heading,back,close,body,view={kind:'home'};
  const element=(tag,text,className)=>{
@@ -21,9 +22,9 @@
   if(dialog)return;
   dialog=element('dialog',null,'nautic-help');dialog.id='nauticHelpDialog';dialog.setAttribute('aria-labelledby','nauticHelpTitle');
   const top=element('div',null,'nautic-help-top');
-  back=button('‹',goBack);back.setAttribute('aria-label',tr('Retour','Back'));
+  back=button('‹',goBack);back.setAttribute('aria-label',tr('Retour','Back','Terug'));
   heading=element('h2','');heading.id='nauticHelpTitle';
-  close=button('✕',()=>dialog.close());close.setAttribute('aria-label',tr('Fermer','Close'));
+  close=button('✕',()=>dialog.close());close.setAttribute('aria-label',tr('Fermer','Close','Sluiten'));
   top.append(back,heading,close);body=element('div',null,'nautic-help-body');dialog.append(top,body);doc.body.append(dialog);
   const css=element('style');css.textContent=`
    #nauticHelpDialog{box-sizing:border-box;width:min(94vw,620px);max-width:94vw;max-height:88vh;max-height:88dvh;overflow:hidden;padding:0;border:1px solid #6094aa;border-radius:14px;background:#082c40f5;color:#e5f6ff;box-shadow:0 12px 52px #0008}
@@ -48,7 +49,7 @@
   `;doc.head.append(css);
  }
  const familyTitle=id=>catalog.families[id]?.[catalog.language()]||catalog.families[id]?.fr||id;
- const groupTitle=(family,group)=>catalog.families[family]?.groups[group]?.[catalog.language()==='en'?1:0]||group;
+ const groupTitle=(family,group)=>catalog.families[family]?.groups[group]?.[langIndex()]||group;
  function go(next){view=next;render();}
  function goBack(){
   if(view.kind==='detail')go(view.from||{kind:'group',family:view.family,group:view.group});
@@ -57,7 +58,7 @@
   else dialog.close();
  }
  function listObjects(records,container,from){
-  container.replaceChildren();if(!records.length){container.append(element('p',tr('Aucun objet trouvé.','No objects found.')));return;}
+  container.replaceChildren();if(!records.length){container.append(element('p',tr('Aucun objet trouvé.','No objects found.','Geen objecten gevonden.')));return;}
   const list=element('div',null,'nautic-help-list');
   for(const record of records){
    const b=button('',()=>go({kind:'detail',family:record.family,group:record.group,id:record.id,from}));
@@ -67,10 +68,10 @@
   }container.append(list);
  }
  function render(){
-  init();body.replaceChildren();back.hidden=view.kind==='home';back.setAttribute('aria-label',tr('Retour','Back'));close.setAttribute('aria-label',tr('Fermer','Close'));
+  init();body.replaceChildren();back.hidden=view.kind==='home';back.setAttribute('aria-label',tr('Retour','Back','Terug'));close.setAttribute('aria-label',tr('Fermer','Close','Sluiten'));
   if(view.kind==='home'){
-   heading.textContent=tr('Aide Nautic','Nautic help');
-   const search=element('input',null,'nautic-help-search');search.type='search';search.placeholder=tr('Numéro ou fonction','Number or function');search.setAttribute('aria-label',search.placeholder);
+   heading.textContent=tr('Aide Nautic','Nautic help','Nautic-hulp');
+   const search=element('input',null,'nautic-help-search');search.type='search';search.placeholder=tr('Numéro ou fonction','Number or function','Nummer of functie');search.setAttribute('aria-label',search.placeholder);
    const main=element('div');body.append(search,main);
    const draw=()=>{
     const query=search.value.trim().toLocaleLowerCase(catalog.language());
@@ -99,11 +100,11 @@
    const where=locationNames[row.location.screen]||locationNames.context;
    body.append(element('p','N° '+row.number+' · '+familyTitle(row.family)+' / '+groupTitle(row.family,row.group),'nautic-help-meta'));
    body.append(element('p',catalog.text(row.id,'help')));
-   body.append(element('p',tr('Emplacement : ','Location: ')+where[catalog.language()==='en'?1:0],'nautic-help-meta'));
-   if(row.location.status==='retired')body.append(element('p',tr('Ancien objet, numéro conservé pour l’historique.','Former object, number retained for historical records.'),'nautic-help-meta'));
+   body.append(element('p',tr('Emplacement : ','Location: ','Locatie: ')+where[langIndex()],'nautic-help-meta'));
+   if(row.location.status==='retired')body.append(element('p',tr('Ancien objet, numéro conservé pour l’historique.','Former object, number retained for historical records.','Voormalig object, nummer behouden voor de geschiedenis.'),'nautic-help-meta'));
    else{
-    if(row.location.status==='conditional')body.append(element('p',tr('Cet objet peut nécessiter un écran ou un état particulier.','This object may require a particular screen or state.'),'nautic-help-meta'));
-    const locate=button(tr('Afficher le N° '+row.number+' sur l’écran','Locate No. '+row.number+' on screen'),()=>{
+    if(row.location.status==='conditional')body.append(element('p',tr('Cet objet peut nécessiter un écran ou un état particulier.','This object may require a particular screen or state.','Dit object kan een bepaald scherm of een bepaalde toestand vereisen.'),'nautic-help-meta'));
+    const locate=button(tr('Afficher le N° '+row.number+' sur l’écran','Locate No. '+row.number+' on screen','Toon nr. '+row.number+' op het scherm'),()=>{
      dialog.close();root.nauticLocateObject?.(row.id);
     },'nautic-help-locate');locate.dataset.helpLocate=row.id;body.append(locate);
    }

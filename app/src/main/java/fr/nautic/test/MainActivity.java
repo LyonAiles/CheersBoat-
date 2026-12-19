@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
   }
   // The left side of the same strip can hold both language flags, but only
   // if their entire touch rectangles fit outside the camera and battery.
-  int flagWidth=Math.round(56*density),flagHeight=Math.round(22*density);
+  int flagWidth=Math.round(84*density),flagHeight=Math.round(22*density);
   int flagX=left+margin,flagY=Math.max(0,(top-flagHeight)/2),lift=0;
   boolean flagsAbove=false;
   if(above&&top>=flagHeight+2*margin){
@@ -454,12 +454,12 @@ public class MainActivity extends Activity {
      entries.put(row.getInt("number")+" · "+row.optString("name",row.getString("description")),row);
     }
     LinearLayout page=new LinearLayout(MainActivity.this);page.setOrientation(LinearLayout.VERTICAL);
-    EditText search=new EditText(MainActivity.this);search.setSingleLine(true);search.setHint(NauticLanguage.text(MainActivity.this,"Numéro ou fonction","Number or function"));
+    EditText search=new EditText(MainActivity.this);search.setSingleLine(true);search.setHint(NauticLanguage.text(MainActivity.this,"Numéro ou fonction","Number or function","Nummer of functie"));
     page.addView(search,new LinearLayout.LayoutParams(-1,-2));
     ListView list=new ListView(MainActivity.this);
     ArrayAdapter<String> adapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_list_item_1,new java.util.ArrayList<>(entries.keySet()));
     list.setAdapter(adapter);page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-    AlertDialog index=new AlertDialog.Builder(MainActivity.this).setTitle(NauticLanguage.text(MainActivity.this,"Liste des fonctions SAV","Support function list")).setView(page).setNegativeButton(NauticLanguage.text(MainActivity.this,"Fermer","Close"),null).create();
+    AlertDialog index=new AlertDialog.Builder(MainActivity.this).setTitle(NauticLanguage.text(MainActivity.this,"Liste des fonctions SAV","Support function list","Lijst met supportfuncties")).setView(page).setNegativeButton(NauticLanguage.text(MainActivity.this,"Fermer","Close","Sluiten"),null).create();
     search.addTextChangedListener(new android.text.TextWatcher(){
      public void beforeTextChanged(CharSequence s,int start,int count,int after){}
      public void onTextChanged(CharSequence s,int start,int before,int count){adapter.getFilter().filter(s);}
