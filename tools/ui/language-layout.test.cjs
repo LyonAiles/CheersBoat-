@@ -36,6 +36,24 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  for(let i=0;i<3;i++){get('nauticLanguageEnglish').click();get('nauticLanguageFrench').click();}
  assert.equal(d.querySelector('#dialog h2').textContent,'Paramètres');
  assert.equal(get('settingLanguage').options[1].textContent,'English');
+ // Live readouts keep their text node and never write a French frame while
+ // English/Dutch is active. Same data must not trigger any DOM mutation.
+ const liveIds=['weatherTime','aisTrafficStatus','nauticTidalStatus'];
+ const liveValues=['Vent 20 · Raf. 40 km/h · 00:01','AIS · 2 pos. · 1 mouv. · en mesure','Nantes\nFlot dans 1 h 25\nJusant dans 7 h 30\nCourant estim.'];
+ const expected={en:[/Wind 20 · Gust 40/,/1 mov.*measuring/,/Flood in.*\nEbb in/],nl:[/Wind 20 · Windst. 40/,/1 var.*meten/,/Vloed over.*\nEb over/],fr:[/Vent 20 · Raf. 40/,/1 mouv.*en mesure/,/Flot dans.*\nJusant dans/]};
+ const readouts=liveIds.map(get),nodes=readouts.map(el=>el.firstChild);
+ const monitor=new w.MutationObserver(()=>{});for(const el of readouts)monitor.observe(el,{childList:true,subtree:true,characterData:true});
+ for(const lang of ['en','nl','fr','en']){
+  w.NauticCatalog.setLanguage(lang);
+  for(const [i,el] of readouts.entries()){
+   w.NauticUI.setReadout(i===1?nodes[i]:el,liveValues[i]);
+   assert.equal(el.firstChild,nodes[i]);assert.match(el.textContent,expected[lang][i]);
+  }
+  monitor.takeRecords();
+  for(let turn=0;turn<5;turn++)for(const [i,el] of readouts.entries())w.NauticUI.setReadout(i===1?nodes[i]:el,liveValues[i]);
+  assert.equal(monitor.takeRecords().length,0,'unchanged live data is not re-written');
+ }
+ monitor.disconnect();w.NauticCatalog.setLanguage('fr');
  // Verify the actual CSS track formulas, at ordinary and larger spacing.
  const layout=w.NauticCentralLayout,evalTrack=(form,height)=>{
   const m=form.match(/^calc\(([\d.]+)% ([+-]) ([\d.]+)px\)$/);

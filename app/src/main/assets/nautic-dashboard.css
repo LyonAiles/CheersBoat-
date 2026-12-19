@@ -762,3 +762,6 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
 @media(max-width:340px){html.nautic-battery-above #app header #nauticHeaderControls{gap:4px!important}}
 
 @media(max-width:340px){html.nautic-flags-above #app header .brand{column-gap:2px}html.nautic-flags-above #app header .brand #nauticVersion{font-size:7px!important}}
+
+/* Keep the live countdowns' digit widths stable in all three languages. */
+#app :is(#weatherTime,#aisTrafficStatus,#nauticTidalStatus){font-variant-numeric:tabular-nums}

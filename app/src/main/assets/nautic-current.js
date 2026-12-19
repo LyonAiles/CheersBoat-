@@ -84,10 +84,19 @@
  }
  function paint(){if(!foreground||document.hidden||wrap.classList.contains('nautic-no-chart')||!validFix()||window.nauticMapInteracting){hide();return;}detect();loadWaterways();if(!context){hide();return;}load();const t=now(),state=context.kind==='nantes'&&freshFix()&&received&&t-received<=2*3600000&&t-obs.at(-1)?.t<=2*3600000?C.forecast(events,t):null;
   const phase=nantesReference()?C.tidalPhase(tides,t):null;
-  const upcoming=[state?.next,state?.nextSame].filter(e=>e&&e.time>t),line=dir=>{const event=upcoming.find(e=>e.direction===dir);return event?` dans ${C.countdown(event.time,t)}`:' —';};
+  // A mapped tidal river alone is not tide information. Until real hours or
+  // a valid current estimate exist, display neither the label nor the arrow.
+  if(!phase&&!state){hide();return;}
+  const upcoming=[state?.next,state?.nextSame].filter(e=>e&&e.time>t);
   const region=nantesReference()?'Nantes':(context.edge?.waterway||'Marée probable');
-  chip.hidden=false;chip.dataset.unavailable=String(!state);
-  chip.textContent=region+'\nFlot'+line('flot')+'\nJusant'+line('jusant')+(state?'\nCourant estim.':'\ncourant non renseigné')+(phase?'\n'+phase.next.type+' '+localTime(phase.next.time):'');
+  const lines=[region];
+  for(const [dir,label] of [['flot','Flot'],['jusant','Jusant']]){
+   const event=upcoming.find(e=>e.direction===dir);if(event)lines.push(label+' dans '+C.countdown(event.time,t));
+  }
+  if(state)lines.push('Courant estim.');
+  if(phase)lines.push(phase.next.type+' '+localTime(phase.next.time));
+  const content=lines.join('\n');chip.hidden=false;chip.dataset.unavailable=String(!state);
+  if(window.NauticUI?.setReadout)window.NauticUI.setReadout(chip,content);else if(chip.textContent!==content)chip.textContent=content;
   chip.title='Horaires de pleine et basse mer : Port Nantes Saint-Nazaire. Flot et jusant : heures estimées de renversement du courant, non mesurées. La bulle représente la phase, pas la vitesse. Hors limites documentées, le courant reste non renseigné.';
   const b=rect(wrap),used=obstacles();marker.hidden=true;placeChip(b,used);
   if(!paintMarker(state,b,[...used,rect(chip)]))hide();

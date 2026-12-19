@@ -293,6 +293,7 @@ function onPos(result){
  if(now-weatherAt>600000)loadWeather();
 }
 function startGps(){if(watchId!==null)return;if(!navigator.geolocation){$('connection').textContent='GPS non pris en charge';return}$('connection').textContent='Recherche GPS…';watchId=navigator.geolocation.watchPosition(onPos,e=>{$('connection').textContent='GPS : '+e.message}, {enableHighAccuracy:true,maximumAge:1000,timeout:20000})}
+function weatherReadout(id,value){const el=$(id);if(!el)return;if(window.NauticUI?.setReadout)window.NauticUI.setReadout(el,value);else if(el.textContent!==String(value))el.textContent=value;}
 const weatherIcon=code=>code===0?'☀️':code<=2?'🌤️':code===3?'☁️':code<=48?'🌫️':code<=67?'🌧️':code<=77?'❄️':code<=82?'🌦️':code<=86?'🌨️':'⛈️';
 async function loadWeather(){
  if(window.nauticDataUpdating)return;
@@ -304,19 +305,19 @@ async function loadWeather(){
   const data=await r.json();weather=data.current;weatherForecast=data.hourly;weatherLocation=requestedLocation;weatherAt=Date.now();
   window.dispatchEvent(new Event('nautic-weather-updated'));
   $('windSpeed').textContent=Number.isFinite(weather.wind_speed_10m)?Math.round(weather.wind_speed_10m):'—';
-  $('windDirection').textContent=Number.isFinite(weather.wind_direction_10m)?['N','NE','E','SE','S','SO','O','NO'][Math.round(((weather.wind_direction_10m%360+360)%360)/45)%8]:'—';
-  $('weatherLabel').textContent=weatherIcon(weather.weather_code)+' '+Math.round(weather.temperature_2m)+'°C';
+  weatherReadout('windDirection',Number.isFinite(weather.wind_direction_10m)?['N','NE','E','SE','S','SO','O','NO'][Math.round(((weather.wind_direction_10m%360+360)%360)/45)%8]:'—');
+  weatherReadout('weatherLabel',weatherIcon(weather.weather_code)+' '+Math.round(weather.temperature_2m)+'°C');
   renderWeatherGustLine();
   const angle=(weather.wind_direction_10m+180-(heading??0))%360;$('windArrow').style.transform=`rotate(${angle}deg)`;
   updateWindCountdown();
- }catch(e){$('weatherTime').textContent='Météo indisponible · toucher pour réessayer';const box=$('localWeatherForecast');if(box&&!weatherForecast)box.textContent='Météo indisponible. Vérifie la connexion, puis rouvre le panneau.'}
+ }catch(e){weatherReadout('weatherTime','Météo indisponible · toucher pour réessayer');const box=$('localWeatherForecast');if(box&&!weatherForecast)box.textContent='Météo indisponible. Vérifie la connexion, puis rouvre le panneau.'}
  finally{windBusy=false}
 }
 function updateWindCountdown(){
  const el=$('weatherTime');if(!el||!weatherAt)return;
  const remain=Math.max(0,WIND_PERIOD-(Date.now()-weatherAt)),mins=Math.floor(remain/60000),secs=Math.floor(remain%60000/1000);
  const v=Math.round(weather?.wind_speed_10m??0),g=weather?.wind_gusts_10m;
- el.textContent='Vent '+v+' · Raf. '+(Number.isFinite(g)?Math.round(g):'—')+' km/h · '+String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0');
+ weatherReadout('weatherTime','Vent '+v+' · Raf. '+(Number.isFinite(g)?Math.round(g):'—')+' km/h · '+String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0'));
 }
 function weatherRows(forecast,now=Date.now()/1000){
  return forecast.time.map((t,i)=>({t,v:forecast.wind_speed_10m[i],g:forecast.wind_gusts_10m[i],rain:forecast.precipitation[i]}))

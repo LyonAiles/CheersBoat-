@@ -391,6 +391,20 @@
   return converted===undefined?value:lead+converted+tail;
  }
  const source=new WeakMap(),attrs=new WeakMap();
+ // Live readouts are rendered directly in the requested language. Their
+ // French source is kept separately so the observer never has to replace
+ // a freshly written French frame 50 ms later.
+ function setReadout(target,value){
+  if(!target)return;
+  const original=String(value),el=target.nodeType===3?target.parentElement:target;
+  if(!el)return;
+  let node=target.nodeType===3?target:el.childNodes.length===1&&el.firstChild.nodeType===3?el.firstChild:null;
+  const next=translate(original,catalog.language(),el.id);
+  if(!node){el.textContent=next;node=el.firstChild;if(!node)return;}
+  source.set(node,{original,last:next});
+  if(node.data!==next)node.data=next;
+ }
+
  function textNode(node){
   const parent=node.parentElement;if(!parent||parent.closest('script,style,textarea,input,svg,canvas,[contenteditable],td,#settingLanguage,[data-work],[data-sign],#aisDetailFields,#aisDetailList,#savedRoutesList,#settingNetworkReport'))return;
   // Only short UI captions / known dynamic readouts; user names and form
@@ -501,6 +515,6 @@
    const lang=doc.getElementById('settingLanguage');if(lang)lang.value=catalog.language();
   });
  }
- root.NauticUI=Object.freeze({translate,refresh:()=>{if(observer&&catalog.language()!=='fr')watch();}});
+ root.NauticUI=Object.freeze({translate,setReadout,refresh:()=>{if(observer&&catalog.language()!=='fr')watch();}});
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',initialise,{once:true});else initialise();
 })(window);
