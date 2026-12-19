@@ -45,6 +45,7 @@
   aisReceptionDetail:'Consulter le détail des réceptions AIS.',
   settingAisReceptionLog:'Activer ou désactiver le journal AIS.',
   aisReceptionClear:'Effacer le journal des réceptions AIS.',
+  mapWaterOnly:'Essayer la transparence des seules surfaces d’eau sur la carte vectorielle.',
   mapShowScale:'Afficher l’échelle de distance au bas de la carte.',
   nauticMapScale:'Échelle estimée de la carte au niveau de la barre.',
   aisLightFlight:'Alléger la carte temporairement pendant les animations.',

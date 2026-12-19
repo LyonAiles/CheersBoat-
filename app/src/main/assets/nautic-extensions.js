@@ -167,9 +167,11 @@ function mapDialog(){
  <label>Inclinaison de la carte <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
  <label class="nautic-map-transparency">Transparence des boutons et pop-up <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
  <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> Échelle cartographique</label>
+ <label><input id="mapWaterOnly" type="checkbox" ${localStorage.getItem('nautic-map-water-only')==='true'?'checked':''}> Transparence de l’eau seule (MapLibre · expérimental)</label>
  <p class="muted">Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.</p>`);
  get('chooseNoMap').onclick=()=>{state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{state.mapEngine='vector';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ const waterOnly=get('mapWaterOnly');waterOnly.onchange=()=>{localStorage.setItem('nautic-map-water-only',String(waterOnly.checked));window.nauticWaterOnly?.setEnabled(waterOnly.checked);};
  const scale=get('mapShowScale');scale.onchange=()=>{localStorage.setItem('nautic-map-scale',String(scale.checked));window.nauticUpdateMapScale?.();};
  const transparency=get('mapTransparency');
  transparency.oninput=()=>{
