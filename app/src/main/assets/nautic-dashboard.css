@@ -608,26 +608,33 @@ dialog .nautic-sav-dialog-heading .nautic-sav-dialog-help{
 dialog .nautic-sav-dialog-help[aria-pressed="true"]{color:#ffe24b!important;border-color:#ffe24b99!important}
 dialog .nautic-sav-dialog-help[hidden]{display:none!important}
 
-/* Compression locale à la zone centrale. 0 conserve exactement la disposition existante. */
-#app.nautic-central-expanded :is(.layout,.left,.right,.gauges,.center){gap:var(--nautic-central-gap,0px)!important}
+/* Compact vertical intervals before changing button heights; horizontal
+   spacing is still controlled independently by the user's button-gap setting. */
+#app.nautic-central-expanded .layout,
+#app.nautic-central-expanded .left,
+#app.nautic-central-expanded .right,
+#app.nautic-central-expanded .gauges{
+ row-gap:var(--nautic-central-gap,0px)!important;
+}
 @media (orientation:portrait){
  #app.nautic-central-expanded .layout{
-  grid-template-rows:minmax(min(44px,20%),var(--nautic-upper-weight,1fr))
-   minmax(0,var(--nautic-center-weight,3fr))
-   minmax(min(48px,10%),var(--nautic-lower-weight,.5fr))
-   minmax(min(48px,10%),var(--nautic-lower-weight,.5fr))!important;
+  grid-template-rows:max(min(56px,var(--nautic-central-single-base)),var(--nautic-central-single))
+   minmax(0,1fr)
+   max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))
+   max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))!important;
  }
 }
 @media (orientation:portrait) and (max-width:480px){
  #app.nautic-central-expanded .layout{
-  grid-template-rows:minmax(min(calc(88px + var(--nautic-central-gap,0px)),20%),var(--nautic-upper-weight,1fr))
-   minmax(0,var(--nautic-center-weight,3fr))
-   minmax(min(48px,10%),var(--nautic-lower-weight,.5fr))
-   minmax(min(48px,10%),var(--nautic-lower-weight,.5fr))!important;
+  grid-template-rows:max(min(calc(100px + var(--nautic-central-gap,0px)),var(--nautic-central-double-base)),var(--nautic-central-double))
+   minmax(0,1fr)
+   max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))
+   max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))!important;
  }
 }
 @media (orientation:landscape){
  #app.nautic-central-expanded .center{
+  row-gap:min(6px,var(--nautic-central-gap,0px))!important;
   grid-template-rows:minmax(0,1fr) clamp(calc(94px * var(--nautic-landscape-factor,1)),calc(23dvh * var(--nautic-landscape-factor,1)),calc(138px * var(--nautic-landscape-factor,1)))!important;
  }
 }

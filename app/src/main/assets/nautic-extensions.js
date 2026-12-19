@@ -551,7 +551,7 @@ function settingsDialog(){
  <label><input type="checkbox" id="settingChartLinked" ${state.appearance.chartLinked?'checked':''}> Carte liée au 703 : 15 points d’opacité supplémentaires (désactivé : carte opaque)</label>
  <label>Écartement des boutons : <output id="settingButtonGapValue">${state.appearance.buttonGap} px</output><input type="range" id="settingButtonGap" min="0" max="24" step="1" value="${state.appearance.buttonGap}"></label>
  <label><span>${objectLabel("settingCentralHeight","Hauteur de l’écran central")} :</span> <output id="settingCentralHeightValue">${Math.max(0,Math.min(100,Number(state.appearance.centralHeight)||0))} %</output><input type="range" id="settingCentralHeight" min="0" max="100" step="5" value="${Math.max(0,Math.min(100,Number(state.appearance.centralHeight)||0))}"></label>
- <p class="muted">0 % : disposition habituelle. Le curseur réduit d’abord les espaces entre les boutons, puis leur hauteur, pour agrandir la carte, la caméra centrale et le sondeur.</p>
+ <p class="muted">0 % : disposition habituelle. Réduit d’abord les espaces verticaux entre les rangées et autour de la carte, puis légèrement la hauteur des boutons.</p>
  <label>Taille générale : <output id="settingScaleValue">${state.appearance.scale}%</output><input type="range" id="settingScale" min="80" max="130" step="5" value="${state.appearance.scale}"></label>
  <h3>Carte · GPS</h3>
  <label>Rafraîchissement du point GPS : <output id="gpsMapRefreshValue">1 s</output><input type="range" id="gpsMapRefresh" data-object-number="714" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>

@@ -31,10 +31,28 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  for(let i=0;i<3;i++){get('nauticLanguageEnglish').click();get('nauticLanguageFrench').click();}
  assert.equal(d.querySelector('#dialog h2').textContent,'Paramètres');
  assert.equal(get('settingLanguage').options[1].textContent,'English');
- const zero=w.NauticCentralLayout.calculate(0,6),first=w.NauticCentralLayout.calculate(15,6),after=w.NauticCentralLayout.calculate(50,6),max=w.NauticCentralLayout.calculate(100,6);
- assert.equal(zero.gap,6);assert.ok(first.gap<zero.gap);assert.equal(first.upper,zero.upper);assert.equal(first.center,zero.center);
- assert.equal(after.gap,0);assert.ok(after.center>first.center&&after.upper<first.upper);assert.ok(max.lower>0);assert.ok(w.NauticCentralLayout.calculate(10,0).center>3);
- w.NauticCentralLayout.apply(100,6);assert.ok(get('app').classList.contains('nautic-central-expanded'));w.NauticCentralLayout.apply(0,6);assert.ok(!get('app').classList.contains('nautic-central-expanded'));
+ // Verify the actual CSS track formulas, at ordinary and larger spacing.
+ const layout=w.NauticCentralLayout,evalTrack=(form,height)=>{
+  const m=form.match(/^calc\(([\d.]+)% ([+-]) ([\d.]+)px\)$/);
+  assert.ok(m,form);return Number(m[1])*height/100+(m[2]==='-'?-1:1)*Number(m[3]);
+ };
+ const approx=(a,b)=>assert.ok(Math.abs(a-b)<.01,a+' != '+b);
+ for(const gap of [6,18,24])for(const height of [600,800,1000]){
+  const zero=layout.calculate(0,gap),first=layout.calculate(30,gap),compact=layout.calculate(60,gap),max=layout.calculate(100,gap);
+  assert.equal(zero.gap,gap);assert.equal(first.gap,gap/2);assert.equal(compact.gap,0);
+  for(const p of [first,compact]){
+   approx(evalTrack(p.single,height),evalTrack(zero.single,height));
+   approx((evalTrack(p.double,height)-p.gap)/2,(evalTrack(zero.double,height)-zero.gap)/2);
+   approx(evalTrack(p.lower,height),evalTrack(zero.lower,height));
+   const chart=p=>height-evalTrack(p.double,height)-2*evalTrack(p.lower,height)-3*p.gap;
+   approx(chart(p)-chart(zero),4*(gap-p.gap));
+  }
+  assert.ok(max.upperFactor>=.82-.0001&&max.lowerFactor>=.85);
+  assert.ok(evalTrack(max.double,height)<evalTrack(compact.double,height));
+ }
+ assert.ok(layout.calculate(10,0).upperFactor<1);
+ layout.apply(60,18);assert.ok(get('app').classList.contains('nautic-central-expanded'));assert.equal(get('app').style.getPropertyValue('--nautic-central-gap'),'0px');
+ layout.apply(0,6);assert.ok(!get('app').classList.contains('nautic-central-expanded'));
  assert.equal(w.NauticCatalog.lookup(1007).id,'settingCentralHeight');
  console.log('PASS language flags, visible text, reversible updates, user data retained, gaps-first height adjustment.');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>dom.window.close());
