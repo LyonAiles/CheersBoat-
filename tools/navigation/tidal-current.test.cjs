@@ -33,5 +33,15 @@ assert.equal(arrows.style.top,'166px','anchor is on projected river centreline')
 assert.equal(w.getComputedStyle(arrows).pointerEvents,'none');
 w.NauticCatalog={language:()=>'nl'};w.dispatchEvent(new w.Event('nautic-language-change'));assert.match(arrows.textContent,/Stijgend.*Dalend/);
 w.Date.now=()=>time+6000;w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{...inland,t:time+6000,acc:186}}));assert.equal(arrows.hidden,false,'land GPS with lower accuracy still shows published tides on river');assert.equal(arrows.style.top,'166px');
+// Missing Overpass geometry: use the actual bundled fairway rather than hiding.
+const fairway={tags:{waterway:'fairway',name:'Loire'},geometry:[loire.a,loire.b]};
+assert.equal(C.referenceFairways([fairway]).length,1);assert.equal(C.referenceFairways([fairway])[0].directionKnown,false);
+w.nauticAISNetwork=()=>({elements:[fairway],local:{edges:[]}});
+w.Date.now=()=>time+12000;w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{...nantes,t:time+12000,acc:8}}));
+assert.equal(arrows.hidden,false);assert.equal(arrows.dataset.placement,'river');assert.equal(arrows.dataset.current,'unknown');
+w.nauticMapPOIProject=()=>({x:-500,y:-500});w.dispatchEvent(new w.Event('nauticmapidle'));
+assert.equal(arrows.hidden,false);assert.equal(arrows.dataset.placement,'status');assert.ok(chip.contains(arrows));assert.match(chip.textContent,/Repère non localisé/);
+w.nauticMapPOIProject=p=>({x:200+(p.lon-nantes.lon)*5000,y:200+(p.lat-loire.a.lat)*5000});w.dispatchEvent(new w.Event('nauticmapidle'));
+assert.equal(arrows.dataset.placement,'river');assert.equal(arrows.parentElement,w.document.querySelector('#mapWrap'));
 w.nauticTidalForeground('false');assert.equal(chip.hidden,true);assert.equal(w.document.querySelector('#nauticTidalArrows').hidden,true);ui.window.close();dom.window.close();
 console.log('PASS tidal source parsing, local time and midnight, flow delay, range checks, uncertain inversion, estuary inference, passive display');

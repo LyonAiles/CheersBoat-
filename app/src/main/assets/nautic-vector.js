@@ -1481,6 +1481,25 @@
   }catch(_){/* A style/engine change may interrupt a tile query. */}
   bakeryTileItems=[...found.values()];return bakeryTileItems;
  };
+ let tidalTileEngine=null,tidalTileTime=0,tidalTileEdges=[];
+ window.nauticMapTidalEdges=()=>{
+  if(!active||!vector)return [];
+  if(tidalTileEngine===vector&&Date.now()-tidalTileTime<8000)return tidalTileEdges;
+  tidalTileEngine=vector;tidalTileTime=Date.now();tidalTileEdges=[];
+  try{
+   const sources=new Set((vector.getStyle().layers||[]).filter(layer=>layer['source-layer']==='waterway').map(layer=>layer.source));const seen=new Set();
+   for(const source of sources)for(const feature of vector.querySourceFeatures(source,{sourceLayer:'waterway'})){
+    const props=feature.properties||{},name=props.name||props['name:fr']||'';
+    if(!/^\s*(?:La )?Loire(?:\s*[-–·].*)?$/i.test(name)||props.class!=='river')continue;
+    const g=feature.geometry,lines=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
+    for(const line of lines)for(let i=1;i<line.length;i++){
+     const a={lon:line[i-1][0],lat:line[i-1][1]},b={lon:line[i][0],lat:line[i][1]},key=JSON.stringify([a,b]);
+     if(seen.has(key)||!Number.isFinite(a.lon+a.lat+b.lon+b.lat))continue;seen.add(key);tidalTileEdges.push({a,b,waterway:'Loire',waterwayKind:'river',directionKnown:false});
+    }
+   }
+  }catch(_){}
+  return tidalTileEdges;
+ };
  window.nauticMapPOIProject=p=>active&&vector?vector.project([p.lon,p.lat]):window.nauticClassicProject?.(p);
  window.nauticMapPOIScale=p=>{
   const zoom=active&&vector?vector.getZoom():map?.getZoom?.(),base=Math.pow(2,((Number.isFinite(zoom)?zoom:16)-17)*.3);let perspective=1;

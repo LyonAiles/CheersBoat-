@@ -81,5 +81,12 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  w.nauticScreenInsets({});assert.ok(!d.documentElement.classList.contains('nautic-screen-insets'));
  assert.equal(w.nauticScreenInsets('malformed'),false);
  assert.equal(w.NauticCatalog.lookup(1007).id,'settingCentralHeight');
+ // Turning the chart background off must never hide its selector.
+ const css=fs.readFileSync(assets+'nautic-dashboard.css','utf8');
+ for(const m of css.matchAll(/([^{}]*nautic-no-chart[^{}]*)\{([^{}]*)\}/g)){
+  if(m[2].includes('display:none'))assert.ok(!m[1].includes('#mapLayers'),'chart selector hidden in no-chart mode');
+ }
+ assert.match(css,/#mapWrap\.nautic-no-chart #mapLayers\{display:grid!important/);
+ assert.match(fs.readFileSync(assets+'nautic-extensions.js','utf8'),/layers\.onclick=mapDialog/);
  console.log('PASS language flags, visible text, reversible updates, user data retained, gaps-first height adjustment.');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>dom.window.close());
