@@ -10,7 +10,7 @@
   const opacity=1-clamp(value)/100;
   root.style.setProperty('--nautic-dashboard-opacity',String(opacity));
   const chartOpacity=options.chartLinked?Math.min(1,opacity+.15):1;
-  root.style.setProperty('--nautic-chart-opacity',String(chartOpacity));window.nauticWaterOnly?.update(chartOpacity);
+  root.style.setProperty('--nautic-chart-opacity',String(chartOpacity));
   try{window.NauticAndroid?.dashboardOpacity?.(opacity,base)}catch(_){}
  };
  const stop=()=>{clearTimeout(timer);cancelAnimationFrame(frame);frame=0;root.classList.remove('nautic-water-moving');root.style.setProperty('--nautic-water-transform','scale(1.02)');paint(base)};

@@ -4,13 +4,15 @@
  * RGB in the composited map canvas. Nautic DOM overlays remain untouched.
  */
 (function(root){
- const RGB=[139,187,233],KEY='#8bbbe9',SETTING='nautic-map-water-only',NS='http://www.w3.org/2000/svg';
+ const RGB=[139,187,233],KEY='#8bbbe9',SETTING='nautic-map-water-transparency',LEGACY='nautic-map-water-only',NS='http://www.w3.org/2000/svg';
  const tableFor=value=>Array.from({length:256},(_,i)=>Math.abs(i-value)<=1?'1':'0').join(' ');
  const isWater=l=>l?.type==='fill'&&!l.paint?.['fill-pattern']&&(l['source-layer']==='water'||(!l['source-layer']&&/^water(?:$|[_-])/i.test(l.id||'')))&&!/^nautic[-_]/i.test(l.id||'');
  const alphaValues=opacity=>{const t=1-Math.max(0,Math.min(1,Number(opacity)));return '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  '+[t,t,t,0,-2*t].join(' ');};
  if(typeof module!=='undefined'){module.exports={RGB,KEY,tableFor,isWater,alphaValues};return;}
  const doc=root.document;if(!doc)return;
- let attached=null,host=null,saved=[],matrix=null,opacity=.45,applied=false,previousAlpha=null,changing=false;
+ const clampPercent=value=>Math.max(0,Math.min(100,Math.round(Number(value)||0)));
+ const getTransparency=()=>{const v=root.localStorage.getItem(SETTING);return v===null?(root.localStorage.getItem(LEGACY)==='true'?50:0):clampPercent(v);};
+ let attached=null,host=null,saved=[],matrix=null,opacity=1-getTransparency()/100,applied=false,changing=false;
  const support=()=>!root.CSS?.supports||root.CSS.supports('filter','url(#nauticWaterColorKey)');
  function makeFilter(){
   if(matrix)return;
@@ -28,11 +30,11 @@
   saved=[];changing=false;
  }
  function apply(){
-  if(changing||applied||!attached||!host||root.localStorage.getItem(SETTING)!=='true'||!support())return false;
+  if(changing||applied||!attached||!host||getTransparency()===0||!support())return false;
   const layers=(attached.getStyle()?.layers||[]).filter(isWater);if(!layers.length)return false;
   changing=true;
   try{
-   makeFilter();const v=parseFloat(root.getComputedStyle(doc.documentElement).getPropertyValue('--nautic-chart-opacity'));if(Number.isFinite(v))opacity=v;matrix.setAttribute('values',alphaValues(opacity));previousAlpha=opacity;
+   makeFilter();opacity=1-getTransparency()/100;matrix.setAttribute('values',alphaValues(opacity));
    for(const l of layers){saved.push({id:l.id,color:l.paint?.['fill-color'],opacity:l.paint?.['fill-opacity']});attached.setPaintProperty(l.id,'fill-color',KEY);attached.setPaintProperty(l.id,'fill-opacity',1);}
    host.classList.add('nautic-water-only');applied=true;return true;
   }catch(_){restore();return false;}finally{changing=false;}
@@ -40,8 +42,8 @@
  root.nauticWaterOnly={
   attach(map,mapHost){if(attached===map)return apply();restore();attached=map;host=mapHost;return apply();},
   detach(map){if(attached!==map)return;restore();attached=null;host=null;},
-  setEnabled(on){root.localStorage.setItem(SETTING,String(on===true));if(on!==true){restore();return false;}return apply();},
-  update(value){if(!Number.isFinite(value))return;opacity=Math.max(0,Math.min(1,value));if(!applied||!matrix||previousAlpha!==null&&Math.abs(opacity-previousAlpha)<.006)return;matrix.setAttribute('values',alphaValues(opacity));previousAlpha=opacity;},
+  getTransparency,
+  setTransparency(value){const percent=clampPercent(value);root.localStorage.setItem(SETTING,String(percent));opacity=1-percent/100;if(!percent){restore();return false;}if(!applied)return apply();matrix.setAttribute('values',alphaValues(opacity));return true;},
   active:()=>applied
  };
 })(typeof window!=='undefined'?window:globalThis);
