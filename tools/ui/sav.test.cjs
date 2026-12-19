@@ -88,6 +88,20 @@ try{
  w.nauticHideSavNumbers();assert.equal(layer(),null,'native completion hides the numbers before the form');
  dialog.removeAttribute('open');w.NauticSAV.render(portrait);help.click();w.nauticChooseSavNumber('nauticSettingsButton');assert.equal(captures.length,2,'a fresh selection works after capture completion');w.nauticHideSavNumbers();
  delete w.NauticAndroid.captureSavFeedback;
+ // Local help works without first activating the dashboard. It remains a
+ // separate touch target and is reset by the same one-shot selection.
+ dialog.setAttribute('open','');w.NauticSAV.render(nodes);assert.equal(layer(),null);
+ const localHelp=dialog.querySelector('.nautic-sav-dialog-help');assert.ok(localHelp);assert.equal(localHelp.textContent,'?');assert.equal(localHelp.getAttribute('aria-pressed'),'false');
+ localHelp.getBoundingClientRect=()=>rect(390,65,38,38);
+ localHelp.click();assert.equal(layer().parentElement,dialog);assert.ok(chip(873));assert.equal(chip(54),null);assert.equal(localHelp.getAttribute('aria-pressed'),'true');assert.ok(!overlap(markerRect(chip(873)),localHelp.getBoundingClientRect()),'dialog help remains reachable');
+ chip(873).click();assert.equal(layer(),null);assert.equal(localHelp.getAttribute('aria-pressed'),'false');assert.equal(calls.at(-1)[0],873);
+ localHelp.click();localHelp.click();assert.equal(layer(),null);
+ dialog.removeAttribute('open');
+ const secondary=d.createElement('dialog');secondary.innerHTML='<h3>Sonde</h3><button id="sonarDeviceApply">Appliquer</button>';d.body.append(secondary);
+ const apply=secondary.querySelector('button');apply.getBoundingClientRect=()=>rect(120,140,130,38);secondary.getBoundingClientRect=()=>rect(90,60,280,240);
+ secondary.setAttribute('open','');w.NauticSAV.render([{node:apply,id:'sonarDeviceApply',number:877}]);const secondaryHelp=secondary.querySelector('.nautic-sav-dialog-help');assert.ok(secondaryHelp);assert.equal(secondaryHelp.parentElement.querySelector('h3').textContent,'Sonde');
+ secondaryHelp.click();assert.ok(chip(877));assert.equal(layer().parentElement,secondary);secondaryHelp.click();assert.equal(layer(),null);secondary.remove();
+ const message=d.createElement('dialog');message.innerHTML='<p>Information</p><button>Fermer</button>';message.setAttribute('open','');d.body.append(message);w.NauticSAV.render([]);assert.equal(message.querySelector('.nautic-sav-dialog-help'),null,'no help in unnumbered message');message.remove();
  const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');assert.ok(ext.includes('recenter.onclick=()=>{\n window.nauticCloseAISPopups?.();'));
  const java=fs.readFileSync('app/src/main/java/fr/nautic/test/SavFeedback.java','utf8'),notes=fs.readFileSync('app/src/main/java/fr/nautic/test/NotesPad.java','utf8'),main=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
  assert.ok(java.includes('SAV_EMAIL="nauticrescue@gmail.com"'));assert.ok(java.includes('Intent.ACTION_SENDTO'));assert.ok(java.includes('Satisfaction générale :'));

@@ -593,3 +593,17 @@ dialog.nautic-sav-context #dialogContent{padding-inline-end:28px!important;box-s
 
 /* Experimental water colour key: only the vector canvas, not hulls or Nautic controls. */
 #nauticVectorMap.nautic-water-only .maplibregl-canvas{filter:url(#nauticWaterColorKey)}
+
+/* A modal hides the dashboard help: expose a separate, persistent local toggle. */
+dialog .nautic-sav-dialog-heading{
+ display:flex;align-items:center;gap:7px;position:sticky;top:0;z-index:13;
+ background:#082438;min-width:0;
+}
+dialog .nautic-sav-dialog-heading>:is(h2,h3,strong,header){flex:1;min-width:0;overflow-wrap:anywhere}
+dialog .nautic-sav-dialog-heading .nautic-sav-dialog-help{
+ box-sizing:border-box!important;flex:0 0 36px!important;width:36px!important;min-width:36px!important;max-width:36px!important;
+ height:38px!important;min-height:38px!important;padding:0!important;margin:0!important;font:bold 20px/1 Arial,sans-serif!important;
+ border-radius:9px!important;touch-action:manipulation;
+}
+dialog .nautic-sav-dialog-help[aria-pressed="true"]{color:#ffe24b!important;border-color:#ffe24b99!important}
+dialog .nautic-sav-dialog-help[hidden]{display:none!important}

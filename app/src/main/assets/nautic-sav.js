@@ -250,7 +250,33 @@
  const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus','windWidget','nauticMapScale']);
  const mapAnchors=new Set(['mapRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
  let helpButton=null;
- function syncHelp(){if(helpButton){helpButton.setAttribute('aria-pressed',String(active));helpButton.title=active?'Masquer les numéros SAV':'Afficher les numéros SAV';helpButton.setAttribute('aria-label',helpButton.title);}}
+ function syncHelp(){
+  for(const button of [helpButton,...doc.querySelectorAll('.nautic-sav-dialog-help')].filter(Boolean)){
+   button.setAttribute('aria-pressed',String(active));button.title=active?'Masquer les numéros SAV':'Afficher les numéros SAV';button.setAttribute('aria-label',button.title);
+  }
+ }
+ const currentDialog=()=>[...doc.querySelectorAll('dialog[open]')].pop()||null;
+ function ensureDialogHelp(dialog){
+  if(!dialog)return;
+  // A local ? is available even with SAV off, including settings sections
+  // that are currently folded. No help button for an unnumbered message.
+  const registered=id=>id&&!omitted.has(id)&&(Number.isInteger(root.NauticObjectNumbers?.[id])||entries.some(e=>e.id===id&&Number.isInteger(e.number)));
+  const relevant=registered(dialog.id)||[...dialog.querySelectorAll('[id]')].some(n=>registered(n.id));
+  let button=dialog.querySelector('.nautic-sav-dialog-help');
+  if(!relevant){if(button)button.hidden=true;return;}
+  if(button){button.hidden=false;return;}
+  let header=dialog.querySelector(':scope > .dialogTop');
+  if(!header){
+   header=doc.createElement('div');header.className='dialogTop nautic-sav-dialog-heading';
+   const title=dialog.querySelector(':scope > h2,:scope > h3,:scope > header');
+   dialog.prepend(header);if(title)header.append(title);
+  }
+  header.classList.add('nautic-sav-dialog-heading');
+  button=doc.createElement('button');button.type='button';button.className='nautic-sav-dialog-help';button.textContent='?';
+  button.onclick=e=>{e.preventDefault();e.stopPropagation();active?hide():show();};
+  const close=header.querySelector('#dialogClose,button[aria-label*="Fermer"]');
+  header.insertBefore(button,close||null);syncHelp();
+ }
  function installHelp(){
   const controls=doc.getElementById('nauticHeaderControls'),settings=doc.getElementById('nauticSettingsButton');
   if(!controls||!settings||settings.parentElement!==controls)return;
@@ -444,8 +470,9 @@
  }
  function render(list){
   if(list)entries=list;
+  const dialog=currentDialog();ensureDialogHelp(dialog);
   if(!active||capturePending)return;
-  const dialog=[...doc.querySelectorAll('dialog[open]')].pop()||null,host=dialog||doc.body;
+  const host=dialog||doc.body;
   if(!layer||layer.parentElement!==host){
    context?.classList.remove('nautic-sav-context');context=dialog;context?.classList.add('nautic-sav-context');
    makeLayer(host);signalNative(true,!dialog);
@@ -464,6 +491,8 @@
   if(!dialog){
    if(root.NauticAndroid)blocks.push({node:null,r:rect(root.innerWidth-75,0,root.innerWidth,15)});
    for(const id of ['clock','nauticSavHelp']){const r=visibleRect(doc.getElementById(id),dialog);if(r)blocks.push({node:null,r});}
+  }else{
+   const r=visibleRect(dialog.querySelector('.nautic-sav-dialog-help'),dialog);if(r)blocks.push({node:null,r});
   }
   const key=visibleEntries.map(e=>e.id+':'+[e.r.left,e.r.top,e.r.right,e.r.bottom].map(Math.round).join(',')).join('|')+';'+blocks.map(e=>[e.r.left,e.r.top,e.r.right,e.r.bottom].map(Math.round).join(',')).join('|')+';'+bounds.width+':'+bounds.height;
   if(key===lastKey)return;
@@ -496,7 +525,9 @@
  doc.addEventListener('scroll',schedule,{capture:true,passive:true});
  root.addEventListener('resize',schedule);
  doc.addEventListener('keydown',e=>{if(active&&e.key==='Escape'&&!doc.querySelector('dialog[open]'))hide();});
- const observer=new root.MutationObserver(changes=>{if(active&&changes.some(c=>c.type==='attributes'&&c.target.matches('dialog')))schedule();});
+ const observer=new root.MutationObserver(changes=>{
+  if(changes.some(c=>c.type==='attributes'&&c.target.matches('dialog'))){ensureDialogHelp(currentDialog());if(active)schedule();}
+ });
  observer.observe(doc.body,{subtree:true,attributes:true,attributeFilter:['open']});
  root.NauticSAV={describe,render,show,hide,isActive:()=>active,place};
  root.nauticShowSavIndex=()=>{
