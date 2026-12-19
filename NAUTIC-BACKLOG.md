@@ -20,3 +20,7 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 - Ne pas créer de Codespace pour ces compilations (alerte de stockage).
 - L'analyse comportementale et la veille locale couvrent actuellement 10 km ; la consultation distante est distincte.
 - Transparence sélective des eaux : besoin d'une composition cartographique spécifique pour voir le fond marin uniquement à travers les polygones d'eau, à étudier sans créer de faux relief ni dégrader les cartes raster.
+
+## Marées et courants
+- Renverses indicatives à Nantes : tables 2 et 5 du Port Nantes Saint-Nazaire + débit de la Loire à Montjean (Hub’Eau). La couleur des flèches suit la phase estimée du courant ; les heures suivent la marée. Hors domaine du modèle, deux flèches atténuées, aucune affirmation du sens.
+- Piste ultérieure : étudier la couverture, l’accès et l’intégration des champs de courant côtiers du Shom (https://diffusion.shom.fr/previsions-oceanographiques.html) et du produit ouvert de courants 3D de l’estuaire de Loire (https://diffusion.shom.fr/courant-3d-loire.html). Ce dernier est un atlas de cycles-types, pas une prévision quotidienne. Ne pas généraliser les corrections de Nantes aux autres estuaires.

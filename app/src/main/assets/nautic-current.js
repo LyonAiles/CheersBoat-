@@ -3,10 +3,10 @@
  const C=window.NauticCurrentCore,wrap=document.getElementById('mapWrap');if(!C||!wrap)return;
  const chip=document.createElement('div');chip.id='nauticTidalStatus';chip.hidden=true;chip.setAttribute('role','status');chip.setAttribute('aria-live','off');wrap.append(chip);
  const marker=document.createElement('div');marker.id='nauticTidalArrows';marker.hidden=true;marker.setAttribute('aria-hidden','true');wrap.append(marker);
- // A pair of water-level arrows, not a current vector. SVG geometry follows
+ // The times describe water levels; the colour describes the estimated current. SVG geometry follows
  // the projected centreline, including in the inclined view; captions stay upright.
  marker.innerHTML='<svg viewBox="-88 -34 176 68" width="176" height="68"><g id="tidalAxis"><path id="tidalRising" d="M-86 0 -66 -16 -66 -13 -3 -13 -3 13 -66 13 -66 16Z"/><path id="tidalFalling" d="M86 0 66 -16 66 -13 3 -13 3 13 66 13 66 16Z"/></g><g class="tidal-phase-label" id="tidalRisingLabel"><text y="-1"></text><text class="tidal-hours" y="9"></text></g><g class="tidal-phase-label" id="tidalFallingLabel"><text y="-1"></text><text class="tidal-hours" y="9"></text></g></svg>';
- const style=document.createElement('style');style.textContent=`#mapWrap #nauticTidalStatus{position:absolute;z-index:738;pointer-events:none;padding:3px 6px;border-radius:6px;width:max-content;max-width:min(225px,calc(100% - 84px));font-size:10px;line-height:1.2;color:#deeff3;background:var(--nautic-map-control,#103746cc);white-space:pre-line;overflow-wrap:anywhere}#mapWrap #nauticTidalStatus[data-unavailable=true]{color:#ffe3a2}#mapWrap #nauticTidalArrows{position:absolute;z-index:4;width:176px;height:68px;pointer-events:none}#nauticTidalArrows svg{display:block;overflow:visible}#nauticTidalArrows path{fill:#083a68;stroke:#f2fbff;stroke-width:1;stroke-linejoin:round;opacity:.62}#nauticTidalArrows[data-phase=rising] #tidalRising,#nauticTidalArrows[data-phase=falling] #tidalFalling{opacity:.86}#nauticTidalArrows text{fill:#fff;stroke:#092a4b;stroke-width:2px;paint-order:stroke;font:600 10px sans-serif;text-anchor:middle}#nauticTidalArrows text.tidal-hours{font-size:9px;font-weight:500}#nauticTidalArrows[hidden],#nauticTidalStatus[hidden]{display:none!important}`;document.head.append(style);
+ const style=document.createElement('style');style.textContent=`#mapWrap #nauticTidalStatus{position:absolute;z-index:738;pointer-events:none;padding:3px 6px;border-radius:6px;width:max-content;max-width:min(225px,calc(100% - 84px));font-size:10px;line-height:1.2;color:#deeff3;background:var(--nautic-map-control,#103746cc);white-space:pre-line;overflow-wrap:anywhere}#mapWrap #nauticTidalStatus[data-unavailable=true]{color:#ffe3a2}#mapWrap #nauticTidalArrows{position:absolute;z-index:4;width:176px;height:68px;pointer-events:none}#nauticTidalArrows svg{display:block;overflow:visible}#nauticTidalArrows path{fill:#083a68;stroke:#f2fbff;stroke-width:1;stroke-linejoin:round;opacity:.43;transition:opacity .6s,fill .6s}#nauticTidalArrows text{fill:#fff;stroke:#092a4b;stroke-width:2px;paint-order:stroke;font:600 10px sans-serif;text-anchor:middle}#nauticTidalArrows text.tidal-hours{font-size:9px;font-weight:500}#nauticTidalArrows[hidden],#nauticTidalStatus[hidden]{display:none!important}`;document.head.append(style);
  let fix=typeof latest!=='undefined'?latest:null,context=null,lastCtx=0,lastAttempt=0,request=0,pending=false,received=0,tidesReceived=0,tides=[],obs=[],events=[],foreground=true,osm=[],osmRequest=0,osmAttempt=0,osmCenter=null;
  const now=()=>Date.now(),validFix=()=>fix&&Number.isFinite(fix.t)&&now()-fix.t<1800000&&fix.acc<=500,freshFix=()=>validFix()&&now()-fix.t<120000&&fix.acc<=100,nantesReference=()=>context?.kind==='nantes'||context?.nantesReference;
  function hide(){chip.hidden=true;marker.hidden=true;}
@@ -28,7 +28,7 @@
   const g=visible(gps)?rect(gps):null;chip.style.left='8px';chip.style.top=Math.round(Math.max(4,(g?g.top:b.bottom-8)-b.top-size.height-6))+'px';
  }
  const tidalClock=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),localTime=t=>tidalClock.format(t);
- function paintMarker(windows,b,used){
+ function paintMarker(windows,state,b,used){
   marker.hidden=true;const e=context?.edge,a=context?.anchor,project=window.nauticMapPOIProject;
   if(!windows||!e||!a||!project||context.kind!=='nantes'||!['river','tidal_channel'].includes(e.waterwayKind))return;
   // Snap even an inland GPS fix to the mapped river centreline. Use only its
@@ -49,6 +49,13 @@
    if(!free({left:x-halfW,top:y-halfH,right:x+halfW,bottom:y+halfH},b,used))continue;
    marker.style.left=Math.round(q.x-88)+'px';marker.style.top=Math.round(q.y-34)+'px';
    marker.dataset.phase=windows.active;marker.querySelector('#tidalAxis').setAttribute('transform',`rotate(${angle})`);
+   // River ways are mapped source-to-sea; a tidal channel has no guaranteed
+   // downstream axis. Never assign a directional colour on the latter.
+   const tones=C.currentTones(e.waterwayKind==='river'?state:null,now());marker.dataset.current=tones.mode;
+   for(const [key,id] of [['rising','tidalRising'],['falling','tidalFalling']]){
+    const path=marker.querySelector('#'+id),v=tones[key],f=Math.max(0,Math.min(1,(v-.28)/(.86-.28)));
+    path.style.opacity=v.toFixed(2);path.style.fill=`rgb(${Math.round(20-12*f)},${Math.round(52+32*f)},${Math.round(83+48*f)})`;
+   }
    const language=window.NauticCatalog?.language()||'fr',labels=({fr:['Montée','Descente'],en:['Rising','Falling'],nl:['Stijgend','Dalend']})[language]||['Montée','Descente'];
    for(const [i,key] of ['rising','falling'].entries()){
     const item=marker.querySelector(i?'#tidalFallingLabel':'#tidalRisingLabel'),offset=i?45:-45,period=windows[key];
@@ -59,13 +66,13 @@
    marker.hidden=false;return;
   }
  }
- function paint(){if(!foreground||document.hidden||wrap.classList.contains('nautic-no-chart')||!validFix()||window.nauticMapInteracting){hide();return;}detect();loadWaterways();if(!context){hide();return;}load();const state=context.kind==='nantes'&&freshFix()&&received&&now()-received<=2*3600000&&now()-obs.at(-1)?.t<=2*3600000?C.forecast(events,now()):null;
+ function paint(){if(!foreground||document.hidden||wrap.classList.contains('nautic-no-chart')||!validFix()||window.nauticMapInteracting){hide();return;}detect();loadWaterways();if(!context){hide();return;}load();const state=context.kind==='nantes'&&now()-fix.t<120000&&received&&now()-received<=2*3600000&&now()-obs.at(-1)?.t<=2*3600000?C.forecast(events,now()):null;
   const phase=nantesReference()?C.tidalPhase(tides,now()):null;
   chip.hidden=false;chip.dataset.unavailable=String(!phase&&!state);
   const tideLine=phase?`Nantes · marée ${phase.rising?'montante':'descendante'} · ${phase.next.type} ${localTime(phase.next.time)}`:(nantesReference()?(pending?'Nantes · marée : recherche…':'Nantes · horaires de marée indisponibles'):'Marée probable');
-  const currentLine=state?`Courant estim. ${state.direction==='étale probable'?'étale probable':state.direction==='flot'?'flot vers amont':'jusant vers aval'} · renverse ≈ ${C.countdown(state.next.time,now())}${state.maxKmh===null?'':' · max. ≈ '+state.maxKmh.toFixed(1).replace('.',',')+' km/h'}`:'courant non renseigné';
-  chip.textContent=tideLine+(!freshFix()?' · GPS ancien/imprécis':'')+'\n'+currentLine;chip.title='Horaires : Port Nantes Saint-Nazaire. Courant indicatif : Port et Hub’Eau, uniquement dans les limites documentées. Les horaires ne déterminent pas le courant.';
-  const b=rect(wrap),used=obstacles();placeChip(b,used);if(!chip.hidden)used.push(rect(chip));paintMarker(nantesReference()?C.tidalWindows(tides,now()):null,b,used);
+  const currentLine=state?(state.transition?`Courant estim. · renverse possible · ${localTime(state.transition.lo)}–${localTime(state.transition.hi)}`:`Courant estim. ${state.direction==='flot'?'flot vers amont':'jusant vers aval'} · renverse ≈ ${C.countdown(state.next.time,now())}${state.maxKmh===null?'':' · max. ≈ '+state.maxKmh.toFixed(1).replace('.',',')+' km/h'}`):'courant non renseigné';
+  chip.textContent=tideLine+(!freshFix()?' · GPS ancien/imprécis':'')+'\n'+currentLine;chip.title='Horaires : Port Nantes Saint-Nazaire. Courant indicatif au point de référence de Nantes : Port et Hub’Eau. Les plages horaires des flèches concernent la marée ; leur couleur représente une estimation de la phase du courant, jamais une vitesse ni une mesure. Hors limites documentées, les deux flèches restent atténuées.';
+  const b=rect(wrap),used=obstacles();placeChip(b,used);if(!chip.hidden)used.push(rect(chip));paintMarker(nantesReference()?C.tidalWindows(tides,now()):null,state,b,used);
  }
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;if(now()-lastCtx>=5000){detect();paint();}});window.addEventListener('nauticmapbusy',hide);window.addEventListener('nauticmapidle',paint);window.addEventListener('nauticmapfollow',paint);window.addEventListener('resize',paint);window.addEventListener('nautic-language-change',paint);document.addEventListener('visibilitychange',paint);window.addEventListener('nauticvisibility',paint);
  // Native activity explicitly marks the dashboard foreground state, even in a paused WebView.

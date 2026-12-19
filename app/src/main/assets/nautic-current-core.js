@@ -34,7 +34,31 @@
   const following=next&&next.type!==phase.next.type&&next.time-phase.next.time<=10*hour?{start:phase.next.time,end:next.time}:null;
   return {rising:phase.rising?current:following,falling:phase.rising?following:current,active:phase.rising?'rising':'falling'};
  }
- function forecast(events,now){const prev=events.filter(e=>e.time<=now).at(-1),next=events.find(e=>e.time>now);if(!prev||!next||prev.type===next.type||next.time-prev.time>10*hour||now-prev.time>10*hour)return null;const later=events.find(e=>e.time>next.time&&e.type===prev.type&&e.time-next.time<=10*hour);const uncertain=now<=prev.hi||now>=next.lo;return {direction:uncertain?'étale probable':prev.direction,maxKmh:uncertain?null:prev.maxKmh,next,nextSame:later||null,uncertain};}
+ function forecast(events,now){
+  const prev=events.filter(e=>e.time<=now).at(-1),next=events.find(e=>e.time>now);
+  if(!prev||!next||prev.type===next.type||next.time-prev.time>10*hour||now-prev.time>10*hour)return null;
+  const later=events.find(e=>e.time>next.time&&e.type===prev.type&&e.time-next.time<=10*hour);
+  const transition=now<=prev.hi?prev:now>=next.lo?next:null;
+  return {direction:transition?'étale probable':prev.direction,maxKmh:transition?null:prev.maxKmh,prev,next,nextSame:later||null,uncertain:!!transition,transition};
+ }
+ // Presentation only: interpolate confidence/phase colours, NEVER current
+ // velocity. Table 5 supplies an interval, not an observed slack-water time.
+ // During the middle of the uncertain interval both arrows are muted.
+ function currentTones(state,t){
+  const inactive=.28,active=.86,neutral=.43;
+  if(!state?.prev||!state?.next)return {rising:neutral,falling:neutral,mode:'unknown'};
+  const key=e=>e.direction==='flot'?'rising':'falling';
+  const event=state.transition||(t>=state.next.lo-15*minute?state.next:state.prev.hi===state.prev.lo&&t<=state.prev.hi+10*minute?state.prev:null);
+  const output={rising:inactive,falling:inactive,mode:event?'turning':'established'};
+  if(!event){output[key(state.prev)]=active;return output;}
+  const incoming=key(event),outgoing=incoming==='rising'?'falling':'rising';
+  if(t<event.lo){const f=Math.max(0,Math.min(1,1-(event.lo-t)/(15*minute)));output[outgoing]=lerp(active,.55,f);output[incoming]=inactive;return output;}
+  if(event.hi<=event.lo){const f=Math.max(0,Math.min(1,(t-event.hi)/(10*minute)));output[incoming]=lerp(neutral,active,f);output[outgoing]=lerp(neutral,inactive,f);return output;}
+  const f=Math.max(0,Math.min(1,(t-event.lo)/(event.hi-event.lo)));
+  if(f<=.5){output[outgoing]=lerp(.55,neutral,2*f);output[incoming]=lerp(inactive,neutral,2*f);}
+  else{output[outgoing]=lerp(neutral,inactive,2*f-1);output[incoming]=lerp(neutral,active,2*f-1);}
+  return output;
+ }
  const rad=x=>x*Math.PI/180;
  function distance(a,b){return Math.hypot((a.lon-b.lon)*Math.cos(rad((a.lat+b.lat)/2)),a.lat-b.lat)*111195;}
  function projection(p,a,b){const k=Math.cos(rad(p.lat)),x=(b.lon-a.lon)*k,y=b.lat-a.lat,t=Math.max(0,Math.min(1,((p.lon-a.lon)*k*x+(p.lat-a.lat)*y)/(x*x+y*y||1)));const q={lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t};return {...q,d:distance(p,q),t};}
@@ -45,5 +69,5 @@
  const zones=[['Loire',47.12,47.38,-2.36,-1.34],['Seine',49.26,49.57,-.2,1.18],['Gironde',44.83,45.64,-1.2,-.44],['Garonne',44.67,45.13,-.78,-.43],['Dordogne',44.82,45.15,-.65,-.16],['Vilaine',47.42,47.63,-2.55,-2.25],['Rance',48.51,48.66,-2.1,-1.92],['Adour',43.43,43.56,-1.56,-1.39],['Escaut|Schelde',51.02,51.47,3.55,4.52]];
  function context(p,edges=[]){if(!finite(p))return null;const local=distance(p,station)<=9500,candidates=[];for(const e of edges){if(!finite(e.a)||!finite(e.b)||e.tidal===false)continue;const q=projection(p,e.a,e.b);if(q.d>(local?3500:1500))continue;const label=String(e.waterway||'');const zone=zones.find(([name,s,n,w,east])=>q.lat>=s&&q.lat<=n&&q.lon>=w&&q.lon<=east&&new RegExp('(?:^|\\b)('+name+')(?:\\b|$)','i').test(label));if(q.d>1500&&zone?.[0]!=='Loire')continue;if(e.tidal===true||zone)candidates.push({...q,edge:e,zone:zone?.[0]||null});}candidates.sort((a,b)=>a.d-b.d);const closest=(local&&candidates.find(c=>c.zone==='Loire'&&['river','tidal_channel'].includes(c.edge.waterwayKind)))||candidates[0];if(closest)return {kind:local&&closest.zone==='Loire'?'nantes':'tidal',nantesReference:local,anchor:closest,edge:closest.edge};if(local)return {kind:'nantes',anchor:null,edge:null};return null;}
  function countdown(t,now){if(!Number.isFinite(t))return '—';const m=Math.max(0,Math.round((t-now)/minute/5)*5);return m<60?`${m} min`:`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`;}
- const api={osmEdges,parseTable,fromHtml,flows,flowAt,correction,tidalCorrection,reversals,forecast,tidalPhase,tidalWindows,context,countdown,distance,projection,station};root.NauticCurrentCore=api;if(typeof module!=='undefined')module.exports=api;
+ const api={osmEdges,parseTable,fromHtml,flows,flowAt,correction,tidalCorrection,reversals,forecast,currentTones,tidalPhase,tidalWindows,context,countdown,distance,projection,station};root.NauticCurrentCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
