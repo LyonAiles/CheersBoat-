@@ -21,8 +21,9 @@ try {
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
  const noChart=css.match(/#mapWrap\.nautic-no-chart :is\(([^)]+)\)/)[1];
  assert(noChart.split(',').includes('#compass'),'52 hidden without a chart');
- assert(noChart.split(',').includes('#mapLayers'),'53 hidden without a chart');
- assert(css.includes(':is(#compass,#mapLayers) {display:none!important'),'both have an explicit no-chart visibility rule');
+ assert(!noChart.split(',').includes('#mapLayers'),'53 remains accessible without a chart');
+ assert(css.includes('#mapWrap.nautic-no-chart #compass {display:none!important}'),'compass remains hidden without a chart');
+ assert(css.includes('#mapWrap.nautic-no-chart #mapLayers{display:grid!important'),'53 remains available to restore a chart');
 
  w.nauticChartSelection('vector');assert(!$('mapWrap').classList.contains('nautic-no-chart'));
  console.log('PASS: permanent object numbers, unnumbered temporary works, camera failure/recovery and explicit chart visibility');
