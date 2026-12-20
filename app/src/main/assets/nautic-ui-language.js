@@ -7,8 +7,8 @@
  // Catalogue translations fill the unambiguous exact object names, explicit UI
  // entries override them when an actual button or field uses a different label.
  const dictionaries={en:new Map(),nl:new Map()};
- for(const row of catalog.records){const {fr,en,nl}=row.translations;if(fr?.name&&en?.name)dictionaries.en.set(fr.name,en.name);if(fr?.name&&nl?.name)dictionaries.nl.set(fr.name,nl.name);}
- for(const row of catalog.uiRecords||[]){const {fr,en,nl}=row.translations;dictionaries.en.set(fr,en);dictionaries.nl.set(fr,nl);}
+ for(const row of catalog.records){const {fr,en,nl}=row.translations;if(fr?.name&&en?.name)dictionaries.en.set(fr.name.trim(),en.name.trim());if(fr?.name&&nl?.name)dictionaries.nl.set(fr.name.trim(),nl.name.trim());}
+ for(const row of catalog.uiRecords||[]){const {fr,en,nl}=row.translations;dictionaries.en.set(fr.trim(),en.trim());dictionaries.nl.set(fr.trim(),nl.trim());}
  const templates=(catalog.uiPatterns||[]).map(row=>({...row,regex:new RegExp(row.pattern,row.flags)}));
  const tr=(fr,en,nl)=>{const translated=catalog.uiText?.(fr);return translated&&translated!==fr?translated:catalog.language()==='en'?en:catalog.language()==='nl'?nl:fr;};
  function translate(value,lang=catalog.language(),context=''){
@@ -48,7 +48,7 @@
   // free text or values. Previously translated nodes must be reversible.
   if(!standard&&(!parent.matches('div,span,li,dd,a')||!parent.closest('#dialog,#sonarDeviceDialog,#nauticWeatherPopup,.leaflet-popup-content,.maplibregl-popup-content,#app .layout > .left,#app .gauges,#app .layout > .right')||!source.has(node)&&!dictionaries.en.has(node.data.trim())&&!dictionaries.nl.has(node.data.trim())))return;
   const prev=source.get(node);const original=prev&&node.data===prev.last?prev.original:node.data;
-  const next=translate(original,catalog.language(),parent.id);
+  const next=translate(original,catalog.language(),parent.closest('[data-i18n-context]')?.dataset.i18nContext||parent.id);
   if(next!==node.data){source.set(node,{original,last:next});node.data=next;}
  }
  function attrNode(el){

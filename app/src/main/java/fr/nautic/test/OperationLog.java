@@ -64,10 +64,10 @@ final class OperationLog {
    TextView view=new TextView(a);view.setText(text);view.setTextSize(11);view.setTypeface(android.graphics.Typeface.MONOSPACE);view.setTextIsSelectable(true);view.setPadding(16,12,16,12);
    ScrollView scroll=new ScrollView(a);scroll.addView(view);
    new AlertDialog.Builder(a).setTitle("Journal des opérations · "+count).setView(scroll)
-    .setPositiveButton("Fermer",null).setNeutralButton("Copier",(d,w)->{
+    .setPositiveButton(NauticLanguage.text(a,"Fermer"),null).setNeutralButton(NauticLanguage.text(a,"Copier"),(d,w)->{
      android.content.ClipboardManager clipboard=(android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
      clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Nautic N1",text));
-    }).setNegativeButton("Effacer",(d,w)->worker.execute(()->{rows.clear();recent.clear();save(a);})).show();
+    }).setNegativeButton(NauticLanguage.text(a,"Effacer"),(d,w)->worker.execute(()->{rows.clear();recent.clear();save(a);})).show();
   });
  });}
 }

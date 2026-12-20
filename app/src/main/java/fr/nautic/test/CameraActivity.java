@@ -79,27 +79,27 @@ public class CameraActivity extends Activity {
       if(lightStream(selected)==(index==1))return;
       getSharedPreferences(PREF,MODE_PRIVATE).edit().putBoolean(qualityKey(selected),index==1).apply();
       restart(selected,true);
-     }).setNegativeButton("Fermer",null).show());
+     }).setNegativeButton(NauticLanguage.text(CameraActivity.this,"Fermer"),null).show());
    }
    Button audio=new Button(this);
    Runnable label=()->audio.setText(lensName(selected)+(audioEnabled[selected]?" · Couper le son":" · Activer le son"));
    label.run();target.addView(audio);
    audio.setOnClickListener(v->{audioEnabled[selected]=!audioEnabled[selected];if(players[selected]!=null)players[selected].setVolume(audioEnabled[selected]?1f:0f);label.run();});
   }
-  Button technical=new Button(this);technical.setText("Résolution reçue");target.addView(technical);
+  Button technical=new Button(this);technical.setText(NauticLanguage.text(CameraActivity.this,"Résolution reçue"));target.addView(technical);
   technical.setOnClickListener(v->{
    StringBuilder report=new StringBuilder();
    for(int lens=0;lens<2;lens++)if(lensVisible(lens)){
     if(report.length()>0)report.append("\n");
     report.append(lensName(lens)).append(" · ").append(videoSizes[lens].isEmpty()?"en attente du flux":videoSizes[lens]);
    }
-   new AlertDialog.Builder(this).setTitle("Résolution reçue").setMessage(report.toString()).setPositiveButton("Fermer",null).show();
+   new AlertDialog.Builder(this).setTitle(NauticLanguage.text(CameraActivity.this,"Résolution reçue")).setMessage(report.toString()).setPositiveButton(NauticLanguage.text(CameraActivity.this,"Fermer"),null).show();
   });
-  Button tapo=new Button(this);tapo.setText("Ouvrir l’application Tapo");target.addView(tapo);
+  Button tapo=new Button(this);tapo.setText(NauticLanguage.text(CameraActivity.this,"Ouvrir l’application Tapo"));target.addView(tapo);
   tapo.setOnClickListener(v->{
    Intent app=getPackageManager().getLaunchIntentForPackage("com.tplink.iot");
    if(app!=null)startActivity(app);
-   else android.widget.Toast.makeText(this,"Application Tapo indisponible",android.widget.Toast.LENGTH_SHORT).show();
+   else android.widget.Toast.makeText(this,NauticLanguage.text(CameraActivity.this,"Application Tapo indisponible"),android.widget.Toast.LENGTH_SHORT).show();
   });
  }
  private final org.json.JSONObject scanStatuses=new org.json.JSONObject();
@@ -131,19 +131,19 @@ public class CameraActivity extends Activity {
  }
  private void configure(){
   LinearLayout form=new LinearLayout(this);form.setPadding(dp(24),dp(8),dp(24),0);form.setOrientation(LinearLayout.VERTICAL);
-  EditText user=new EditText(this);user.setSingleLine(true);user.setHint("Identifiant du compte caméra");
+  EditText user=new EditText(this);user.setSingleLine(true);user.setHint(NauticLanguage.text(CameraActivity.this,"Identifiant du compte caméra"));
   user.setText(credential("username"));form.addView(user);
-  EditText pass=new EditText(this);pass.setSingleLine(true);pass.setHint("Mot de passe caméra");
+  EditText pass=new EditText(this);pass.setSingleLine(true);pass.setHint(NauticLanguage.text(CameraActivity.this,"Mot de passe caméra"));
   pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);pass.setText(credential("password"));form.addView(pass);
   new AlertDialog.Builder(this).setTitle("Identifiants locaux — caméra "+cameraIndex).setView(form)
-   .setPositiveButton("Enregistrer",(d,w)->{
+   .setPositiveButton(NauticLanguage.text(CameraActivity.this,"Enregistrer"),(d,w)->{
     String u=user.getText().toString().trim(),p=pass.getText().toString();
     if(!u.isEmpty()){
      android.content.SharedPreferences old=getSharedPreferences(PREF,MODE_PRIVATE);
      old.edit().putString("username"+cameraIndex,u).putString("password"+cameraIndex,p.isEmpty()?credential("password"):p).apply();
     }
     if(settingsOnly)finish();else openCamera();
-   }).setNegativeButton("Annuler",(d,w)->{if(settingsOnly||views[0]==null)finish();}).show();
+   }).setNegativeButton(NauticLanguage.text(CameraActivity.this,"Annuler"),(d,w)->{if(settingsOnly||views[0]==null)finish();}).show();
  }
  private String stream(int lens){
   Uri uri=Uri.parse(baseUrl);
@@ -268,7 +268,7 @@ public class CameraActivity extends Activity {
   status.setPadding(dp(8),dp(4),dp(8),dp(4));status.setBackground(bubble());
   FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.LEFT|Gravity.TOP);
   sp.setMargins(dp(8),dp(10),dp(55),0);root.addView(status,sp);
-  TextView commands=new TextView(this);commands.setText("⚙ Outils caméra");commands.setTextColor(Color.WHITE);
+  TextView commands=new TextView(this);commands.setText(NauticLanguage.text(CameraActivity.this,"⚙ Outils caméra"));commands.setTextColor(Color.WHITE);
   commands.setPadding(dp(12),dp(10),dp(12),dp(10));commands.setBackground(bubble());
   FrameLayout.LayoutParams commandsLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.LEFT|Gravity.BOTTOM);
   commandsLayout.setMargins(dp(8),0,dp(8),dp(8));root.addView(commands,commandsLayout);
@@ -293,7 +293,7 @@ public class CameraActivity extends Activity {
     @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize size){
      if(players[index]==p&&size.width>0&&size.height>0)videoSizes[index]=size.width+" × "+size.height;
     }
-    @Override public void onRenderedFirstFrame(){frames[index]=true;status.setText("Vidéo locale");}
+    @Override public void onRenderedFirstFrame(){frames[index]=true;status.setText(NauticLanguage.text(CameraActivity.this,"Vidéo locale"));}
     @Override public void onPlayerError(PlaybackException e){
      if(!frames[index]&&retries[index]<1){
       retries[index]++;
@@ -313,9 +313,9 @@ public class CameraActivity extends Activity {
   LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
   column.setPadding(dp(8),dp(12),dp(8),dp(8));column.setBackgroundColor(0xff091c2b);
   root.addView(column,new FrameLayout.LayoutParams(-1,-1));
-  TextView heading=new TextView(this);heading.setText("Recherche de services — Wi-Fi local");
+  TextView heading=new TextView(this);heading.setText(NauticLanguage.text(CameraActivity.this,"Recherche de services — Wi-Fi local"));
   heading.setTextColor(Color.WHITE);heading.setTextSize(18);heading.setPadding(dp(4),dp(8),dp(4),dp(12));column.addView(heading);
-  TextView progress=new TextView(this);progress.setText("32 adresses · ? = aucune réponse, 🔌 = réponse sans vidéo");
+  TextView progress=new TextView(this);progress.setText(NauticLanguage.text(CameraActivity.this,"32 adresses · ? = aucune réponse, 🔌 = réponse sans vidéo"));
   progress.setTextColor(Color.WHITE);column.addView(progress);
   android.widget.GridLayout grid=new android.widget.GridLayout(this);grid.setColumnCount(4);
   android.widget.ScrollView scroll=new android.widget.ScrollView(this);
@@ -328,7 +328,7 @@ public class CameraActivity extends Activity {
    lp.width=0;lp.height=dp(86);lp.columnSpec=android.widget.GridLayout.spec(n%4,1f);
    lp.rowSpec=android.widget.GridLayout.spec(n/4);lp.setMargins(dp(2),dp(2),dp(2),dp(2));grid.addView(cell,lp);
   }
-  TextView close=new TextView(this);close.setText("Fermer ✕");close.setTextColor(Color.WHITE);
+  TextView close=new TextView(this);close.setText(NauticLanguage.text(CameraActivity.this,"Fermer ✕"));close.setTextColor(Color.WHITE);
   close.setTextSize(18);close.setPadding(dp(12),dp(16),dp(12),dp(16));
   close.setOnClickListener(v->finish());column.addView(close);
   new Thread(()->{
@@ -339,7 +339,7 @@ public class CameraActivity extends Activity {
     String host=Uri.parse(baseUrl).getHost();
     if(host.contains("."))prefix=host.substring(0,host.lastIndexOf('.')+1);
    }
-   if(prefix==null){runOnUiThread(()->progress.setText("Wi-Fi local indisponible"));return;}
+   if(prefix==null){runOnUiThread(()->progress.setText(NauticLanguage.text(CameraActivity.this,"Wi-Fi local indisponible")));return;}
    final String subnet=prefix;
    java.util.ArrayList<String> hosts=new java.util.ArrayList<>();
    for(int n=101;n<=132;n++)hosts.add(subnet+n);
@@ -448,15 +448,15 @@ public class CameraActivity extends Activity {
  private void confirmCamera(String host){
   if(getIntent().getBooleanExtra("chooseCamera",false)){
    new AlertDialog.Builder(this).setTitle("Associer "+host)
-    .setItems(new String[]{"Caméra 1 — Roof","Caméra 2 — Côté","Caméra 3 — Fond"},(d,which)->{
+    .setItems(new String[]{NauticLanguage.text(CameraActivity.this,"Caméra 1 — Roof"),NauticLanguage.text(CameraActivity.this,"Caméra 2 — Côté"),NauticLanguage.text(CameraActivity.this,"Caméra 3 — Fond")},(d,which)->{
      cameraIndex=which+1;saveCamera(host);
-    }).setNegativeButton("Annuler",null).show();
+    }).setNegativeButton(NauticLanguage.text(CameraActivity.this,"Annuler"),null).show();
   }else saveCamera(host);
  }
  private void saveCamera(String host){
-  new AlertDialog.Builder(this).setTitle("Mémoriser cette caméra ?")
+  new AlertDialog.Builder(this).setTitle(NauticLanguage.text(CameraActivity.this,"Mémoriser cette caméra ?"))
    .setMessage("Adresse "+host+" — caméra "+cameraIndex)
-   .setPositiveButton("Mémoriser et ouvrir",(d,w)->{
+   .setPositiveButton(NauticLanguage.text(CameraActivity.this,"Mémoriser et ouvrir"),(d,w)->{
     String key="cam"+cameraIndex;
     android.content.SharedPreferences prefs=getSharedPreferences("nautic_settings",MODE_PRIVATE);
     try{
@@ -468,8 +468,8 @@ public class CameraActivity extends Activity {
      cfg.put(key,baseUrl);
       if(!prefs.edit().putString("nautic-v04",cfg.toString()).commit())throw new IllegalStateException("Enregistrement non confirmé");
      discovering=false;releasePreviews();buildViews();
-    }catch(Exception e){android.widget.Toast.makeText(this,"Sauvegarde impossible",android.widget.Toast.LENGTH_LONG).show();}
-   }).setNegativeButton("Annuler",null).show();
+    }catch(Exception e){android.widget.Toast.makeText(this,NauticLanguage.text(CameraActivity.this,"Sauvegarde impossible"),android.widget.Toast.LENGTH_LONG).show();}
+   }).setNegativeButton(NauticLanguage.text(CameraActivity.this,"Annuler"),null).show();
  }
  private void releasePreviews(){for(ExoPlayer p:previewPlayers)p.release();previewPlayers.clear();}
  private void release(){for(int i=0;i<2;i++)if(players[i]!=null){views[i].setPlayer(null);players[i].release();players[i]=null;}}

@@ -41,7 +41,7 @@ final class NotesPad {
   if(savActive||locating){
    LinearLayout carryRow=new LinearLayout(activity);carryRow.setGravity(Gravity.CENTER_VERTICAL);
    carryRow.addView(carry,new LinearLayout.LayoutParams(0,-2,1));
-   Button number=new Button(activity);number.setText("391");number.setTextSize(11);number.setTextColor(0xff071d2f);number.setBackgroundColor(0x99ffe24b);number.setPadding(0,0,0,0);number.setMinWidth(0);number.setMinimumWidth(0);number.setContentDescription("SAV 391 : Emporter le contenu du bloc-notes");
+   Button number=new Button(activity);number.setText("391");number.setTextSize(11);number.setTextColor(0xff071d2f);number.setBackgroundColor(0x99ffe24b);number.setPadding(0,0,0,0);number.setMinWidth(0);number.setMinimumWidth(0);number.setContentDescription(NauticLanguage.text(activity,"SAV 391 : Emporter le contenu du bloc-notes"));
    LinearLayout.LayoutParams badge=new LinearLayout.LayoutParams(dp(42),dp(36));badge.leftMargin=dp(4);carryRow.addView(number,badge);
    final boolean[] capturing={false};
    if(locating){number.setClickable(false);number.setFocusable(false);number.postDelayed(()->carryRow.removeView(number),5000);}
@@ -69,12 +69,12 @@ final class NotesPad {
    .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Dicte ta note Nautic");
   try{activity.startActivityForResult(request,DICTATION);}
-  catch(ActivityNotFoundException|SecurityException ex){Toast.makeText(activity,"Reconnaissance vocale indisponible sur cet appareil",Toast.LENGTH_LONG).show();}
+  catch(ActivityNotFoundException|SecurityException ex){Toast.makeText(activity,NauticLanguage.text(activity,"Reconnaissance vocale indisponible sur cet appareil"),Toast.LENGTH_LONG).show();}
  }
  private void carryNotes(){
   String text=editor.getText().toString();
   if(text.isEmpty()){
-   Toast.makeText(activity,"Le bloc-notes est vide",Toast.LENGTH_SHORT).show();
+   Toast.makeText(activity,NauticLanguage.text(activity,"Le bloc-notes est vide"),Toast.LENGTH_SHORT).show();
    return;
   }
   try{
@@ -83,9 +83,9 @@ final class NotesPad {
    clipboard.setPrimaryClip(ClipData.newPlainText("Bloc-notes Nautic",text));
    if(!prefs.edit().putString("draft","").commit())throw new IOException("Brouillon non mémorisé");
    editor.setText("");
-   Toast.makeText(activity,"Texte emporté dans le presse-papiers",Toast.LENGTH_SHORT).show();
+   Toast.makeText(activity,NauticLanguage.text(activity,"Texte emporté dans le presse-papiers"),Toast.LENGTH_SHORT).show();
   }catch(Exception e){
-   Toast.makeText(activity,"Impossible d’emporter le texte. Note conservée.",Toast.LENGTH_LONG).show();
+   Toast.makeText(activity,NauticLanguage.text(activity,"Impossible d’emporter le texte. Note conservée."),Toast.LENGTH_LONG).show();
   }
  }
  boolean result(int request,int result,Intent data){
@@ -102,10 +102,10 @@ final class NotesPad {
   if(request==SAV_MAIL){
    // ACTION_SENDTO does not give a reliable confirmation that Gmail really sent the mail.
    // Preserve the draft on cancellation or loss of the external app.
-   if(isShowing())new AlertDialog.Builder(activity).setTitle("Mail envoyé ?").setMessage("Vider le bloc-notes et le fermer ?")
-    .setNegativeButton("Conserver",null).setPositiveButton("Vider et fermer",(d,w)->{
+   if(isShowing())new AlertDialog.Builder(activity).setTitle(NauticLanguage.text(activity,"Mail envoyé ?")).setMessage(NauticLanguage.text(activity,"Vider le bloc-notes et le fermer ?"))
+    .setNegativeButton(NauticLanguage.text(activity,"Conserver"),null).setPositiveButton(NauticLanguage.text(activity,"Vider et fermer"),(d,w)->{
      if(!isShowing())return;
-     if(!prefs.edit().putString("draft","").commit()){Toast.makeText(activity,"Note conservée",Toast.LENGTH_SHORT).show();return;}
+     if(!prefs.edit().putString("draft","").commit()){Toast.makeText(activity,NauticLanguage.text(activity,"Note conservée"),Toast.LENGTH_SHORT).show();return;}
      editor.setText("");dialog.dismiss();
     }).show();
    return true;
@@ -115,8 +115,8 @@ final class NotesPad {
   String snapshot=prefs.getString("pendingExport",null);if(snapshot==null)return true;
   try{
    NotesDocument.export(activity.getContentResolver().openOutputStream(data.getData(),"wt"),snapshot,new NotesDocument.Store(){public String read(){return prefs.getString("draft","");}public void save(String value)throws IOException{if(!prefs.edit().putString("draft",value).commit())throw new IOException("Notes non mémorisées");}});
-   prefs.edit().remove("pendingExport").apply();if(editor!=null)editor.setText(prefs.getString("draft",""));if(isShowing())dialog.dismiss();Toast.makeText(activity,"Fichier enregistré",Toast.LENGTH_LONG).show();
-  }catch(Exception e){prefs.edit().remove("pendingExport").apply();Toast.makeText(activity,"Échec de l’enregistrement : notes conservées",Toast.LENGTH_LONG).show();}
+   prefs.edit().remove("pendingExport").apply();if(editor!=null)editor.setText(prefs.getString("draft",""));if(isShowing())dialog.dismiss();Toast.makeText(activity,NauticLanguage.text(activity,"Fichier enregistré"),Toast.LENGTH_LONG).show();
+  }catch(Exception e){prefs.edit().remove("pendingExport").apply();Toast.makeText(activity,NauticLanguage.text(activity,"Échec de l’enregistrement : notes conservées"),Toast.LENGTH_LONG).show();}
   return true;
  }
  void destroy(){save();if(isShowing()){dialog.setOnDismissListener(null);dialog.dismiss();}}

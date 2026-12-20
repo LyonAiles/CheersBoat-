@@ -17,7 +17,7 @@ public class RemoteTwinService extends Service {
  public int onStartCommand(Intent i,int flags,int id){
   if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("nautic_twin","Liaison Nautic distante",NotificationManager.IMPORTANCE_LOW));
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nautic_twin"):new Notification.Builder(this);
-  startForeground(1301,b.setSmallIcon(android.R.drawable.ic_menu_share).setContentTitle("Nautic · liaison distante").setContentText("Échange des états et dernières alertes").setOngoing(true).build());
+  startForeground(1301,b.setSmallIcon(android.R.drawable.ic_menu_share).setContentTitle(NauticLanguage.text(RemoteTwinService.this,"Nautic · liaison distante")).setContentText(NauticLanguage.text(RemoteTwinService.this,"Échange des états et dernières alertes")).setOngoing(true).build());
   if(worker!=null)worker.shutdownNow();worker=Executors.newSingleThreadScheduledExecutor();worker.scheduleWithFixedDelay(this::exchange,0,5,TimeUnit.SECONDS);return START_NOT_STICKY;
  }
  private void exchange(){

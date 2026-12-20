@@ -172,7 +172,7 @@ final class DashboardRecording {
   elapsed.setPadding(0,0,gap,0);
   strip.addView(elapsed);
   Button stop=new Button(activity);
-  stop.setText("Arrêter");
+  stop.setText(NauticLanguage.text(activity,"Arrêter"));
   stop.setOnClickListener(view->stop(true,null));
   strip.addView(stop);
   prompt.setContentView(strip);
@@ -230,5 +230,5 @@ final class DashboardRecording {
   else if(save)message(result);
   finished.run();
  }
- private void message(String text){Toast.makeText(activity,text,Toast.LENGTH_LONG).show();}
+ private void message(String text){Toast.makeText(activity,NauticLanguage.text(activity,text),Toast.LENGTH_LONG).show();}
 }

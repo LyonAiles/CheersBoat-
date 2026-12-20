@@ -33,6 +33,9 @@ final class NauticLanguage {
         captions = found;
         return captions;
     }
+    static String text(Context context, String fr) {
+        return text(context, fr, fr, fr);
+    }
     static String text(Context context, String fr, String en) {
         return text(context, fr, en, fr);
     }

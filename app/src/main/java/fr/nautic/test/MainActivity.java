@@ -303,7 +303,7 @@ public class MainActivity extends Activity {
   web.loadUrl("file:///android_asset/index.html");
   NauticUpdates.check(this);
  }
- private void toast(String s){runOnUiThread(()->Toast.makeText(this,s,Toast.LENGTH_LONG).show());}
+ private void toast(String s){runOnUiThread(()->Toast.makeText(this,NauticLanguage.text(this,s),Toast.LENGTH_LONG).show());}
  private void js(String name,String value){
   String escaped=org.json.JSONObject.quote(value==null?"":value);
   runOnUiThread(()->web.evaluateJavascript("window."+name+" && window."+name+"("+escaped+")",null));
@@ -322,8 +322,8 @@ public class MainActivity extends Activity {
     cameraOrientationPending=false;
     if(isDestroyed()||isFinishing())return;
     if(result==null)toast("Position demandée · "+direction);
-    else new AlertDialog.Builder(this).setTitle("Orientation de la caméra")
-      .setMessage(result).setPositiveButton("Fermer",null).show();
+    else new AlertDialog.Builder(this).setTitle(NauticLanguage.text(MainActivity.this,"Orientation de la caméra"))
+      .setMessage(result).setPositiveButton(NauticLanguage.text(MainActivity.this,"Fermer"),null).show();
    });
   });
  }
@@ -333,7 +333,7 @@ public class MainActivity extends Activity {
   menu.setOrientation(android.widget.LinearLayout.VERTICAL);
   int padding=Math.round(12*getResources().getDisplayMetrics().density);
   menu.setPadding(padding,padding,padding,padding);
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Orientation de la caméra").setView(menu).create();
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle(NauticLanguage.text(MainActivity.this,"Orientation de la caméra")).setView(menu).create();
   addOrientationRow(menu,dialog,index,new String[]{"","▲",""},new String[]{"","PROUE",""});
   addOrientationRow(menu,dialog,index,new String[]{"◀","BASE","▶"},new String[]{"BÂBORD","BASE","TRIBORD"});
   addOrientationRow(menu,dialog,index,new String[]{"","▼",""},new String[]{"","TREMATAGE",""});
@@ -591,7 +591,7 @@ public class MainActivity extends Activity {
   });}
   @JavascriptInterface public String timerPerformanceSample(boolean reset){return timerPerformance==null?"{}":timerPerformance.sample(reset);}
   @JavascriptInterface public void timerPerformanceResult(String result){runOnUiThread(()->{
-   if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(MainActivity.this).setTitle("Mesure des effets du timer").setMessage(result).setPositiveButton("Fermer",null).show();
+   if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(MainActivity.this).setTitle(NauticLanguage.text(MainActivity.this,"Mesure des effets du timer")).setMessage(result).setPositiveButton(NauticLanguage.text(MainActivity.this,"Fermer"),null).show();
   });}
   @JavascriptInterface public void logOperation(int object,String code,String detail){
    if((object==42||object==44||object==46)&&code.matches("ALERT|SKIP|SELECT|WAIT|SEND"))OperationLog.add(MainActivity.this,object,code,detail);
@@ -627,9 +627,9 @@ public class MainActivity extends Activity {
     catch(TrematageAccess.RecoveryRequired e){OperationLog.add(MainActivity.this,44,"PTZ","RECOVERY");
      js("nauticTrematageResult","Ancien état Trématage · retour BASE à confirmer");
      runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(MainActivity.this)
-       .setTitle("44 · Récupérer Trématage").setMessage(e.getMessage())
-       .setPositiveButton("620 · Retour BASE",(dialog,which)->runTrematage(true))
-       .setNegativeButton("621 · Annuler",null).show();});
+       .setTitle(NauticLanguage.text(MainActivity.this,"44 · Récupérer Trématage")).setMessage(e.getMessage())
+       .setPositiveButton(NauticLanguage.text(MainActivity.this,"620 · Retour BASE"),(dialog,which)->runTrematage(true))
+       .setNegativeButton(NauticLanguage.text(MainActivity.this,"621 · Annuler"),null).show();});
     }catch(Exception e){OperationLog.add(MainActivity.this,44,"PTZ","FAIL "+e.getClass().getSimpleName());String message="Trématage impossible · "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());toast(message);js("nauticTrematageResult",message);}
     finally{trematageBusy.set(false);}
    });

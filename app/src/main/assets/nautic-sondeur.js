@@ -236,7 +236,7 @@
     modal('Alertes du sondeur', '<button type="button" id="sondeurResetAlerts">Remettre les points à zéro</button><div id="sondeurSavedAlerts"></div>');
     const reset = document.getElementById('sondeurResetAlerts');
     reset.onclick = () => {
-      if (!window.confirm('Supprimer tous les points d’alerte enregistrés sur la carte ?')) return;
+      if (!window.confirm((window.NauticUI?.translate||String)('Supprimer tous les points d’alerte enregistrés sur la carte ?'))) return;
       alerts.clear();
       for (const entry of recordings) delete entry.gps;
       for (const entry of replay?.entries || []) delete entry.gps;

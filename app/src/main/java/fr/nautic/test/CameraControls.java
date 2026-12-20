@@ -27,11 +27,11 @@ final class CameraControls {
   this.activity=activity;camera=new OnvifCamera(host,user,password);
   this.cameraIndex=cameraIndex;
   content=new LinearLayout(activity);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(20,10,20,10);
-  state=new TextView(activity);state.setPadding(8,8,8,8);state.setText("Recherche des fonctions locales…");content.addView(state);
+  state=new TextView(activity);state.setPadding(8,8,8,8);state.setText(NauticLanguage.text(activity,"Recherche des fonctions locales…"));content.addView(state);
  }
  void show(){
   ScrollView scroll=new ScrollView(activity);scroll.addView(content);
-  dialog=new AlertDialog.Builder(activity).setTitle("Outils caméra").setView(scroll).setNegativeButton("Fermer",null).create();
+  dialog=new AlertDialog.Builder(activity).setTitle(NauticLanguage.text(activity,"Outils caméra")).setView(scroll).setNegativeButton(NauticLanguage.text(activity,"Fermer"),null).create();
   dialog.setOnDismissListener(d->close());dialog.show();
   if(activity instanceof CameraActivity)((CameraActivity)activity).addPlaybackControls(content);
   task(()->{camera.discover();ui(()->profiles());},"Fonctions détectées");
@@ -39,9 +39,9 @@ final class CameraControls {
  private void ui(Runnable r){activity.runOnUiThread(()->{if(!closed&&!activity.isFinishing())r.run();});}
  private void task(Work work,String success){
   if(closed)return;
-  commands.execute(()->{try{work.run();ui(()->state.setText(success));}catch(Exception e){ui(()->state.setText(e.getMessage()==null?"Commande indisponible":e.getMessage()));}});
+  commands.execute(()->{try{work.run();ui(()->state.setText(NauticLanguage.text(activity,success)));}catch(Exception e){ui(()->state.setText(e.getMessage()==null?"Commande indisponible":e.getMessage()));}});
  }
- private TextView text(String message){TextView t=new TextView(activity);t.setText(message);t.setPadding(8,10,8,10);content.addView(t);return t;}
+ private TextView text(String message){TextView t=new TextView(activity);t.setText(NauticLanguage.text(activity,message));t.setPadding(8,10,8,10);content.addView(t);return t;}
  private void profiles(){
   if(camera.profiles.isEmpty()){text("Aucun profil vidéo ONVIF disponible.");return;}
   text("Profil ONVIF de la caméra");
@@ -74,8 +74,8 @@ final class CameraControls {
   if(camera.topics.isEmpty())inventory.append("Aucune liste reçue.\n");
   for(String note:camera.notes)inventory.append(note).append("\n");
   inventory.append("\nLes réglages propres à Tapo (IA, suivi automatique, sirène, confidentialité…) ne sont pas garantis par ONVIF.");
-  Button report=new Button(activity);report.setText("Inventaire des fonctions et alertes");target.addView(report);
-  report.setOnClickListener(v->new AlertDialog.Builder(activity).setTitle("Fonctions de cette caméra").setMessage(inventory.toString()).setPositiveButton("Fermer",null).show());
+  Button report=new Button(activity);report.setText(NauticLanguage.text(activity,"Inventaire des fonctions et alertes"));target.addView(report);
+  report.setOnClickListener(v->new AlertDialog.Builder(activity).setTitle(NauticLanguage.text(activity,"Fonctions de cette caméra")).setMessage(inventory.toString()).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show());
   String imaging="http://www.onvif.org/ver20/imaging/wsdl";
   if(camera.services.containsKey(imaging)&&!OnvifCamera.elements(p,"VideoSourceConfiguration").isEmpty()){
    String source=OnvifCamera.value(OnvifCamera.elements(p,"VideoSourceConfiguration").get(0),"SourceToken");
@@ -87,13 +87,13 @@ final class CameraControls {
    });
   }
   if(camera.services.containsKey(OnvifCamera.EVENTS)){
-   Button watch=new Button(activity);watch.setText("Tester la réception réelle (30 s)");target.addView(watch);
-   TextView log=new TextView(activity);log.setText("Ce test ne déplace pas la caméra. Passer devant elle après le début de l’écoute. Une réponse sans événement ne valide pas la détection.");target.addView(log);
-   Button copy=new Button(activity);copy.setText("Copier le diagnostic de réception");target.addView(copy);
-   copy.setOnClickListener(v->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic caméra",receptionReport));state.setText("Diagnostic copié");});
+   Button watch=new Button(activity);watch.setText(NauticLanguage.text(activity,"Tester la réception réelle (30 s)"));target.addView(watch);
+   TextView log=new TextView(activity);log.setText(NauticLanguage.text(activity,"Ce test ne déplace pas la caméra. Passer devant elle après le début de l’écoute. Une réponse sans événement ne valide pas la détection."));target.addView(log);
+   Button copy=new Button(activity);copy.setText(NauticLanguage.text(activity,"Copier le diagnostic de réception"));target.addView(copy);
+   copy.setOnClickListener(v->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic caméra",receptionReport));state.setText(NauticLanguage.text(activity,"Diagnostic copié"));});
    watch.setOnClickListener(v->{
-    if(listening){listening=false;watch.setEnabled(false);watch.setText("Arrêt du test…");return;}
-    listening=true;watch.setText("Arrêter le test");eventLog="";
+    if(listening){listening=false;watch.setEnabled(false);watch.setText(NauticLanguage.text(activity,"Arrêt du test…"));return;}
+    listening=true;watch.setText(NauticLanguage.text(activity,"Arrêter le test"));eventLog="";
     receptionReport="Caméra "+camera.host+"\nConnexion à l’abonnement ONVIF…";log.setText(receptionReport);
     events.execute(()->{
      int polls=0,messages=0,active=0,initialActive=0;java.util.Set<String> categories=new java.util.LinkedHashSet<>();String failure="";
@@ -117,13 +117,13 @@ final class CameraControls {
       String conclusion=!failure.isEmpty()?"ÉCHEC : "+failure:active>0?"RÉCEPTION VALIDÉE pour : "+categories:initialActive>0?"RÉCEPTION VALIDÉE : états initiaux actifs "+categories+". Présence signalée ; nouvelle apparition non démontrée.":messages>0?"Événements reçus, mais aucune activation de détection confirmée.":"Aucun événement reçu : détection NON VALIDÉE.";
       receptionReport=conclusion+"\n"+receptionReport;final String display=receptionReport;
       activity.getSharedPreferences("nautic_trematage",Activity.MODE_PRIVATE).edit().putString("lastReceptionTest",display).apply();
-      ui(()->{log.setText(display);watch.setEnabled(true);watch.setText("Recommencer le test (30 s)");});
+      ui(()->{log.setText(display);watch.setEnabled(true);watch.setText(NauticLanguage.text(activity,"Recommencer le test (30 s)"));});
      }
     });
    });
   }
   if(!camera.services.containsKey(OnvifCamera.PTZ)||OnvifCamera.elements(p,"PTZConfiguration").isEmpty()){
-   TextView no=new TextView(activity);no.setText("Aucune motorisation annoncée pour ce profil.");target.addView(no);return;
+   TextView no=new TextView(activity);no.setText(NauticLanguage.text(activity,"Aucune motorisation annoncée pour ce profil."));target.addView(no);return;
   }
   task(()->{
    Element config=OnvifCamera.elements(p,"PTZConfiguration").get(0);
@@ -138,7 +138,7 @@ final class CameraControls {
     if(zoom){moveButton(target,p,"Zoom +",0,0,.3);moveButton(target,p,"Zoom −",0,0,-.3);}
     add(target,"Arrêter le mouvement",()->camera.ptz(p,"Stop","<c:PanTilt>true</c:PanTilt><c:Zoom>true</c:Zoom>"));
     if(home)add(target,"Position d’origine",()->camera.ptz(p,"GotoHomePosition",""));
-    add(target,"Lire la position",()->{Document d=camera.ptz(p,"GetStatus","");String position=OnvifCamera.value(d,"MoveStatus");for(Element e:OnvifCamera.elements(d,"PanTilt"))position+=" x="+e.getAttribute("x")+" y="+e.getAttribute("y");final String info=position;ui(()->new AlertDialog.Builder(activity).setTitle("Position de l’objectif").setMessage(info.isEmpty()?"Position non fournie":info).setPositiveButton("Fermer",null).show());});
+    add(target,"Lire la position",()->{Document d=camera.ptz(p,"GetStatus","");String position=OnvifCamera.value(d,"MoveStatus");for(Element e:OnvifCamera.elements(d,"PanTilt"))position+=" x="+e.getAttribute("x")+" y="+e.getAttribute("y");final String info=position;ui(()->new AlertDialog.Builder(activity).setTitle(NauticLanguage.text(activity,"Position de l’objectif")).setMessage(info.isEmpty()?"Position non fournie":info).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show());});
     if(presets>0){
      trematage(target,p);
      add(target,"Positions mémorisées",()->showPresets(p));
@@ -158,8 +158,8 @@ final class CameraControls {
   TrematageSession session=new TrematageSession(camera,p,store);
   Runnable bindShortcut=()->prefs.edit().putInt("shortcutIndex",cameraIndex).putString("shortcutProfile",p.getAttribute("token")).putString("shortcutKey",key).apply();
   add(target,"Associer la position Trématage existante",()->{session.remember();bindShortcut.run();});
-  Button repair=new Button(activity);repair.setText("Restaurer le nom BASE (ancien Nautic retour…)");target.addView(repair);
-  repair.setOnClickListener(v->{repair.setEnabled(false);state.setText("Rappel de l’ancienne position et vérification…");task(()->{try{session.restoreBaseName();TrematageService.stop(activity,key);ui(()->new AlertDialog.Builder(activity).setTitle("BASE").setMessage("Le nom BASE et sa position ont été vérifiés.").setPositiveButton("Fermer",null).show());}finally{ui(()->repair.setEnabled(true));}},"BASE vérifiée");});
+  Button repair=new Button(activity);repair.setText(NauticLanguage.text(activity,"Restaurer le nom BASE (ancien Nautic retour…)"));target.addView(repair);
+  repair.setOnClickListener(v->{repair.setEnabled(false);state.setText(NauticLanguage.text(activity,"Rappel de l’ancienne position et vérification…"));task(()->{try{session.restoreBaseName();TrematageService.stop(activity,key);ui(()->new AlertDialog.Builder(activity).setTitle("BASE").setMessage(NauticLanguage.text(activity,"Le nom BASE et sa position ont été vérifiés.")).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show());}finally{ui(()->repair.setEnabled(true));}},"BASE vérifiée");});
   Button toggle=new Button(activity);target.addView(toggle);
   Runnable refresh=()->toggle.setText(store.armed()?"Désactiver Trématage · BASE":"Activer Trématage");refresh.run();
   toggle.setOnClickListener(v->{
@@ -179,9 +179,9 @@ final class CameraControls {
    if(!store.armed())throw new java.io.IOException("Activer d’abord Trématage");
    TrematageService.start(activity,camera.host,cameraIndex,key);
   });
-  add(target,"État et dernière alerte Trématage",()->ui(()->new AlertDialog.Builder(activity).setTitle("Trématage — test").setMessage((store.armed()?"Position de retour conservée\n":"Mode désactivé\n")+prefs.getString("watchStatus","Écoute non démarrée")+"\n\n"+prefs.getString("lastAlert","Aucune alerte reçue")+"\n\nDernier signal brut :\n"+prefs.getString("lastRawEvent","Aucun")+"\n\nLa catégorie et l’objectif source dépendent des informations transmises par la caméra.").setPositiveButton("Fermer",null).show()));
+  add(target,"État et dernière alerte Trématage",()->ui(()->new AlertDialog.Builder(activity).setTitle(NauticLanguage.text(activity,"Trématage — test")).setMessage((store.armed()?"Position de retour conservée\n":"Mode désactivé\n")+prefs.getString("watchStatus","Écoute non démarrée")+"\n\n"+prefs.getString("lastAlert","Aucune alerte reçue")+"\n\nDernier signal brut :\n"+prefs.getString("lastRawEvent","Aucun")+"\n\nLa catégorie et l’objectif source dépendent des informations transmises par la caméra.").setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show()));
  }
- private void add(LinearLayout target,String label,Work work){Button b=new Button(activity);b.setText(label);target.addView(b);b.setOnClickListener(v->task(work,"Commande effectuée"));}
+ private void add(LinearLayout target,String label,Work work){Button b=new Button(activity);b.setText(NauticLanguage.text(activity,label));target.addView(b);b.setOnClickListener(v->task(work,"Commande effectuée"));}
  private void moveButton(LinearLayout target,Element p,String label,double x,double y,double z){
   add(target,label,()->{
    String velocity=z==0?"<tt:PanTilt x='"+x+"' y='"+y+"'/>":"<tt:Zoom x='"+z+"'/>";
@@ -194,13 +194,13 @@ final class CameraControls {
  private void showPresets(Element p)throws Exception{
   List<Element> presets=OnvifCamera.elements(camera.ptz(p,"GetPresets",""),"Preset");
   String[] names=new String[presets.size()];for(int i=0;i<names.length;i++)names[i]=OnvifCamera.value(presets.get(i),"Name");
-  ui(()->{if(names.length==0){state.setText("Aucune position mémorisée");return;}
-   new AlertDialog.Builder(activity).setTitle("Aller à une position").setItems(names,(d,i)->task(()->camera.ptz(p,"GotoPreset","<c:PresetToken>"+OnvifCamera.xml(presets.get(i).getAttribute("token"))+"</c:PresetToken>"),"Position rappelée")).setNegativeButton("Annuler",null).show();
+  ui(()->{if(names.length==0){state.setText(NauticLanguage.text(activity,"Aucune position mémorisée"));return;}
+   new AlertDialog.Builder(activity).setTitle(NauticLanguage.text(activity,"Aller à une position")).setItems(names,(d,i)->task(()->camera.ptz(p,"GotoPreset","<c:PresetToken>"+OnvifCamera.xml(presets.get(i).getAttribute("token"))+"</c:PresetToken>"),"Position rappelée")).setNegativeButton(NauticLanguage.text(activity,"Annuler"),null).show();
   });
  }
  private interface ImageField {String change();}
  private void formLabel(LinearLayout form,String title){
-  TextView label=new TextView(activity);label.setText(title);label.setPadding(0,12,0,2);form.addView(label);
+  TextView label=new TextView(activity);label.setText(NauticLanguage.text(activity,title));label.setPadding(0,12,0,2);form.addView(label);
  }
  private static Element child(Element parent,String name){
   if(parent==null)return null;
@@ -280,9 +280,9 @@ final class CameraControls {
   numberField(form,fields,limits,settings,"Sharpness","Netteté");
   modeField(form,fields,limits,settings,"WideDynamicRange","Mode","Plage dynamique (WDR)",onOff,enabled);
   modeField(form,fields,limits,settings,"WhiteBalance","Mode","Balance des blancs",autoManual,automatic);
-  if(fields.isEmpty()){state.setText("Aucun réglage d’image modifiable annoncé");return;}
+  if(fields.isEmpty()){state.setText(NauticLanguage.text(activity,"Aucun réglage d’image modifiable annoncé"));return;}
   ScrollView scroll=new ScrollView(activity);scroll.addView(form);
-  AlertDialog edit=new AlertDialog.Builder(activity).setTitle("Image — profil sélectionné").setView(scroll).setPositiveButton("Appliquer",null).setNegativeButton("Annuler",null).create();edit.show();
+  AlertDialog edit=new AlertDialog.Builder(activity).setTitle(NauticLanguage.text(activity,"Image — profil sélectionné")).setView(scroll).setPositiveButton(NauticLanguage.text(activity,"Appliquer"),null).setNegativeButton(NauticLanguage.text(activity,"Annuler"),null).create();edit.show();
   edit.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
    StringBuilder changes=new StringBuilder();
    for(ImageField field:fields){String change=field.change();if(change==null)return;changes.append(change);}
@@ -293,7 +293,7 @@ final class CameraControls {
      camera.call(camera.services.get(ns),ns,"SetImagingSettings",token+"<c:ImagingSettings>"+changes+"</c:ImagingSettings><c:ForcePersistence>true</c:ForcePersistence>");
      ui(edit::dismiss);
     }catch(Exception e){
-     ui(()->{apply.setEnabled(true);new AlertDialog.Builder(activity).setMessage(e.getMessage()==null?"Réglage refusé par la caméra":e.getMessage()).setPositiveButton("Fermer",null).show();});
+     ui(()->{apply.setEnabled(true);new AlertDialog.Builder(activity).setMessage(e.getMessage()==null?"Réglage refusé par la caméra":e.getMessage()).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show();});
      throw e;
     }
    },"Image mise à jour");

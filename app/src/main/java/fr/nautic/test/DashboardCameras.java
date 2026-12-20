@@ -93,7 +93,7 @@ final class DashboardCameras {
  }
  void pauseForMap(boolean paused){
   if(mapPaused==paused)return;mapPaused=paused;
-  if(paused){if(recording.active())recording.stop(true,"Flux mis en pause");else clearCaptureAuxiliary();freezeSources();for(Tile tile:tiles.values())if(tile.snapshot==null)tile.message.setText("Image figée · carte");}
+  if(paused){if(recording.active())recording.stop(true,"Flux mis en pause");else clearCaptureAuxiliary();freezeSources();for(Tile tile:tiles.values())if(tile.snapshot==null)tile.message.setText(NauticLanguage.text(activity,"Image figée · carte"));}
   for(Tile tile:tiles.values()){tile.garland.setPaused(paused);if(paused)tile.beacon.clearAnimation();else if(tile.alarm)tile.alarm=false;}
  }
 
@@ -122,7 +122,7 @@ final class DashboardCameras {
    banner=overlay(11);banner.setSingleLine(true);banner.setEllipsize(android.text.TextUtils.TruncateAt.END);frame.addView(banner,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
    footer=overlay(10);footer.setMaxLines(2);frame.addView(footer,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));footer.setVisibility(View.GONE);
    beacon=overlay(42);beacon.setText("⚠");beacon.setBackgroundColor(0xe6e00000);beacon.setVisibility(View.GONE);frame.addView(beacon,new FrameLayout.LayoutParams(dp(70),dp(66),Gravity.CENTER));
-   switching=overlay(14);switching.setText("⌛");switching.setContentDescription("Changement de caméra en cours");switching.setBackgroundColor(0x66071d2f);switching.setVisibility(View.GONE);
+   switching=overlay(14);switching.setText("⌛");switching.setContentDescription(NauticLanguage.text(activity,"Changement de caméra en cours"));switching.setBackgroundColor(0x66071d2f);switching.setVisibility(View.GONE);
    FrameLayout.LayoutParams waiting=new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.BOTTOM|Gravity.RIGHT);waiting.rightMargin=dp(8);waiting.bottomMargin=dp(8);frame.addView(switching,waiting);
    if(isMapView(id)){
     if(isMedallion(id)){
@@ -152,7 +152,7 @@ final class DashboardCameras {
     layer.addView(frame);
     return;
    }
-   refresh=overlay(20);refresh.setText("↻");refresh.setContentDescription("Rafraîchir cette caméra");frame.addView(refresh,new FrameLayout.LayoutParams(dp(30),dp(30),Gravity.TOP|Gravity.RIGHT));refresh.setOnClickListener(v->{refreshTile(id);activity.refreshDashboardVideos();});
+   refresh=overlay(20);refresh.setText("↻");refresh.setContentDescription(NauticLanguage.text(activity,"Rafraîchir cette caméra"));frame.addView(refresh,new FrameLayout.LayoutParams(dp(30),dp(30),Gravity.TOP|Gravity.RIGHT));refresh.setOnClickListener(v->{refreshTile(id);activity.refreshDashboardVideos();});
    frame.setOnClickListener(v->activity.dashboardClick(id,false));
    if(!"trematagePreview".equals(id))
     frame.setOnLongClickListener(v->{activity.dashboardClick(id,true);return true;});
@@ -472,7 +472,7 @@ final class DashboardCameras {
     if(!url.startsWith("rtsp://")){if(id.equals("mapCameraPreview"))alertWait("NO_RTSP");tile.message.setText("📷");tile.unavailable(true);continue;}
     Uri uri=Uri.parse(url);android.content.SharedPreferences p=activity.getSharedPreferences("nautic_camera_private",0);
     String user=p.getString("username"+index,p.getString("username","")),pass=p.getString("password"+index,p.getString("password",""));
-    if(user.isEmpty()){if(id.equals("mapCameraPreview"))alertWait("AUTH_CONFIG");tile.message.setText("⚙ Identifiants caméra");tile.unavailable(true);continue;}
+    if(user.isEmpty()){if(id.equals("mapCameraPreview"))alertWait("AUTH_CONFIG");tile.message.setText(NauticLanguage.text(activity,"⚙ Identifiants caméra"));tile.unavailable(true);continue;}
     String tapoHost=Uri.parse(TrematageAccess.address(activity,TrematageAccess.index(activity))).getHost();
     String path=uri.getPath();
     if(lens!=0)path=lens==1?"/stream6":"/stream1";
@@ -556,12 +556,12 @@ final class DashboardCameras {
   Source source=central.source;
   if(source==null)for(Source candidate:sources.values())if(candidate.mirrors.contains(central)){source=candidate;break;}
   if(!live(source)){
-   Toast.makeText(activity,"Attends l’image en direct de la caméra",Toast.LENGTH_SHORT).show();return;
+   Toast.makeText(activity,NauticLanguage.text(activity,"Attends l’image en direct de la caméra"),Toast.LENGTH_SHORT).show();return;
   }
   String path=Uri.parse(source.uri).getPath();
   String secondPath=CameraStreamPolicy.otherLens(path);
   if(secondPath==null){
-   Toast.makeText(activity,"La capture double nécessite les deux flux RTSP de la Tapo",Toast.LENGTH_LONG).show();return;
+   Toast.makeText(activity,NauticLanguage.text(activity,"La capture double nécessite les deux flux RTSP de la Tapo"),Toast.LENGTH_LONG).show();return;
   }
   String otherUri=source.uri.substring(0,source.uri.length()-path.length())+secondPath;
   Source other=sources.get(otherUri);
@@ -573,7 +573,7 @@ final class DashboardCameras {
    layer.addView(auxiliary.frame,0,bounds);
    auxiliary.frame.setAlpha(.01f);
    try{other=captureAuxiliary=new Source(otherUri,auxiliary);}
-   catch(RuntimeException failure){layer.removeView(auxiliary.frame);Toast.makeText(activity,"Second objectif indisponible",Toast.LENGTH_LONG).show();return;}
+   catch(RuntimeException failure){layer.removeView(auxiliary.frame);Toast.makeText(activity,NauticLanguage.text(activity,"Second objectif indisponible"),Toast.LENGTH_LONG).show();return;}
   }
   boolean mobile=path.equals("/stream6")||path.equals("/stream7");
   Source fixed=mobile?other:source,moving=mobile?source:other;
@@ -590,11 +590,11 @@ final class DashboardCameras {
     }
     if(fixed.failed||moving.failed||android.os.SystemClock.elapsedRealtime()>=timeout){
      clearCaptureAuxiliary();
-     Toast.makeText(activity,"Capture annulée · les deux objectifs doivent être en direct",Toast.LENGTH_LONG).show();
+     Toast.makeText(activity,NauticLanguage.text(activity,"Capture annulée · les deux objectifs doivent être en direct"),Toast.LENGTH_LONG).show();
     }else layer.postDelayed(this,100);
    }
   };
-  if(!live(other))Toast.makeText(activity,"Ouverture du second objectif…",Toast.LENGTH_SHORT).show();
+  if(!live(other))Toast.makeText(activity,NauticLanguage.text(activity,"Ouverture du second objectif…"),Toast.LENGTH_SHORT).show();
   captureWait.run();
  }
  private boolean live(Source source){
@@ -611,8 +611,8 @@ final class DashboardCameras {
   java.io.File[] files=DashboardRecording.latestPair(activity);
   if(files.length==0||recording.active()||captureWait!=null)return;
   if(files.length==1){playVideo(central,files[0]);return;}
-  new android.app.AlertDialog.Builder(activity).setTitle("Dernier enregistrement")
-   .setItems(new String[]{"Objectif fixe","Objectif mobile"},(dialog,index)->playVideo(central,files[index])).show();
+  new android.app.AlertDialog.Builder(activity).setTitle(NauticLanguage.text(activity,"Dernier enregistrement"))
+   .setItems(new String[]{NauticLanguage.text(activity,"Objectif fixe"),NauticLanguage.text(activity,"Objectif mobile")},(dialog,index)->playVideo(central,files[index])).show();
  }
  private void showCaptures(Tile central){
   java.io.File[] files=DashboardRecording.captures(activity);
@@ -626,7 +626,7 @@ final class DashboardCameras {
   if(files.length>0)content.addView(list,new LinearLayout.LayoutParams(-1,0,1));
   else{
    TextView empty=new TextView(activity);
-   empty.setText("Aucune photo ni vidéo enregistrée.");
+   empty.setText(NauticLanguage.text(activity,"Aucune photo ni vidéo enregistrée."));
    empty.setPadding(dp(20),dp(12),dp(20),dp(12));
    content.addView(empty);
   }
@@ -639,10 +639,10 @@ final class DashboardCameras {
   path.setPadding(dp(16),dp(12),dp(16),dp(8));
   content.addView(path,new LinearLayout.LayoutParams(-1,-2));
   android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(activity)
-   .setTitle("Dossier des captures").setView(content)
-   .setNegativeButton("Fermer",null)
-   .setNeutralButton("Récentes ↓",null)
-   .setPositiveButton("Supprimer",null).create();
+   .setTitle(NauticLanguage.text(activity,"Dossier des captures")).setView(content)
+   .setNegativeButton(NauticLanguage.text(activity,"Fermer"),null)
+   .setNeutralButton(NauticLanguage.text(activity,"Récentes ↓"),null)
+   .setPositiveButton(NauticLanguage.text(activity,"Supprimer"),null).create();
   BaseAdapter adapter=new BaseAdapter(){
    @Override public int getCount(){return files.length;}
    @Override public Object getItem(int position){return files[position];}
@@ -700,10 +700,10 @@ final class DashboardCameras {
   remove.setId(156);
   remove.setEnabled(false);
   remove.setOnClickListener(view->new android.app.AlertDialog.Builder(activity)
-   .setTitle("Supprimer les photos sélectionnées ?")
+   .setTitle(NauticLanguage.text(activity,"Supprimer les photos sélectionnées ?"))
    .setMessage(selected.size()+" photo(s)")
-   .setNegativeButton("Annuler",null)
-   .setPositiveButton("Supprimer",(confirmation,button)->{
+   .setNegativeButton(NauticLanguage.text(activity,"Annuler"),null)
+   .setPositiveButton(NauticLanguage.text(activity,"Supprimer"),(confirmation,button)->{
     int failures=0;
     for(java.io.File file:selected)if(!file.delete())failures++;
     if(failures>0)Toast.makeText(activity,failures+" suppression(s) impossible(s)",Toast.LENGTH_SHORT).show();
@@ -715,14 +715,14 @@ final class DashboardCameras {
   sort.setEnabled(files.length>1);
   sort.setOnClickListener(view->{
    Collections.reverse(Arrays.asList(files));
-   sort.setText("Récentes ↓".contentEquals(sort.getText())?"Anciennes ↑":"Récentes ↓");
+   sort.setText(NauticLanguage.text(activity,NauticLanguage.text(activity,"Récentes ↓").contentEquals(sort.getText())?"Anciennes ↑":"Récentes ↓"));
    adapter.notifyDataSetChanged();
    list.setSelection(0);
   });
  }
  private void showCaptureActions(Tile central,java.io.File file,String label){
   new android.app.AlertDialog.Builder(activity).setTitle(label)
-   .setItems(new String[]{"Ouvrir","Déplacer","Supprimer"},(dialog,action)->{
+   .setItems(new String[]{NauticLanguage.text(activity,"Ouvrir"),NauticLanguage.text(activity,"Déplacer"),NauticLanguage.text(activity,"Supprimer")},(dialog,action)->{
     switch(action){
      case 0:
       if(file.getName().endsWith(".mp4"))playVideo(central,file);
@@ -732,20 +732,20 @@ final class DashboardCameras {
       activity.chooseCaptureDestination(file.getName());
       break;
      case 2:
-      new android.app.AlertDialog.Builder(activity).setTitle("Supprimer cette capture ?")
-       .setMessage(label).setNegativeButton("Annuler",(confirmation,button)->showCaptures(central))
-       .setPositiveButton("Supprimer",(confirmation,button)->{
-        if(!file.delete())Toast.makeText(activity,"Suppression impossible",Toast.LENGTH_SHORT).show();
+      new android.app.AlertDialog.Builder(activity).setTitle(NauticLanguage.text(activity,"Supprimer cette capture ?"))
+       .setMessage(label).setNegativeButton(NauticLanguage.text(activity,"Annuler"),(confirmation,button)->showCaptures(central))
+       .setPositiveButton(NauticLanguage.text(activity,"Supprimer"),(confirmation,button)->{
+        if(!file.delete())Toast.makeText(activity,NauticLanguage.text(activity,"Suppression impossible"),Toast.LENGTH_SHORT).show();
         showCaptures(central);
        }).show();
       break;
     }
-   }).setNegativeButton("Retour",(dialog,button)->showCaptures(central)).show();
+   }).setNegativeButton(NauticLanguage.text(activity,"Retour"),(dialog,button)->showCaptures(central)).show();
  }
  private void showCapturePhoto(java.io.File file,String title){
   Bitmap photo=BitmapFactory.decodeFile(file.getAbsolutePath());
   if(photo==null){
-   Toast.makeText(activity,"Ouverture de la photo impossible",Toast.LENGTH_SHORT).show();
+   Toast.makeText(activity,NauticLanguage.text(activity,"Ouverture de la photo impossible"),Toast.LENGTH_SHORT).show();
    return;
   }
   ImageView view=new ImageView(activity);
@@ -753,7 +753,7 @@ final class DashboardCameras {
   view.setScaleType(ImageView.ScaleType.FIT_CENTER);
   view.setImageBitmap(photo);
   android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(activity).setTitle(title)
-   .setView(view).setPositiveButton("Fermer",null).create();
+   .setView(view).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).create();
   dialog.setOnDismissListener(closed->{view.setImageDrawable(null);});
   dialog.show();
  }
@@ -765,7 +765,7 @@ final class DashboardCameras {
   view.setUseController(false);
   playback.addView(view,new FrameLayout.LayoutParams(-1,-1));
   android.widget.Button close=new android.widget.Button(activity);
-  close.setText("Retour direct");
+  close.setText(NauticLanguage.text(activity,"Retour direct"));
   close.setOnClickListener(v->dismissPlayback());
   playback.addView(close,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT));
   layer.addView(playback,new FrameLayout.LayoutParams((FrameLayout.LayoutParams)central.frame.getLayoutParams()));
@@ -773,7 +773,7 @@ final class DashboardCameras {
   view.setPlayer(playbackPlayer);
   playbackPlayer.addListener(new Player.Listener(){
    @Override public void onPlayerError(PlaybackException error){
-    Toast.makeText(activity,"Lecture de la vidéo impossible",Toast.LENGTH_SHORT).show();
+    Toast.makeText(activity,NauticLanguage.text(activity,"Lecture de la vidéo impossible"),Toast.LENGTH_SHORT).show();
     dismissPlayback();
    }
   });

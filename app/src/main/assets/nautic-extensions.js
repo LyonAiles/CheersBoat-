@@ -68,15 +68,15 @@ function callNumber(n,urgent=false){
  const number=n.replace(/[^+0-9]/g,'');
  const emergency=!state.testMode&&(urgent||/^(15|17|18|112|114|115|119|191|196|197|116000|116117)$/.test(number));
  if(state.callMode==='sip'&&(!emergency||state.sipEmergency===true)){
-  if(!state.sipDomain||!nativeCall('dialSip',number,state.sipDomain))alert('Configure le compte SIP et son domaine dans Paramètres → Appels.');
+  if(!state.sipDomain||!nativeCall('dialSip',number,state.sipDomain))alert((window.NauticUI?.translate||String)('Configure le compte SIP et son domaine dans Paramètres → Appels.'));
   return;
  }
- if(emergency&&state.callMode==='sip')alert('Appel d’urgence via le téléphone. Si la tablette ne dispose pas de service vocal, utilise un autre téléphone.');
+ if(emergency&&state.callMode==='sip')alert((window.NauticUI?.translate||String)('Appel d’urgence via le téléphone. Si la tablette ne dispose pas de service vocal, utilise un autre téléphone.'));
  if(!nativeCall('call',n))location.href='tel:'+number;
 }
 function smsNumber(n,msg){if(!nativeCall('sms',n,msg))location.href='sms:'+n.replace(/[^+0-9]/g,'')+'?body='+encodeURIComponent(msg)}
 const head=document.querySelector('header');const headerControls=document.createElement('div');headerControls.id='nauticHeaderControls';head.appendChild(headerControls);const settingsButton=document.createElement('button');
-settingsButton.id='nauticSettingsButton';settingsButton.textContent='⚙';settingsButton.title='Paramètres';headerControls.append(settingsButton);const exitButton=document.createElement('button');exitButton.id='nauticExitButton';exitButton.textContent='Réduire';exitButton.title='Réduire Nautic';headerControls.append(exitButton);exitButton.onclick=()=>{if(!nativeCall('minimizeApp'))alert('La réduction est disponible dans l’application Android.');};
+settingsButton.id='nauticSettingsButton';settingsButton.textContent='⚙';settingsButton.title='Paramètres';headerControls.append(settingsButton);const exitButton=document.createElement('button');exitButton.id='nauticExitButton';exitButton.textContent='Réduire';exitButton.title='Réduire Nautic';headerControls.append(exitButton);exitButton.onclick=()=>{if(!nativeCall('minimizeApp'))alert((window.NauticUI?.translate||String)('La réduction est disponible dans l’application Android.'));};
 window.nauticCameraAddressSync=raw=>{
  try{
   const saved=JSON.parse(raw);
@@ -91,7 +91,7 @@ function equipmentDialog(camera=0){
  for(let n=0;n<10;n++){
   const b=document.createElement('button');b.style.cssText='min-height:80px;min-width:0;padding:4px;font-size:12px;overflow-wrap:anywhere';
   if(n<3){const i=n+1;b.textContent='📷 '+(state['camera'+i]?.name||'Caméra '+i);b.onclick=()=>{dialog.close();cameraDialogNative(i)}}
-  else if(n<6){b.textContent='🔌 '+state.smartPlugs[n-3].label;b.onclick=()=>alert('Commande Tuya non encore opérationnelle.')}
+  else if(n<6){b.textContent='🔌 '+state.smartPlugs[n-3].label;b.onclick=()=>alert((window.NauticUI?.translate||String)('Commande Tuya non encore opérationnelle.'))}
   else{b.textContent='＋ Libre '+(n+1);b.onclick=()=>settingsDialog()}
   grid.append(b);
  }
@@ -211,8 +211,8 @@ function boatDialog(){openModal('Mon bateau',`<img src="${state.boatPhoto||photo
  <p>Kotter acier · 13,40 × 4,30 m · TE 1,35 m · TA 3,45 m</p>
  <div class="dialogActions"><button id="boatImage">Choisir une photo</button><button id="boatOpen">Ouvrir Mon bateau dans Nautic</button></div>
  <p class="muted">Le site Mon bateau s'ouvre dans une fenêtre Android intégrée, sans navigateur externe.</p>`,true);
- get('boatImage').onclick=()=>{if(!nativeCall('pickImage')){let f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{let file=f.files[0];if(!file)return;if(file.size>3000000){alert('Image trop volumineuse');return}let r=new FileReader();r.onload=()=>window.nauticSelectedImage(r.result);r.readAsDataURL(file)};f.click()}};
- get('boatOpen').onclick=()=>{if(!nativeCall('openBoat'))alert('Disponible dans l’application Android')};}
+ get('boatImage').onclick=()=>{if(!nativeCall('pickImage')){let f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{let file=f.files[0];if(!file)return;if(file.size>3000000){alert((window.NauticUI?.translate||String)('Image trop volumineuse'));return}let r=new FileReader();r.onload=()=>window.nauticSelectedImage(r.result);r.readAsDataURL(file)};f.click()}};
+ get('boatOpen').onclick=()=>{if(!nativeCall('openBoat'))alert((window.NauticUI?.translate||String)('Disponible dans l’application Android'))};}
 get('boatCard').onclick=()=>{if(!nativeCall('openBoat'))boatDialog()};
 const contactDefaults=[
  {label:'Secours 112',phone:'112',mode:'call',type:'Urgence',icon:'🆘',urgent:true},
@@ -293,13 +293,13 @@ function emergencyDialog(mode='urgent',locateSms=false){
  if(mode==='contacts'){get('recentCalls').addEventListener('nautic-history-ready',()=>{selectedRecent=null;draw();refresh()});nativeCall('recentPhoneCalls');}
  resolveEmergencyAddress().then(address=>{const field=get('emText');if(!field)return;const previous=autoMessage;field.dataset.address=address;const c=contacts[selected];autoMessage=messageFor(c,address);if(field.value===previous)field.value=autoMessage});
  get('emAction').onclick=()=>{
-  const n=get('emPhone').value.trim();if(!n){alert('Numéro manquant. Renseigne-le dans les paramètres.');return}
+  const n=get('emPhone').value.trim();if(!n){alert((window.NauticUI?.translate||String)('Numéro manquant. Renseigne-le dans les paramètres.'));return}
   const recent=selectedRecent!==null?[...phoneHistory,...(state.recentCalls||[])].filter((c,i,arr)=>arr.findIndex(x=>x.number===c.number)===i)[selectedRecent]:null;
   const c=recent?{label:recent.label,phone:recent.number,mode:recent.mode||'call',type:recent.label}:contacts[selected];
   if(!state.testMode){state.recentCalls=[{label:c.label,number:n,mode:c.mode},...(state.recentCalls||[]).filter(x=>x.number!==n)].slice(0,8);persist()}
   if(mode==='urgent'&&c.mode==='sms'){const msg=get('emText').value;if(get('emAttachPhoto').checked)shareEmergencyPhoto(n,msg);else smsNumber(n,msg)}else callNumber(n,!!c.urgent)
  };
- get('emContacts').onclick=()=>{if(!nativeCall('pickContact'))alert('Sélecteur de contacts indisponible')};
+ get('emContacts').onclick=()=>{if(!nativeCall('pickContact'))alert((window.NauticUI?.translate||String)('Sélecteur de contacts indisponible'))};
 }
 get('gpsCard').onclick=()=>emergencyDialog('urgent');
 
@@ -318,7 +318,7 @@ function cameraDialogNative(i){
  get('camClose').onclick=()=>dialog.close();
  get('camPTZ').onclick=()=>get('camMove').hidden=!get('camMove').hidden;
  get('camMove').querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>alert('Commande PTZ '+b.dataset.dir+' : configuration du protocole de la caméra nécessaire dans une prochaine version.'));
- get('camQuality').onclick=()=>alert('Résolution : réglage disponible uniquement si le flux ou le protocole de la caméra le permet.');
+ get('camQuality').onclick=()=>alert((window.NauticUI?.translate||String)('Résolution : réglage disponible uniquement si le flux ou le protocole de la caméra le permet.'));
  get('camPhone').onclick=async()=>{try{
   cameraStream?.getTracks().forEach(t=>t.stop());
   cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
@@ -331,7 +331,7 @@ for(let i=1;i<=3;i++)get('cam'+i+'Card').onclick=()=>cameraDialogNative(i);
 const tapoCam=get('cam1Card');
 tapoCam.querySelector('h3').innerHTML='▣ Roof — TC47 <span>⛶</span>';
 get('cam1Body').innerHTML='<span>📷 Roof<br><small>Ouvrir Tapo</small></span>';
-tapoCam.onclick=()=>{if(!nativeCall('openTapo'))alert('Application Tapo indisponible')};
+tapoCam.onclick=()=>{if(!nativeCall('openTapo'))alert((window.NauticUI?.translate||String)('Application Tapo indisponible'))};
 // One journal, one recenter button; no obsolete Nautic footer control.
 get('routeCard').style.display='none';get('miniMap').style.display='none';let branding=document.querySelector('.branding');if(branding)branding.style.display='none';
 const footer=document.querySelector('footer');if(footer)footer.style.display='none';
@@ -728,12 +728,12 @@ function settingsDialog(){
   beginLayoutEdit();
  };
  get('dialogClose').addEventListener('click',()=>dialog.classList.remove('nautic-settings'),{once:true});
- get('toggleEmergency').onclick=()=>{let pass=prompt('Code pour changer de mode :');if(pass==='xxx'){state.testMode=!state.testMode;persist();settingsDialog()}else if(pass!==null)alert('Code incorrect')};
+ get('toggleEmergency').onclick=()=>{let pass=prompt((window.NauticUI?.translate||String)('Code pour changer de mode :'));if(pass==='xxx'){state.testMode=!state.testMode;persist();settingsDialog()}else if(pass!==null)alert((window.NauticUI?.translate||String)('Code incorrect'))};
  get('settingsSave').onclick=()=>{
   const callMode=get('settingCallMode').value;
   const sipDomain=get('settingSipDomain').value.trim();
   if(callMode==='sip'&&!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]{1,5})?$/i.test(sipDomain)){
-   alert('Saisis le domaine SIP de ton opérateur, sans préfixe sip: ni identifiants.');
+   alert((window.NauticUI?.translate||String)('Saisis le domaine SIP de ton opérateur, sans préfixe sip: ni identifiants.'));
    return;
   }
   const previous=JSON.stringify(state), previousCfg=JSON.stringify(cfg);
@@ -753,7 +753,7 @@ function settingsDialog(){
   state.alertTypes={};
   dialog.querySelectorAll('[data-alert-watch]').forEach(e=>{const id=e.dataset.alertWatch;if(!state.alertTypes[id])state.alertTypes[id]={};state.alertTypes[id][e.dataset.alertType]=e.checked;});
   const boatMode=get('settingBoatLocation').value,boatLat=Number(get('settingBoatLat').value.trim().replace(',','.')),boatLon=Number(get('settingBoatLon').value.trim().replace(',','.'));
-  if(boatMode==='saved'&&(!get('settingBoatLat').value.trim()||!get('settingBoatLon').value.trim()||!Number.isFinite(boatLat)||!Number.isFinite(boatLon)||Math.abs(boatLat)>90||Math.abs(boatLon)>180)){alert('Saisis une latitude et une longitude valides pour le point mémorisé.');return;}
+  if(boatMode==='saved'&&(!get('settingBoatLat').value.trim()||!get('settingBoatLon').value.trim()||!Number.isFinite(boatLat)||!Number.isFinite(boatLon)||Math.abs(boatLat)>90||Math.abs(boatLon)>180)){alert((window.NauticUI?.translate||String)('Saisis une latitude et une longitude valides pour le point mémorisé.'));return;}
   state.boatLocation={mode:boatMode,lat:get('settingBoatLat').value.trim()?boatLat:null,lon:get('settingBoatLon').value.trim()?boatLon:null};
   state.moveThreshold=Math.max(3,Number(get('settingMove').value)||8);
   state.stopMinutes=Math.max(1,Number(get('settingStop').value)||20);

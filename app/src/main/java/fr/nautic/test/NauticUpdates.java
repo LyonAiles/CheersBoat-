@@ -69,15 +69,15 @@ final class NauticUpdates {
      if (activity.isFinishing() || activity.isDestroyed()) return;
      new AlertDialog.Builder(activity)
        .setTitle("Nautic " + version + " disponible")
-       .setMessage("Télécharge le nouvel APK nommé avec sa version, puis ouvre ce nouveau fichier pour mettre à jour Nautic. Ne désinstalle pas l’application. Si le téléchargement direct échoue, utilise la page de la version.")
-       .setNegativeButton("Plus tard", null)
-       .setNeutralButton("Page de la version",(dialog,button)->open(activity,releasePage))
-       .setPositiveButton("Télécharger", (dialog, button) -> {
+       .setMessage(NauticLanguage.text(activity,"Télécharge le nouvel APK nommé avec sa version, puis ouvre ce nouveau fichier pour mettre à jour Nautic. Ne désinstalle pas l’application. Si le téléchargement direct échoue, utilise la page de la version."))
+       .setNegativeButton(NauticLanguage.text(activity,"Plus tard"), null)
+       .setNeutralButton(NauticLanguage.text(activity,"Page de la version"),(dialog,button)->open(activity,releasePage))
+       .setPositiveButton(NauticLanguage.text(activity,"Télécharger"), (dialog, button) -> {
         try {
          activity.startActivity(new Intent(Intent.ACTION_VIEW,
            Uri.parse(download)));
         } catch (android.content.ActivityNotFoundException e) {
-         android.widget.Toast.makeText(activity, "Navigateur indisponible", android.widget.Toast.LENGTH_LONG).show();
+         android.widget.Toast.makeText(activity, NauticLanguage.text(activity,"Navigateur indisponible"), android.widget.Toast.LENGTH_LONG).show();
         }
        }).show();
     });
@@ -90,6 +90,6 @@ final class NauticUpdates {
  }
  private static void open(Activity activity,String url){
   try{activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
-  catch(android.content.ActivityNotFoundException e){android.widget.Toast.makeText(activity,"Navigateur indisponible",android.widget.Toast.LENGTH_LONG).show();}
+  catch(android.content.ActivityNotFoundException e){android.widget.Toast.makeText(activity,NauticLanguage.text(activity,"Navigateur indisponible"),android.widget.Toast.LENGTH_LONG).show();}
  }
 }

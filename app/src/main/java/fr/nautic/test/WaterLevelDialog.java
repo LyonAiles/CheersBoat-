@@ -70,21 +70,21 @@ final class WaterLevelDialog {
   fields.addView(dateButton);
 
   EditText height = new EditText(activity);
-  height.setHint("Hauteur en mètres, ex. 1,590");
+  height.setHint(NauticLanguage.text(activity,"Hauteur en mètres, ex. 1,590"));
   height.setSingleLine(true);
   height.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
   fields.addView(height);
 
   AlertDialog dialog = new AlertDialog.Builder(activity)
-    .setTitle("Relevé de hauteur d’eau")
+    .setTitle(NauticLanguage.text(activity,"Relevé de hauteur d’eau"))
     .setView(fields)
-    .setNegativeButton("Annuler", null)
-    .setPositiveButton("Enregistrer le relevé", null)
+    .setNegativeButton(NauticLanguage.text(activity,"Annuler"), null)
+    .setPositiveButton(NauticLanguage.text(activity,"Enregistrer le relevé"), null)
     .create();
   dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
    String value = height.getText().toString().trim().replace(',', '.');
    if (!value.matches("[0-9]+(\\.[0-9]+)?") || Double.parseDouble(value) > 5) {
-    height.setError("Saisis une hauteur entre 0 et 5 m");
+    height.setError(NauticLanguage.text(activity,"Saisis une hauteur entre 0 et 5 m"));
     return;
    }
    String selectedDate = dateLabel(date);

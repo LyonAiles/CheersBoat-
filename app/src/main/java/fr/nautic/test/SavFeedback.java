@@ -23,7 +23,7 @@ final class SavFeedback {
  private static final String[] CATEGORIES={"Anomalie","Suggestion","Amélioration","Question","Satisfaction"};
  private static int dp(Activity a,int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
  private static TextView label(Activity a,LinearLayout p,String text,int size,boolean bold){
-  TextView v=new TextView(a);v.setText(text);v.setTextSize(size);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+  TextView v=new TextView(a);v.setText(NauticLanguage.text(a,text));v.setTextSize(size);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
   v.setPadding(0,dp(a,5),0,dp(a,2));p.addView(v);return v;
  }
  private static GradientDrawable background(Activity a,int color,int stroke){
@@ -35,7 +35,7 @@ final class SavFeedback {
    for(int start=0;start<CATEGORIES.length;start+=3){
     LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setOrientation(LinearLayout.HORIZONTAL);
     for(int i=start;i<Math.min(start+3,CATEGORIES.length);i++){
-     final int choice=i;TextView chip=new TextView(a);chips[i]=chip;chip.setText(CATEGORIES[i]);chip.setTextSize(12);chip.setGravity(Gravity.CENTER);chip.setMinHeight(dp(a,34));chip.setPadding(dp(a,3),dp(a,3),dp(a,3),dp(a,3));chip.setFocusable(true);chip.setClickable(true);
+     final int choice=i;TextView chip=new TextView(a);chips[i]=chip;chip.setText(NauticLanguage.text(a,CATEGORIES[i]));chip.setTextSize(12);chip.setGravity(Gravity.CENTER);chip.setMinHeight(dp(a,34));chip.setPadding(dp(a,3),dp(a,3),dp(a,3),dp(a,3));chip.setFocusable(true);chip.setClickable(true);
      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(a,2),dp(a,2),dp(a,2),dp(a,2));row.addView(chip,lp);chip.setOnClickListener(v->{selected=selected==choice?-1:choice;refresh();});
     }
     // Keep the second row in the same three columns as the first.
@@ -49,7 +49,7 @@ final class SavFeedback {
   void refresh(){for(int i=0;i<chips.length;i++){
    boolean active=i==selected;TextView chip=chips[i];chip.setSelected(active);chip.setTextColor(active?Color.WHITE:0xff243949);
    chip.setBackground(background(activity,active?0xff16758c:0xffeaf0f3,active?0xff16758c:0xffb5c6cf));
-   chip.setContentDescription(CATEGORIES[i]+(active?", sélectionné":""));
+   chip.setContentDescription(NauticLanguage.text(activity,CATEGORIES[i])+(active?NauticLanguage.text(activity,", sélectionné"):""));
   }}
   String kind(boolean onlyRating){return selected>=0?CATEGORIES[selected]:(onlyRating?"Satisfaction":"Commentaire");}
  }
@@ -58,7 +58,7 @@ final class SavFeedback {
   final TextView[] stars=new TextView[5];int value=0;final String name;
   StarRating(Activity a,LinearLayout page,String title){
    name=title;LinearLayout group=new LinearLayout(a);group.setOrientation(LinearLayout.HORIZONTAL);group.setGravity(Gravity.CENTER_VERTICAL);
-   TextView titleView=new TextView(a);titleView.setText(title);titleView.setTextSize(13);group.addView(titleView,new LinearLayout.LayoutParams(0,-2,1));
+   TextView titleView=new TextView(a);titleView.setText(NauticLanguage.text(a,title));titleView.setTextSize(13);group.addView(titleView,new LinearLayout.LayoutParams(0,-2,1));
    LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
    for(int i=0;i<5;i++){
     final int score=i+1;TextView star=new TextView(a);stars[i]=star;star.setTextSize(22);star.setGravity(Gravity.CENTER);star.setFocusable(true);star.setClickable(true);
@@ -103,23 +103,23 @@ final class SavFeedback {
   comment.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
   comment.setGravity(Gravity.TOP|Gravity.START);comment.setTextSize(14);comment.setTextColor(0xff15202a);comment.setHintTextColor(0xff657783);
   comment.setBackground(background(activity,Color.WHITE,0xffb5c6cf));comment.setPadding(dp(activity,10),dp(activity,8),dp(activity,10),dp(activity,8));
-  comment.setHint("Commentaire (facultatif)");comment.setVerticalScrollBarEnabled(true);comment.setHorizontallyScrolling(false);
+  comment.setHint(NauticLanguage.text(activity,"Commentaire (facultatif)"));comment.setVerticalScrollBarEnabled(true);comment.setHorizontallyScrolling(false);
   if(note!=null)comment.setText(note);
   LinearLayout.LayoutParams commentLayout=new LinearLayout.LayoutParams(-1,dp(activity,88));commentLayout.setMargins(0,dp(activity,4),0,dp(activity,2));page.addView(comment,commentLayout);
   // The snapshot is local and only in memory until the user expressly asks to attach it.
   final CheckBox attachCapture=new CheckBox(activity);
-  attachCapture.setText("Joindre la capture d’écran");attachCapture.setTextSize(13);attachCapture.setChecked(false);
+  attachCapture.setText(NauticLanguage.text(activity,"Joindre la capture d’écran"));attachCapture.setTextSize(13);attachCapture.setChecked(false);
   if(capture!=null&&!capture.isRecycled()){
    LinearLayout attachmentRow=new LinearLayout(activity);attachmentRow.setOrientation(LinearLayout.HORIZONTAL);attachmentRow.setGravity(Gravity.CENTER_VERTICAL);
    attachmentRow.addView(attachCapture,new LinearLayout.LayoutParams(0,dp(activity,38),1));
-   Button preview=new Button(activity);preview.setText("Voir");preview.setTextSize(12);preview.setAllCaps(false);preview.setMinHeight(0);preview.setMinimumHeight(0);preview.setPadding(dp(activity,8),0,dp(activity,8),0);preview.setContentDescription("Vérifier la capture d’écran avant l’envoi");
+   Button preview=new Button(activity);preview.setText(NauticLanguage.text(activity,"Voir"));preview.setTextSize(12);preview.setAllCaps(false);preview.setMinHeight(0);preview.setMinimumHeight(0);preview.setPadding(dp(activity,8),0,dp(activity,8),0);preview.setContentDescription(NauticLanguage.text(activity,"Vérifier la capture d’écran avant l’envoi"));
    attachmentRow.addView(preview,new LinearLayout.LayoutParams(dp(activity,66),dp(activity,36)));page.addView(attachmentRow,new LinearLayout.LayoutParams(-1,-2));
    preview.setOnClickListener(v->{
     if(capture.isRecycled())return;
     ImageView image=new ImageView(activity);image.setImageBitmap(capture);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    image.setContentDescription("Capture de Nautic au moment du choix SAV");
+    image.setContentDescription(NauticLanguage.text(activity,"Capture de Nautic au moment du choix SAV"));
     image.setMaxHeight(Math.max(dp(activity,100),activity.getResources().getDisplayMetrics().heightPixels-dp(activity,150)));
-    new AlertDialog.Builder(activity).setTitle("Capture SAV · "+number).setView(image).setPositiveButton("Fermer",null).show();
+    new AlertDialog.Builder(activity).setTitle("Capture SAV · "+number).setView(image).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show();
    });
   }
   // Keep BOTH optional ratings permanently visible, independent of scrolling the comment.
@@ -130,7 +130,7 @@ final class SavFeedback {
   StarRating functionRating=new StarRating(activity,ratings,"Fonction");StarRating generalRating=new StarRating(activity,ratings,"Générale");
   panel.addView(ratings,new LinearLayout.LayoutParams(-1,-2));
   TextView title=new TextView(activity);title.setText("SAV Nautic · "+number);title.setTextSize(20);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);title.setPadding(dp(activity,16),dp(activity,12),dp(activity,16),dp(activity,6));
-  AlertDialog dialog=new AlertDialog.Builder(activity).setCustomTitle(title).setView(panel).setNegativeButton("Fermer",null).setPositiveButton("Préparer le mail",null).create();
+  AlertDialog dialog=new AlertDialog.Builder(activity).setCustomTitle(title).setView(panel).setNegativeButton(NauticLanguage.text(activity,"Fermer"),null).setPositiveButton(NauticLanguage.text(activity,"Préparer le mail"),null).create();
   dialog.setOnDismissListener(d->SavScreenshot.discard(capture));
   dialog.setOnShowListener(d->{
    Window window=dialog.getWindow();
@@ -147,7 +147,7 @@ final class SavFeedback {
     String recipient=SAV_EMAIL;String version="inconnue";try{version=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception ignored){}
     String message=comment.getText().toString();
     boolean withCapture=capture!=null&&!capture.isRecycled()&&attachCapture.isChecked();
-    if(message.trim().isEmpty()&&functionRating.value==0&&generalRating.value==0&&!withCapture){comment.setError(capture==null?"Saisir un commentaire ou une satisfaction":"Saisir un commentaire, une satisfaction ou joindre une capture");return;}
+    if(message.trim().isEmpty()&&functionRating.value==0&&generalRating.value==0&&!withCapture){comment.setError(NauticLanguage.text(activity,capture==null?"Saisir un commentaire ou une satisfaction":"Saisir un commentaire, une satisfaction ou joindre une capture"));return;}
     String kind=category.kind(message.trim().isEmpty()&&!withCapture);
     String subject="[Nautic SAV] #"+number+" · "+kind+" · "+version;
     String body="NAUTIC SAV\nDate : "+new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ",Locale.ROOT).format(new Date())+"\nVersion : "+version+"\nFonction : "+number+" / "+key+"\nDescription : "+description+"\nType : "+kind+"\nSatisfaction fonction : "+functionRating.encoded()+"\nSatisfaction générale : "+generalRating.encoded()+"\n\nCommentaire :\n"+message;
@@ -158,7 +158,7 @@ final class SavFeedback {
      Intent mail=new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:"+Uri.encode(recipient,"@")+"?subject="+Uri.encode(subject)+"&body="+Uri.encode(body)));
      mail.putExtra(Intent.EXTRA_SUBJECT,subject);mail.putExtra(Intent.EXTRA_TEXT,body);
      if(mailRequest>=0)activity.startActivityForResult(mail,mailRequest);else activity.startActivity(mail);dialog.dismiss();
-    }catch(Exception e){Toast.makeText(activity,withCapture?"Impossible de joindre la capture. Le contenu reste ici ; tu peux décocher la capture.":"Application mail indisponible. Le contenu reste ici.",Toast.LENGTH_LONG).show();}
+    }catch(Exception e){Toast.makeText(activity,NauticLanguage.text(activity,withCapture?"Impossible de joindre la capture. Le contenu reste ici ; tu peux décocher la capture.":"Application mail indisponible. Le contenu reste ici."),Toast.LENGTH_LONG).show();}
    });
   });
   dialog.show();

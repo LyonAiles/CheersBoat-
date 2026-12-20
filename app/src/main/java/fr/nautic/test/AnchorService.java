@@ -16,7 +16,7 @@ public class AnchorService extends Service {
   Intent open=new Intent(this,MainActivity.class);open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
   PendingIntent pi=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
   Notification.Builder nb=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"anchor"):new Notification.Builder(this);
-  startForeground(1212,nb.setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Nautic réduit").setContentText("Toucher pour ouvrir Nautic").setContentIntent(pi).setOngoing(true).build());
+  startForeground(1212,nb.setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle(NauticLanguage.text(AnchorService.this,"Nautic réduit")).setContentText(NauticLanguage.text(AnchorService.this,"Toucher pour ouvrir Nautic")).setContentIntent(pi).setOngoing(true).build());
   try{
    wm=(WindowManager)getSystemService(WINDOW_SERVICE);
    TextView b=new TextView(this);b.setText("⚓");b.setTextSize(20);b.setGravity(Gravity.CENTER);b.setTextColor(-1);

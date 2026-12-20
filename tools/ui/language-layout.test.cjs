@@ -6,6 +6,12 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  load('nautic-object-numbers.js');load('nautic-layout.js');load('nautic-ui-language.js');
  await new Promise(resolve=>w.setTimeout(resolve,10));
  const get=id=>d.getElementById(id);
+ // Fuel popup: static captions and numerical templates translated without
+ // touching edit fields or changing any measured values.
+ const fuelPanel=d.createElement('section');
+ fuelPanel.innerHTML='<label>Chauffage — consommation quotidienne (L/jour)<input id="fuelAuditValue" value="187.283688"></label><label>Consommation navigation suivie (L)</label><label>Consommation chauffage suivie (L)</label><div id="fuelLegend" data-i18n-context="fuelLegend"><span data-i18n>🟠 Navigation suivie : 204,94 L</span><span data-i18n>Total consommé : 592,22 L sur 750 L</span></div><p id="fuelSummary">Chauffage estimé : 187.28 L depuis le début du suivi. Moteur estimé : 204.94 L. Total : 392.22 L. Les consommations suivies sont déduites du carburant restant à partir du dernier enregistrement.</p>';
+ get('dialog').append(fuelPanel);
+
  assert.equal(get('nauticLanguageFrench').getAttribute('aria-pressed'),'true');
  // v0.4.422 would starve this timer in French with the English option present.
  assert.equal(get('settingLanguage').options[1].textContent,'English');
@@ -14,6 +20,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  get('respond').click();assert.equal(clicks,1);
  get('nauticLanguageEnglish').click();
  assert.equal(w.NauticCatalog.language(),'en');assert.equal(get('nauticLanguageEnglish').getAttribute('aria-pressed'),'true');
+ assert.match(fuelPanel.textContent,/Heating — daily consumption/);assert.match(get('fuelLegend').textContent,/Tracked navigation: 204,94 L/);assert.match(get('fuelSummary').textContent,/Estimated heating: 187.28 L/);assert.equal(get('fuelAuditValue').value,'187.283688');
  assert.equal(d.querySelector('#dialog h2').textContent,'Settings');assert.equal(get('testStaticCaption').textContent,'Automatic range');assert.equal(get('testTooltip').title,'AIS display radius in kilometres');
  assert.match(d.querySelector('#dialog label').textContent,/Button spacing/);
  assert.match(d.querySelector('.left p').textContent,/Cons\. 4 L\/hRange 10 h/);
@@ -26,7 +33,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  assert.equal(d.querySelector('#dialog h2').textContent,'Instellingen');assert.equal(get('testStaticCaption').textContent,'Automatisch bereik');
  assert.equal(get('windDirection').textContent,'ZW');assert.match(get('weatherTime').textContent,/Wind 20 · Windst. 40/);assert.match(get('nauticTidalStatus').textContent,/afgaand tij.*LW/);
  assert.equal(get('settingLanguage').value,'nl');assert.equal(get('boat').value,'Carburant');
- get('nauticLanguageFrench').click();assert.equal(get('windDirection').textContent,'SO');assert.equal(d.querySelector('#dialog h2').textContent,'Paramètres');assert.match(get('weatherTime').textContent,/Vent 20 · Raf. 40/);
+ get('nauticLanguageFrench').click();assert.match(get('fuelLegend').textContent,/Navigation suivie : 204,94 L/);assert.match(get('fuelSummary').textContent,/Chauffage estimé : 187.28 L/);fuelPanel.remove();assert.equal(get('windDirection').textContent,'SO');assert.equal(d.querySelector('#dialog h2').textContent,'Paramètres');assert.match(get('weatherTime').textContent,/Vent 20 · Raf. 40/);
  // New French dialogs must stay responsive after returning from English.
  get('dialog').insertAdjacentHTML('beforeend','<button title="Settings">English</button>');
  await new Promise(resolve=>w.setTimeout(resolve,100));
