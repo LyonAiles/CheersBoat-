@@ -13,6 +13,11 @@ const vectorPalettes=Object.freeze({liberty:'Liberty · actuel',bright:'Bright �
 const selectedVectorPalette=value=>Object.prototype.hasOwnProperty.call(vectorPalettes,value)?value:'liberty';
 const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'none',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:false});
 state.mapEngine=navigationMapEngine(state.mapEngine);
+// The active palette is session-only. Discard any legacy stored selection.
+const dayNight=window.NauticDayNight.create();
+state.mapPalette=dayNight.effective(new Date(),latest);
+window.nauticActivePalette=()=>state.mapPalette;
+
 mapPitch=clampMapPitch(state.mapPitch);
 // L'horloge reste affichée, indépendamment des anciens réglages de visibilité.
 state.buttons = state.buttons || {};
@@ -21,7 +26,8 @@ state.objectNumbers=false;
 const plugDefaults=[{label:'Prise 1',ip:'192.168.1.102'},{label:'Prise 2',ip:'192.168.1.103'},{label:'Prise 3',ip:'192.168.1.105'}];
 state.smartPlugs=plugDefaults.map((d,i)=>({...d,...(Array.isArray(state.smartPlugs)?state.smartPlugs[i]||{}:{})}));
 const persist=()=>{try{
- const value=JSON.stringify(state);
+ const {mapPalette:sessionPalette,...savedState}=state;
+ const value=JSON.stringify(savedState);
  if(native&&typeof native.writeSetting==='function'){
   if(!native.writeSetting('nautic-extensions',value)||native.readSetting('nautic-extensions')!==value)throw Error('Écriture Android non confirmée');
  }
@@ -180,13 +186,30 @@ function renderPaletteColors(){
  }
 }
 window.addEventListener('nautic-palette-colors-change',renderPaletteColors);
+function updateDayNight(){
+ const effective=dayNight.effective(new Date(),latest);
+ const previous=state.mapPalette;
+ state.mapPalette=effective;
+ const menu=get('mapPaletteChoice');if(menu)menu.value=dayNight.choice;
+ if(previous!==effective){
+  const current=get('mapPaletteEffective');if(current)current.textContent=vectorPalettes[effective];
+  if(state.mapEngine==='vector')window.nauticApplyNavigation?.(state);
+  renderPaletteColors();
+ }
+}
+// A minute is sufficient for sunrise/sunset; first fix corrects the fallback.
+let havePaletteFix=!!latest;
+window.addEventListener('nauticgpsfix',()=>{if(!havePaletteFix){havePaletteFix=true;updateDayNight();}});
+window.nauticEvery(()=>{if(dayNight.choice==='auto')updateDayNight();},60000,true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dayNight.choice==='auto')updateDayNight();});
+
 function mapDialog(){
  const pitchLimit=()=>state.mapEngine==='legacy'?MAX_CLASSIC_PITCH:MAX_VECTOR_PITCH;
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
  const displayedTransparency=mapTransparency(state.mapTransparency);
  const colorSettings=[['mapWaterOnly','water','Transparence de l’eau'],['mapGreenOnly','green','Transparence de la végétation'],['mapLightOnly','light','Transparence des zones claires']];
  openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
- <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice">${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${selectedVectorPalette(state.mapPalette)===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label,({liberty:'Liberty · huidig',bright:'Bright · kleurrijk',positron:'Positron · gedempt',dark:'Dark · nacht',fiord:'Fiord · donkerblauw'})[id]||label)}</option>`).join('')}</select></label>
+ <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice"><option value="auto" ${dayNight.choice==='auto'?'selected':''}>Automatique · jour/nuit</option>${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${dayNight.choice===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label,({liberty:'Liberty · huidig',bright:'Bright · kleurrijk',positron:'Positron · gedempt',dark:'Dark · nacht',fiord:'Fiord · donkerblauw'})[id]||label)}</option>`).join('')}</select><output id="mapPaletteEffective">${vectorPalettes[state.mapPalette]}</output></label>
  <label>${objectLabel("mapPitch","Inclinaison de la carte")} <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
  <label class="nautic-map-transparency">${objectLabel("mapTransparency","Transparence des boutons et pop-up")} <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
  <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> ${objectLabel('mapShowScale','Échelle cartographique')}</label>
@@ -196,7 +219,7 @@ function mapDialog(){
  <p class="muted">${tr("Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.","Perspective view. OpenSeaMap adds available navigation marks. Internet connection required.","Perspectiefweergave. OpenSeaMap voegt beschikbare vaarwegmarkeringen toe. Internetverbinding vereist.")}</p>`);
  get('chooseNoMap').onclick=()=>{state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{state.mapEngine='vector';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('mapPaletteChoice').onchange=e=>{state.mapPalette=selectedVectorPalette(e.target.value);persist();if(state.mapEngine==='vector')window.nauticApplyNavigation?.(state);renderPaletteColors();};
+ get('mapPaletteChoice').onchange=e=>{dayNight.select(e.target.value);updateDayNight();};
  get('mapPaletteColorsReset').onclick=()=>window.nauticWaterOnly?.resetColors(selectedVectorPalette(state.mapPalette));renderPaletteColors();
  for(const [id,kind] of colorSettings){const slider=get(id);slider.oninput=()=>{const percent=Number(slider.value);slider.previousElementSibling.textContent=percent+' %';window.nauticWaterOnly?.setTransparency(percent,kind);};}
  const scale=get('mapShowScale');scale.onchange=()=>{localStorage.setItem('nautic-map-scale',String(scale.checked));window.nauticUpdateMapScale?.();};

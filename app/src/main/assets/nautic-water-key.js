@@ -75,7 +75,8 @@
  let attached=null,host=null,saved=[],filter=null,matrices={},changing=false;
  let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map();
  const storageKey=id=>'nautic-map-palette-colors-'+id;
- function values(id=paletteId){try{return JSON.parse(root.localStorage.getItem(storageKey(id))||'{}')||{};}catch(_){return {};}}
+ function defaults(id){return id==='dark'?{'#0c0c0c':30}:{};}
+ function values(id=paletteId){try{return {...defaults(id),...(JSON.parse(root.localStorage.getItem(storageKey(id))||'{}')||{})};}catch(_){return defaults(id);}}
  function restoreCustom(){for(const item of customApplied.values()){try{if(attached?.getLayer(item.id))attached.setPaintProperty(item.id,item.prop,item.original);}catch(_){}}customApplied.clear();customLayers.clear();}
  function repaintColors(){
   if(!attached)return;
@@ -131,7 +132,7 @@
   attach(map,mapHost,id='liberty'){if(attached===map)return apply();if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));colorRows=paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
   detach(map){if(attached!==map)return;if(saved.length)restore();restoreCustom();attached=null;host=null;paletteId=null;originalLayers=[];colorRows=[];notifyPalette();},
   paletteColors(id){return id===paletteId?colorRows.map(c=>({...c,percent:clampPercent(values(id)[c.key])})):[];},
-  setColorTransparency(id,key,value){if(id!==paletteId||!colorRows.some(c=>c.key===key))return false;const v=values(id),percent=clampPercent(value);if(percent)v[key]=percent;else delete v[key];root.localStorage.setItem(storageKey(id),JSON.stringify(v));updatePalette();return true;},
+  setColorTransparency(id,key,value){if(id!==paletteId||!colorRows.some(c=>c.key===key))return false;const v=values(id),percent=clampPercent(value);if(percent||Object.prototype.hasOwnProperty.call(defaults(id),key))v[key]=percent;else delete v[key];root.localStorage.setItem(storageKey(id),JSON.stringify(v));updatePalette();return true;},
   resetColors(id){if(id!==paletteId)return false;root.localStorage.removeItem(storageKey(id));updatePalette();notifyPalette();return true;},
   getTransparency,
   setTransparency(value,kind='water'){if(!groups[kind])return false;const percent=clampPercent(value);root.localStorage.setItem(groups[kind].setting,String(percent));if(!percent){if(saved.some(s=>s.kind===kind))restore(kind);return false;}if(!matrices[kind])return apply(kind);matrices[kind].setAttribute('values',alphaValues(1-percent/100));return true;},

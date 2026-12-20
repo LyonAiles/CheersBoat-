@@ -7,8 +7,8 @@ const pane={style:{}},leaflet={setView(){return this},on(){return this},dragging
 const L={map:()=>leaflet,control:{zoom:()=>({addTo(){}})},tileLayer:()=>{tileRequests++;return {addTo(){}}},polyline:()=>({addTo:()=>({})})};
 const context={window:{L,nauticClearChart:()=>clears++,nauticRestoreLegacy:()=>restores++},L,
  $:()=>pane,map:null,routeLine:null,points:[],layoutNavigationMap(){},rotateMap(){},enableMapRotation(){},
- options:{},read:()=>({}),lastQuery:0,signButton:{},request:0,failed:false,active:false,host:{style:{}},
- vector:null,start:()=>starts++,renderWorks(){},lastRender:''};
+ options:{},read:()=>({}),lastQuery:0,signButton:{},signs:[],request:0,failed:false,active:false,host:{style:{}},
+ vector:null,start:()=>starts++,renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){},lastRender:''};
 vm.createContext(context);
 vm.runInContext(app.slice(app.indexOf('const MAX_VECTOR_PITCH='),app.indexOf('let mapPitch=')),context);
 vm.runInContext(app.match(/^function initMap\(\).*$/m)[0],context);
@@ -19,7 +19,7 @@ assert.equal(vm.runInContext('navigationMapEngine("unexpected")',context),'vecto
 assert.equal(vm.runInContext('clampMapPitch(80)',context),80);
 assert.equal(vm.runInContext('clampMapPitch(95)',context),80);
 assert.equal(vm.runInContext('clampMapPitch(80,MAX_CLASSIC_PITCH)',context),45);
-vm.runInContext(vector.match(/^ function settings\(next\).*$/m)[0],context);
+vm.runInContext(vector.slice(vector.indexOf(' function settings(next)'),vector.indexOf(' window.nauticApplyNavigation=settings;')),context);
 context.settings({});assert.equal(starts,0);assert.equal(clears,1);
 context.settings({mapEngine:'vector'});assert.equal(starts,1);assert.equal(restores,0);
 context.vector={remove:()=>removed++};context.active=true;

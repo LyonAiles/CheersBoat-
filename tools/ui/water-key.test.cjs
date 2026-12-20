@@ -49,5 +49,14 @@ try{
  api.detach(chart);api.attach(chart,host,'dark');
  assert.equal(api.paletteColors('dark').find(c=>c.key==='#aabbcc').percent,25);
  api.detach(chart);
+ const nightLayers=[{id:'night',type:'background',paint:{'background-color':'#0c0c0c'}}];
+ const night={getStyle:()=>({layers:nightLayers}),getLayer:id=>nightLayers.find(l=>l.id===id),setPaintProperty:(id,k,v)=>calls.push([id,k,v])};
+ api.attach(night,host,'dark');assert.equal(api.paletteColors('dark')[0].percent,30);
+ assert.ok(calls.some(c=>c[0]==='night'&&c[2]==='rgba(12,12,12,0.70000)'));
+ api.setColorTransparency('dark','#0c0c0c',0);
+ api.detach(night);api.attach(night,host,'dark');assert.equal(api.paletteColors('dark')[0].percent,0);
+ api.resetColors('dark');assert.equal(api.paletteColors('dark')[0].percent,30);
+ api.detach(night);api.attach(night,host,'liberty');assert.equal(api.paletteColors('liberty')[0].percent,0);
+ api.detach(night);
  console.log('PASS water opacity independent of chart opacity, persistent 0–100%, restoration, water-only fill eligibility');
 }finally{dom.window.close();}
