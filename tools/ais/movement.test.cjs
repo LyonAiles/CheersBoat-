@@ -7,3 +7,14 @@ const rear={...moved,receivedAt:now,history:[{lat:48.85,lon:2.298},{lat:48.85,lo
 console.log('PASS threshold 10 m, first/small/stationary journal exclusion, measured distance, mapped-bank clearance and progressive rear erasure');
 
 const smallStep=(lon,time)=>({...first,lon,time,speed:5});const p0=smallStep(2.3,now),p1=smallStep(2.30007,now+2000),p2=smallStep(2.30014,now+4000);const v={...p2,previous:p1,history:[p0,p1]};assert.equal(M.measure(v).moving,false);assert.equal(M.visualMeasure(v).moving,true);assert.equal(M.visualMeasure({...v,speed:0}).moving,false,'reported stop stays stopped');assert.equal(M.visualMeasure({...v,lon:p0.lon}).moving,false,'back-and-forth position jitter is not movement');
+
+const declared={...first,snapshot:true,time:now-10000};
+assert.equal(M.visualProjection(declared,10,now).declared,true,'fresh provider course and speed allow visual estimate');
+assert.equal(M.measure(declared).moving,false,'declared estimate never confirms a displacement');
+assert.equal(M.visualProjection({...declared,snapshot:false},10,now).moving,false,'first ordinary live report remains neutral');
+assert.equal(M.visualProjection({...declared,speed:0},10,now).moving,false,'stationary snapshot remains neutral');
+assert.equal(M.visualProjection({...declared,speed:1.9},10,now).moving,false,'low speed remains neutral');
+assert.equal(M.visualProjection({...declared,course:null},10,now).moving,false,'no course, no guess');
+assert.equal(M.visualProjection({...declared,time:now-300001},10,now).moving,false,'old estimate disappears');
+assert.equal(M.visualProjection({...declared,previous:{...declared,time:now-20000}},10,now).moving,false,'a contrary measured stationary position wins');
+assert.equal(M.visualProjection({...moved,snapshot:true},10,now+20000).declared,undefined,'confirmed motion takes priority');

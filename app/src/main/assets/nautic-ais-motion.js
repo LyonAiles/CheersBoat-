@@ -115,6 +115,14 @@
   }
   return single;
  }
+ // In a sparse provider snapshot there may be no second received position.
+ // Only a recent, credible declared speed/course permits a provisional display.
+ // Never override a contrary measured displacement or feed safety/ETA/journal.
+ function visualProjection(r,threshold=10,now=Date.now()){
+  const m=visualMeasure(r,threshold);
+  if(m.moving||C.valid(r?.previous)||!(r?.snapshot||r?.synthesized)||!Number.isFinite(r.time)||now-r.time<0||now-r.time>300000||!Number.isFinite(r.speed)||r.speed<2||!Number.isFinite(r.course)||r.course<0||r.course>=360)return m;
+  return {...m,moving:true,course:r.course,declared:true};
+ }
  function shoreDistance(p,geometry){const polygons=geometry?.type==='Polygon'?[geometry.coordinates]:geometry?.type==='MultiPolygon'?geometry.coordinates:[];let best=null;
   const inside=ring=>{let yes=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>p.lat)!==(b[1]>p.lat)&&p.lon<(b[0]-a[0])*(p.lat-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;};
   for(const polygon of polygons){if(!polygon[0]||!inside(polygon[0])||polygon.slice(1).some(inside))continue;let distance=Infinity;for(const ring of polygon)for(let i=1;i<ring.length;i++)distance=Math.min(distance,project(p,{lon:ring[i-1][0],lat:ring[i-1][1]},{lon:ring[i][0],lat:ring[i][1]}).d);if(Number.isFinite(distance))best=best===null?distance:Math.max(best,distance);}
@@ -141,5 +149,5 @@
   prune(now){for(const [id,s]of states)if(now-s.seen>300000)states.delete(id);},
   clear(){states.clear();}
  };}
- const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,hullProjection,hullCourse,measure,visualMeasure,shoreDistance,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
+ const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,hullProjection,hullCourse,measure,visualMeasure,visualProjection,shoreDistance,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
 })(globalThis);

@@ -16,6 +16,9 @@ try{
  for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-journal.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.87,lon:2.396,t:clock,speed:0,acc:10}}));source.onmessage({data:JSON.stringify({type:'welcome'})});
  await new Promise(r=>setTimeout(r,300));assert.ok(snapshot.url.includes('max_age=30m'));assert.equal(snapshot.options.cache,'no-store');assert.ok(frame.points.find(p=>p.id==='226010040'),'silent SSE can display a recent real cached position');
+ const first=frame.points.find(p=>p.id==='226010040'),firstGhost=frame.points.find(p=>p.id==='226010040-ghost');
+ assert.ok(firstGhost,'fresh provider position with declared movement has an estimated ghost');assert.notEqual(first.color,'#768188');assert.equal(firstGhost.color,first.color);assert.ok(first.label.includes('Mouvement déclaré'));assert.ok(frame.geo.features.some(f=>f.properties.mmsi===first.id&&f.properties.approximate));
+ assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('1 décl.'));
  assert.equal(w.document.getElementById('aisTrafficStatus').hidden,false,'945 remains accessible to adjust the monitoring radius');assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('0 mouv.'));assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('en mesure'),'snapshot does not invent a live refresh interval');
  // The AIS popup remains accessible even when only one position has arrived.
  const localSse=source.url;w.document.getElementById('aisTrafficStatus').click();
@@ -24,7 +27,8 @@ try{
  slider.value='100';slider.dispatchEvent(new w.Event('input'));assert.equal(w.document.getElementById('aisRadiusValue').textContent,'100 km');assert.equal(wideRequests.length,0,'no network while dragging');
  slider.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,850));
  assert.equal(w.localStorage.getItem('nautic-ais-radius-km'),'100');assert.equal(streamCount,1,'local safety stream not replaced');assert.equal(source.url,localSse);
- assert.equal(wideRequests.length,1);assert.equal(frame.points.filter(p=>p.id.startsWith('22602')||p.id==='226010041'||p.id==='226010042').length,160,'wide display is bounded without removing the local boat');assert.ok(w.document.getElementById('aisRadiusInfo').textContent.includes('160'));assert.ok(frame.points.find(p=>p.id==='226010041'));assert.ok(frame.points.find(p=>p.id==='226010042'),'boat at almost 100 km visible');
+ assert.equal(wideRequests.length,1);assert.equal(frame.points.filter(p=>!p.ghost&&(p.id.startsWith('22602')||p.id==='226010041'||p.id==='226010042')).length,160,'wide display is bounded without removing the local boat');assert.ok(w.document.getElementById('aisRadiusInfo').textContent.includes('160'));assert.ok(frame.points.find(p=>p.id==='226010041'));assert.ok(frame.points.find(p=>p.id==='226010042'),'boat at almost 100 km visible');
+ assert.ok(frame.points.find(p=>p.id==='226010041-ghost'),'wide first snapshot shows provisional ghost');assert.equal(alerts,0);assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('0 mouv.'));
  assert.ok(!frame.points.find(p=>p.id==='226010043'),'outside the circular radius excluded');assert.ok(!frame.points.find(p=>p.id==='226010044'),'distant cache cannot overwrite local coverage');
  // Fetch a second measured position through a renewed radius selection.
  clock+=66000;wideCycle++;slider.value='95';slider.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,850));assert.equal(wideRequests.length,2);clock+=4000;w.dispatchEvent(new w.Event('nauticaisready'));await new Promise(r=>setTimeout(r,350));
