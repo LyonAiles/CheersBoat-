@@ -22,6 +22,13 @@ try{
  assert.match(hull.style.transform,/^matrix\(1,0,0,0\.342,0,0\)$/,'hull is foreshortened along its real geographic axis');
  assert.equal(markers[0].el.style.height,'32px','tactile area remains usable');
  camera.pitch=0;events.get('move')();assert.match(hull.style.transform,/^matrix\(1,0,0,1,0,0\)$/,'same hull returns flat without new AIS reception');
+ const realProjection=vector.project;camera.pitch=70;
+ vector.project=coord=>{const a=realProjection(coord);return {x:200+(a.x-200)*.05,y:200+(a.y-200)*.05};};events.get('move')();
+ const m=hull.style.transform.match(/matrix\(([^)]+)\)/)[1].split(',').map(Number);
+ assert.ok(Math.max(Math.abs(m[0])*20+Math.abs(m[2])*40,Math.abs(m[1])*20+Math.abs(m[3])*40)>=13.99,'distant hull retains a readable minimum');
+ const unknown={...directional,hullCourse:null,html:(b,a,z,n)=>'<svg width="20" height="18" data-neutral="'+n+'" style="transform:rotate(0deg)"></svg>'};
+ context.window.nauticVectorAIS(geo,[unknown]);const unknownSvg=markers[0].el.querySelector('svg');
+ assert.equal(unknownSvg.dataset.neutral,'true');assert.equal(unknownSvg.style.transform,'rotate(0deg)','unknown heading does not acquire a map axis');
  vector.project=storedProject;camera.pitch=45;context.window.nauticVectorAIS(geo,[p]);
  const before=paths[1].getAttribute('d');camera.pitch=60;events.get('move')();assert.notEqual(overlay.querySelectorAll('path')[1].getAttribute('d'),before,'inclination changes reproject the overlay with the map');
  context.window.nauticVectorAIS(geo,[{...p,lon:2.31}]);assert.equal(markers.length,1);assert.equal(markers[0].p[0],2.31,'update existing marker');

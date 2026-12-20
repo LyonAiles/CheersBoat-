@@ -1017,22 +1017,25 @@
    const underToolbar=toolbar?.height>0&&bounds&&q.y+bounds.top<toolbar.bottom&&q.y+bounds.top>=toolbar.top;
    if(outside||underToolbar){el.style.visibility='hidden';continue;}
    const azimuth=p.ghost?p.course:(p.hullCourse===undefined?p.course:p.hullCourse),neutral=!p.ghost&&p.hullCourse===null;
-   const matrix=(Number.isFinite(azimuth)||neutral)&&M?.hullProjection?.(p,neutral?0:azimuth,zoom,coord=>vector.project(coord),q);
+   const matrix=!neutral&&Number.isFinite(azimuth)&&M?.hullProjection?.(p,azimuth,zoom,coord=>vector.project(coord),q);
    let screenCourse=null;
    if(!matrix&&Number.isFinite(azimuth)){
     const next=M.advance(p,azimuth,20),b=vector.project([next.lon,next.lat]);
-    screenCourse=Math.round(Math.atan2(b.x-q.x,-(b.y-q.y))*180/Math.PI*10)/10;
+    if(Number.isFinite(b.x)&&Number.isFinite(b.y)&&Math.hypot(b.x-q.x,b.y-q.y)>.1)screenCourse=Math.round(Math.atan2(b.x-q.x,-(b.y-q.y))*180/Math.PI*10)/10;
    }
-   const neutralRender=neutral||(!matrix&&Number.isFinite(azimuth)&&vector.getPitch()>45);
+   const neutralRender=neutral||(!matrix&&!Number.isFinite(screenCourse));
    const html=p.html(bearing,matrix||neutralRender?0:screenCourse,zoom,neutralRender);
    if(el._nauticAIShtml!==html){el.innerHTML=html;el._nauticAIShtml=html;}
    let size=p.hitSize?.(zoom,screenCourse)??[28,32];
    const svg=el.querySelector('svg');
    if(matrix&&svg){
-    const transform='matrix('+matrix.join(',')+',0,0)';
-    if(svg._nauticAISMatrix!==transform){svg.style.transform=transform;svg._nauticAISMatrix=transform;}
     const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height'));
-    if(w>0&&h>0){const [a,b,c,d]=matrix;size=[Math.max(28,Math.ceil(Math.abs(a)*w+Math.abs(c)*h+4)),Math.max(32,Math.ceil(Math.abs(b)*w+Math.abs(d)*h+4))];}
+    const [a0,b0,c0,d0]=matrix,span=Math.max(Math.abs(a0)*w+Math.abs(c0)*h,Math.abs(b0)*w+Math.abs(d0)*h);
+    // Real hulls keep a readable minimum even near the horizon; preserve the projected axes.
+    const shown=span>0&&span<14?matrix.map(v=>v*14/span):matrix;
+    const transform='matrix('+shown.join(',')+',0,0)';
+    if(svg._nauticAISMatrix!==transform){svg.style.transform=transform;svg._nauticAISMatrix=transform;}
+    if(w>0&&h>0){const [a,b,c,d]=shown;size=[Math.max(28,Math.ceil(Math.abs(a)*w+Math.abs(c)*h+4)),Math.max(32,Math.ceil(Math.abs(b)*w+Math.abs(d)*h+4))];}
    }else if(svg&&svg.style.transform.startsWith('matrix(')){svg.style.transform='rotate('+(neutralRender?0:screenCourse??0)+'deg)';svg._nauticAISMatrix=null;}
    el.style.width=size[0]+'px';el.style.height=size[1]+'px';
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
