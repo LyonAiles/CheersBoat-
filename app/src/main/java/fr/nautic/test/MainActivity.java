@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
    savMarkerLayer.setVisibility(View.VISIBLE);savMarkerLayer.bringToFront();
   }catch(Exception ignored){}
  }
- /** A temporary, non-interactive locator above the native camera views. */
+ /** A temporary, clickable locator above the native camera views. */
  private void clearLocatedObject(){
   if(locatedObjectBadge!=null){dashboardLayer.removeView(locatedObjectBadge);locatedObjectBadge=null;}
  }
@@ -181,12 +181,12 @@ public class MainActivity extends Activity {
   if(dashboardLayer==null||web==null||cssWidth<=0||web.getWidth()<=0)return;
   clearLocatedObject();
   double scale=web.getWidth()/cssWidth;
-  int w=Math.max(1,(int)Math.round(40*scale)),h=Math.max(1,(int)Math.round(25*scale));
-  TextView label=new TextView(this);label.setText(Integer.toString(number));label.setGravity(Gravity.CENTER);label.setTextSize(12);label.setTextColor(0xff15202a);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setBackgroundColor(0xe8ffe24b);label.setClickable(false);label.setFocusable(false);
+  int w=Math.max(1,(int)Math.round(40*scale)),h=Math.max(1,(int)Math.round(36*scale));
+  TextView label=new TextView(this);label.setText(Integer.toString(number));label.setGravity(Gravity.CENTER);label.setTextSize(12);label.setTextColor(0xff15202a);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setBackgroundColor(0xe8ffe24b);label.setClickable(true);label.setFocusable(true);label.setOnClickListener(v->js("nauticChooseLocatedObject",Integer.toString(number)));
   android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(w,h);
   lp.leftMargin=Math.max(0,Math.min(dashboardLayer.getWidth()-w,(int)Math.round(x*scale)));lp.topMargin=Math.max(0,Math.min(dashboardLayer.getHeight()-h,(int)Math.round(y*scale)));
   locatedObjectBadge=label;dashboardLayer.addView(label,lp);label.bringToFront();
-  label.postDelayed(()->{if(locatedObjectBadge==label)clearLocatedObject();},5000);
+  label.postDelayed(()->{if(locatedObjectBadge==label)clearLocatedObject();},20000);
  }
  private void clearSavMode(){setSavMode(false,false);js("nauticHideSavNumbers","");}
  private void beginSavFeedback(int number,String key,String description){
@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
    savCapturePending=false;
    if(isFinishing()||isDestroyed()){SavScreenshot.discard(image);return;}
    // The actual frame has been copied (or the bounded attempt failed), now hide all numbers.
-   clearSavMode();if(number==54||number==945)js("nauticCloseAISPopups","");
+   clearSavMode();clearLocatedObject();js("nauticCancelLocatedObject","");if(number==54||number==945)js("nauticCloseAISPopups","");
    SavFeedback.show(this,number,key,description,null,image);
   });
  }

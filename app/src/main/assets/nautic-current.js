@@ -59,7 +59,7 @@
   else red.removeAttribute('filter');
   marker.querySelector('svg').style.transform=`rotate(${angle}deg) scale(${scale})`;
   const status=marker.querySelector('.nautic-tidal-arrow-status');
-  const label=current.mode==='turning'?'Étale prob.':current.mode==='established'?(state.prev.direction==='flot'?'Flot estim.':'Jusant estim.'):phase?(phase.rising?'Montante':'Descendante'):'';
+  const label=current.mode==='turning'?'Étale prob.':current.mode==='established'?(state.prev.direction==='flot'?'Flot estim.':'Jusant estim.'):phase?(phase.rising?'Flux':'Reflux'):'';
   const translated=window.NauticCatalog?.uiText?.(label)||label;
   if(status.textContent!==translated)status.textContent=translated;
   status.hidden=!label||scale<.38;marker.hidden=false;
@@ -124,7 +124,7 @@
   const textFor=clock=>{
    const out=[...lines];
    if(state)out.push(phase&&clock==='current'?'Bulle : Courant estim.':'Courant estim.');
-   if(phase)out.push((state&&clock==='tide'?'Bulle : ':'')+(phase.rising?'Marée montante':'Marée descendante'));
+   if(phase)out.push((state&&clock==='tide'?'Bulle : ':'')+(phase.rising?'Marée : flux':'Marée : reflux'));
    if(published)out.push(published.type+' '+localTime(published.time));
    return out.join('\n');
   };

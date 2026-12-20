@@ -308,11 +308,24 @@
   const steps=root.NauticCatalog?.lookup(id)?.location.steps;
   return steps?.length?steps.map(step=>safeOpeners[step]||step):null;
  }
- let locationGeneration=0,locationMarker=null,locationTimer=null,locationTarget=null;
+ const LOCATION_VISIBLE_MS=20000;
+ let locationGeneration=0,locationMarker=null,locationTimer=null,locationTarget=null,locationNativeNumber=null,locationCapturePending=false;
  function cancelLocation(){
   locationGeneration++;root.clearTimeout(locationTimer);locationTimer=null;
-  locationMarker?.remove();locationMarker=null;locationTarget=null;
+  locationMarker?.remove();locationMarker=null;locationTarget=null;locationNativeNumber=null;locationCapturePending=false;
   root.NauticAndroid?.hideLocatedObject?.();
+ }
+ function chooseLocatedObject(value){
+  const number=Number(value);
+  if(locationCapturePending||number!==(locationTarget?.number??locationNativeNumber))return;
+  const record=root.NauticCatalog?.lookup(number);if(!record)return;
+  const bridge=root.NauticAndroid,description=describe(record.id);
+  if(bridge?.captureSavFeedback){
+   try{locationCapturePending=true;root.clearTimeout(locationTimer);locationTimer=root.setTimeout(cancelLocation,LOCATION_VISIBLE_MS);bridge.captureSavFeedback(number,record.id,description);return;}catch(_){locationCapturePending=false;}
+  }
+  cancelLocation();
+  if(bridge?.openSavFeedback)bridge.openSavFeedback(number,record.id,description);
+  else root.alert?.(description);
  }
  function locationMessage(message){
   if(root.NauticAndroid?.objectLocationMessage){root.NauticAndroid.objectLocationMessage(message);return;}
@@ -337,7 +350,7 @@
   if(!locationTarget)return;
   const {node,number}=locationTarget,dialog=currentDialog(),r=visibleRect(node,dialog);
   if(!r){cancelLocation();return;}
-  const bounds=dialog?intersect(screen(),dialog.getBoundingClientRect()):screen(),w=40,h=25;
+  const bounds=dialog?intersect(screen(),dialog.getBoundingClientRect()):screen(),w=40,h=36;
   const right=r.right+4,left=r.left-w-4;
   const x=clamp(right+w<=bounds.right?right:left>=bounds.left?left:r.right-w,bounds.left,Math.max(bounds.left,bounds.right-w));
   const y=clamp(right+w<=bounds.right||left>=bounds.left?r.top:r.top-h-4>=bounds.top?r.top-h-4:r.bottom+4,bounds.top,Math.max(bounds.top,bounds.bottom-h));
@@ -345,9 +358,11 @@
    root.NauticAndroid.showLocatedObject(number,x,y,root.innerWidth);return;
   }
   if(!locationMarker){
-   locationMarker=doc.createElement('span');locationMarker.className='nautic-locate-marker';locationMarker.textContent=String(number);
-   locationMarker.setAttribute('role','status');
-   locationMarker.style.cssText='position:fixed!important;z-index:2147483647!important;pointer-events:none!important;display:flex;align-items:center;justify-content:center;width:40px;height:25px;border:1px solid #6a5400;border-radius:5px;background:#ffe24be8;color:#15202a;font:bold 13px sans-serif;box-shadow:0 2px 6px #0006;box-sizing:border-box';
+   locationMarker=doc.createElement('button');locationMarker.type='button';locationMarker.className='nautic-locate-marker';locationMarker.textContent=String(number);
+   locationMarker.setAttribute('aria-label',number+' · '+root.NauticCatalog.text(number));
+   locationMarker.onclick=e=>{e.preventDefault();e.stopPropagation();chooseLocatedObject(number);};
+   locationMarker.addEventListener('pointerdown',e=>e.stopPropagation());
+   locationMarker.style.cssText='position:fixed!important;z-index:2147483647!important;pointer-events:auto!important;display:flex;align-items:center;justify-content:center;width:40px;height:36px;padding:0;touch-action:manipulation;border:1px solid #6a5400;border-radius:5px;background:#ffe24be8;color:#15202a;font:bold 13px sans-serif;box-shadow:0 2px 6px #0006;box-sizing:border-box';
    (dialog||doc.body).append(locationMarker);
   }
   locationMarker.style.left=x+'px';locationMarker.style.top=y+'px';
@@ -364,7 +379,7 @@
    if(dialog?.querySelector('#settingsSave.nautic-dirty')){locationMessage(tr('Enregistre ou ferme les paramètres avant de changer de menu.','Save or close settings before changing menu.','Sla de instellingen op of sluit ze voordat je van menu wisselt.'));return false;}
    if(id==='nativeNotesCarry'||id==='batteryIndicator'){
     if(dialog)dialog.close();
-    if(root.NauticAndroid?.locateNativeObject){root.NauticAndroid.locateNativeObject(id);return true;}
+    if(root.NauticAndroid?.locateNativeObject){locationNativeNumber=number;locationTimer=root.setTimeout(cancelLocation,LOCATION_VISIBLE_MS);root.NauticAndroid.locateNativeObject(id);return true;}
     return unavailable();
    }
    const route=routeTo(id);
@@ -389,12 +404,14 @@
   if(generation!==locationGeneration)return false;
   if(!visibleRect(node,currentDialog()))return unavailable();
   locationTarget={node,number};positionLocation();
-  locationTimer=root.setTimeout(cancelLocation,5000);
+  locationTimer=root.setTimeout(cancelLocation,LOCATION_VISIBLE_MS);
   return true;
  }
  doc.addEventListener('scroll',()=>{if(locationTarget)positionLocation();},{capture:true,passive:true});
  root.addEventListener('resize',()=>{if(locationTarget)positionLocation();});
  root.nauticLocateObject=locateObject;
+ root.nauticChooseLocatedObject=chooseLocatedObject;
+ root.nauticCancelLocatedObject=cancelLocation;
   root.NauticSAV={describe,render,show,hide,isActive:()=>active,place};
  root.nauticShowSavIndex=()=>{
   cancelLocation();hide();const list=(root.NauticCatalog?.records||[]).map(({id,number})=>({id,number,description:describe(id),name:root.NauticCatalog.text(id)})).sort((a,b)=>a.number-b.number);

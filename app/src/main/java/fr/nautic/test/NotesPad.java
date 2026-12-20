@@ -44,8 +44,8 @@ final class NotesPad {
    Button number=new Button(activity);number.setText("391");number.setTextSize(11);number.setTextColor(0xff071d2f);number.setBackgroundColor(0x99ffe24b);number.setPadding(0,0,0,0);number.setMinWidth(0);number.setMinimumWidth(0);number.setContentDescription(NauticLanguage.text(activity,"SAV 391 : Emporter le contenu du bloc-notes"));
    LinearLayout.LayoutParams badge=new LinearLayout.LayoutParams(dp(42),dp(36));badge.leftMargin=dp(4);carryRow.addView(number,badge);
    final boolean[] capturing={false};
-   if(locating){number.setClickable(false);number.setFocusable(false);number.postDelayed(()->carryRow.removeView(number),5000);}
-   else number.setOnClickListener(v->{
+   if(locating)number.postDelayed(()->{if(!capturing[0])carryRow.removeView(number);},20000);
+   number.setOnClickListener(v->{
     if(capturing[0])return;
     capturing[0]=true;Dialog current=dialog;
     SavScreenshot.capture(activity,current.getWindow(),image->{

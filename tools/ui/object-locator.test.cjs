@@ -1,12 +1,13 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
 (async()=>{
  const dom=new JSDOM('<div id="app"><button id="nauticSettingsButton">Paramètres</button><button id="mapLayers">Carte</button><button id="mapRecenter">GPS</button><button id="notesCard">Notes</button></div><dialog id="dialog"><div id="content"></div></dialog>',{runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window,d=w.document,get=id=>d.getElementById(id),dialog=get('dialog'),content=get('content'),messages=[],native=[];let triggered=0,opened=0,scrolled=0;
+ const w=dom.window,d=w.document,get=id=>d.getElementById(id),dialog=get('dialog'),content=get('content'),messages=[],native=[],captures=[],delays=[];let triggered=0,opened=0,scrolled=0;
  const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
  w.HTMLElement.prototype.getBoundingClientRect=function(){return this===dialog?rect(30,40,360,600):rect(60,100,180,30)};
  w.HTMLElement.prototype.scrollIntoView=function(){scrolled++;};
  dialog.showModal=()=>dialog.setAttribute('open','');dialog.close=()=>dialog.removeAttribute('open');
- w.NauticAndroid={objectLocationMessage:m=>messages.push(m),locateNativeObject:id=>native.push(id),openSavFeedback:()=>assert.fail('locator must not send feedback')};
+ const setTimeout=w.setTimeout.bind(w);w.setTimeout=(fn,ms,...a)=>{delays.push(ms);return setTimeout(fn,ms,...a);};
+ w.NauticAndroid={objectLocationMessage:m=>messages.push(m),locateNativeObject:id=>native.push(id),captureSavFeedback:(...args)=>captures.push(args),openSavFeedback:()=>assert.fail('locator must not open feedback automatically')};
  w.eval(fs.readFileSync('app/src/main/assets/nautic-object-numbers.js','utf8'));
  w.eval(fs.readFileSync('app/src/main/assets/nautic-sav.js','utf8'));
  get('mapLayers').onclick=()=>{opened++;content.innerHTML='<input id="mapWaterOnly" value="42"><select id="mapPaletteChoice"><option>Jour</option></select>';get('mapWaterOnly').onclick=()=>triggered++;dialog.showModal();};
@@ -14,7 +15,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  get('mapRecenter').onclick=()=>triggered++;
  const marker=()=>d.querySelector('.nautic-locate-marker');
  assert.equal(await w.nauticLocateObject(1001),true);assert.equal(opened,1);
- assert.equal(marker().textContent,'1001');assert.equal(marker().parentElement,dialog);assert.equal(marker().style.pointerEvents,'none');assert.equal(get('mapWaterOnly').value,'42');assert.equal(triggered,0);assert.ok(scrolled);
+ assert.equal(marker().textContent,'1001');assert.equal(marker().parentElement,dialog);assert.equal(marker().style.pointerEvents,'auto');assert.equal(marker().tagName,'BUTTON');assert.ok(delays.includes(20000));assert.equal(captures.length,0);assert.equal(get('mapWaterOnly').value,'42');assert.equal(triggered,0);assert.ok(scrolled);
  assert.equal(await w.nauticLocateObject('settingAisGhostTransparency'),true);assert.equal(opened,2);assert.equal(marker().textContent,'963');assert.equal(d.querySelectorAll('details[open]').length,2);assert.equal(d.querySelectorAll('.nautic-locate-marker').length,1);assert.equal(triggered,0);
  get('settingsSave').classList.add('nautic-dirty');assert.equal(await w.nauticLocateObject(54),false);assert.ok(dialog.open);assert.ok(messages.at(-1).includes('paramètres'));get('settingsSave').classList.remove('nautic-dirty');
  assert.equal(await w.nauticLocateObject('54'),true);assert.equal(dialog.open,false);assert.equal(marker().textContent,'54');assert.equal(triggered,0);
@@ -22,6 +23,10 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  assert.equal(await w.nauticLocateObject(930),false);assert.ok(messages.at(-1).includes('930'));assert.equal(triggered,0);
  w.NauticAndroid.showLocatedObject=(...args)=>native.push(args);
  assert.equal(await w.nauticLocateObject(54),true);assert.equal(native.at(-1)[0],54);assert.equal(marker(),null);
- const java=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');assert.ok(java.includes('index.dismiss();js("nauticLocateObject",row.optString("id"))'));
+ w.nauticChooseLocatedObject('54');assert.equal(captures.length,1);assert.deepEqual(captures[0].slice(0,2),[54,'mapRecenter']);
+ w.nauticChooseLocatedObject('54');assert.equal(captures.length,1,'no repeated capture');w.nauticCancelLocatedObject();
+ assert.equal(await w.nauticLocateObject(1001),true);marker().click();assert.equal(captures.length,2);assert.deepEqual(captures[1].slice(0,2),[1001,'mapWaterOnly']);assert.equal(triggered,0);assert.ok(marker(),'retain marker while capture is pending');w.nauticCancelLocatedObject();assert.equal(marker(),null);
+ const java=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');assert.ok(java.includes('index.dismiss();js("nauticLocateObject",row.optString("id"))'));assert.ok(java.includes('js("nauticChooseLocatedObject",Integer.toString(number))'));assert.ok(java.includes('clearLocatedObject();},20000)'));
+ const notes=fs.readFileSync('app/src/main/java/fr/nautic/test/NotesPad.java','utf8');assert.ok(notes.includes('carryRow.removeView(number);},20000)'));
  dom.window.close();console.log('Object locator: safe navigation, one marker, native bridge, no control action.');
 })().catch(err=>{console.error(err);process.exit(1)});
