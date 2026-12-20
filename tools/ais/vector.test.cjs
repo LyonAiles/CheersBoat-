@@ -13,6 +13,16 @@ try{
  assert.equal(paths[0].getAttribute('stroke-width'),'2.2');assert.equal(paths[1].getAttribute('stroke-width'),'1.2','thin approximate dotted core');
  const originalMarker=markers[0];camera.zoom=18;events.get('move')();assert.equal(originalMarker.el.querySelector('svg').dataset.zoom,'18','zoom alone repaints stored AIS hull');
  assert.equal(originalMarker.el.style.width,'42px');assert.equal(originalMarker.el.style.height,'60px');camera.zoom=14;events.get('move')();assert.equal(originalMarker.el.style.width,'28px','zooming out restores compact hit target');assert.equal(markers.length,1,'zoom does not recreate markers or lose popup event handlers');
+ // Use a realistic local camera basis, and verify that the DOM hull itself
+ // lies on the water plane without rotating the popup or tactile outer frame.
+ const storedProject=vector.project,metresPerDegree=6371000*Math.PI/180;
+ vector.project=([lon,lat])=>{const scale=512*2**camera.zoom/(2*Math.PI*6371000*Math.cos(p.lat*Math.PI/180)),x=(lon-p.lon)*metresPerDegree*Math.cos(p.lat*Math.PI/180)*scale,y=(p.lat-lat)*metresPerDegree*scale;return {x:200+x,y:200+y*Math.cos(camera.pitch*Math.PI/180)}};
+ const directional={...p,hullCourse:0,course:90,html:()=>'<div class="nautic-ais-symbol"><svg width="20" height="40" style="transform:rotate(0deg)"></svg></div>'};
+ camera.pitch=70;context.window.nauticVectorAIS(geo,[directional]);const hull=markers[0].el.querySelector('svg');
+ assert.match(hull.style.transform,/^matrix\(1,0,0,0\.342,0,0\)$/,'hull is foreshortened along its real geographic axis');
+ assert.equal(markers[0].el.style.height,'32px','tactile area remains usable');
+ camera.pitch=0;events.get('move')();assert.match(hull.style.transform,/^matrix\(1,0,0,1,0,0\)$/,'same hull returns flat without new AIS reception');
+ vector.project=storedProject;camera.pitch=45;context.window.nauticVectorAIS(geo,[p]);
  const before=paths[1].getAttribute('d');camera.pitch=60;events.get('move')();assert.notEqual(overlay.querySelectorAll('path')[1].getAttribute('d'),before,'inclination changes reproject the overlay with the map');
  context.window.nauticVectorAIS(geo,[{...p,lon:2.31}]);assert.equal(markers.length,1);assert.equal(markers[0].p[0],2.31,'update existing marker');
  const ghost={...p,id:p.id+'-ghost',ghost:true,label:'TRAJET ESTIMÉ\nBoat'};context.window.nauticVectorAIS(geo,[ghost,p]);assert.equal(markers[0].el.style.zIndex,'10');assert.equal(markers[1].el.style.zIndex,'5','origin remains above overlapping ghost');
