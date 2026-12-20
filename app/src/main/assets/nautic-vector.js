@@ -1008,17 +1008,35 @@
  window.nauticOpenAISVessel=id=>{const m=aisMarkers.get(String(id));if(!m)return false;if(!m.getElement()._nauticOpenPopup)aisPopup(m);return true;};
  function paintAISMarkers(){
   if(!active||!vector)return;
-  const zoom=vector.getZoom(),bearing=vector.getBearing();
-  for(const p of aisPoints){const marker=aisMarkers.get(p.id);if(!marker)continue;const el=marker.getElement();let screenCourse=null;
-   if(Number.isFinite(p.course)){const q=window.NauticAISMotion.advance(p,p.course,20),a=vector.project([p.lon,p.lat]),b=vector.project([q.lon,q.lat]);screenCourse=Math.round(Math.atan2(b.x-a.x,-(b.y-a.y))*180/Math.PI*10)/10;}
-   const html=p.html(bearing,screenCourse,zoom);
-   if(el._nauticAIShtml!==html){el.innerHTML=html;el._nauticAIShtml=html;}
-   const size=p.hitSize?.(zoom,screenCourse)??[28,32];el.style.width=size[0]+'px';el.style.height=size[1]+'px';
-   // Projected off-screen points and hulls hidden behind the fixed compass must not accumulate at the horizon.
-   const q=vector.project([p.lon,p.lat]),bounds=host.getBoundingClientRect?.(),compass=document.getElementById('compass')?.getBoundingClientRect?.();
+  const zoom=vector.getZoom(),bearing=vector.getBearing(),bounds=host.getBoundingClientRect?.(),compass=document.getElementById('compass')?.getBoundingClientRect?.(),toolbar=document.querySelector('#mapWrap .sondeur-tools')?.getBoundingClientRect?.();
+  const M=window.NauticAISMotion;
+  for(const p of aisPoints){
+   const marker=aisMarkers.get(p.id);if(!marker)continue;const el=marker.getElement(),q=vector.project([p.lon,p.lat]);
    const outside=!Number.isFinite(q.x)||!Number.isFinite(q.y)||(bounds?.width>0&&(q.x<0||q.y<0||q.x>bounds.width||q.y>bounds.height));
+   // Do not display vessels on the overlay toolbar or at a clamped horizon.
+   const underToolbar=toolbar?.height>0&&bounds&&q.y+bounds.top<toolbar.bottom&&q.y+bounds.top>=toolbar.top;
+   if(outside||underToolbar){el.style.visibility='hidden';continue;}
+   const azimuth=p.ghost?p.course:(p.hullCourse===undefined?p.course:p.hullCourse),neutral=!p.ghost&&p.hullCourse===null;
+   const matrix=(Number.isFinite(azimuth)||neutral)&&M?.hullProjection?.(p,neutral?0:azimuth,zoom,coord=>vector.project(coord),q);
+   let screenCourse=null;
+   if(!matrix&&Number.isFinite(azimuth)){
+    const next=M.advance(p,azimuth,20),b=vector.project([next.lon,next.lat]);
+    screenCourse=Math.round(Math.atan2(b.x-q.x,-(b.y-q.y))*180/Math.PI*10)/10;
+   }
+   const neutralRender=neutral||(!matrix&&Number.isFinite(azimuth)&&vector.getPitch()>45);
+   const html=p.html(bearing,matrix||neutralRender?0:screenCourse,zoom,neutralRender);
+   if(el._nauticAIShtml!==html){el.innerHTML=html;el._nauticAIShtml=html;}
+   let size=p.hitSize?.(zoom,screenCourse)??[28,32];
+   const svg=el.querySelector('svg');
+   if(matrix&&svg){
+    const transform='matrix('+matrix.join(',')+',0,0)';
+    if(svg._nauticAISMatrix!==transform){svg.style.transform=transform;svg._nauticAISMatrix=transform;}
+    const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height'));
+    if(w>0&&h>0){const [a,b,c,d]=matrix;size=[Math.max(28,Math.ceil(Math.abs(a)*w+Math.abs(c)*h+4)),Math.max(32,Math.ceil(Math.abs(b)*w+Math.abs(d)*h+4))];}
+   }else if(svg&&svg.style.transform.startsWith('matrix(')){svg.style.transform='rotate('+(neutralRender?0:screenCourse??0)+'deg)';svg._nauticAISMatrix=null;}
+   el.style.width=size[0]+'px';el.style.height=size[1]+'px';
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
-   el.style.visibility=outside||underCompass?'hidden':'';
+   el.style.visibility=underCompass?'hidden':'';
   }
  }
  function paintAISCamera(){paintAISTrails();paintAISMarkers();}
