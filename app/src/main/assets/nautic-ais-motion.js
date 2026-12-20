@@ -71,6 +71,33 @@
   const seconds=best.along/(m.speed/3.6)-(now-r.time)/1000;
   return seconds>0&&seconds<=3600?{seconds,kind:'passage au plus près',onshore:true}:null;
  }
+ // Visual only: local projected starboard and stern axes describe the water
+ // plane at the received point. Keep the existing zoom/size convention, but
+ // let far-away hulls become smaller and foreshortened instead of standing up.
+ function hullProjection(p,course,zoom,projectPoint,origin){
+  if(!C.valid(p)||!Number.isFinite(course)||!Number.isFinite(zoom)||typeof projectPoint!=='function')return null;
+  const flat=512*Math.pow(2,zoom)/(2*Math.PI*6371000*Math.max(.01,Math.cos(rad(p.lat))));
+  const probe=Math.max(2,Math.min(30,4/flat)),center=origin||projectPoint([p.lon,p.lat]);
+  const right=advance(p,course+90,probe),back=advance(p,course+180,probe);
+  const a=projectPoint([right.lon,right.lat]),b=projectPoint([back.lon,back.lat]),den=flat*probe;
+  if(!center||!a||!b)return null;
+  let matrix=[(a.x-center.x)/den,(a.y-center.y)/den,(b.x-center.x)/den,(b.y-center.y)/den];
+  if(!matrix.every(Number.isFinite))return null;
+  const [x,y,u,v]=matrix,det=x*v-y*u,scale=Math.max(Math.hypot(x,y),Math.hypot(u,v));
+  // Points behind the camera can be mirrored or degenerate. Do not invent
+  // a water-plane orientation in these cases. Limit near-camera enlargement
+  // and maintain a small recognition floor without cancelling foreshortening.
+  if(!(det>1e-8)||!(scale>1e-5))return null;
+  const factor=Math.max(.32,Math.min(1.45,scale))/scale;
+  matrix=matrix.map(n=>Math.round(n*factor*1000)/1000);
+  return matrix;
+ }
+ function hullCourse(r,visual){
+  if(Number.isFinite(r?.heading)&&r.heading>=0&&r.heading<360)return r.heading;
+  if(visual?.moving&&Number.isFinite(visual.course))return visual.course;
+  if(Number.isFinite(r?.speed)&&r.speed>=.7&&Number.isFinite(r?.course))return r.course;
+  return null; // No credible direction for a stopped vessel with absent heading.
+ }
  function measure(r,threshold=10){if(!C.valid(r?.previous))return {moving:false,distance:null,course:null};const d=C.distance(r.previous,r);return {moving:d>0&&d>=threshold,distance:d,course:d>.1?bearing(r.previous,r):null};}
  // Visual continuity for frequent sub-threshold reports: require measured, coherent
  // progression, not just transmitted speed or cumulative GPS jitter. This does not
@@ -114,5 +141,5 @@
   prune(now){for(const [id,s]of states)if(now-s.seen>300000)states.delete(id);},
   clear(){states.clear();}
  };}
- const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,measure,visualMeasure,shoreDistance,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
+ const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,hullProjection,hullCourse,measure,visualMeasure,shoreDistance,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
 })(globalThis);
