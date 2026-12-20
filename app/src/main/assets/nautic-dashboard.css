@@ -817,3 +817,61 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
  #app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable{opacity:.68!important}
  #app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable .camBody{opacity:.45}
 }
+
+/* Landscape: use the screen edges for the frames; text and controls within
+   the two outer columns retain protection against a lateral camera cutout.
+   Keep the full safe margin only for an exceptionally deep cutout. */
+@media (orientation:landscape) and (min-width:560px){
+ html.nautic-screen-insets #app{
+  --nautic-landscape-edge:max(3px,calc(max(var(--nautic-safe-left,0px),var(--nautic-safe-right,0px)) - 48px));
+  --nautic-landscape-l:var(--nautic-landscape-edge);
+  --nautic-landscape-r:var(--nautic-landscape-edge);
+  padding-left:var(--nautic-landscape-l)!important;
+  padding-right:var(--nautic-landscape-r)!important;
+ }
+ #app .left>.dashboard-symbol,#app .left>#fuelCard{
+  padding-left:max(4px,calc(var(--nautic-safe-left,0px) - var(--nautic-landscape-l,3px) + 3px))!important;
+ }
+ #app .left>#nauticCallsSlot #dashboardPhone{
+  padding-left:max(3px,calc(var(--nautic-safe-left,0px) - var(--nautic-landscape-l,3px) + 3px))!important;
+ }
+ #app .right>.camCard h3{
+  padding-right:max(8px,calc(var(--nautic-safe-right,0px) - var(--nautic-landscape-r,3px) + 4px))!important;
+ }
+}
+
+/* A balanced chart toolbar: destination, layers and shops start on the left;
+   orientation and recenter start on the right, with zoom below them. */
+@media (orientation:landscape){
+ #app .center #mapWrap{--landscape-destination-width:clamp(72px,12vw,106px)}
+ #app .center #mapWrap #nauticDestination{
+  left:8px!important;width:var(--landscape-destination-width)!important;max-width:var(--landscape-destination-width)!important;
+ }
+ #app .center #mapWrap #mapLayers{
+  left:calc(8px + var(--landscape-destination-width) + var(--landscape-chart-gap))!important;right:auto!important;
+ }
+ #app .center #mapWrap #mapShops{
+  left:calc(8px + var(--landscape-destination-width) + var(--landscape-chart-gap) + var(--landscape-chart-step))!important;right:auto!important;
+ }
+ #app .center #mapWrap.nautic-no-chart #mapLayers{left:auto!important;right:7px!important}
+ #app .center #mapWrap #nauticDestinationStatus{top:calc(var(--landscape-chart-top) + var(--landscape-chart-button) + 5px)!important}
+ #app header .brand{
+  display:grid!important;grid-template-columns:auto auto minmax(80px,1fr);grid-template-rows:21px 19px;
+  grid-template-areas:"anchor title version" "flags flags monitor";
+  column-gap:5px;row-gap:1px;align-content:center;align-items:center;
+  height:100%;width:max-content;max-width:calc(50% - 44px)!important;
+  margin-left:max(0px,calc(var(--nautic-safe-left,0px) - var(--nautic-landscape-l,3px)))!important;
+  padding:0!important;
+ }
+ #app header .brand #nauticAnchor{grid-area:anchor;font-size:clamp(17px,3dvh,23px)}
+ #app header .brand i{grid-area:title;font-size:clamp(16px,4.6dvh,24px)!important;line-height:1}
+ #app header .brand #nauticVersion{grid-area:version;position:static!important;font-size:10px!important;line-height:1;margin:0!important}
+ #app header .brand #nauticLanguageFlags{grid-area:flags;justify-content:start;gap:3px}
+ #app header .brand #nauticLanguageFlags button{width:24px;height:20px;font-size:14px}
+ #app header .brand .nautic-resource-monitor{grid-area:monitor;position:relative;inset:auto;min-width:0;width:100%;max-width:114px;margin:0}
+ #app header #nauticHeaderControls{
+  right:max(5px,calc(var(--nautic-safe-right,0px) - var(--nautic-landscape-r,3px) + 4px))!important;
+  top:50%!important;bottom:auto!important;height:27px!important;transform:translateY(-35%)!important;
+ }
+ html:not(.nautic-battery-above) body>#clock{top:calc(max(3px,var(--nautic-safe-top,0px)) + 8px)!important}
+}
