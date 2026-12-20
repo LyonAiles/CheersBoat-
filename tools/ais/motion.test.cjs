@@ -50,3 +50,27 @@ const capped=M.predict(null,old,now);assert.ok(C.distance(old,capped)<=100.01);a
 console.log('PASS visual lifetime does not extend an unknown straight path beyond 100 metres / sixty seconds');
 const axial=M.predict(net,{...r,time:now-2000},now,1800,0);
 assert.ok(axial.lat>a.lat);assert.ok(Math.abs(axial.lon-a.lon)<1e-8,'first metres follow measured boat axis rather than snapped channel');
+
+// Hull drawing uses the local projected water plane, not screen rotation alone.
+const hullPoint={lat:47.2,lon:-1.55},hullZoom=16;
+const flatPixels=512*2**hullZoom/(2*Math.PI*6371000*Math.cos(hullPoint.lat*Math.PI/180));
+function hullView(pitch,scale=1,yaw=0){
+ const k=Math.PI/180*6371000*flatPixels*scale,c=Math.cos(yaw*Math.PI/180),s=Math.sin(yaw*Math.PI/180),foreshorten=Math.cos(pitch*Math.PI/180);
+ return ([lon,lat])=>{const x=(lon-hullPoint.lon)*Math.cos(hullPoint.lat*Math.PI/180)*k,y=-(lat-hullPoint.lat)*k;return {x:400+c*x-s*y,y:300+(s*x+c*y)*foreshorten};};
+}
+const flatHull=M.hullProjection(hullPoint,0,hullZoom,hullView(0));
+assert.ok(Math.abs(flatHull[0]-1)<.01&&Math.abs(flatHull[3]-1)<.01);
+const pitchedHull=M.hullProjection(hullPoint,0,hullZoom,hullView(70));
+assert.ok(Math.abs(pitchedHull[0]-1)<.01&&Math.abs(pitchedHull[3]-Math.cos(70*Math.PI/180))<.01);
+const turnedHull=M.hullProjection(hullPoint,90,hullZoom,hullView(70));
+assert.ok(Math.abs(turnedHull[1]-Math.cos(70*Math.PI/180))<.01&&Math.abs(turnedHull[2]+1)<.01);
+const farHull=M.hullProjection(hullPoint,0,hullZoom,hullView(70,.05));
+assert.ok(farHull[0]>=.31&&farHull[0]<=.33&&farHull[3]<.12,'recognizable but still foreshortened at a distant point');
+const nearHull=M.hullProjection(hullPoint,0,hullZoom,hullView(70,10));
+assert.ok(nearHull[0]<=1.451,'near-camera hull scale remains bounded');
+assert.equal(M.hullProjection(hullPoint,0,hullZoom,()=>({x:1,y:1})),null);
+assert.equal(M.hullCourse({heading:225,speed:0},{moving:false,course:89}),225);
+assert.equal(M.hullCourse({speed:0,course:0},{moving:false,course:89}),null,'no invented direction from GPS jitter');
+assert.equal(M.hullCourse({speed:6,course:90},{moving:false,course:null}),90);
+assert.equal(M.hullCourse({speed:6,course:90},{moving:true,course:94}),94);
+console.log('PASS ground-plane vessel axes, perspective size bounds and real heading preference');
