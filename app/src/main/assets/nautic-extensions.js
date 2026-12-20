@@ -161,8 +161,25 @@ function mapTransparency(value){
  return percent;
 }
 mapTransparency(state.mapTransparency);
-const tr=(fr,en,nl)=>{const translated=window.NauticCatalog?.uiText?.(fr);return translated&&translated!==fr?translated:window.NauticCatalog?.language()==="en"?en:window.NauticCatalog?.language()==="nl"?(nl||window.NauticUI?.translate(fr,"nl")||fr):fr;};
-const objectLabel=(id,fallback)=>window.NauticCatalog?.text(id)||fallback;
+// DOM captions are kept in French until the reversible UI translator scans
+// them; pre-translated HTML used to be impossible to restore on language change.
+const tr=(fr,en,nl)=>fr;
+const objectLabel=(id,fallback)=>window.NauticCatalog?.text(id,'name','fr')||fallback;
+function renderPaletteColors(){
+ const list=get('mapPaletteColorRows'),reset=get('mapPaletteColorsReset');if(!list||!reset)return;
+ const palette=selectedVectorPalette(state.mapPalette),api=window.nauticWaterOnly,rows=api?.paletteColors(palette)||[];
+ list.replaceChildren();reset.disabled=!rows.length;
+ if(!rows.length){const p=document.createElement('p');p.className='muted';p.textContent='Active le fond vectoriel et attends le chargement de la palette.';list.append(p);return;}
+ for(const row of rows){
+  const label=document.createElement('label'),swatch=document.createElement('span'),code=document.createElement('span'),output=document.createElement('output'),slider=document.createElement('input');
+  label.className='nautic-palette-color-row';swatch.className='nautic-palette-swatch';swatch.style.backgroundColor=row.key;swatch.setAttribute('aria-hidden','true');
+  code.textContent=row.key.toUpperCase();code.setAttribute('data-no-i18n','');output.textContent=row.percent+' %';
+  slider.type='range';slider.min='0';slider.max='100';slider.step='5';slider.value=String(row.percent);slider.setAttribute('aria-label',row.key);
+  slider.oninput=()=>{output.textContent=slider.value+' %';api.setColorTransparency(palette,row.key,Number(slider.value));};
+  label.append(swatch,code,output,slider);list.append(label);
+ }
+}
+window.addEventListener('nautic-palette-colors-change',renderPaletteColors);
 function mapDialog(){
  const pitchLimit=()=>state.mapEngine==='legacy'?MAX_CLASSIC_PITCH:MAX_VECTOR_PITCH;
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
@@ -175,10 +192,12 @@ function mapDialog(){
  <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> ${objectLabel('mapShowScale','Échelle cartographique')}</label>
  <fieldset><legend>${tr("Transparences sélectives · MapLibre","Selective transparency · MapLibre","Selectieve transparantie · MapLibre")}</legend>
  ${colorSettings.map(([id,kind,label])=>{const percent=window.nauticWaterOnly?.getTransparency(kind)??0;return '<label>'+objectLabel(id,label)+' <output>'+percent+' %</output><input id="'+id+'" type="range" min="0" max="100" step="5" value="'+percent+'"></label>';}).join('')}</fieldset>
+ <details id="mapPaletteColors"><summary>Transparence par couleur</summary><p class="muted">Réglages propres à cette palette. Attention : les routes et les libellés du fond peuvent devenir moins visibles. Les couleurs personnalisées priment sur les réglages sélectifs pour les couches concernées.</p><div id="mapPaletteColorRows"></div><button id="mapPaletteColorsReset" type="button">Réinitialiser les couleurs de cette palette</button></details>
  <p class="muted">${tr("Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.","Perspective view. OpenSeaMap adds available navigation marks. Internet connection required.","Perspectiefweergave. OpenSeaMap voegt beschikbare vaarwegmarkeringen toe. Internetverbinding vereist.")}</p>`);
  get('chooseNoMap').onclick=()=>{state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{state.mapEngine='vector';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('mapPaletteChoice').onchange=e=>{state.mapPalette=selectedVectorPalette(e.target.value);persist();if(state.mapEngine==='vector')window.nauticApplyNavigation?.(state);};
+ get('mapPaletteChoice').onchange=e=>{state.mapPalette=selectedVectorPalette(e.target.value);persist();if(state.mapEngine==='vector')window.nauticApplyNavigation?.(state);renderPaletteColors();};
+ get('mapPaletteColorsReset').onclick=()=>window.nauticWaterOnly?.resetColors(selectedVectorPalette(state.mapPalette));renderPaletteColors();
  for(const [id,kind] of colorSettings){const slider=get(id);slider.oninput=()=>{const percent=Number(slider.value);slider.previousElementSibling.textContent=percent+' %';window.nauticWaterOnly?.setTransparency(percent,kind);};}
  const scale=get('mapShowScale');scale.onchange=()=>{localStorage.setItem('nautic-map-scale',String(scale.checked));window.nauticUpdateMapScale?.();};
  const transparency=get('mapTransparency');

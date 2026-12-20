@@ -28,12 +28,19 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  assert.equal(get('windDirection').textContent,'SW');assert.match(get('weatherTime').textContent,/Wind 17 · Gust 32/);assert.match(get('nauticTidalStatus').textContent,/falling tide.*LW/);
  get('weatherTime').textContent='Vent 20 · Raf. 40 km/h · 00:01';
  await new Promise(resolve=>w.setTimeout(resolve,100));assert.match(get('weatherTime').textContent,/Wind 20 · Gust 40/);
+ // A new button and late body banner must translate without waiting for a map idle event.
+ const late=d.createElement('button');late.textContent='Fermer';late.title='Paramètres';get('mapWrap').append(late);
+ const banner=d.createElement('div');banner.id='nauticEditBanner';banner.innerHTML='<button>Fermer</button>';d.body.append(banner);
+ await new Promise(resolve=>w.setTimeout(resolve,150));
+ assert.equal(late.textContent,'Close');assert.equal(late.title,'Settings');assert.equal(banner.firstChild.textContent,'Close');
  get('nauticLanguageDutch').click();assert.equal(w.NauticCatalog.language(),'nl');
  assert.equal(get('nauticLanguageDutch').getAttribute('aria-pressed'),'true');
  assert.equal(d.querySelector('#dialog h2').textContent,'Instellingen');assert.equal(get('testStaticCaption').textContent,'Automatisch bereik');
  assert.equal(get('windDirection').textContent,'ZW');assert.match(get('weatherTime').textContent,/Wind 20 · Windst. 40/);assert.match(get('nauticTidalStatus').textContent,/afgaand tij.*LW/);
+ assert.equal(late.textContent,'Sluiten');assert.equal(banner.firstChild.textContent,'Sluiten');
  assert.equal(get('settingLanguage').value,'nl');assert.equal(get('boat').value,'Carburant');
  get('nauticLanguageFrench').click();assert.match(get('fuelLegend').textContent,/Navigation suivie : 204,94 L/);assert.match(get('fuelSummary').textContent,/Chauffage estimé : 187.28 L/);fuelPanel.remove();assert.equal(get('windDirection').textContent,'SO');assert.equal(d.querySelector('#dialog h2').textContent,'Paramètres');assert.match(get('weatherTime').textContent,/Vent 20 · Raf. 40/);
+ assert.equal(late.textContent,'Fermer');assert.equal(banner.firstChild.textContent,'Fermer');late.remove();banner.remove();
  // New French dialogs must stay responsive after returning from English.
  get('dialog').insertAdjacentHTML('beforeend','<button title="Settings">English</button>');
  await new Promise(resolve=>w.setTimeout(resolve,100));

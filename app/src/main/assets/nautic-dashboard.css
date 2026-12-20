@@ -875,3 +875,11 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
  }
  html:not(.nautic-battery-above) body>#clock{top:calc(max(3px,var(--nautic-safe-top,0px)) + 8px)!important}
 }
+
+/* Live data-derived palette rows share a single permanent catalogue entry. */
+#mapPaletteColors{margin:8px 0;padding:8px;border:1px solid #39718b;border-radius:8px}
+#mapPaletteColors summary{cursor:pointer;padding:7px 0;font-weight:600}
+#mapPaletteColorRows .nautic-palette-color-row{display:grid;grid-template-columns:24px minmax(65px,1fr) 48px;gap:6px;align-items:center;margin:8px 0}
+#mapPaletteColorRows .nautic-palette-swatch{display:block;width:24px;height:24px;border:1px solid #91b6cb;border-radius:4px}
+#mapPaletteColorRows input[type=range]{grid-column:1 / -1;width:100%;margin:0}
+#mapPaletteColorRows output{text-align:right;font-variant-numeric:tabular-nums}

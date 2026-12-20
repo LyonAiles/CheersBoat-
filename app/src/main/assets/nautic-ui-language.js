@@ -43,10 +43,10 @@
   const parent=node.parentElement;if(!parent||parent.closest('script,style,textarea,input,svg,canvas,[contenteditable],td:not([data-i18n]),[data-no-i18n],#settingLanguage,[data-work],[data-sign],#aisDetailFields,#aisDetailList,#savedRoutesList,#settingNetworkReport'))return;
   // Only short UI captions / known dynamic readouts; user names and form
   // values are not interpreted as translatable prose.
-  const standard=parent.closest('title,button,label,option,summary,h1,h2,h3,h4,th,p,small,strong,output,legend,dt,[data-i18n],#connection,#mapFallback,#mapGps,#windDirection,#weatherTime,#weatherLabel,#aisTrafficStatus,#nauticTidalStatus,#trematageState,#nauticDestination,#sondeurTitle,#sonarPhoneStatus,#settingAisTrafficState');
+  const standard=parent.closest('title,button,[role=button],label,option,summary,h1,h2,h3,h4,th,p,small,strong,output,legend,dt,[data-i18n],#connection,#mapFallback,#mapGps,#windDirection,#weatherTime,#weatherLabel,#aisTrafficStatus,#nauticTidalStatus,#trematageState,#nauticDestination,#sondeurTitle,#sonarPhoneStatus,#settingAisTrafficState');
   // Match reviewed captions in UI containers; never translate arbitrary
   // free text or values. Previously translated nodes must be reversible.
-  if(!standard&&(!parent.matches('div,span,li,dd,a')||!parent.closest('#dialog,#sonarDeviceDialog,#nauticWeatherPopup,.leaflet-popup-content,.maplibregl-popup-content,#app .layout > .left,#app .gauges,#app .layout > .right')||!source.has(node)&&!dictionaries.en.has(node.data.trim())&&!dictionaries.nl.has(node.data.trim())))return;
+  if(!standard&&(!parent.matches('div,span,li,dd,a')||!parent.closest('#dialog,#sonarDeviceDialog,#nauticWeatherPopup,.leaflet-popup-content,.maplibregl-popup-content,#app .layout > .left,#app .gauges,#app .layout > .right,#nauticEditBanner,#missionGuidance,#mapWrap > :not(#map):not(#nauticVectorMap)')||!source.has(node)&&!dictionaries.en.has(node.data.trim())&&!dictionaries.nl.has(node.data.trim())))return;
   const prev=source.get(node);const original=prev&&node.data===prev.last?prev.original:node.data;
   const next=translate(original,catalog.language(),parent.closest('[data-i18n-context]')?.dataset.i18nContext||parent.id);
   if(next!==node.data){source.set(node,{original,last:next});node.data=next;}
@@ -73,8 +73,8 @@
   for(const child of node.childNodes)scan(child);
  }
  // Observe only the UI that contains labels, never the entire body or chart.
- const selector='head > title,#app header #nauticHeaderControls,#app footer,#mapWrap > button,#mapWrap > .mapWidget,.leaflet-popup-content,.maplibregl-popup-content,#app .layout > .left,#app .gauges,#app .layout > .right,#connection,#mapFallback,#mapGps,#windDirection,#nauticDestination,#aisTrafficStatus,#nauticTidalStatus,#nauticTidalArrows,#nauticWaterwayStatus,.sondeur-tools,#sondeurSettings,.sondeur-replay,#dialog,#sonarDeviceDialog,#nauticWeatherPopup';
- let observed=new WeakSet(),observer,timer=0,fullRefresh=false;
+ const selector='head > title,#nauticEditBanner,#missionGuidance,#bakerySearchStatus,#app header #nauticHeaderControls,#app footer,#mapWrap > button,#mapWrap > [role=button],#mapWrap > .mapWidget,#mapWrap > #nauticDestinationStatus,.leaflet-popup-content,.maplibregl-popup-content,#app .layout > .left,#app .gauges,#app .layout > .right,#connection,#mapFallback,#mapGps,#windDirection,#nauticDestination,#aisTrafficStatus,#nauticTidalStatus,#nauticTidalArrows,#nauticWaterwayStatus,.sondeur-tools,#sondeurSettings,.sondeur-replay,#dialog,#sonarDeviceDialog,#nauticWeatherPopup';
+ let observed=new WeakSet(),observer,discovery,discovered=new WeakSet(),timer=0,fullRefresh=false;
  const pending=new Set(),limit=200;
  function translateAll(){for(const e of doc.querySelectorAll(selector))scan(e);}
  function schedule(){
@@ -96,13 +96,18 @@
  }
  function watch(){
   if(catalog.language()==='fr')return;
+  // Discover newly attached controls and popups without watching canvas or
+  // marker subtrees. A shallow observer triggers one bounded UI refresh.
+  for(const node of doc.querySelectorAll('body,#mapWrap,#nauticVectorMap,.leaflet-popup-pane,#app header')){
+   if(!discovered.has(node)){discovered.add(node);discovery.observe(node,{childList:true});}
+  }
   for(const e of doc.querySelectorAll(selector)){
    if(!observed.has(e)){observed.add(e);observer.observe(e,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder']});enqueue(e);}
   }
   if(pending.size||fullRefresh)schedule();
  }
  function stopWatching(){
-  observer.disconnect();observed=new WeakSet();
+  observer.disconnect();discovery?.disconnect();discovered=new WeakSet();observed=new WeakSet();
   if(timer)root.clearTimeout(timer);timer=0;pending.clear();fullRefresh=false;
  }
  function addFlags(){
@@ -135,6 +140,13 @@
  function initialise(){
   addFlags();root.addEventListener('nautic-screen-insets-change',placeFlags);root.addEventListener('nauticmapidle',()=>{if(observer)watch();});
   try{root.NauticAndroid?.writeSetting?.('nautic-language',catalog.language());}catch(_){}
+  discovery=new root.MutationObserver(changes=>{
+   if(catalog.language()==='fr')return;
+   for(const change of changes)for(const child of change.addedNodes){
+    if(child.nodeType!==1)continue;
+    if(child.matches(selector)||child.querySelector(selector)||child.matches('#mapWrap,#nauticVectorMap,.leaflet-popup-pane,.maplibregl-popup,.leaflet-popup')){watch();return;}
+   }
+  });
   observer=new root.MutationObserver(changes=>{
    if(catalog.language()==='fr')return;
    for(const change of changes){

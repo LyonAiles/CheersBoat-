@@ -9,7 +9,7 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  w.HTMLElement.prototype.scrollIntoView=function(){};
  w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));
  const c=w.NauticCatalog;
- assert.equal(c.records.length,274);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
+ assert.equal(c.records.length,276);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
  assert.ok(c.uiRecords.length>=500);
  assert.equal(new Set(c.uiRecords.map(row=>row.id)).size,c.uiRecords.length);
  assert.equal(new Set(c.uiRecords.map(row=>row.translations.fr)).size,c.uiRecords.length);
@@ -22,7 +22,7 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
   for(const lang of ['fr','en','nl']){assert.ok(row.translations[lang].name);assert.ok(row.translations[lang].help);}
  }
  assert.equal(c.lookup(1001).id,'mapWaterOnly');assert.deepEqual(Array.from(c.lookup(1001).location.steps),['mapLayers']);
- assert.equal(c.lookup(1012).id,'mapGreenOnly');assert.equal(c.lookup(1013).id,'mapLightOnly');for(const n of [1012,1013])assert.deepEqual(Array.from(c.lookup(n).location.steps),['mapLayers']);
+ assert.equal(c.lookup(1014).id,'mapPaletteColors');assert.equal(c.lookup(1015).id,'mapPaletteColorsReset');assert.equal(c.lookup(1012).id,'mapGreenOnly');assert.equal(c.lookup(1013).id,'mapLightOnly');for(const n of [1012,1013])assert.deepEqual(Array.from(c.lookup(n).location.steps),['mapLayers']);
  assert.equal(c.lookup(956).location.status,'retired');
  assert.equal(c.language(),'fr');
  w.eval(fs.readFileSync(assets+'nautic-sav.js','utf8'));

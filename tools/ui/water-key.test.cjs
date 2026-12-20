@@ -21,5 +21,33 @@ try{
  assert.ok(host.classList.contains('nautic-water-only'));assert.ok(!calls.some(c=>c[0]==='building'));
  api.detach(map);assert.equal(host.classList.contains('nautic-water-only'),false);assert.equal(api.attach(map,host),true);assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);
 
+ // Individual palette colours preserve the underlying expression structure,
+ // never modify Nautic overlays, and remain independent across styles.
+ api.detach(map);
+ api.setTransparency(0);api.setTransparency(0,'light');
+ const paintLayers=[
+  {id:'base',type:'background',paint:{'background-color':'#abc'}},
+  {id:'roads',type:'line',paint:{'line-color':['match',['get','type'],'#abc','#123','#abc'],'line-opacity':.8}},
+  {id:'labels',type:'symbol',paint:{'text-color':'rgba(170,187,204,0.5)','text-halo-color':'#fff'}},
+  {id:'nautic-route',type:'line',paint:{'line-color':'#abc'}}];
+ const chart={getStyle:()=>({layers:paintLayers}),getLayer:id=>paintLayers.find(l=>l.id===id),setPaintProperty:(id,k,v)=>calls.push([id,k,v])};
+ const colors=C.paletteEntries(paintLayers);assert.deepEqual(colors.map(c=>c.key),['#112233','#aabbcc','#ffffff']);
+ assert.deepEqual(C.applyColors(paintLayers[1].paint['line-color'],{'#aabbcc':50}),['match',['get','type'],'#abc','#123','rgba(170,187,204,0.50000)']);
+ assert.equal(C.applyColors(paintLayers[2].paint['text-color'],{'#aabbcc':50}),'rgba(170,187,204,0.25000)');
+ assert.equal(C.applyColors(['rgb',170,187,204],{'#aabbcc':100}),'rgba(170,187,204,0.00000)');
+ api.attach(chart,host,'liberty');calls.length=0;
+ assert.equal(api.setColorTransparency('liberty','#aabbcc',50),true);
+ assert.equal(api.paletteColors('liberty').find(c=>c.key==='#aabbcc').percent,50);
+ assert.ok(calls.some(c=>c[0]==='base'&&c[2]==='rgba(170,187,204,0.50000)'));
+ assert.ok(!calls.some(c=>c[0]==='nautic-route'||c[1]==='line-opacity'));
+ api.detach(chart);api.attach(chart,host,'dark');
+ assert.equal(api.paletteColors('dark').find(c=>c.key==='#aabbcc').percent,0);
+ api.setColorTransparency('dark','#aabbcc',25);
+ api.detach(chart);api.attach(chart,host,'liberty');
+ assert.equal(api.paletteColors('liberty').find(c=>c.key==='#aabbcc').percent,50);
+ api.resetColors('liberty');assert.equal(api.paletteColors('liberty').find(c=>c.key==='#aabbcc').percent,0);
+ api.detach(chart);api.attach(chart,host,'dark');
+ assert.equal(api.paletteColors('dark').find(c=>c.key==='#aabbcc').percent,25);
+ api.detach(chart);
  console.log('PASS water opacity independent of chart opacity, persistent 0–100%, restoration, water-only fill eligibility');
 }finally{dom.window.close();}

@@ -27,11 +27,71 @@
   if(Math.min(r,g,b)>=182&&Math.max(r,g,b)-Math.min(r,g,b)<=65&&b<=Math.max(r,g)+3)return 'light';
   return null;
  }
- if(typeof module!=='undefined'){module.exports={RGB,KEY,groups,tableFor,isWater,alphaValues,groupFor,parseColor};return;}
+ // Style colour outputs, not expression operands (e.g. a match category).
+ function mapColors(value,visit){
+  if(typeof value==='string')return visit(value);
+  if(value&&typeof value==='object'&&!Array.isArray(value)&&Array.isArray(value.stops))return {...value,stops:value.stops.map(([stop,color])=>[stop,mapColors(color,visit)]),...(value.default!==undefined?{default:mapColors(value.default,visit)}:{})};
+  if(!Array.isArray(value))return value;
+  const op=value[0],out=value.slice();let slots=[];
+  if(op==='interpolate'||op==='interpolate-hcl'||op==='interpolate-lab')for(let i=4;i<out.length;i+=2)slots.push(i);
+  else if(op==='step'){slots=[2];for(let i=4;i<out.length;i+=2)slots.push(i);}
+  else if(op==='match'){for(let i=3;i<out.length-1;i+=2)slots.push(i);slots.push(out.length-1);}
+  else if(op==='case'){for(let i=2;i<out.length-1;i+=2)slots.push(i);slots.push(out.length-1);}
+  else if(op==='coalesce')slots=out.slice(1).map((_,i)=>i+1);
+  else if(op==='literal'&&typeof out[1]==='string')slots=[1];
+  else if(op==='to-color')slots=out.slice(1).map((_,i)=>i+1);
+  else if(op==='let')slots=[out.length-1];
+  else if((op==='rgba'&&out.length===5||op==='rgb'&&out.length===4)&&out.slice(1).every(Number.isFinite)){const raw=op+'('+out.slice(1).join(',')+')',next=visit(raw);return next===raw?value:next;}
+  for(const i of slots)out[i]=mapColors(out[i],visit);
+  return out;
+ }
+ function colorInfo(raw){
+  if(typeof raw!=='string')return null;
+  let value=raw.trim().toLowerCase(),alpha=1;
+  const h=value.match(/^#([0-9a-f]{4}|[0-9a-f]{8})$/);
+  if(h){let v=h[1];if(v.length===4)v=[...v].map(c=>c+c).join('');alpha=parseInt(v.slice(6),16)/255;value='#'+v.slice(0,6);}
+  const a=value.match(/^(?:rgba|hsla)\(.+,\s*([\d.]+)\s*\)$/);if(a)alpha=Number(a[1]);
+  let rgb=parseColor(value);
+  if(!rgb&&typeof document!=='undefined'&&root.CSS?.supports?.('color',value)&&!['transparent','currentcolor'].includes(value)){
+   try{const ctx=document.createElement('canvas').getContext('2d');ctx.fillStyle='#010203';ctx.fillStyle=value;rgb=parseColor(ctx.fillStyle);}catch(_){}
+  }
+  if(!rgb||alpha<=0||!rgb.every(Number.isFinite))return null;
+  rgb=rgb.map(v=>Math.max(0,Math.min(255,Math.round(v))));
+  return {rgb,alpha,key:'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('')};
+ }
+ const colorProperties=l=>Object.keys(l.paint||{}).filter(k=>/(?:-color|-gradient)$/.test(k));
+ function paletteEntries(layers){
+  const entries=new Map();
+  for(const l of layers||[]){if(/^nautic[-_]/i.test(l.id||''))continue;
+   for(const prop of colorProperties(l))mapColors(l.paint[prop],raw=>{const c=colorInfo(raw);if(c){if(!entries.has(c.key))entries.set(c.key,{key:c.key,rgb:c.rgb,layers:new Set()});entries.get(c.key).layers.add(l.id);}return raw;});
+  }
+  return [...entries.values()].map(c=>({...c,layers:c.layers.size})).sort((a,b)=>a.key.localeCompare(b.key));
+ }
+ function applyColors(value,percentages){return mapColors(value,raw=>{const c=colorInfo(raw),percent=c&&Number(percentages[c.key]);return percent>0?'rgba('+c.rgb.join(',')+','+Math.max(0,c.alpha*(1-percent/100)).toFixed(5)+')':raw;});}
+ if(typeof module!=='undefined'){module.exports={RGB,KEY,groups,tableFor,isWater,alphaValues,groupFor,parseColor,mapColors,colorInfo,paletteEntries,applyColors};return;}
  const doc=root.document;if(!doc)return;
  const clampPercent=value=>Math.max(0,Math.min(100,Math.round(Number(value)||0)));
  const getTransparency=(kind='water')=>{if(!groups[kind])return 0;const v=root.localStorage.getItem(groups[kind].setting);return v===null?(kind==='water'&&root.localStorage.getItem(LEGACY)==='true'?50:0):clampPercent(v);};
  let attached=null,host=null,saved=[],filter=null,matrices={},changing=false;
+ let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map();
+ const storageKey=id=>'nautic-map-palette-colors-'+id;
+ function values(id=paletteId){try{return JSON.parse(root.localStorage.getItem(storageKey(id))||'{}')||{};}catch(_){return {};}}
+ function restoreCustom(){for(const item of customApplied.values()){try{if(attached?.getLayer(item.id))attached.setPaintProperty(item.id,item.prop,item.original);}catch(_){}}customApplied.clear();customLayers.clear();}
+ function repaintColors(){
+  if(!attached)return;
+  const v=values();customLayers.clear();
+  for(const layer of originalLayers){if(/^nautic[-_]/i.test(layer.id))continue;
+   for(const prop of colorProperties(layer)){
+    const original=layer.paint[prop],next=applyColors(original,v),key=layer.id+'|'+prop,prior=customApplied.get(key);
+    if(JSON.stringify(original)===JSON.stringify(next)){
+     if(prior){try{attached.setPaintProperty(layer.id,prop,original);}catch(_){}customApplied.delete(key);}continue;
+    }
+    try{if(!prior||JSON.stringify(prior.next)!==JSON.stringify(next)){attached.setPaintProperty(layer.id,prop,next);customApplied.set(key,{id:layer.id,prop,original,next});}customLayers.add(layer.id);}catch(_){}
+   }
+  }
+ }
+ function updatePalette(){if(saved.length)restore();repaintColors();apply();}
+ function notifyPalette(){root.dispatchEvent?.(new root.Event('nautic-palette-colors-change'));}
  const support=()=>!root.CSS?.supports||root.CSS.supports('filter','url(#nauticWaterColorKey)');
  function make(tag,attrs,parent){const el=doc.createElementNS(NS,tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));parent?.append(el);return el;}
  function makeFilter(){
@@ -58,7 +118,7 @@
   try{
    for(const k of kinds){
     if(!getTransparency(k)||saved.some(s=>s.kind===k))continue;
-    for(const l of (attached.getStyle()?.layers||[]).filter(l=>groupFor(l)===k)){
+    for(const l of (attached.getStyle()?.layers||[]).filter(l=>!customLayers.has(l.id)&&groupFor(l)===k)){
      const colorProp=l.type==='background'?'background-color':'fill-color',opacityProp=l.type==='background'?'background-opacity':'fill-opacity';
      saved.push({kind:k,id:l.id,colorProp,opacityProp,color:l.paint?.[colorProp],opacity:l.paint?.[opacityProp]});
      attached.setPaintProperty(l.id,colorProp,groups[k].key);attached.setPaintProperty(l.id,opacityProp,1);
@@ -68,8 +128,11 @@
   }catch(_){restore();return false;}finally{changing=false;}
  }
  root.nauticWaterOnly={
-  attach(map,mapHost){if(attached===map)return apply();if(saved.length)restore();attached=map;host=mapHost;return apply();},
-  detach(map){if(attached!==map)return;if(saved.length)restore();attached=null;host=null;},
+  attach(map,mapHost,id='liberty'){if(attached===map)return apply();if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));colorRows=paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
+  detach(map){if(attached!==map)return;if(saved.length)restore();restoreCustom();attached=null;host=null;paletteId=null;originalLayers=[];colorRows=[];notifyPalette();},
+  paletteColors(id){return id===paletteId?colorRows.map(c=>({...c,percent:clampPercent(values(id)[c.key])})):[];},
+  setColorTransparency(id,key,value){if(id!==paletteId||!colorRows.some(c=>c.key===key))return false;const v=values(id),percent=clampPercent(value);if(percent)v[key]=percent;else delete v[key];root.localStorage.setItem(storageKey(id),JSON.stringify(v));updatePalette();return true;},
+  resetColors(id){if(id!==paletteId)return false;root.localStorage.removeItem(storageKey(id));updatePalette();notifyPalette();return true;},
   getTransparency,
   setTransparency(value,kind='water'){if(!groups[kind])return false;const percent=clampPercent(value);root.localStorage.setItem(groups[kind].setting,String(percent));if(!percent){if(saved.some(s=>s.kind===kind))restore(kind);return false;}if(!matrices[kind])return apply(kind);matrices[kind].setAttribute('values',alphaValues(1-percent/100));return true;},
   active:()=>saved.length>0
