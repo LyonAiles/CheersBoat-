@@ -765,3 +765,55 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
 
 /* Keep the live countdowns' digit widths stable in all three languages. */
 #app :is(#weatherTime,#aisTrafficStatus,#nauticTidalStatus){font-variant-numeric:tabular-nums}
+
+/* Landscape only: the shorter chart cannot accommodate a vertical tower of
+   chart buttons, zoom and attribution. Keep the existing IDs and actions. */
+@media (orientation:landscape){
+ #app .layout{grid-template-columns:minmax(0,18fr) minmax(0,62fr) minmax(0,20fr)!important}
+ #app .center,#app.nautic-central-expanded .center{
+  grid-template-rows:minmax(0,1fr) clamp(calc(64px * var(--nautic-landscape-factor,1)),calc(18dvh * var(--nautic-landscape-factor,1)),calc(110px * var(--nautic-landscape-factor,1)))!important;
+ }
+ #app .center #mapWrap{
+  --landscape-chart-button:clamp(34px,5.6dvh,40px);
+  --landscape-chart-gap:5px;
+  --landscape-chart-step:calc(var(--landscape-chart-button) + var(--landscape-chart-gap));
+  --landscape-chart-top:calc(var(--sondeur-toolbar-height,36px) + 5px);
+ }
+ #app .center #mapWrap :is(#compass,#mapRecenter,#mapLayers,#mapShops){
+  top:var(--landscape-chart-top)!important;
+  bottom:auto!important;
+  width:var(--landscape-chart-button)!important;height:var(--landscape-chart-button)!important;
+  min-width:var(--landscape-chart-button)!important;min-height:var(--landscape-chart-button)!important;
+  max-width:var(--landscape-chart-button)!important;max-height:var(--landscape-chart-button)!important;
+  box-sizing:border-box!important;margin:0!important;
+ }
+ #app .center #mapWrap #compass{right:7px!important}
+ #app .center #mapWrap #mapRecenter{right:calc(7px + var(--landscape-chart-step))!important}
+ #app .center #mapWrap #mapLayers{right:calc(7px + 2 * var(--landscape-chart-step))!important}
+ #app .center #mapWrap #mapShops{right:calc(7px + 3 * var(--landscape-chart-step))!important}
+ #app .center #mapWrap.nautic-no-chart #mapLayers{right:7px!important}
+ #app .center #mapWrap #nauticDestination{top:var(--landscape-chart-top)!important;max-width:calc(100% - 4 * var(--landscape-chart-step) - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #app .center #mapWrap #mapGps{
+  left:8px!important;top:auto!important;bottom:44px!important;margin:0!important;
+  max-width:calc(100% - 108px);
+ }
+ #app .center #mapWrap #aisTrafficStatus{
+  left:8px!important;top:auto!important;bottom:23px!important;
+  max-width:calc(100% - 100px)!important;
+ }
+ #app .center #mapWrap :is(.leaflet-control-zoom,.maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in)){
+  flex-direction:row!important;gap:4px!important;width:max-content!important;
+  margin-right:7px!important;margin-bottom:4px!important;
+ }
+ #app .center #mapWrap :is(.leaflet-control-zoom-in,.leaflet-control-zoom-out,.maplibregl-ctrl-zoom-in,.maplibregl-ctrl-zoom-out){
+  box-sizing:border-box!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;
+  border-radius:8px!important;line-height:32px!important;
+ }
+ #app .center #mapWrap .leaflet-control-zoom{margin-bottom:20px!important}
+ /* The information button retains its own row below zoom. */
+ #app .center #mapWrap .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in){float:right;clear:both}
+ /* Indicate that an offline camera is present; its feed stays subdued.
+    Active cameras and the portrait fading behaviour keep the user setting. */
+ #app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable{opacity:.68!important}
+ #app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable .camBody{opacity:.45}
+}
