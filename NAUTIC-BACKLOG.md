@@ -30,3 +30,8 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 - Audit statique reproductible : `node tools/ui/language-audit.cjs --strict`. Les appels UI littéraux absents déclenchent un échec ; les fragments HTML/composés sont signalés pour revue. Les noms propres, marques, protocoles, crédits, unités invariantes, données externes et saisies ne doivent pas être traduits arbitrairement.
 - Carburant : modèles du récapitulatif et de la légende explicitement localisés (sans modifier les chiffres). Contrôle FR/EN/NL et retour au français dans le test d'interface.
 - Les fenêtres Android utilisent également le lexique partagé pour leurs principaux libellés directs. Restent à parcourir sur appareil les messages construits indirectement, diagnostics techniques, champs externes, notifications spécifiques et écrans du site embarqué Mon bateau, qui est un projet distinct. L’audit statique ne garantit pas la couverture de chaque état d’exécution.
+
+## 20 décembre — paysage / SAV
+- Mode paysage : carte élargie, instruments moins hauts, commandes cartographiques alignées horizontalement et zoom horizontal séparé de l'attribution. GPS et AIS en bas à gauche ; les caméras indisponibles gardent un cadre lisible. Aucun changement de disposition en portrait.
+- SAV du 20/12 : les deux retours sur le statut attaché horizontalement à la flèche et le suivi de la carte en navigation libre sont déjà couverts par la v0.4.436. À confirmer sur appareil.
+- À traiter séparément : réglages expérimentaux de transparence des surfaces végétales et claires de la carte, par palette ; conserver la lisibilité des routes et du relief. Ne pas appliquer une clé chromatique globale qui effacerait les objets utiles de même teinte.
