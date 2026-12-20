@@ -236,3 +236,8 @@
 .sondeur-tools,.sondeur-replay {position:relative;z-index:2;flex-shrink:0;touch-action:manipulation}
 .sondeur-replay button {flex:0 0 auto;touch-action:manipulation}
 .sondeur-replay time {min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Keep the explicit demo control usable on a narrow phone toolbar. */
+.sondeur-tools:has(#sondeurPlay:not([hidden])) {grid-template-columns:minmax(0,1fr) auto minmax(106px,1fr)}
+.sondeur-tools:has(#sondeurPlay:not([hidden])) .sondeur-actions {gap:3px}
+#nauticSondeur.sondeur-demonstration .sondeur-title strong {white-space:normal;overflow-wrap:normal;font-size:11px}

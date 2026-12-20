@@ -1434,6 +1434,7 @@
   {"id":"ui_pouvez_vous_verifier_ce_point_et_mindiquer_l_5b6cb55d","translations":{"fr":"Pouvez-vous vérifier ce point et m’indiquer la suite donnée ?","en":"Could you verify this point and let me know the outcome?","nl":"Kunt u dit punt controleren en mij de uitkomst laten weten?"},"source":"nautic-sondeur.js"},
   {"id":"ui_renseigne_le_courriel_de_test_dans_les_param_5054e8ad","translations":{"fr":"· Renseigne le courriel de test dans les paramètres du sondeur.","en":"· Enter the test email address in sounder settings.","nl":"· Vul het testmailadres in bij de dieptemeterinstellingen."},"source":"nautic-sondeur.js"},
   {"id":"ui_sans_echo_0dedaf3e","translations":{"fr":"· sans écho","en":"· no echo","nl":"· geen echo"},"source":"nautic-sondeur.js"},
+  {"id":"ui_pause_simulation_sondeur","translations":{"fr":"Mettre la simulation en pause","en":"Pause simulation","nl":"Simulatie pauzeren"},"source":"nautic-sondeur.js"},
   {"id":"ui_demarrer_ou_reprendre_la_simulation_ab017383","translations":{"fr":"Démarrer ou reprendre la simulation","en":"Start or resume simulation","nl":"Simulatie starten of hervatten"},"source":"nautic-sondeur.js"},
   {"id":"ui_releves_min_affichables_c1d4844b","translations":{"fr":"relevés/min affichables","en":"displayable readings/min","nl":"weergeefbare metingen/min"},"source":"nautic-sondeur.js"},
   {"id":"ui_cadence_en_attente_de_releves_9fffffca","translations":{"fr":"Cadence en attente de relevés","en":"Rate awaiting readings","nl":"Frequentie wacht op metingen"},"source":"nautic-sondeur.js"},
@@ -1800,6 +1801,7 @@
  const uiText=(fr,lang=language)=>uiByFrench.get(fr)?.translations[lang]??fr;
  // Dynamic labels: one row per template, scoped to its UI object.
  const uiPatterns=Object.freeze([
+  {"id":"ui_sondeur_replay_missing","context":"sondeurReplayTime","pattern":"^(.*) · sans écho$","flags":"","translations":{"fr":"$1 · sans écho","en":"$1 · no echo","nl":"$1 · geen echo"}},
   {"id":"ui_fuel_navigation","context":"fuelLegend","pattern":"^🟠 Navigation suivie : (.+) L$","flags":"","translations":{"fr":"🟠 Navigation suivie : {0} L","en":"🟠 Tracked navigation: $1 L","nl":"🟠 Bijgehouden vaarverbruik: $1 L"}},
   {"id":"ui_fuel_heating","context":"fuelLegend","pattern":"^🔴 Chauffage suivi : (.+) L$","flags":"","translations":{"fr":"🔴 Chauffage suivi : {0} L","en":"🔴 Tracked heating: $1 L","nl":"🔴 Bijgehouden verwarmingsverbruik: $1 L"}},
   {"id":"ui_fuel_other","context":"fuelLegend","pattern":"^◩ Consommé non attribué : (.+) L$","flags":"","translations":{"fr":"◩ Consommé non attribué : {0} L","en":"◩ Unallocated consumption: $1 L","nl":"◩ Niet-toegewezen verbruik: $1 L"}},

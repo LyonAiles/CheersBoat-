@@ -16,7 +16,7 @@
       <div class="sondeur-title"><strong id="sondeurTitle">Sonde</strong><small id="sonarPhoneBadge" hidden></small></div>
       <div class="sondeur-measures"><output id="sondeurDepth" class="sondeur-reading" aria-label="Profondeur"><span id="sondeurDepthValue">—</span></output><output id="sondeurTemperature" aria-label="Température de l’eau">— °C</output></div>
       <div class="sondeur-actions">
-        <button type="button" id="sondeurPlay" hidden aria-label="Démarrer la simulation">▶</button>
+        <button type="button" id="sondeurPlay" hidden aria-label="Démonstration sans sonde">▶</button>
         <button type="button" id="sondeurOptions" aria-label="Réglages du sondeur" aria-expanded="false">⚙</button>
       </div>
     </div>
@@ -72,7 +72,7 @@
     <div class="sondeur-replay" hidden>
       <button type="button" id="sondeurBack" aria-label="Retour rapide vers les alertes">⏪</button>
       <button type="button" id="sondeurReplayPlay" aria-label="Lire les relevés">▶</button>
-      <time id="sondeurReplayTime"></time>
+      <time id="sondeurReplayTime" data-i18n></time>
       <button type="button" id="sondeurReplayGps" aria-label="Centrer la carte sur l’alerte" hidden>⌖</button>
       <button type="button" id="sondeurReplayClose">Quitter</button>
     </div>
@@ -371,11 +371,13 @@
     while (recordings.length && recordings[0].time < time - oneHour) recordings.shift();
     const simulated = !get('sondeurTitle').dataset.live;
     const missing = depth === null;
-    const previous = missing ? recordings.findLast(entry => entry.simulated === simulated && !entry.missing && Number.isFinite(entry.depth)) : null;
+    const previous = missing ? (quietDemo ? history : recordings).findLast(entry => entry.simulated === simulated && !entry.missing && Number.isFinite(entry.depth)) : null;
     const heldDepth = missing ? previous?.depth ?? (!simulated ? lastDisplayedDepth : null) : null;
     const entry = {time, depth: missing ? (absent ? heldDepth : null) : depth, simulated, missing, absent};
     if (missing && Number.isFinite(heldDepth)) entry.heldDepth = heldDepth;
     if (asperity) entry.asperity = asperity;
+    // Explicit demonstration is transient and never enters the navigation log.
+    if (quietDemo) return entry;
     if (!missing) {
       if (depth >= settings.alert) alertRecorded = false;
       else if (!alertRecorded) {
@@ -454,6 +456,7 @@
   }
 
   replayButton.onclick = () => {
+    if (quietDemo) stopSondeCompletely();
     if (replay) { endReplay(); return; }
     if (!replayBar.hidden) {replayBar.hidden=true;return;}
     const available = recordings.filter(entry => entry.time >= Date.now() - oneHour);
@@ -830,7 +833,7 @@
   }
   function setPlayButton(running) {
     playButton.textContent = running ? '⏸' : '▶';
-    playButton.setAttribute('aria-label', running ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation');
+    playButton.setAttribute('aria-label', !quietDemo ? 'Démonstration sans sonde' : running ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation');
   }
 
   function stop(deferSave = false) {
@@ -938,12 +941,14 @@
     });
   }
   demo.addEventListener('change', () => {
+    const resumeDemo = quietDemo && timer !== null;
     if (!get('sondeurTitle').dataset.live && !replay) {
       stop();
       history.length = 0;
       next = 0;
     }
     settings.demo = demo.value;
+    if (quietDemo) {currentReading = null;lastDisplayedDepth = null;if (resumeDemo) play();manualPlot = true;}
     saveSettings();
     refreshView();
   });
@@ -1106,7 +1111,11 @@
     inputs.alert.max = settings.caution;
     inputs.caution.min = settings.alert;
     const current = replay ? history.at(-1) : currentReading || history.at(-1);
+    panel.classList.toggle('sondeur-demonstration', quietDemo);
     get('sondeurTitle').textContent=quietDemo?'DÉMO · FICTIF':'Sonde';get('sondeurDemoStart').textContent=quietDemo?'Arrêter la démonstration':'Démonstration sans sonde';
+    playButton.hidden = !quietDemo && get('sonarPhoneBadge').dataset.live === 'true' && !!get('sondeurTitle').dataset.live;
+    playButton.title = quietDemo ? (timer !== null ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation') : 'Démonstration sans sonde';
+    get('sondeurSimulationRate').closest('label').hidden = !quietDemo;
     const latest = current?.depth;
     const missing = current?.missing;
     const lastValid = history.findLast(entry => !entry.missing && Number.isFinite(entry.depth))?.depth;
@@ -1169,13 +1178,20 @@
     if (document.hidden) { clearTimeout(missingTimer); cancelGraphAnimation(); updateSound(); }
     else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
   });
-  playButton.onclick = play;
-  get('sondeurDemoStart').onclick=()=>{
-    if(quietDemo){stopSondeCompletely();return;}
+  function startQuietDemo() {
     // Choice is explicit, never automatically switch real measurements to fictitious ones.
-    stopSondeCompletely();quietDemo=true;manualPlot=true;autoSuppressed=false;
+    stopSondeCompletely();quietDemo=true;manualPlot=true;autoSuppressed=false;next=0;
+    replayBar.hidden = true;
+    get('sondeurTemperature').textContent = '— °C';
     get('sondeurSettings').hidden=true;get('sondeurOptions').setAttribute('aria-expanded','false');
     play();manualPlot=true;refreshView();
+  }
+  playButton.onclick = () => {
+    if (!quietDemo) startQuietDemo();
+    else {play();manualPlot=true;refreshView();}
+  };
+  get('sondeurDemoStart').onclick = () => {
+    if (quietDemo) stopSondeCompletely(); else startQuietDemo();
   };
   function positionSettings() {
     panel.style.setProperty('--sondeur-settings-top', Math.round(toolbar.getBoundingClientRect().bottom) + 'px');
@@ -1297,6 +1313,7 @@
     badge.hidden = !event.enabled;
     badge.textContent = event.state === 'LIVE' ? 'SP ✓' : 'SP !';
     badge.dataset.live = event.state === 'LIVE' ? 'true' : 'false';
+    playButton.hidden = !quietDemo && event.state === 'LIVE';
     badge.title = sonarStatus.textContent;
     if (Array.isArray(event.samples) && event.enabled) {
       receivingBatch = true;batchAlertDepth = null;
