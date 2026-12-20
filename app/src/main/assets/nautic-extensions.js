@@ -62,7 +62,7 @@ const css=document.createElement('style');css.textContent=`
  dialog textarea{min-height:110px}
  dialog .settingRow{display:grid;grid-template-columns:22px minmax(0,1fr);justify-content:start;align-items:center;gap:12px;margin:0;padding:9px 4px;min-height:44px;width:100%;text-align:left;line-height:1.25;font-size:15px} dialog .settingRow input[type=checkbox]{width:20px;height:20px;margin:0;justify-self:start;flex:none;accent-color:#31b9e9} dialog.nautic-full h3{margin:18px 0 8px;font-size:18px} dialog.nautic-full .dialogTop{flex:none;position:sticky;top:0;background:#0b293e;z-index:2;padding:4px 0 10px} dialog.nautic-full #dialogContent{padding-bottom:30px} dialog .choiceGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:9px} dialog .choiceGrid button{width:100%}
  #app#app#app .nautic-hidden{display:none!important} #nauticExitButton{flex:none;background:#77352c;border-color:#bd6c60} #nauticSettingsButton{flex:none} #recentCalls{width:100%;margin:8px 0} #recentCalls button{display:inline-flex;margin:3px 4px 3px 0;padding:8px;max-width:100%;overflow-wrap:anywhere}
- .emChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:9px;margin:10px 0 20px}.emChoice{min-height:72px;display:flex;align-items:center;gap:9px;text-align:left;background:#103d56;padding:10px;line-height:1.2}.emChoice span{font-size:26px;flex:none}.emChoice strong{font-size:15px}.emChoice small{font-size:12px}.emChoice.active{border:2px solid #74d9f0;background:#245e75}.emPanel{padding:12px 0;border-top:1px solid #42788f}.emAction{display:block;width:100%;min-height:65px;margin:12px 0;font-size:21px;font-weight:800;background:#126b59;border:2px solid #70d6b6}.emUrgentAction{background:#b52d2d;border:2px solid #ff9b9b;color:white;font-size:23px}.emPanel #emContacts{margin-bottom:12px}
+ .emChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:9px;margin:10px 0 20px}.emChoice{min-height:72px;display:flex;align-items:center;gap:9px;text-align:left;background:#103d56;padding:10px;line-height:1.2}.emChoice span{font-size:26px;flex:none}.emChoice strong{font-size:15px;min-width:0;white-space:normal;overflow-wrap:anywhere}.emChoice small{font-size:12px;min-width:0;overflow-wrap:anywhere}.emChoice.active{border:2px solid #74d9f0;background:#245e75}.emPanel{padding:12px 0;border-top:1px solid #42788f}.emAction{display:block;width:100%;min-height:65px;margin:12px 0;font-size:21px;font-weight:800;background:#126b59;border:2px solid #70d6b6}.emUrgentAction{background:#b52d2d;border:2px solid #ff9b9b;color:white;font-size:23px}.emPanel #emContacts{margin-bottom:12px}
 
  dialog.nautic-full .nauticCameraStage{position:relative;flex:1;min-height:0;background:#000;overflow:hidden;border-radius:7px}dialog.nautic-full .nauticCameraStage .viewer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;min-height:0;height:100%;width:100%;background:#000}dialog.nautic-full .nauticCameraStage img,dialog.nautic-full .nauticCameraStage video{width:100%;height:100%;object-fit:contain} .camOverlay{position:absolute;top:12px;right:12px;display:flex;gap:8px;z-index:5}.camOverlay button{background:#06253b99;backdrop-filter:blur(3px);min-width:44px;min-height:44px}.camMove{position:absolute;bottom:15px;left:15px;z-index:5;background:#06253b77;padding:8px;border-radius:12px;text-align:center}.camMove button{background:#092e4b99;min-width:46px;min-height:46px;margin:2px}.camMove[hidden]{display:none!important}dialog.nautic-full:has(.nauticCameraStage) .dialogTop{display:none}dialog.nautic-full:has(.nauticCameraStage) #dialogContent{padding:0;overflow:hidden} 
  .testBadge{background:#75420c;color:#fff;padding:5px;border-radius:5px;font-weight:bold}
@@ -318,17 +318,21 @@ function emergencyDialog(mode='urgent',locateSms=false){
   if(mode==='urgent')drawGroup('emUrgent',contacts.map((c,i)=>[c,i]).filter(([c])=>c.urgent));
 
   const list=[...phoneHistory,...(Array.isArray(state.recentCalls)?state.recentCalls:[])].filter((c,i,arr)=>arr.findIndex(x=>x.number===c.number)===i).slice(0,12);
-  if(mode==='contacts')get('recentCalls').innerHTML=list.length?list.map((c,i)=>`<button type="button" class="emChoice ${selectedRecent===i?'active':''}" data-recent="${i}"><span>↺</span><strong>${esc(c.label)}</strong><small>${esc(c.number)}</small></button>`).join(''):'<p class="muted">Aucun contact récent</p>';
+  if(mode==='contacts')get('recentCalls').innerHTML=list.length?list.map((c,i)=>`<button type="button" class="emChoice ${selectedRecent===i?'active':''}" data-recent="${i}"><span>↺</span><strong data-no-i18n>${esc(c.label)}</strong><small data-no-i18n>${esc(c.number)}</small></button>`).join(''):'<p class="muted">Aucun contact récent</p>';
   if(mode==='contacts')get('recentCalls').querySelectorAll('[data-recent]').forEach(el=>el.onclick=()=>{selectedRecent=Number(el.dataset.recent);draw();refresh()});
  }
  function refresh(){
   const recent=selectedRecent!==null?[...phoneHistory,...(state.recentCalls||[])].filter((c,i,arr)=>arr.findIndex(x=>x.number===c.number)===i)[selectedRecent]:null;
   const c=recent?{label:recent.label,phone:recent.number,mode:recent.mode||'call',type:recent.label}:contacts[selected];
-  get('emSelected').textContent=(c.icon||'☎')+' '+c.label;
+  const selectedLabel=document.createElement('span');
+  selectedLabel.textContent=c.label;
+  if(recent||selected>=contactDefaults.length)selectedLabel.setAttribute('data-no-i18n','');
+  else selectedLabel.setAttribute('data-i18n','');
+  get('emSelected').replaceChildren(document.createTextNode((c.icon||'☎')+' '),selectedLabel);
   get('emPhone').value=state.testMode?testNumber:c.phone;
   const isSms=mode==='urgent'&&c.mode==='sms';get('smsFields').hidden=!isSms;
   get('emAction').classList.toggle('emUrgentAction',!!c.urgent);
-  get('emAction').textContent=isSms?'✉ PRÉPARER LE MESSAGE':'📞 '+(c.urgent?'APPELER LES SECOURS':'APPELER');
+  get('emAction').textContent=isSms?'✉ PRÉPARER LE MESSAGE':c.urgent?'📞 APPELER LES SECOURS':'📞 APPELER';
   if(isSms){autoMessage=messageFor(c,get('emText').dataset.address);get('emText').value=autoMessage;}
  }
  draw();refresh();
