@@ -50,7 +50,7 @@ w.nauticTidalCurrentResult(JSON.stringify({request:1,html:input.replace('49','40
 const arrows=w.document.querySelector('#nauticTidalArrows'),gradient=arrows.querySelector('#tidalBubbleGradient');
 assert.equal(arrows.dataset.current,'unknown');assert.ok(Number(arrows.querySelector('#tidalBubble').getAttribute('opacity'))>0,'published tide hours alone animate the bubble');assert.equal(arrows.dataset.clock,'tide');assert.equal(arrows.hidden,false,'tide arrows do not require a calculated current');
 assert.ok(Math.abs(Math.abs(Number(gradient.getAttribute('x2'))-Number(gradient.getAttribute('x1')))-64)<1e-9,'fixed gradient width');
-assert.equal(arrows.querySelectorAll('text').length,0,'times belong only in the label');
+assert.equal(arrows.querySelectorAll('text').length,0,'times belong only in the label');assert.equal(arrows.querySelector('.nautic-tidal-arrow-status').textContent,'Montante');assert.equal(arrows.style.transform,'','the status is horizontal independently of the rotated SVG');
 assert.equal(arrows.style.top,'185px','anchor is on projected river centreline');
 assert.equal(w.getComputedStyle(arrows).pointerEvents,'none');
 w.Date.now=()=>time+6000;w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{...inland,t:time+6000,acc:186}}));assert.equal(arrows.hidden,false,'land GPS can show the arrow on a visible river');assert.equal(arrows.style.top,'185px');
@@ -66,5 +66,11 @@ w.nauticMapPOIProject=p=>({x:200+(p.lon-nantes.lon)*5000,y:200+(p.lat-loire.a.la
 assert.equal(arrows.dataset.placement,'river');assert.equal(arrows.parentElement,w.document.querySelector('#mapWrap'));
 w.nauticMapTidalWaterAt=points=>points.length===1;w.dispatchEvent(new w.Event('nauticmapidle'));assert.equal(arrows.hidden,true,'centre alone does not establish a water-only footprint');assert.equal(chip.hidden,false,'published hours do not depend on fitting the arrow');assert.match(chip.textContent,/PM 21:49/);
 w.nauticMapTidalWaterAt=()=>true;w.dispatchEvent(new w.Event('nauticmapidle'));assert.equal(arrows.hidden,false);
+// In free pan the reference follows the displayed river, not the GPS.
+w.nauticMapTidalView=()=>({lat:48.86,lon:2.35});w.dispatchEvent(new w.Event('nautictidalviewport'));assert.equal(arrows.hidden,true,'do not carry Nantes predictions to another region');
+w.nauticMapTidalView=()=>nantes;w.dispatchEvent(new w.Event('nautictidalviewport'));assert.equal(arrows.hidden,false,'the visible Nantes chart restores the arrow');
+w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.86,lon:2.35,t:time+12000,acc:8}}));
+w.dispatchEvent(new w.Event('nautictidalviewport'));assert.equal(arrows.hidden,false,'free pan does not depend on the boat position');
+
 w.nauticTidalForeground('false');assert.equal(chip.hidden,true);assert.equal(w.document.querySelector('#nauticTidalArrows').hidden,true);ui.window.close();dom.window.close();
 console.log('PASS tidal source parsing, local time and midnight, flow delay, range checks, uncertain inversion, estuary inference, passive display');

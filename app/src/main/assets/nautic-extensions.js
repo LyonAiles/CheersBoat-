@@ -167,18 +167,19 @@ function mapDialog(){
  const pitchLimit=()=>state.mapEngine==='legacy'?MAX_CLASSIC_PITCH:MAX_VECTOR_PITCH;
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
  const displayedTransparency=mapTransparency(state.mapTransparency);
- const waterTransparency=window.nauticWaterOnly?.getTransparency()??0;
+ const colorSettings=[['mapWaterOnly','water','Transparence de l’eau'],['mapGreenOnly','green','Transparence de la végétation'],['mapLightOnly','light','Transparence des zones claires']];
  openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
  <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice">${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${selectedVectorPalette(state.mapPalette)===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label,({liberty:'Liberty · huidig',bright:'Bright · kleurrijk',positron:'Positron · gedempt',dark:'Dark · nacht',fiord:'Fiord · donkerblauw'})[id]||label)}</option>`).join('')}</select></label>
  <label>${objectLabel("mapPitch","Inclinaison de la carte")} <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
  <label class="nautic-map-transparency">${objectLabel("mapTransparency","Transparence des boutons et pop-up")} <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
  <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> ${objectLabel('mapShowScale','Échelle cartographique')}</label>
- <label>${objectLabel("mapWaterOnly","Transparence de l’eau")} ${tr("(MapLibre · expérimental)","(MapLibre · experimental)","(MapLibre · experimenteel)")} <output>${waterTransparency} %</output><input id="mapWaterOnly" type="range" min="0" max="100" step="5" value="${waterTransparency}"></label>
+ <fieldset><legend>${tr("Transparences sélectives · MapLibre","Selective transparency · MapLibre","Selectieve transparantie · MapLibre")}</legend>
+ ${colorSettings.map(([id,kind,label])=>{const percent=window.nauticWaterOnly?.getTransparency(kind)??0;return '<label>'+objectLabel(id,label)+' <output>'+percent+' %</output><input id="'+id+'" type="range" min="0" max="100" step="5" value="'+percent+'"></label>';}).join('')}</fieldset>
  <p class="muted">${tr("Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.","Perspective view. OpenSeaMap adds available navigation marks. Internet connection required.","Perspectiefweergave. OpenSeaMap voegt beschikbare vaarwegmarkeringen toe. Internetverbinding vereist.")}</p>`);
  get('chooseNoMap').onclick=()=>{state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{state.mapEngine='vector';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('mapPaletteChoice').onchange=e=>{state.mapPalette=selectedVectorPalette(e.target.value);persist();if(state.mapEngine==='vector')window.nauticApplyNavigation?.(state);};
- const waterOnly=get('mapWaterOnly');waterOnly.oninput=()=>{const percent=Number(waterOnly.value);waterOnly.previousElementSibling.textContent=percent+' %';window.nauticWaterOnly?.setTransparency(percent);};
+ for(const [id,kind] of colorSettings){const slider=get(id);slider.oninput=()=>{const percent=Number(slider.value);slider.previousElementSibling.textContent=percent+' %';window.nauticWaterOnly?.setTransparency(percent,kind);};}
  const scale=get('mapShowScale');scale.onchange=()=>{localStorage.setItem('nautic-map-scale',String(scale.checked));window.nauticUpdateMapScale?.();};
  const transparency=get('mapTransparency');
  transparency.oninput=()=>{

@@ -11,6 +11,7 @@
   clearTimeout(workMoveTimer);workMoveTimer=setTimeout(()=>{
    const c=(active&&vector?vector:map)?.getCenter();if(!c)return;
    selectedWorkPoint={lat:c.lat,lon:c.lng};lastWorksCompute=0;lastRender='';
+   tidalTileTime=0;window.dispatchEvent(new Event('nautictidalviewport'));
    if(data){lastList=visibleWorks(workArea());renderWorks();}
    updateWorks();
   },650);
@@ -1526,6 +1527,7 @@
   }catch(_){return null;}
  };
  window.nauticMapTidalWaterAt=points=>window.nauticMapTidalWaterTester()?.(points)??null;
+ window.nauticMapTidalView=()=>{if(!active||!vector)return null;const c=vector.getCenter();return {lat:c.lat,lon:c.lng};};
  window.nauticMapPOIProject=p=>active&&vector?vector.project([p.lon,p.lat]):window.nauticClassicProject?.(p);
  window.nauticMapPOIScale=p=>{
   const zoom=active&&vector?vector.getZoom():map?.getZoom?.(),base=Math.pow(2,((Number.isFinite(zoom)?zoom:16)-17)*.3);let perspective=1;

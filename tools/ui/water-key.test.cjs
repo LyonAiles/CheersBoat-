@@ -10,5 +10,16 @@ try{
  assert.equal(C.tableFor(C.RGB[0]).split(' ').filter(x=>x==='1').length,3);assert.equal(C.isWater(layers[1]),false);
  api.setTransparency(0);assert.equal(host.classList.contains('nautic-water-only'),false);assert.deepEqual(calls.slice(-2),[['water','fill-color','#abc'],['water','fill-opacity',.8]]);
  assert.equal(api.getTransparency(),0);api.detach(map);assert.equal(api.attach(map,host),false,'zero persisted after reattach');
+ const light={id:'land-background',type:'background',paint:{'background-color':'#f1efe5'}},building={id:'building',type:'fill','source-layer':'building',paint:{'fill-color':'#eee'}};
+ layers.push(light,building);
+ assert.equal(C.groupFor(layers[1]),'green');assert.equal(C.groupFor(light),'light');assert.equal(C.groupFor(building),null);
+ assert.equal(C.groupFor({id:'park',type:'fill','source-layer':'park',paint:{'fill-color':'hsl(105, 34%, 78%)'}}),'green');
+ assert.equal(api.setTransparency(25,'green'),true);assert.equal(api.setTransparency(40,'light'),true);assert.equal(api.setTransparency(50),true);
+ assert.equal(w.document.querySelectorAll('feColorMatrix').length,3);
+ assert.equal(api.getTransparency('green'),25);assert.equal(api.getTransparency('light'),40);assert.equal(api.getTransparency(),50);
+ api.setTransparency(0,'green');assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);assert.equal(api.getTransparency(),50);assert.equal(api.getTransparency('light'),40);
+ assert.ok(host.classList.contains('nautic-water-only'));assert.ok(!calls.some(c=>c[0]==='building'));
+ api.detach(map);assert.equal(host.classList.contains('nautic-water-only'),false);assert.equal(api.attach(map,host),true);assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);
+
  console.log('PASS water opacity independent of chart opacity, persistent 0–100%, restoration, water-only fill eligibility');
 }finally{dom.window.close();}
