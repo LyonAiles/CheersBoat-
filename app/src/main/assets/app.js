@@ -119,7 +119,8 @@ function installCompassRose(){
  const rose=document.createElement('div');rose.id='nauticCompassRose';rose.setAttribute('aria-hidden','true');
  const marks=Array.from({length:72},(_,i)=>'<line x1="150" y1="13" x2="150" y2="'+(i%18===0?29:i%6===0?23:18)+'" transform="rotate('+i*5+' 150 150)" stroke-width="'+(i%6===0?1.7:.8)+'"/>').join('');
  const labels=['N','E','S','O'];
- rose.innerHTML='<svg viewBox="0 0 300 300" aria-hidden="true"><g class="rose-turn" fill="none" stroke="#eaf8ff"><circle cx="150" cy="150" r="137" stroke-width="1.2"/>'+marks+'<path d="M150 5 L145 15 L155 15 Z" fill="#ff6370" stroke="#ff6370"/><g fill="#eaf8ff" stroke="none" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">'+labels.map((v,i)=>'<text data-rose-cardinal="'+i+'" x="'+[150,261,150,39][i]+'" y="'+[39,150,261,150][i]+'">'+v+'</text>').join('')+'</g></g></svg>';
+ const degrees=Array.from({length:12},(_,i)=>{const a=i*Math.PI/6,x=(150+94*Math.sin(a)).toFixed(2),y=(150-94*Math.cos(a)).toFixed(2);return '<text class="rose-degree" x="'+x+'" y="'+y+'">'+(i*30)+'°</text>';}).join('');
+ rose.innerHTML='<svg viewBox="0 0 300 300" aria-hidden="true"><g class="rose-turn" fill="none" stroke="#eaf8ff"><circle cx="150" cy="150" r="137" stroke-width="1.2"/>'+marks+'<path d="M150 5 L145 15 L155 15 Z" fill="#ff6370" stroke="#ff6370"/><g fill="#eaf8ff" stroke="none" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">'+labels.map((v,i)=>'<text data-rose-cardinal="'+i+'" x="'+[150,261,150,39][i]+'" y="'+[39,150,261,150][i]+'">'+v+'</text>').join('')+'</g><g class="rose-degrees" fill="#eaf8ff" stroke="none" font-size="10" font-weight="600" text-anchor="middle" dominant-baseline="central">'+degrees+'</g></g></svg>';
  const caption=document.createElement('span');caption.id='nauticCompassSource';rose.append(caption);
  wrap.append(rose);let enabled=true;try{enabled=localStorage.getItem('nautic-compass-rose')!=='false';}catch(_){}
  const render=()=>{rose.hidden=!enabled;north.setAttribute('aria-pressed',String(enabled));};
@@ -129,6 +130,12 @@ function installCompassRose(){
  window.addEventListener('nautic-language-change',()=>{language();renderCompass(true);});language();
 }
 installCompassRose();
+window.nauticCompassDegreesEnabled=()=>{try{return localStorage.getItem('nautic-compass-degrees')==='true';}catch(_){return false;}};
+window.nauticSetCompassDegrees=value=>{
+ const rose=$('nauticCompassRose');if(rose)rose.dataset.degrees=String(value===true);
+ try{localStorage.setItem('nautic-compass-degrees',String(value===true));}catch(_){}
+};
+window.nauticSetCompassDegrees(window.nauticCompassDegreesEnabled());
 window.nauticCompassContrast=palette=>{const rose=$('nauticCompassRose');if(rose)rose.dataset.contrast=['dark','fiord'].includes(palette)?'night':'day';};
 window.nauticCompassContrast(window.nauticActivePalette?.());
 window.nauticNorthBearing=bearing=>{
@@ -150,7 +157,7 @@ function renderCompass(force=false){
  const rounded=Math.round(angle)%360,display=status+'/'+rounded;
  if(!force&&display===lastCompassDisplay)return;lastCompassDisplay=display;
  if(north.classList.contains('chart-toolbar-button')){const icon=north.querySelector('svg');if(icon)icon.style.transform=`rotate(${-angle}deg)`;}else north.style.transform=`rotate(${-angle}deg)`;
- const dial=$('nauticCompassRose')?.querySelector('.rose-turn');if(dial)dial.setAttribute('transform',`rotate(${-angle} 150 150)`);
+ const dial=$('nauticCompassRose')?.querySelector('.rose-turn');if(dial){dial.setAttribute('transform',`rotate(${-angle} 150 150)`);dial.style.setProperty('--rose-degree-upright',angle+'deg');}
  const tr=window.NauticCatalog?.uiText;
  const source=status==='map'?'Orientation de la carte':status==='low'?'Cap magnétique · précision faible':'Cap magnétique';
  const readout=(tr?.(source)||source)+' · '+rounded+'°';
