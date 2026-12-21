@@ -7,13 +7,13 @@ try{
  if(url.includes('kind=vessel')){
   wideRequests.push({url,options});
   const data=(id,lat,lon)=>({id,geometry:{type:'Point',coordinates:[lon,lat]},properties:{msg_type:'PositionReport',seen:new Date(clock-10000).toISOString(),sog:8,cog:90,name:'DISTANT',type:70,source:'test'}});
-  const features=[data(226010041,48.87,2.95+wideCycle*.001),data(226010042,48.87,3.73+wideCycle*.001),data(226010043,48.87,4.2),data(226010044,48.87,2.396),data(226010045,48.87,8.3+wideCycle*.001),data(226010046,52.8,8.3),...Array.from({length:170},(_,i)=>data(226020000+i,48.87,3.745+i*.00001))];
+  const features=[data(226010041,48.87,2.95+(wideCycle===2?0:wideCycle)*.001),data(226010042,48.87,3.73+wideCycle*.001),data(226010043,48.87,4.2),data(226010044,48.87,2.396),data(226010045,48.87,8.3+wideCycle*.001),data(226010046,52.8,8.3),...Array.from({length:170},(_,i)=>data(226020000+i,48.87,3.745+i*.00001))];
   const b=new URL(url).searchParams.get('bbox').split(',').map(Number);return {ok:true,json:async()=>({features:features.filter(f=>{const [x,y]=f.geometry.coordinates;return y>=b[0]&&y<=b[2]&&x>=b[1]&&x<=b[3];})})};
  }
  snapshot={url,options};return {ok:true,json:async()=>({features:[{id:226010040,geometry:{type:'Point',coordinates:[2.34458,48.85722]},properties:{msg_type:'PositionReport',seen:new Date(clock-10000).toISOString(),sog:8.1,cog:288.6,name:'TEST',source:'test'}}]})}};
  w.nauticVectorAIS=(geo,points)=>{frame={geo:{...geo,features:geo.features.filter(f=>!f.properties.rear)},points};return true};
  w.localStorage.setItem('nautic-ais-smooth','false');
- for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-journal.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
+ for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-journal.js','nautic-ais-behavior.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.87,lon:2.396,t:clock,speed:0,acc:10}}));source.onmessage({data:JSON.stringify({type:'welcome'})});
  await new Promise(r=>setTimeout(r,300));assert.ok(snapshot.url.includes('max_age=30m'));assert.equal(snapshot.options.cache,'no-store');assert.ok(frame.points.find(p=>p.id==='226010040'),'silent SSE can display a recent real cached position');
  const first=frame.points.find(p=>p.id==='226010040'),firstGhost=frame.points.find(p=>p.id==='226010040-ghost');
@@ -42,7 +42,7 @@ try{
  assert.ok(frame.points.find(p=>p.id==='226010045'),'far vessel survives the bounded marker budget at large radius');
  assert.ok(!frame.points.find(p=>p.id==='226010046'),'corner outside the 500 km circle excluded');
  assert.ok(frame.points.filter(p=>!p.ghost&&p.id!=='226010040').length<=160,'wide marker cap retained');
- assert.equal(streamCount,1,'local safety stream is untouched');
+ assert.equal(streamCount,1,'local safety stream is untouched');assert.ok(frame.points.find(p=>p.id==='226010041')?.label.match(/Demi-tour|Bac \?/),'distant observed reversal analyzed without expanding the local safety stream');
  const requestsBeforeHide=wideRequests.length;
  slider.value='10';slider.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,350));assert.ok(!frame.points.find(p=>p.id==='226010041'||p.id==='226010041-ghost'),'reducing radius removes vessel and ghost immediately');
  slider.value='100';slider.dispatchEvent(new w.Event('change'));w.nauticAISForeground(false);await new Promise(r=>setTimeout(r,600));assert.equal(wideRequests.length,requestsBeforeHide,'no broad refresh in background even with pending slider request');

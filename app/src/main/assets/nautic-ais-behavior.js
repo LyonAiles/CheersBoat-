@@ -2,13 +2,13 @@
 (function(root){
  const C=root.NauticAISCore||(typeof require==='function'?require('./nautic-ais-core.js'):null),M=root.NauticAISMotion||(typeof require==='function'?require('./nautic-ais-motion.js'):null);
  const colors=['#8cd9ff','#ffc45c','#b34d68'],stages=['Analyse motivée','Suspicion','Confirmation'];
- function analysis(){const tracks=new Map();return {
+ function analysis(limit=128){const tracks=new Map();return {
   observe(r,now=Date.now()){
    if(!C.valid(r)||!Number.isFinite(r.time)||now-r.time>300000||r.time>now+30000)return;
    const id=String(r.mmsi);let s=tracks.get(id)||[];if(s.length&&r.time<=s.at(-1).time)return;
    if(s.length&&(r.time-s.at(-1).time>900000||C.distance(s.at(-1),r)/((r.time-s.at(-1).time)/1000)>25))s=[];
    s.push({lat:r.lat,lon:r.lon,time:r.time,speed:r.speed,course:r.course});s=s.filter(p=>r.time-p.time<=7200000).slice(-64);tracks.set(id,s);
-   for(const [key,list]of tracks)if(now-list.at(-1).time>7200000)tracks.delete(key);if(tracks.size>128)tracks.delete(tracks.keys().next().value);
+   for(const [key,list]of tracks)if(now-list.at(-1).time>7200000)tracks.delete(key);if(tracks.size>limit)tracks.delete(tracks.keys().next().value);
   },report(r,{now=Date.now(),shore=null,ferry=null,own=null}={}){
    if(!r||now-r.time>300000)return null;
    const s=tracks.get(String(r.mmsi))||[],result=(label,level,reason)=>({label,level,color:colors[level],stage:stages[level],reason});

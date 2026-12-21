@@ -178,7 +178,7 @@
  const formatKm=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
  const formatPk=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:3});
  const formatDate=new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'});
- const km=value=>formatKm.format(value)+' km';
+ const km=value=>window.NauticUnits?.english()?window.NauticUnits.format(value,'km',1):formatKm.format(value)+' km';
 
  function restoreTrip(){
   try{
@@ -1688,6 +1688,7 @@
   }
  }
  window.nauticEvery(syncSondeurAlerts, 1000, true);
+ window.nauticWeatherMapPitch=()=>active&&vector?vector.getPitch():null;
  window.nauticVectorStatus=()=>({active,failed,engine:navigationMapEngine(options.mapEngine)});
  settings(options);
 })();

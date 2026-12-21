@@ -21,9 +21,9 @@
  window.nauticUpdateMapScale=()=>{
   scale.hidden=localStorage.getItem('nautic-map-scale')!=='true'||wrap.classList.contains('nautic-no-chart');if(scale.hidden)return;
   const info=wrap.querySelector('#nauticVectorMap .maplibregl-ctrl-attrib-button');if(info&&info.getClientRects().length){const r=info.getBoundingClientRect(),b=wrap.getBoundingClientRect();scale.style.right=Math.max(6,Math.round(b.right-r.left+6))+'px';scale.style.bottom=Math.max(2,Math.round(b.bottom-r.bottom))+'px';}else{scale.style.right='48px';scale.style.bottom='10px';}
-  try{const span=Math.min(90,wrap.clientWidth/3),m=window.nauticScaleDistance?.(span);if(!Number.isFinite(m)||m<=0){scale.hidden=true;return;}const mag=10**Math.floor(Math.log10(m)),n=[5,2,1].find(n=>n*mag<=m)*mag;scale.textContent=n>=1000?(n/1000).toLocaleString('fr-FR')+' km':n.toLocaleString('fr-FR')+' m';scale.style.borderBottom='2px solid #fff';scale.style.width=Math.max(12,span*n/m)+'px';}catch(_){scale.hidden=true;}
+  try{const span=Math.min(90,wrap.clientWidth/3),m=window.nauticScaleDistance?.(span);if(!Number.isFinite(m)||m<=0){scale.hidden=true;return;}const en=window.NauticUnits?.english(),factor=en?(m>=1609.344?1609.344:.3048):1,available=m/factor,mag=10**Math.floor(Math.log10(available)),n=[5,2,1].find(n=>n*mag<=available)*mag;scale.textContent=en?n.toLocaleString('en-GB')+(factor===.3048?' ft':' mi'):n>=1000?(n/1000).toLocaleString('fr-FR')+' km':n.toLocaleString('fr-FR')+' m';scale.style.borderBottom='2px solid #fff';scale.style.width=Math.max(12,span*n*factor/m)+'px';}catch(_){scale.hidden=true;}
  };
  window.addEventListener('nauticaisready',()=>{window.nauticBindMapZoom();window.nauticUpdateMapScale();});
- window.addEventListener('nauticmapidle',window.nauticUpdateMapScale);window.addEventListener('resize',window.nauticUpdateMapScale);
+ window.addEventListener('nauticmapidle',window.nauticUpdateMapScale);window.addEventListener('resize',window.nauticUpdateMapScale);window.addEventListener('nautic-language-change',window.nauticUpdateMapScale);
  (window.nauticEvery||setInterval)(window.nauticUpdateMapScale,1000,true);
 })();

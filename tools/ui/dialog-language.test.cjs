@@ -6,7 +6,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i></div
  const modal=(heading,body)=>{get('heading').textContent=heading;get('dialogContent').innerHTML=body;get('dialog').setAttribute('open','');};
  Object.assign(w,{get,$:get,dialog:get('dialog'),openModal:modal,modal,esc:s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),state:{testMode:true,contacts:[],recentCalls:[]},phoneHistory:[{label:'Secours 112',number:'0100000000'}],resolveEmergencyAddress:()=>Promise.resolve(''),messageFor:()=>'',nativeCall:()=>false,callNumber:()=>assert.fail('never place calls in translation tests'),smsNumber:()=>assert.fail('never send SMS'),points:[{},{}],travel:1250,recording:false,updateLog(){},startGps(){},exportCsv(){},persist(){}});
  const load=name=>w.eval(fs.readFileSync(assets+name,'utf8'));
- load('nautic-object-numbers.js');load('nautic-ui-language.js');
+ load('nautic-units.js');load('nautic-object-numbers.js');load('nautic-ui-language.js');
  const extensions=fs.readFileSync(assets+'nautic-extensions.js','utf8');
  w.eval(extensions.slice(extensions.indexOf('const contactDefaults='),extensions.indexOf('function contactPhone()'))+extensions.slice(extensions.indexOf('function emergencyDialog('),extensions.indexOf("get('gpsCard').onclick=()=>emergencyDialog('urgent');"))+'\nwindow.openEmergency=emergencyDialog;');
  const app=fs.readFileSync(assets+'app.js','utf8');
@@ -14,7 +14,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i></div
  const wait=()=>new Promise(resolve=>w.setTimeout(resolve,80));
  for(const [lang,expected] of [
   ['nl',['Hulpdiensten 112','📞 BEL DE HULPDIENSTEN','✉ BERICHT VOORBEREIDEN','Lokale VNF','📞 BELLEN','Opgeslagen punten: 2','Geschatte GPS-afstand: 1.25 km','Opname starten','Opname stoppen']],
-  ['en',['Emergency services 112','📞 CALL EMERGENCY SERVICES','✉ PREPARE MESSAGE','Local VNF','📞 CALL','Recorded points: 2','Estimated GPS distance: 1.25 km','Start recording','Stop recording']],
+  ['en',['Emergency services 112','📞 CALL EMERGENCY SERVICES','✉ PREPARE MESSAGE','Local VNF','📞 CALL','Recorded points: 2','Estimated GPS distance: 0.78 mi','Start recording','Stop recording']],
   ['fr',['Secours 112','📞 APPELER LES SECOURS','✉ PRÉPARER LE MESSAGE','VNF locale','📞 APPELER','Points enregistrés : 2','Distance GPS estimée : 1.25 km','Démarrer l’enregistrement','Arrêter l’enregistrement']]
  ]){
   w.NauticCatalog.setLanguage(lang);w.openEmergency('urgent');await wait();

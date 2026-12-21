@@ -22,7 +22,12 @@
    for(const row of templates)if(row.context===context||row.context==='*')result=result.replace(row.regex,row.translations[lang]);
    if(result!==body)converted=result;
   }
-  return converted===undefined?value:lead+converted+tail;
+  let result=converted===undefined?value:lead+converted+tail;
+  if(lang==='en'&&root.NauticUnits){
+   if(context==='weatherTime')result=result.replace(/(Wind\s+)(\d+(?:[.,]\d+)?)(?=\s*·)/,(_,prefix,n)=>prefix+Math.round(root.NauticUnits.value(Number(n.replace(',','.')),'km/h',true)));
+   if(['weatherTime','weatherLabel','aisTrafficStatus','mapGps','connection'].includes(context))result=root.NauticUnits.text(result,true);
+  }
+  return result;
  }
  const source=new WeakMap(),attrs=new WeakMap();
  // Live readouts are rendered directly in the requested language. Their
