@@ -78,7 +78,7 @@
   for(const child of node.childNodes)scan(child);
  }
  // Observe only the UI that contains labels, never the entire body or chart.
- const selector='head > title,#nauticEditBanner,#missionGuidance,#bakerySearchStatus,#app header #nauticHeaderControls,#app footer,#mapWrap > button,#mapWrap > [role=button],#mapWrap > .mapWidget,#mapWrap > #nauticDestinationStatus,.leaflet-popup-content,.maplibregl-popup-content,#app .layout > .left,#app .gauges,#app .layout > .right,#connection,#mapFallback,#mapGps,#windDirection,#nauticDestination,#aisTrafficStatus,#nauticTidalStatus,#nauticTidalArrows,#nauticWaterwayStatus,.sondeur-tools,#sondeurSettings,.sondeur-replay,#dialog,#sonarDeviceDialog,#nauticWeatherPopup';
+ const selector='head > title,#nauticEditBanner,#missionGuidance,#bakerySearchStatus,#app header #nauticHeaderControls,#app footer,#nauticMapToolbar,#mapWrap > button,#mapWrap > [role=button],#mapWrap > .mapWidget,#mapWrap > #nauticDestinationStatus,.leaflet-popup-content,.maplibregl-popup-content,#app .layout > .left,#app .gauges,#app .layout > .right,#connection,#mapFallback,#mapGps,#windDirection,#nauticDestination,#aisTrafficStatus,#nauticTidalStatus,#nauticTidalArrows,#nauticWaterwayStatus,.sondeur-tools,#sondeurSettings,.sondeur-replay,#dialog,#sonarDeviceDialog,#nauticWeatherPopup';
  let observed=new WeakSet(),observer,discovery,discovered=new WeakSet(),timer=0,fullRefresh=false;
  const pending=new Set(),limit=200;
  function translateAll(){for(const e of doc.querySelectorAll(selector))scan(e);}

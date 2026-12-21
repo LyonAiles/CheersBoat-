@@ -115,12 +115,30 @@
   const toolbar = panel.querySelector('.sondeur-tools');
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
-      map.style.setProperty('--sondeur-toolbar-height', toolbar.offsetHeight + 'px');
+      // The independent chart toolbar owns the map inset.
       positionSettings();
     }).observe(toolbar);
   }
 
-  const get = id => panel.querySelector('#' + id);
+  const get = id => panel.querySelector('#' + id) || (id==='sondeurTemperature'?document.getElementById(id):null);
+  const waterTemperature=get('sondeurTemperature'),weatherCard=document.getElementById('weatherCard');
+  if(weatherCard)weatherCard.append(waterTemperature);
+  waterTemperature.hidden=true;
+  let waterTemperatureRaw=null;
+  function showWaterTemperature(){
+    const lang=window.NauticCatalog?.language()||'fr',units=window.NauticUnits;
+    const value=Number.isFinite(waterTemperatureRaw)?(units?.value(waterTemperatureRaw,'°C')??waterTemperatureRaw):null;
+    const unit=units?.unit('°C')||'°C';
+    waterTemperature.textContent=(value===null?'—':value.toLocaleString({fr:'fr-FR',en:'en-GB',nl:'nl-NL'}[lang]||'fr-FR',{maximumFractionDigits:1}))+' '+unit;
+  }
+  const depthOutput=get('sondeurDepth');depthOutput.hidden=true;
+  // Keep the depth in its own overlay, not in the collapsible menu.
+  panel.append(depthOutput);
+  let submenuOpen=false;
+  window.nauticSondeurMenu=(value)=>{if(value===undefined)return submenuOpen;submenuOpen=value===true&&sonarEnabled;toolbar.hidden=!submenuOpen;
+    if(!submenuOpen){get('sondeurSettings').hidden=true;get('sondeurOptions').setAttribute('aria-expanded','false');}
+    window.dispatchEvent(new Event('nautic-sondeur-menu'));};
+  toolbar.hidden=true;
   const extension = panel.querySelector('.sondeur-extension');
   const bars = panel.querySelector('.sondeur-bars');
   const relief = panel.querySelector('.sondeur-relief');
@@ -1126,7 +1144,13 @@
     if (plot.hidden) lastTap = null;
     map.classList.toggle('sondeur-deployed', !plot.hidden);
     toggle.setAttribute('aria-expanded', String(!plot.hidden));
-    get('sondeurDepthValue').textContent = Number.isFinite(shownDepth) ? format.format(shownDepth) : '';
+    const measurementsVisible=sonarEnabled&&(sonarRequested||quietDemo);
+    depthOutput.hidden=!measurementsVisible;
+    waterTemperature.hidden=!measurementsVisible;
+    depthOutput.dataset.demo=quietDemo?'true':'false';
+    depthOutput.dataset.demoLabel=window.NauticCatalog?.uiText('DÉMO · FICTIF')||'DÉMO · FICTIF';
+    waterTemperature.dataset.waterLabel=window.NauticCatalog?.uiText('Eau')||'Eau';showWaterTemperature();
+    get('sondeurDepthValue').textContent = Number.isFinite(shownDepth) ? format.format(shownDepth) : measurementsVisible?'—':'';
     reading.dataset.reception = missing ? (current?.absent ? 'absent' : 'no-echo') : 'valid';
     reading.title = missing ? (current?.absent ? 'Trame absente · dernière valeur connue' : 'Trame reçue · sans écho exploitable') : Number.isFinite(latest) && latest > settings.max ? 'Mesure hors de l’échelle graphique (' + settings.max + ' m)' : '';
     const level = !Number.isFinite(latest) ? '' : latest < settings.alert ? 'alert' : latest < settings.caution ? 'caution' : '';
@@ -1148,7 +1172,7 @@
   });
   let holdTimer = null, suppressSondeClick = false;
   function stopSondeCompletely() {
-    quietDemo=false;sonarRequested = false;manualPlot = false;autoSuppressed = true;
+    quietDemo=false;sonarRequested = false;manualPlot = false;autoSuppressed = true;waterTemperatureRaw=null;showWaterTemperature();delete waterTemperature.dataset.stale;
     endReplay();stop();clearTimeout(missingTimer);lastArrival = null;lastSensorTime = null;
     delete get('sondeurTitle').dataset.live;
     history.length = 0;currentReading = null;lastDisplayedDepth = null;
@@ -1182,7 +1206,7 @@
     // Choice is explicit, never automatically switch real measurements to fictitious ones.
     stopSondeCompletely();quietDemo=true;manualPlot=true;autoSuppressed=false;next=0;
     replayBar.hidden = true;
-    get('sondeurTemperature').textContent = '— °C';
+    waterTemperatureRaw=null;showWaterTemperature();
     get('sondeurSettings').hidden=true;get('sondeurOptions').setAttribute('aria-expanded','false');
     play();manualPlot=true;refreshView();
   }
@@ -1193,6 +1217,7 @@
   get('sondeurDemoStart').onclick = () => {
     if (quietDemo) stopSondeCompletely(); else startQuietDemo();
   };
+  window.addEventListener('nautic-language-change',refreshView);
   function positionSettings() {
     panel.style.setProperty('--sondeur-settings-top', Math.round(toolbar.getBoundingClientRect().bottom) + 'px');
   }
@@ -1293,7 +1318,7 @@
     window.nauticWater?.sonarBusy?.(event.enabled === true && ['LIVE','NO_ECHO'].includes(event.state));
     const temperature = get('sondeurTemperature');
     if (event.sample === true && event.enabled && Number.isFinite(event.temperature)) {
-      temperature.textContent = event.temperature.toLocaleString('fr-FR') + ' °C';
+      waterTemperatureRaw=event.temperature;showWaterTemperature();
       temperature.dataset.stale = 'false';temperature.title = 'Température reçue du SP200A';
     } else if (['OFF','PAUSED','WIFI','SEARCH','MASTER','LOST','RETRY','FORMAT'].includes(event.state)) {
       temperature.dataset.stale = 'true';temperature.title = 'Dernière température reçue · liaison inactive';
@@ -1338,9 +1363,9 @@
     sonarRequested = enabled;
     if (!enabled) {stopSondeCompletely();return;}
     manualPlot = true;
-    if (!window.NauticAndroid?.sonarPhoneConnect) { sonarStatus.textContent = 'Liaison disponible dans l’application Android Nautic'; return; }
+    if (!window.NauticAndroid?.sonarPhoneConnect) { sonarRequested=false;manualPlot=false;sonarStatus.textContent = 'Liaison disponible dans l’application Android Nautic'; refreshView();return; }
     if (enabled) { endReplay(); stop(); }
-    window.NauticAndroid.sonarPhoneConnect(enabled, Number(sonarBeam.value));
+    window.NauticAndroid.sonarPhoneConnect(enabled, Number(sonarBeam.value));refreshView();
   };
   sonarConnect.onclick = () => connectSonar(!window.nauticSonarPhoneEnabled);
   sonarBeam.onchange = () => { if (window.nauticSonarPhoneEnabled) connectSonar(true); };
@@ -1350,14 +1375,14 @@
     sonarEnabled = enabled;panel.hidden = !enabled;
     window.nauticSondeurEnabled = enabled;
     if (!enabled) {
-      quietDemo=false;endReplay();stop();clearTimeout(missingTimer);lastArrival = null;
+      window.nauticSondeurMenu(false);quietDemo=false;endReplay();stop();clearTimeout(missingTimer);lastArrival = null;
       sonarRequested = false;currentReading = null;lastDisplayedDepth = null;
       delete get('sondeurTitle').dataset.live;history.length = 0;
       manualPlot = false;get('sondeurSettings').hidden = true;
       if (deviceDialog.open) deviceDialog.close();
       window.NauticAndroid?.sonarPhoneConnect?.(false,Number(sonarBeam.value));
     }
-    refreshView();
+    refreshView();window.dispatchEvent(new Event('nautic-sondeur-menu'));
   };
   window.nauticSondeurEnabled = sonarEnabled;
   panel.hidden = !sonarEnabled;

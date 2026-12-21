@@ -122,6 +122,15 @@
   const anchor=(w,h)=>rect(clamp(r.right-w-1,bounds.left,bounds.right-w),clamp(r.top+1,bounds.top,bounds.bottom-h),clamp(r.right-1,bounds.left+w,bounds.right),clamp(r.top+1+h,bounds.top+h,bounds.bottom));
   const near=(p,a)=>Math.hypot(p.left-a.left,p.top-a.top);
   const sizes=[[36,34],[34,32],[30,30],[26,26],[22,22],[18,18]];
+  // Chart toolbar numbers use the reserved gaps, outside the actual square.
+  if(target.node?.closest('.chart-toolbar-slot')){
+   for(const [w,h] of [[24,23],[21,22],[18,20]]){
+    const y=Math.round(r.top+1);
+    for(const x of [Math.round(r.right+1),Math.round(r.left-w-1)]){
+     const p=rect(x,y,x+w,y+h);if(clear(p)&&distinct(p))return p;
+    }
+   }
+  }
   // Align compact header controls and the chart rail on their true centreline.
   // Reserve the help button, clock and battery strip before placing any markers.
   if(headerAnchors.has(target.id)||mapAnchors.has(target.id)&&target.node?.closest('#mapWrap')){
@@ -299,7 +308,7 @@
  const get=id=>doc.getElementById(id);
  const wait=ms=>new Promise(resolve=>root.setTimeout(resolve,ms));
  const safeOpeners={
-  '@sonarSettings':()=>{if(get('sondeurSettings')?.hidden)get('sondeurOptions')?.click();},
+  '@sonarSettings':()=>{window.nauticSondeurMenu?.(true);if(get('sondeurSettings')?.hidden)get('sondeurOptions')?.click();},
   '@equipment':()=>root.nauticLocatorOpeners?.equipment?.(),
   '@sms':()=>root.nauticLocatorOpeners?.sms?.(),
   '@tripNotices':()=>{(get('tripNotices')||get('tripGroupNotices'))?.click();}

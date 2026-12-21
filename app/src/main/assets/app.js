@@ -132,7 +132,7 @@ window.nauticNorthBearing=bearing=>{
  const north=$('compass');if(!north)return;
  const angle=Number.isFinite(Number(bearing))?Number(bearing):0;
  lastCompassBearing=angle;
- north.style.transform=`rotate(${-angle}deg)`;
+ if(north.classList.contains('chart-toolbar-button')){const icon=north.querySelector('svg');if(icon)icon.style.transform=`rotate(${-angle}deg)`;}else north.style.transform=`rotate(${-angle}deg)`;
  const dial=$('nauticCompassRose')?.querySelector('.rose-turn');if(dial)dial.setAttribute('transform',`rotate(${-angle} 150 150)`);
  const tr=window.NauticCatalog?.uiText;
  north.setAttribute('aria-label',(tr?.('Afficher ou masquer la grande boussole')||'Afficher ou masquer la grande boussole')+' · '+Math.round((angle%360+360)%360)+'°');

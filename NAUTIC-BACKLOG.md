@@ -71,3 +71,8 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 ## 21 décembre — retours v0.4.447
 - Météo 37 : rendu direct via catalogue FR/EN/NL des phrases dynamiques, états, légendes, infobulles, provenance, précipitations et source. Les unités anglaises restent converties une fois, les données GPS et prévisions inchangées.
 - Boussole 52 : grand cadran translucide centré sur la carte, graduations à 5°, orientation effective de la carte (même en exploration), O/W selon langue. Activé par défaut, toucher la petite flèche pour masquer/rétablir ; choix mémorisé. La rose ne capte aucun geste et disparaît sans carte. Rendu Android à valider.
+
+## 21 décembre — barre de carte
+- Barre indépendante : boussole 52, menu sondeur 1021, destination 832, cartes 53, journal AIS 1022 (le 945 reste en bas), services 976 ; commandes originales déplacées sans changer leur comportement. Zoom et recentrage restent sur la carte. Pictogrammes carrés, légendes réduites, espace SAV entre boutons.
+- Sous-menu sondeur fermé au démarrage, n'active pas de capteur. 297, relecture, démo et réglages conservent leurs numéros/actions ; profondeur 942 centrée au sommet de la carte, température 941 dans la tuile météo 37 seulement en acquisition demandée ou démo. Valeur de température inconnue en démo (tiret), marquage fictif explicite pour profondeur ; unités température FR/EN/NL.
+- Tests DOM de non-démarrage, navigation et visibilité, traitement réel/démo ; rendu en portrait/paysage et densité SAV à valider sur appareil.
