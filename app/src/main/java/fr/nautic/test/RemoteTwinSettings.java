@@ -6,7 +6,7 @@ import android.widget.*;
 final class RemoteTwinSettings {
  static void open(Activity a){
   SharedPreferences p=RemoteTwinService.prefs(a);LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(24,12,24,12);
-  CheckBox enabled=new CheckBox(a);enabled.setText(NauticLanguage.text(a,"Activer la liaison distante"));enabled.setChecked(p.getBoolean("enabled",false));box.addView(enabled);
+  Switch enabled=new Switch(a);enabled.setText(NauticLanguage.text(a,"Activer la liaison distante"));enabled.setChecked(p.getBoolean("enabled",false));box.addView(enabled);
   Spinner role=new Spinner(a);role.setAdapter(new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,new String[]{"À bord · transmettre","À distance · recevoir"}));role.setSelection("viewer".equals(p.getString("role","boat"))?1:0);box.addView(role);
   EditText url=new EditText(a);url.setHint(NauticLanguage.text(a,"URL HTTPS du relais de cette paire"));url.setSingleLine(true);url.setInputType(17);url.setText(p.getString("url",""));box.addView(url);
   EditText token=new EditText(a);token.setHint(NauticLanguage.text(a,"Clé de jumelage commune (24 caractères minimum)"));token.setSingleLine(true);token.setInputType(129);token.setText(p.getString("token",""));box.addView(token);

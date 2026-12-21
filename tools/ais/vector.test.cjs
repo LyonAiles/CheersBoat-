@@ -48,5 +48,14 @@ try{
  styleTest.settings({mapEngine:'vector',mapPalette:'liberty'});assert.equal(startedView,null,'unchanged palette does not reload the map');
  styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.ok(detached&&removed);assert.equal(startedView.center,oldView.center);assert.equal(startedView.zoom,11);assert.equal(startedView.bearing,43);assert.equal(startedView.pitch,55);
  assert.ok(s.includes("style:'https://tiles.openfreemap.org/styles/'+vectorPalette"));
+ // Geographically distant vessels can project into exactly the same horizon
+ // pixels; hide by chart scale, retain the cached record and restore on pan.
+ const C=context.window.NauticAISCore,near={lat:48.85,lon:2.3},remote={lat:48.85,lon:3.0};
+ assert.ok(!C.chartDisplay(remote,near,18,430).visible);assert.ok(C.chartDisplay(remote,remote,18,430).visible);
+ const middle={lat:48.85,lon:2.312};assert.ok(C.chartDisplay(middle,near,18,430).maxSpan<40);
+ assert.ok(C.chartDisplay(middle,near,12,430).limit>C.chartDisplay(middle,near,18,430).limit);
+ camera.zoom=18;const far={...p,...remote,id:'227123999'},farGeo={type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:[[3,48.85],[3.001,48.85]]},properties:{mmsi:far.id,color:'#e04a23'}}]};
+ context.window.nauticVectorAIS(farGeo,[far]);const farMarker=markers.at(-1);assert.equal(farMarker.el.style.visibility,'hidden');assert.equal(overlay.children.length,0);
+ context.vector.getCenter=()=>({lng:remote.lon,lat:remote.lat});events.get('move')();assert.equal(farMarker.el.style.visibility,'','remote vessel visible again when exploring its own location');
  console.log('PASS vector silhouettes, stable markers, SVG trail contrast, camera/tilt reprojection, map replacement and chart-only transparency');
 }finally{dom.window.close()}

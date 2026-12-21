@@ -655,7 +655,7 @@ final class DashboardCameras {
      row=new LinearLayout(activity);
      row.setGravity(Gravity.CENTER_VERTICAL);
      row.setPadding(dp(12),dp(4),dp(12),dp(4));
-     CheckBox box=new CheckBox(activity);
+     Switch box=new Switch(activity);
      row.addView(box,new LinearLayout.LayoutParams(dp(48),dp(48)));
      ImageView thumbnail=new ImageView(activity);
      thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -667,7 +667,7 @@ final class DashboardCameras {
     String name=file.getName();
     String lens=name.contains("-fixe.")?" · Fixe":name.contains("-mobile.")?" · Mobile":"";
     String label=(photo?"Photo":"Vidéo")+lens+" · "+date.format(new Date(file.lastModified()));
-    CheckBox box=(CheckBox)row.getChildAt(0);
+    Switch box=(Switch)row.getChildAt(0);
     box.setOnCheckedChangeListener(null);
     box.setVisibility(photo?View.VISIBLE:View.INVISIBLE);
     box.setContentDescription("Sélectionner "+label);

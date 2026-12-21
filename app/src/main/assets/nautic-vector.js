@@ -988,7 +988,8 @@
   const c=vector.getCenter(),camera=[c.lng,c.lat,vector.getZoom(),vector.getBearing(),vector.getPitch(),host.clientWidth,host.clientHeight].join(':');
   if(camera===aisTrailCamera)return;aisTrailCamera=camera;
   const fragment=document.createDocumentFragment(),ns='http://www.w3.org/2000/svg';
-  const projected=(aisTrailData.features||[]).map(feature=>{const coords=feature.geometry?.coordinates||[],points=coords.map(coord=>vector.project(coord)),axis=(at,course)=>{if(!Number.isFinite(course)||!at)return null;const q=window.NauticAISMotion.advance({lon:at[0],lat:at[1]},course,20),a=vector.project(at),b=vector.project([q.lon,q.lat]);return {x:b.x-a.x,y:b.y-a.y};};return {id:feature.properties.mmsi,feature,points,axisStart:axis(coords[0],feature.properties.startCourse),axisEnd:axis(coords.at(-1),feature.properties.endCourse)};}),stacked=window.NauticAISTrails?.prepare(projected)||projected;
+  const view={lat:c.lat,lon:c.lng},C=window.NauticAISCore,eligible=feature=>{const first=feature.geometry?.coordinates?.[0];return !first||C.chartDisplay({lat:first[1],lon:first[0]},view,vector.getZoom(),host.clientWidth).visible;};
+  const projected=(aisTrailData.features||[]).filter(eligible).map(feature=>{const coords=feature.geometry?.coordinates||[],points=coords.map(coord=>vector.project(coord)),axis=(at,course)=>{if(!Number.isFinite(course)||!at)return null;const q=window.NauticAISMotion.advance({lon:at[0],lat:at[1]},course,20),a=vector.project(at),b=vector.project([q.lon,q.lat]);return {x:b.x-a.x,y:b.y-a.y};};return {id:feature.properties.mmsi,feature,points,axisStart:axis(coords[0],feature.properties.startCourse),axisEnd:axis(coords.at(-1),feature.properties.endCourse)};}),stacked=window.NauticAISTrails?.prepare(projected)||projected;
   for(const line of stacked){const feature=line.feature;let d='',pen=false;
    for(const p of line.points){if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){pen=false;continue;}d+=(pen?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2);pen=true;}
    if(!d)continue;
@@ -1009,9 +1010,11 @@
  function paintAISMarkers(){
   if(!active||!vector)return;
   const zoom=vector.getZoom(),bearing=vector.getBearing(),bounds=host.getBoundingClientRect?.(),compass=document.getElementById('compass')?.getBoundingClientRect?.(),toolbar=document.querySelector('#mapWrap .sondeur-tools')?.getBoundingClientRect?.();
-  const M=window.NauticAISMotion;
+  const M=window.NauticAISMotion,C=window.NauticAISCore,centre=vector.getCenter(),view={lat:centre.lat,lon:centre.lng},width=bounds?.width||host.clientWidth;
   for(const p of aisPoints){
-   const marker=aisMarkers.get(p.id);if(!marker)continue;const el=marker.getElement(),q=vector.project([p.lon,p.lat]);
+   const marker=aisMarkers.get(p.id);if(!marker)continue;const el=marker.getElement(),display=C.chartDisplay(p,view,zoom,width);
+   if(!display.visible){el.style.visibility='hidden';el._nauticOpenPopup?.remove();continue;}
+   const q=vector.project([p.lon,p.lat]);
    const outside=!Number.isFinite(q.x)||!Number.isFinite(q.y)||(bounds?.width>0&&(q.x<0||q.y<0||q.x>bounds.width||q.y>bounds.height));
    // Do not display vessels on the overlay toolbar or at a clamped horizon.
    const underToolbar=toolbar?.height>0&&bounds&&q.y+bounds.top<toolbar.bottom&&q.y+bounds.top>=toolbar.top;
@@ -1032,11 +1035,18 @@
     const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height'));
     const [a0,b0,c0,d0]=matrix,span=Math.max(Math.abs(a0)*w+Math.abs(c0)*h,Math.abs(b0)*w+Math.abs(d0)*h);
     // Real hulls keep a readable minimum even near the horizon; preserve the projected axes.
-    const shown=span>0&&span<14?matrix.map(v=>v*14/span):matrix;
+    const desired=span>0?Math.min(display.maxSpan,Math.max(14,span)):span;
+    const shown=span>0&&desired!==span?matrix.map(v=>v*desired/span):matrix;
     const transform='matrix('+shown.join(',')+',0,0)';
     if(svg._nauticAISMatrix!==transform){svg.style.transform=transform;svg._nauticAISMatrix=transform;}
     if(w>0&&h>0){const [a,b,c,d]=shown;size=[Math.max(28,Math.ceil(Math.abs(a)*w+Math.abs(c)*h+4)),Math.max(32,Math.ceil(Math.abs(b)*w+Math.abs(d)*h+4))];}
-   }else if(svg&&svg.style.transform.startsWith('matrix(')){svg.style.transform='rotate('+(neutralRender?0:screenCourse??0)+'deg)';svg._nauticAISMatrix=null;}
+   }else if(svg){
+    const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height')),factor=Math.min(1,display.maxSpan/Math.max(1,w||0,h||0));
+    // Keep an unknown heading neutral, but never let it grow at the horizon.
+    if(Number.isFinite(display.maxSpan)||svg._nauticAISMatrix||svg._nauticAISScaled){
+     svg.style.transform='rotate('+(neutralRender?0:screenCourse??0)+'deg)'+(factor<1?' scale('+factor+')':'');svg._nauticAISMatrix=null;svg._nauticAISScaled=factor<1;
+    }
+   }
    el.style.width=size[0]+'px';el.style.height=size[1]+'px';
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
    el.style.visibility=underCompass?'hidden':'';

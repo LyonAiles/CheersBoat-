@@ -107,7 +107,7 @@ final class SavFeedback {
   if(note!=null)comment.setText(note);
   LinearLayout.LayoutParams commentLayout=new LinearLayout.LayoutParams(-1,dp(activity,88));commentLayout.setMargins(0,dp(activity,4),0,dp(activity,2));page.addView(comment,commentLayout);
   // The snapshot is local and only in memory until the user expressly asks to attach it.
-  final CheckBox attachCapture=new CheckBox(activity);
+  final Switch attachCapture=new Switch(activity);
   attachCapture.setText(NauticLanguage.text(activity,"Joindre la capture d’écran"));attachCapture.setTextSize(13);attachCapture.setChecked(false);
   if(capture!=null&&!capture.isRecycled()){
    LinearLayout attachmentRow=new LinearLayout(activity);attachmentRow.setOrientation(LinearLayout.HORIZONTAL);attachmentRow.setGravity(Gravity.CENTER_VERTICAL);

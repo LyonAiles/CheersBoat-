@@ -54,3 +54,8 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 ## 21 décembre — ciel photographique
 - Trois photos CC0 incorporées en WebP (crédits dans assets/weather/CREDITS.txt), dégradé d’opacité accentué vers le bas. Cumulus, couvert, orage ; soleil/lune, brouillard, bruine, pluie forte, verglaçante, averses, neige. Traits de pluie verticaux gris, fins, pointillés et translucides, sans animation imposée.
 - Test visuel temporaire : toucher la partie haute du ciel ou le bouton 1019 parcourt 18 variantes jour/nuit, avec étiquette DÉMO. Au dernier état, retour en automatique ; appui long sur le bouton pour retour immédiat. Pas d’écriture des réglages ni des instruments météo. Glissements, sélection de destination et autres contrôles ne doivent pas déclencher le test.
+
+## 21 décembre — retours v0.4.445
+- Ciel : photos et dégradé conservés ; particules de pluie et neige supprimées ; démo 1019 mise en retrait sans recyclage du numéro. Interrupteur 1020 dans le menu météo 37, actif par défaut et mémorisé.
+- Affichage AIS limité selon la distance au centre de la carte et le zoom (1,5 à 40 km, environ 3,5 largeurs de carte), réduction progressive des silhouettes éloignées, disparition des traces au-delà. Les données, rayon sélectionné et alertes ne sont pas modifiés ; recentrer sur un navire distant le rend à nouveau visible.
+- Cases à cocher HTML présentées comme des interrupteurs, mêmes identifiants/événements ; trois écrans natifs Android utilisent Switch. Les radio-boutons exclusifs restent des radios. À vérifier visuellement sur appareil.

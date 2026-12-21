@@ -81,6 +81,15 @@
   const width=fit(baseWidth*scale*(1-blend)+proportion*blend,8,38);
   return {category,width,height};
  }
+ // Display radius follows geographic camera centre and zoom, not AIS reception.
+ // At detailed zooms do not project ships tens of kilometres onto the horizon.
+ function chartDisplay(p,centre,zoom,width=430,tile=512){
+  if(!valid(p)||!valid(centre)||!Number.isFinite(zoom))return {visible:true,limit:Infinity,distance:0,maxSpan:Infinity};
+  const mpp=2*Math.PI*R*Math.max(.01,Math.cos(rad(centre.lat)))/(tile*2**Math.max(0,Math.min(24,zoom)));
+  const limit=Math.max(1500,Math.min(40000,3.5*mpp*Math.max(300,Number(width)||430))),d=distance(p,centre);
+  const close=Math.min(300,limit*.15),ratio=Math.max(0,Math.min(1,(d-close)/(limit-close)));
+  return {visible:d<=limit,limit,distance:d,maxSpan:ratio===0?Infinity:8+90*(1-ratio)**2};
+ }
  function vesselHitSize(r,zoom,angle=0){
   const {width,height}=vesselIcon(r,zoom),a=rad(Number.isFinite(angle)?angle:0),c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));
   return [Math.max(28,Math.ceil(width*c+height*s+4)),Math.max(32,Math.ceil(width*s+height*c+4))];
@@ -133,5 +142,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselIcon,vesselHitSize,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);

@@ -887,7 +887,7 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
 /* Actual cloud photographs. Opacity falls continuously toward the ground;
    nothing in the lower two thirds obscures the chart. */
 #mapWrap #nauticWeatherSky{position:absolute;z-index:3;top:var(--sondeur-toolbar-height,36px);left:0;right:0;height:33%;pointer-events:none;overflow:hidden;mask-image:linear-gradient(to bottom,#000 0%,#000d 13%,#0008 33%,#0004 52%,#0001 76%,transparent 100%);background:linear-gradient(180deg,#386b96a0,#9ec6e433 44%,transparent)}
-#mapWrap #nauticWeatherSky[hidden],#mapWrap #nauticWeatherSkyTest[hidden],#mapWrap.nautic-no-chart :is(#nauticWeatherSky,#nauticWeatherSkyTest){display:none!important}
+#mapWrap #nauticWeatherSky[hidden],#mapWrap.nautic-no-chart #nauticWeatherSky{display:none!important}
 #nauticWeatherSky i{position:absolute;display:block;pointer-events:none}
 #nauticWeatherSky .sky-picture,#nauticWeatherSky .sky-next{inset:0;background-image:url('weather/cumulus.webp');background-repeat:no-repeat;background-size:cover;background-position:center 43%;opacity:.94;mask-image:linear-gradient(#000 0%,#000 29%,#0008 60%,transparent 92%)}
 #nauticWeatherSky[data-weather="clear"] .sky-picture{display:none}
@@ -902,22 +902,6 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
 #nauticWeatherSky:is([data-weather="rain"],[data-weather="heavy"],[data-weather="freezing"],[data-weather="showers"],[data-weather="storm"]){background:linear-gradient(#29333ed0,#78828b50,transparent)}
 #nauticWeatherSky .sky-sun{left:8%;top:7%;width:clamp(24px,6.7vw,50px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fffbe4 0%,#ffecaa 43%,#ffdc7f83 62%,transparent 74%);box-shadow:0 0 25px 6px #ffda7c55;opacity:.94}
 #nauticWeatherSky:not([data-weather="clear"],[data-weather="few"],[data-weather="partly"]) .sky-sun{display:none}
-/* Fine vertical grey dashes in offset, irregularly-spaced columns under the
-   dark bank. No flashing or timer: the chart moving below creates the shimmer. */
-#nauticWeatherSky .sky-rain{display:none;top:27%;height:64%;opacity:.62;mask-image:linear-gradient(to bottom,transparent,#000 14%,#0009 56%,transparent 96%);background-image:repeating-linear-gradient(90deg,transparent 0 2px,#d2d7db90 2px 3px,transparent 3px 6px,#777d8590 6px 7px,transparent 7px 10px,#aeb3b998 10px 11px,transparent 11px 15px);background-size:auto 100%}
-#nauticWeatherSky .sky-rain::before{content:"";position:absolute;inset:0;background:inherit;mask-image:repeating-linear-gradient(to bottom,#000 0 2px,transparent 2px 5px)}
-/* Replace the solid parent columns by only the staggered dashes. */
-#nauticWeatherSky .sky-rain{background-image:none}
-#nauticWeatherSky .sky-rain::before{background-image:repeating-linear-gradient(90deg,transparent 0 2px,#d2d7db90 2px 3px,transparent 3px 6px,#777d8590 6px 7px,transparent 7px 10px,#aeb3b998 10px 11px,transparent 11px 15px)}
-#nauticWeatherSky .sky-rain::after{content:"";position:absolute;inset:0;background-image:repeating-linear-gradient(90deg,transparent 0 4px,#8d959c80 4px 5px,transparent 5px 8px,#c6ccd180 8px 9px,transparent 9px 13px);mask-image:repeating-linear-gradient(to bottom,transparent 0 2px,#000 2px 4px,transparent 4px 6px)}
-#nauticWeatherSky .sky-rain-left{left:4%;right:46%;top:34%}
-#nauticWeatherSky .sky-rain-right{left:48%;right:1%;top:22%;height:70%}
-#nauticWeatherSky:is([data-weather="drizzle"],[data-weather="rain"],[data-weather="heavy"],[data-weather="freezing"],[data-weather="showers"],[data-weather="storm"]) .sky-rain{display:block}
-#nauticWeatherSky[data-weather="drizzle"] .sky-rain{opacity:.29}
-#nauticWeatherSky[data-weather="showers"] .sky-rain-left{display:none}
-#nauticWeatherSky:is([data-weather="heavy"],[data-weather="storm"]) .sky-rain{opacity:.92}
-#nauticWeatherSky .sky-snow{display:none;inset:21% 0 3%;opacity:.7;background:radial-gradient(circle,#f9fcffcf 0 1px,transparent 1.7px) 2px 3px/13px 17px,radial-gradient(circle,#e5e9f4b0 0 .7px,transparent 1.5px) 6px 8px/19px 23px;mask-image:linear-gradient(transparent,#000 23%,transparent)}
-#nauticWeatherSky[data-weather="snow"] .sky-snow{display:block}
 #nauticWeatherSky[data-weather="snow"] .sky-picture{filter:brightness(1.2) contrast(.78)}
 #nauticWeatherSky[data-night="true"]{background:linear-gradient(#0b1737e0,#1f395390 48%,transparent)}
 #nauticWeatherSky[data-night="true"] .sky-picture{filter:brightness(.43) saturate(.55)}
@@ -928,7 +912,16 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
 #nauticWeatherSky .sky-next{display:none;left:62%;right:-10%;top:-12%;height:67%;mask-image:radial-gradient(ellipse at 75% 16%,#000 0%,#000a 42%,transparent 80%)}
 #nauticWeatherSky:is([data-weather="clear"],[data-weather="few"]):is([data-trend="few"],[data-trend="partly"],[data-trend="cloudy"],[data-trend="snow"]) .sky-next{display:block}
 #nauticWeatherSky:is([data-weather="clear"],[data-weather="few"],[data-weather="partly"]):is([data-trend="rain"],[data-trend="heavy"],[data-trend="drizzle"],[data-trend="storm"],[data-trend="showers"]) .sky-next{display:block;background-image:url('weather/storm.webp');filter:brightness(.72)}
-#mapWrap #nauticWeatherSkyTest{position:absolute;top:calc(var(--sondeur-toolbar-height,36px) + 5px);left:50%;transform:translateX(-50%);z-index:740;min-width:30px;max-width:48%;width:auto;height:auto;min-height:22px;border:0;border-radius:9px;background:#18384b89;color:#f0f8ff;padding:3px 7px;line-height:1.15;font-size:10px;opacity:.85!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:manipulation}
-#mapWrap #nauticWeatherSkyTest[data-demo="true"]{background:#713e09e8;color:#fff4d5}
 #app .nautic-camera-unavailable{opacity:.24!important}
 @media (orientation:landscape){#app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable{opacity:.72!important}}
+
+/* One visual switch vocabulary for every native HTML checkbox, including
+   dynamic dialogs. Keep the actual input, label, focus and checked events. */
+input[type="checkbox"]{-webkit-appearance:none!important;appearance:none!important;display:inline-block!important;box-sizing:border-box!important;flex:0 0 36px!important;vertical-align:middle!important;width:36px!important;height:20px!important;min-width:36px!important;max-width:36px!important;min-height:20px!important;margin:0 5px 0 0!important;cursor:pointer;border:1px solid #6c98a9!important;border-radius:20px!important;padding:0!important;background:radial-gradient(circle at 9px 50%,#d1e4ec 0 6px,transparent 6.7px),#244b5a!important;box-shadow:inset 0 1px 3px #00182166!important;transition:background .12s,border-color .12s}
+input[type="checkbox"]:checked{background:radial-gradient(circle at calc(100% - 9px) 50%,#f3ffff 0 6px,transparent 6.7px),#168caa!important;border-color:#76d3e6!important}
+input[type="checkbox"]:indeterminate{background:radial-gradient(circle at 50% 50%,#f3ffff 0 6px,transparent 6.7px),#58717c!important}
+input[type="checkbox"]:focus-visible{outline:2px solid #a7efff!important;outline-offset:3px}
+input[type="checkbox"]:disabled{opacity:.42!important;cursor:not-allowed}
+input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!important}
+.saved-route-choice{grid-template-columns:42px minmax(0,1fr)}
+#nauticWeatherPopup .nautic-weather-option{display:flex;align-items:center;gap:7px;min-height:40px;padding:5px 3px;border-bottom:1px solid #42728266}

@@ -393,8 +393,9 @@ function weatherDialog(){
   popup=document.createElement('dialog');
   popup.id='nauticWeatherPopup';
   popup.setAttribute('aria-labelledby','nauticWeatherTitle');
-  popup.innerHTML='<div class="dialogTop"><strong id="nauticWeatherTitle">Vent — prochaines 10 heures</strong><button type="button" aria-label="Fermer la météo">×</button></div><div id="localWeatherForecast"></div>';
+  popup.innerHTML='<div class="dialogTop"><strong id="nauticWeatherTitle">Vent — prochaines 10 heures</strong><button type="button" aria-label="Fermer la météo">×</button></div><label class="nautic-weather-option"><input id="nauticWeatherSkyOption" type="checkbox" role="switch"> Ciel météo</label><div id="localWeatherForecast"></div>';
   popup.querySelector('button').onclick=()=>popup.close();
+  const skyOption=popup.querySelector('#nauticWeatherSkyOption');skyOption.onchange=()=>window.nauticSetWeatherSkyEnabled?.(skyOption.checked);
   popup.addEventListener('close',()=>{
    $('weatherCard').setAttribute('aria-expanded','false');
    window.nauticDashboardResume?.();
@@ -402,6 +403,7 @@ function weatherDialog(){
   document.body.append(popup);
  }
  if(popup.open){popup.close();return;}
+ popup.querySelector('#nauticWeatherSkyOption').checked=window.nauticWeatherSkyEnabled?.()!==false;
  popup.showModal();
  window.NauticUI?.refresh?.();
  window.nauticDashboardResume?.();
