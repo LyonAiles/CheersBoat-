@@ -241,3 +241,11 @@
 .sondeur-tools:has(#sondeurPlay:not([hidden])) {grid-template-columns:minmax(0,1fr) auto minmax(106px,1fr)}
 .sondeur-tools:has(#sondeurPlay:not([hidden])) .sondeur-actions {gap:3px}
 #nauticSondeur.sondeur-demonstration .sondeur-title strong {white-space:normal;overflow-wrap:normal;font-size:11px}
+
+/* Compact playback controls, independent of the full-width chart. */
+#app #mapWrap.nautic-chart-toolbar .sondeur-replay{width:min(calc(100% - 12px),234px);align-self:flex-start;margin-left:6px;box-sizing:border-box;padding:2px 4px;gap:4px;border-radius:6px}
+#app #mapWrap.nautic-chart-toolbar .sondeur-replay[hidden]{display:none!important}
+#app #mapWrap.nautic-chart-toolbar .sondeur-replay button{width:auto;min-width:28px;max-width:52px;min-height:28px;height:28px;padding:2px 4px;font-size:12px;line-height:1;border-radius:5px}
+#app #mapWrap.nautic-chart-toolbar .sondeur-replay time{font-size:10px;line-height:1.15}
+#app #mapWrap.nautic-chart-toolbar #mapRecenter{top:calc(var(--sondeur-toolbar-height,36px) + var(--sondeur-menu-stack-height,0px) + 8px)!important}
+#app #mapWrap.nautic-chart-toolbar.sondeur-deployed #mapRecenter{left:8px!important;right:auto!important}

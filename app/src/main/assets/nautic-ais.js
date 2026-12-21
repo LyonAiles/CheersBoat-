@@ -134,7 +134,7 @@
  const status=document.createElement('button');status.type='button';status.title='Journal des réceptions AIS';status.onclick=openJournal;status.id='aisTrafficStatus';status.hidden=true;status.style.cssText='position:absolute;left:8px;bottom:62px;z-index:740;max-width:calc(100% - 16px);padding:3px 6px;border-radius:6px;background:var(--nautic-map-control,#103746cc);color:#d4eef5;font-size:10px;line-height:1.2;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;min-height:0;cursor:pointer';const statusLabel=document.createTextNode('');status.append(statusLabel);wrap.append(status);
  // Prefer the slot immediately below GPS 50, without moving or covering other controls.
  function positionStatus(){
-  if(status.hidden)return;
+  if(status.hidden||status.closest?.('#nauticMapReadouts'))return;
   const gps=document.getElementById('mapGps'),bounds=wrap.getBoundingClientRect(),anchor=gps?.getBoundingClientRect(),size=status.getBoundingClientRect();
   const fallback=()=>{status.style.left='8px';status.style.top='auto';status.style.bottom='62px';};
   if(!anchor||!anchor.width||!anchor.height||!size.width||!size.height||!bounds.width||!bounds.height){fallback();return;}

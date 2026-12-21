@@ -8,33 +8,47 @@
  sonar.innerHTML='<svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h24l-4 5H8L4 5Z" fill="currentColor" fill-opacity=".26"/><path d="M13 10h6v4h-6zM13 14 5 28M19 14l8 14M10 19q6 4 12 0M8 23q8 6 16 0M6 27q10 8 20 0"/></svg>';
  sonar.setAttribute('aria-controls','nauticSondeur');sonar.setAttribute('aria-expanded','false');
  const ais=create('nauticMapAIS',()=>doc.getElementById('aisTrafficStatus')?.click());
+ const north=doc.getElementById('compass');
+ const rotation=north?.querySelector('svg')?.style.transform||north?.style.transform||'';
+ if(north){
+  north.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#afdce8" stroke-width="1.5"/><path d="M16 3v3M16 26v3M3 16h3M26 16h3" stroke="#e3f7fd" stroke-width="1.5"/><path d="M16 5 10 17 16 15 22 17Z" fill="#f17475" stroke="#fff" stroke-width=".7"/><path d="M16 27 10 17 16 15 22 17Z" fill="#8ad2e4" stroke="#fff" stroke-width=".7"/></svg>';
+  north.querySelector('svg').style.transform=rotation;north.style.transform='';
+ }
+ const glyph=paths=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#e3f7fd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
+ const reserve=()=>{const b=doc.createElement('button');b.type='button';b.disabled=true;return b;};
+ const spare=glyph('<rect x="5" y="5" width="22" height="22" rx="4" stroke-dasharray="3 3"/><path d="M12 16h8M16 12v8"/>');
  const controls=[
-  ['compass','Boussole','',doc.getElementById('compass')],
+  ['compass','Boussole','',north],
   ['nauticSonarMenu','Sonde','',sonar],
-  ['nauticDestination','Destination','⚑',doc.getElementById('nauticDestination')],
-  ['mapLayers','Cartes','▤',doc.getElementById('mapLayers')],
-  ['nauticMapAIS','AIS','☷',ais],
-  ['mapShops','Services','🛒',doc.getElementById('mapShops')]
+  ['nauticDestination','Destination',glyph('<path d="M25 12c0 6-9 15-9 15S7 18 7 12a9 9 0 1 1 18 0Z"/><circle cx="16" cy="12" r="3"/>'),doc.getElementById('nauticDestination')],
+  ['mapLayers','Cartes',glyph('<path d="m3 8 8-4 10 4 8-4v20l-8 4-10-4-8 4ZM11 4v20M21 8v20"/>'),doc.getElementById('mapLayers')],
+  ['nauticMapAIS','AIS',glyph('<path d="M5 22h22l-5 5H10ZM12 22v-6h8v6M16 16v-4M11 8a7 7 0 0 1 10 0M7 4a13 13 0 0 1 18 0"/><circle cx="16" cy="10" r="1" fill="#e3f7fd"/>'),ais],
+  ['mapShops','Services',glyph('<path d="M5 14v14h22V14M3 14l3-9h20l3 9M3 14q3 6 6 0 3 6 7 0 4 6 7 0 3 6 6 0M13 28V18h6v10M8 5l-2 9M13 5l-1 9M19 5l1 9M24 5l2 9"/>'),doc.getElementById('mapShops')],
+  ['', 'En attente',spare,reserve()],
+  ['', 'En attente',spare,reserve()]
  ];
  const labels=[];
  for(const [id,name,symbol,button] of controls){
   if(!button)continue;
   const slot=doc.createElement('div');slot.className='chart-toolbar-slot';
   const label=doc.createElement('small');label.className='chart-toolbar-caption';label.setAttribute('aria-hidden','true');
-  button.classList.add('chart-toolbar-button');button.dataset.chartIcon=symbol;
+  button.classList.add('chart-toolbar-button');if(symbol)button.style.setProperty('--chart-icon-image','url("data:image/svg+xml,'+encodeURIComponent(symbol)+'")');
   slot.append(button,label);bar.append(slot);
-  slot.addEventListener('click',e=>{if(!button.hidden&&!button.contains(e.target)&&!e.target.closest('.nautic-object-tag'))button.click();});
+  slot.addEventListener('click',e=>{if(!button.disabled&&!button.hidden&&!button.contains(e.target)&&!e.target.closest('.nautic-object-tag'))button.click();});
   labels.push({button,label,name,id});
  }
  wrap.insertBefore(bar,wrap.firstChild);wrap.classList.add('nautic-chart-toolbar');
  const tr=fr=>root.NauticCatalog?.uiText(fr)??fr;
- function language(){bar.setAttribute('aria-label',tr('Carte'));for(const {button,label,name,id} of labels){label.textContent=tr(name);if(id==='nauticSonarMenu'||id==='nauticMapAIS')button.setAttribute('aria-label',tr(name));}}
+ function language(){bar.setAttribute('aria-label',tr('Carte'));for(const {button,label,name,id} of labels){label.textContent=tr(name);if(!id||id==='nauticSonarMenu'||id==='nauticMapAIS')button.setAttribute('aria-label',tr(name));}}
  function sync(){sonar.hidden=root.nauticSondeurEnabled===false;sonar.setAttribute('aria-expanded',String(root.nauticSondeurMenu?.()===true));}
  function height(){const h=bar.offsetHeight;if(h>0)wrap.style.setProperty('--sondeur-toolbar-height',h+'px');}
  root.addEventListener('nautic-sondeur-menu',sync);root.addEventListener('nautic-language-change',language);
  root.addEventListener('resize',height);if(typeof ResizeObserver==='function')new ResizeObserver(height).observe(bar);
- // Preserve the compass rotation on the pictogram, never the surrounding hit area.
- const north=doc.getElementById('compass'),icon=north?.querySelector('svg');
- if(icon&&north.style.transform){icon.style.transform=north.style.transform;north.style.transform='';}
+ // Keep chart readouts in a shared bottom stack instead of separately competing for space.
+ const readouts=doc.createElement('div');readouts.id='nauticMapReadouts';
+ for(const id of ['nauticTidalStatus','aisTrafficStatus','mapGps']){
+  const el=doc.getElementById(id);if(el)readouts.append(el);
+ }
+ wrap.append(readouts);
  language();sync();height();
 })();

@@ -367,6 +367,13 @@
   let replay = null;
   let replayTimer = null;
   const replayBar = panel.querySelector('.sondeur-replay');
+  function layoutMenus(){
+    map.style.setProperty('--sondeur-menu-stack-height',((toolbar.hidden?0:toolbar.offsetHeight)+(replayBar.hidden?0:replayBar.offsetHeight))+'px');
+  }
+  if(typeof ResizeObserver==='function'){
+    const observer=new ResizeObserver(layoutMenus);observer.observe(toolbar);observer.observe(replayBar);
+  }
+  layoutMenus();
   for (const controls of [toolbar,replayBar,get('sondeurSettings')]) {
     for (const type of ['pointerdown','pointermove','pointerup','click','dblclick','contextmenu'])
       controls.addEventListener(type,event=>event.stopPropagation());

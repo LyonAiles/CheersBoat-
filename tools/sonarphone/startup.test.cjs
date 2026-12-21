@@ -1,7 +1,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {JSDOM}=require('jsdom');
 // A real DOM catches queries accidentally scoped to the wrong subtree.
-const dom=new JSDOM('<!doctype html><html><body><div id="weatherCard"></div><div id="mapWrap"><button id="compass"></button><button id="nauticDestination"></button><button id="mapLayers"></button><button id="mapShops"></button><button id="aisTrafficStatus"></button></div></body></html>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
+const dom=new JSDOM('<!doctype html><html><body><div id="weatherCard"></div><div id="mapWrap"><button id="compass"></button><button id="nauticDestination"></button><button id="mapLayers"></button><button id="mapShops"></button><button id="aisTrafficStatus"></button><div id="mapGps"></div><button id="nauticTidalStatus"></button></div></body></html>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
 try {
  const w=dom.window,calls=[];
  w.HTMLCanvasElement.prototype.getContext=()=>null;
@@ -14,7 +14,9 @@ try {
  const get=id=>w.document.getElementById(id);
  const originalCompass=get('compass'),originalLayers=get('mapLayers');let journals=0;get('aisTrafficStatus').onclick=()=>journals++;
  w.eval(fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8'));
- assert.equal(get('nauticMapToolbar').querySelectorAll('.chart-toolbar-slot').length,6);
+ assert.equal(get('nauticMapToolbar').querySelectorAll('.chart-toolbar-slot').length,8);
+ assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,2);
+ assert.deepEqual([...get('nauticMapReadouts').children].map(el=>el.id),['nauticTidalStatus','aisTrafficStatus','mapGps']);
  assert.ok(get('nauticSonarMenu').querySelector('svg'),'font-independent transducer icon');
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
  assert.match(css,/#nauticMapToolbar\{[^}]*grid-template-columns:repeat\(8,/,'two additional slots reserved');

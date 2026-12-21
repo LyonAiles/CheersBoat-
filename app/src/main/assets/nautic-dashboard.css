@@ -935,14 +935,15 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #mapWrap #nauticCompassRose[hidden],#mapWrap.nautic-no-chart #nauticCompassRose{display:none!important}
 #mapWrap #compass[role="button"]{cursor:pointer;touch-action:manipulation}
 
-/* Eight chart slots, six populated today. SAV numbers follow the actual squares. */
+/* Eight chart slots, two reserved. SAV numbers follow the actual squares. */
 #app #mapWrap #nauticMapToolbar{position:absolute;inset:0 0 auto;z-index:860;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:center;padding:2px 4px 1px;gap:0;pointer-events:auto;background:rgba(13,54,72,var(--nautic-ui-opacity,.83));border-bottom:1px solid #5b92a655;min-height:36px}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-slot{display:grid;justify-items:center;align-content:center;min-width:0;gap:1px;touch-action:manipulation;cursor:pointer}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-caption{font-size:clamp(7px,1.9vw,9px);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;color:#b4dce6;pointer-events:none}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-button{position:relative!important;inset:auto!important;margin:0!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:min(calc(100% - 4px),48px)!important;height:auto!important;aspect-ratio:1;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;padding:0!important;border-radius:6px!important;border:1px solid #6fa7b4!important;background:#143d52bc!important;box-shadow:none!important;font-size:0!important;line-height:1!important;opacity:1!important;transform:none!important;overflow:visible!important}
-#app #mapWrap #nauticMapToolbar .chart-toolbar-button:not(#compass,#nauticSonarMenu)::before{content:attr(data-chart-icon);font-size:clamp(15px,4.4vw,20px);line-height:1;color:#e3f7fd}
-#app #mapWrap #nauticMapToolbar #compass svg{width:19px;height:30px;max-height:90%;filter:none}
-#app #mapWrap #nauticMapToolbar #nauticSonarMenu svg{width:76%;height:76%;color:#e3f7fd}
+#app #mapWrap #nauticMapToolbar .chart-toolbar-button:not(#compass,#nauticSonarMenu)::before{content:"";position:absolute;inset:0;margin:auto;width:68%;height:68%;background:var(--chart-icon-image) center/contain no-repeat;pointer-events:none}
+#app #mapWrap #nauticMapToolbar :is(#compass,#nauticSonarMenu) svg{position:absolute;inset:0;margin:auto;width:76%;height:76%;max-height:none;filter:none;color:#e3f7fd;pointer-events:none}
+#app #mapWrap #nauticMapToolbar .chart-toolbar-button:disabled{opacity:.48!important;cursor:default;border-style:dashed!important}
+#app #mapWrap #nauticMapToolbar .chart-toolbar-slot:has(button:disabled){cursor:default}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-button:is([aria-expanded="true"],[aria-pressed="true"]){background:#216579c9!important;border-color:#a1e2ed!important}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-button[hidden]{display:none!important}
 #nauticMapToolbar .chart-toolbar-slot:has(.chart-toolbar-button[hidden]) .chart-toolbar-caption{visibility:hidden}
@@ -957,8 +958,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap.nautic-chart-toolbar #sondeurPlay{grid-column:3;grid-row:1}
 #app #mapWrap.nautic-chart-toolbar #sondeurOptions{grid-column:4;grid-row:1}
 #app #mapWrap.nautic-chart-toolbar #sondeurToggle::before{content:"";position:absolute;inset:21%;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e3f7fd' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2v10M6.3 5.3a9 9 0 1 0 11.4 0'/%3E%3C/svg%3E")}
-#app #mapWrap.nautic-chart-toolbar #sondeurDepth{position:absolute!important;left:50%;top:6px;transform:translateX(-50%);width:auto!important;min-width:70px;padding:2px 9px;border-radius:8px;background:#082a3cba;z-index:4;pointer-events:none;text-align:center}
-#app #mapWrap.nautic-chart-toolbar:has(.sondeur-tools:not([hidden])) #sondeurDepth{top:43px}
+#app #mapWrap.nautic-chart-toolbar #sondeurDepth{position:absolute!important;left:50%;top:calc(var(--sondeur-menu-stack-height,0px) + 6px);transform:translateX(-50%);width:auto!important;min-width:70px;padding:2px 9px;border-radius:8px;background:#082a3cba;z-index:4;pointer-events:none;text-align:center}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth[data-demo="true"]::before{content:attr(data-demo-label);display:block;font:600 9px system-ui;color:#ffd69c}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth[hidden],#app #weatherCard #sondeurTemperature[hidden]{display:none!important}
 #app #weatherCard #sondeurTemperature{position:static!important;transform:none!important;display:block;font-size:10px;line-height:1.05;white-space:nowrap;color:#c5e9f4}
@@ -968,3 +968,9 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap.nautic-chart-toolbar #sondeurDepthValue:not(:empty)::after{content:" m";font-size:.46em;font-weight:500}
 #app #weatherCard:has(#sondeurTemperature:not([hidden])){gap:1px!important}
 #app #weatherCard:has(#sondeurTemperature:not([hidden])) #weatherGustLine{min-height:12px;height:clamp(12px,2.7dvh,28px)}
+
+/* Bottom readouts remain in separate rows; GPS and chart scale share the baseline. */
+#app #mapWrap.nautic-chart-toolbar #nauticMapReadouts{position:absolute;left:8px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:calc(100% - 112px);z-index:742;pointer-events:none}
+#app #mapWrap.nautic-chart-toolbar #nauticMapReadouts :is(#mapGps,#aisTrafficStatus,#nauticTidalStatus){position:relative!important;inset:auto!important;margin:0!important;max-width:100%!important;box-sizing:border-box;pointer-events:auto}
+#app #mapWrap.nautic-chart-toolbar #nauticMapReadouts [hidden]{display:none!important}
+#app #mapWrap.sondeur-deployed #nauticMapReadouts{display:none!important}

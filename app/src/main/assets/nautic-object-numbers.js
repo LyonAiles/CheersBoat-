@@ -538,6 +538,7 @@
   {"id":"ui_chart_bar_449_7","translations":{"fr":"Eau","en":"Water","nl":"Water"}},
   {"id":"ui_chart_bar_449_6","translations":{"fr":"Services","en":"Services","nl":"Diensten"}},
   {"id":"ui_chart_bar_449_4","translations":{"fr":"Cartes","en":"Charts","nl":"Kaarten"}},
+  {"id":"ui_chart_reserved_451","translations":{"fr":"En attente","en":"Reserved","nl":"Gereserveerd"}},
   {"id":"ui_chart_bar_449_1","translations":{"fr":"Boussole","en":"Compass","nl":"Kompas"}},
   {"id":"ui_chart_bar_449_0","translations":{"fr":"Carte","en":"Chart","nl":"Kaart"}},
   {"id":"ui_weather_compass_448_0","translations":{"fr":"Vent","en":"Wind","nl":"Wind"}},
