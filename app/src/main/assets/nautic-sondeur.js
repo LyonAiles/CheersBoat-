@@ -481,6 +481,8 @@
   }
 
   replayButton.onclick = () => {
+    window.nauticSondeurMenu(false);
+    window.nauticSondeurMenu(false);
     if (quietDemo) stopSondeCompletely();
     if (replay) { endReplay(); return; }
     if (!replayBar.hidden) {replayBar.hidden=true;return;}
@@ -1149,7 +1151,8 @@
     plot.hidden = !sonarEnabled || !manualPlot;
     mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
     if (plot.hidden) lastTap = null;
-    map.classList.toggle('sondeur-deployed', !plot.hidden);
+    const deployed=!plot.hidden,changed=map.classList.contains('sondeur-deployed')!==deployed;
+    map.classList.toggle('sondeur-deployed',deployed);if(changed)window.dispatchEvent(new Event('nautic-sondeur-menu'));
     toggle.setAttribute('aria-expanded', String(!plot.hidden));
     const measurementsVisible=sonarEnabled&&(sonarRequested||quietDemo);
     depthOutput.hidden=!measurementsVisible;
@@ -1190,6 +1193,7 @@
   }
   toggle.onclick = () => {
     if (suppressSondeClick) {suppressSondeClick = false;return;}
+    window.nauticSondeurMenu(false);
     if(quietDemo){stopSondeCompletely();return;}
     if (!sonarRequested) {
       manualPlot = true;connectSonar(true);
@@ -1200,7 +1204,7 @@
   toggle.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     suppressSondeClick = false;clearTimeout(holdTimer);
-    holdTimer = setTimeout(() => {suppressSondeClick = true;stopSondeCompletely();},650);
+    holdTimer = setTimeout(() => {suppressSondeClick = true;window.nauticSondeurMenu(false);stopSondeCompletely();},650);
   });
   for (const type of ['pointerup','pointercancel','pointerleave']) toggle.addEventListener(type,() => clearTimeout(holdTimer));
   toggle.addEventListener('contextmenu', event => event.preventDefault());
@@ -1226,13 +1230,15 @@
   };
   window.addEventListener('nautic-language-change',refreshView);
   function positionSettings() {
-    panel.style.setProperty('--sondeur-settings-top', Math.round(toolbar.getBoundingClientRect().bottom) + 'px');
+    panel.style.setProperty('--sondeur-settings-top', Math.round(toolbar.hidden?panel.getBoundingClientRect().top+(replayBar.hidden?0:replayBar.offsetHeight):toolbar.getBoundingClientRect().bottom) + 'px');
   }
   window.addEventListener('resize', positionSettings);
   get('sondeurOptions').onclick = () => {
     const options = get('sondeurSettings');
+    const opening=options.hidden;
+    window.nauticSondeurMenu(false);
     positionSettings();
-    options.hidden = !options.hidden;
+    options.hidden = !opening;
     get('sondeurOptions').setAttribute('aria-expanded', String(!options.hidden));
   };
   // Sensor adapter entry point. Distance is expressed in metres below the transducer.

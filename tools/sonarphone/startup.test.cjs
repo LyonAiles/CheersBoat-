@@ -24,7 +24,7 @@ try {
  assert.match(css,/#sondeurReplay\{grid-column:2;grid-row:1/);
  assert.match(css,/#sondeurPlay\{grid-column:3;grid-row:1/);
  assert.match(css,/#sondeurOptions\{grid-column:4;grid-row:1/);
- assert.match(css,/#sondeurToggle::before\{[^}]*data:image\/svg/,'power pictogram compatible with Android fonts');
+ assert.match(get('sondeurToggle').style.getPropertyValue('--sonde-icon'),/data:image\/svg/,'sonde pictogram compatible with Android fonts');
  assert.equal(get('compass'),originalCompass);assert.equal(get('mapLayers'),originalLayers);
  assert.ok(get('nauticMapToolbar').contains(originalLayers));assert.ok(get('weatherCard').contains(get('sondeurTemperature')));
  assert.ok(get('sondeurDepth').hidden);assert.ok(get('sondeurTemperature').hidden);
@@ -32,6 +32,9 @@ try {
  get('nauticSonarMenu').click();assert.ok(!w.document.querySelector('.sondeur-tools').hidden);assert.deepEqual(calls,['ready'],'opening the menu never starts the sonar');
  get('nauticSonarMenu').click();assert.ok(w.document.querySelector('.sondeur-tools').hidden);
  get('nauticMapAIS').click();assert.equal(journals,1);
+ get('nauticSonarMenu').click();get('sondeurOptions').click();assert.ok(w.document.querySelector('.sondeur-tools').hidden,'settings choice closes submenu');assert.ok(!get('sondeurSettings').hidden,'chosen settings remain visible');
+ get('nauticSonarMenu').click();get('sondeurReplay').click();assert.ok(w.document.querySelector('.sondeur-tools').hidden,'replay choice closes submenu');assert.ok(!w.document.querySelector('.sondeur-replay').hidden);get('sondeurReplayClose').click();
+
 
  get('sonarPhoneConnect').click();assert.deepEqual(calls.at(-1),{enabled:true,beam:8});
  get('sonarPhoneControls').click();assert(get('sonarDeviceDialog').open);

@@ -13,6 +13,8 @@
  const sonarAnchors=new Set(['sondeurReplay','sondeurDepth','sondeurTemperature','sondeurToggle','sondeurOptions','sondeurPlay']);
  const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus','windWidget','nauticMapScale','nauticTidalStatus']);
  const chartToolbarTarget=node=>!!node?.closest('.nautic-chart-toolbar')&&!!node.closest('.chart-toolbar-slot,.sondeur-tools');
+ const chartCovered=new Set(['windWidget','mapGps','mapRecenter','mapZoomIn','mapZoomOut','nauticMapScale','nauticWeatherSky','aisTrafficStatus','nauticTidalStatus','nauticWaterwayStatus','nauticDestinationStatus','nauticAccessibleStatus','nauticSignButton']);
+ const languageId='nauticLanguageDutch';
  const mapAnchors=new Set(['mapRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
  let helpButton=null;
  function syncHelp(){
@@ -123,6 +125,13 @@
   const anchor=(w,h)=>rect(clamp(r.right-w-1,bounds.left,bounds.right-w),clamp(r.top+1,bounds.top,bounds.bottom-h),clamp(r.right-1,bounds.left+w,bounds.right),clamp(r.top+1+h,bounds.top+h,bounds.bottom));
   const near=(p,a)=>Math.hypot(p.left-a.left,p.top-a.top);
   const sizes=[[36,34],[34,32],[30,30],[26,26],[22,22],[18,18]];
+  if(target.id===languageId){
+   for(const [w,h] of [[30,24],[26,22],[22,20]]){
+    const x=r.right+5,y=Math.round((r.top+r.bottom-h)/2),p=rect(x,y,x+w,y+h);
+    if(clear(p)&&distinct(p))return p;
+   }
+   return null;
+  }
   // The new compact toolbar owns its buttons: place numbers ON their squares.
   // Never send a number to a neighbouring button just to preserve a free gap.
   if(chartToolbarTarget(target.node)){
@@ -168,14 +177,17 @@
   }
   // The chart's own number belongs INSIDE the chart, not on the card above it.
   if(target.id==='mapWrap'){
+   const rails=[...target.node.querySelectorAll('#nauticMapToolbar,.sondeur-tools,.sondeur-replay')].map(n=>visibleRect(n,null)).filter(Boolean);
+   const top=Math.max(r.top,...rails.map(b=>b.bottom));
    for(const [w,h] of sizes.slice(0,4)){
-    for(const dy of [4,12,24,40,58,80,110]){
-     for(const dx of [4,12,26,44,66]){
-      const p=rect(r.left+dx,r.top+dy,r.left+dx+w,r.top+dy+h);
+    for(const dy of [6,14,26,44,64,90,120]){
+     for(const dx of [6,16,30,50,72]){
+      const p=rect(r.left+dx,top+dy,r.left+dx+w,top+dy+h);
       if(p.right<=r.right&&p.bottom<=r.bottom&&clear(p)&&!own.some(b=>overlap(p,b.r,1)))return p;
      }
     }
    }
+   return null; // Never attach chart number to a different object or toolbar.
   }
   // Large controls claim the upper-right corner first, even on a native video tile.
   if(isLarge){
@@ -255,10 +267,11 @@
   }
   const surface=screen();
   const dialogRect=dialog?.getBoundingClientRect(),bounds=dialogRect?.width&&dialogRect?.height?intersect(surface,dialogRect):surface;
-  const visibleEntries=entries.filter(e=>!omitted.has(e.id)&&e.id!=='nauticSonarMenu').map(e=>{
+  const sonarGraph=doc.getElementById('mapWrap')?.classList.contains('sondeur-deployed');
+  const visibleEntries=entries.filter(e=>!omitted.has(e.id)&&!['nauticSonarMenu','nauticLanguageFrench','nauticLanguageEnglish'].includes(e.id)&&!(sonarGraph&&chartCovered.has(e.id))).map(e=>{
    // Target the actual phone button under its canonical number 35, without a second 811.
-   const node=e.id==='nauticCallsSlot'?(doc.getElementById('dashboardPhone')||e.node):e.node;
-   const r=e.id==='mapWrap'?(visibleRect(doc.getElementById('nauticVectorMap'),dialog)||visibleRect(doc.getElementById('map'),dialog)||visibleRect(node,dialog)):visibleRect(node,dialog);
+   const node=e.id==='nauticCallsSlot'?(doc.getElementById('dashboardPhone')||e.node):e.id===languageId?(doc.getElementById('nauticLanguageFlags')||e.node):e.node;
+   const r=e.id==='mapWrap'?((sonarGraph?visibleRect(node.querySelector('.sondeur-plot'),dialog):null)||visibleRect(doc.getElementById('nauticVectorMap'),dialog)||visibleRect(doc.getElementById('map'),dialog)||visibleRect(node,dialog)):visibleRect(node,dialog);
    return {...e,node,r};
   }).filter(e=>e.r);
   const blocks=[...new Set([...doc.querySelectorAll(selector),...visibleEntries.map(e=>e.node)])].filter(node=>!decorativeBlocks.has(node.id)).map(node=>({node,r:visibleRect(node,dialog)})).filter(b=>b.r);
@@ -276,7 +289,7 @@
   const used=[],ids=new Set(),nativeMarkers=[];
   const native=!dialog&&typeof root.NauticAndroid?.setSavMarkers==='function';
   // Reserve the top-right corners before placing the smaller objects nearby.
-  visibleEntries.sort((a,b)=>Number(chartToolbarTarget(b.node))-Number(chartToolbarTarget(a.node))||Number(headerAnchors.has(b.id))-Number(headerAnchors.has(a.id))||Number(sonarAnchors.has(b.id))-Number(sonarAnchors.has(a.id))||Number(labelAnchors.has(b.id))-Number(labelAnchors.has(a.id))||Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
+  visibleEntries.sort((a,b)=>Number(b.id===languageId)-Number(a.id===languageId)||Number(chartToolbarTarget(b.node))-Number(chartToolbarTarget(a.node))||Number(headerAnchors.has(b.id))-Number(headerAnchors.has(a.id))||Number(sonarAnchors.has(b.id))-Number(sonarAnchors.has(a.id))||Number(labelAnchors.has(b.id))-Number(labelAnchors.has(a.id))||Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
   for(const entry of visibleEntries){
    const p=place(entry,blocks,used,bounds);
    if(p)used.push(p);
@@ -300,7 +313,7 @@
  // The layer never handles pointer events except its number buttons. Normal scroll/touch
  // events remain untouched. Reposition when menus open or the visible screen scrolls.
  doc.addEventListener('scroll',schedule,{capture:true,passive:true});
- root.addEventListener('resize',schedule);
+ root.addEventListener('resize',schedule);root.addEventListener('nautic-sondeur-menu',schedule);
  doc.addEventListener('keydown',e=>{if(active&&e.key==='Escape'&&!doc.querySelector('dialog[open]'))hide();});
  const observer=new root.MutationObserver(changes=>{
   if(changes.some(c=>c.type==='attributes'&&c.target.matches('dialog'))){if(locationTarget)positionLocation();ensureDialogHelp(currentDialog());if(active)schedule();}

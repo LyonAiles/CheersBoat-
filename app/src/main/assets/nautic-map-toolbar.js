@@ -5,16 +5,18 @@
  const create=(id,action)=>{const b=doc.createElement('button');b.type='button';b.id=id;b.onclick=action;return b;};
  const sonar=create('nauticSonarMenu',()=>root.nauticSondeurMenu?.(!root.nauticSondeurMenu?.()));
  // Draw the transducer and its expanding acoustic beam, independent of fonts.
- sonar.innerHTML='<svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h24l-4 5H8L4 5Z" fill="currentColor" fill-opacity=".26"/><path d="M13 10h6v4h-6zM13 14 5 28M19 14l8 14M10 19q6 4 12 0M8 23q8 6 16 0M6 27q10 8 20 0"/></svg>';
+ sonar.innerHTML='<svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h24l-4 5H8L4 5Z" fill="currentColor" fill-opacity=".26"/><path d="M13 10h6v4h-6zM13 14 5 28M19 14l8 14M10 19q6 4 12 0M8 23q8 6 16 0M6 27q10 8 20 0"/></svg>';
+ const realSonde=doc.getElementById('sondeurToggle');
+ if(realSonde)realSonde.style.setProperty('--sonde-icon','url("data:image/svg+xml,'+encodeURIComponent(sonar.innerHTML.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replaceAll('currentColor','#e3f7fd'))+'")');
  sonar.setAttribute('aria-controls','nauticSondeur');sonar.setAttribute('aria-expanded','false');
  const ais=create('nauticMapAIS',()=>doc.getElementById('aisTrafficStatus')?.click());
  const north=doc.getElementById('compass');
  const rotation=north?.querySelector('svg')?.style.transform||north?.style.transform||'';
  if(north){
-  north.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#afdce8" stroke-width="1.5"/><path d="M16 3v3M16 26v3M3 16h3M26 16h3" stroke="#e3f7fd" stroke-width="1.5"/><path d="M16 5 10 17 16 15 22 17Z" fill="#f17475" stroke="#fff" stroke-width=".7"/><path d="M16 27 10 17 16 15 22 17Z" fill="#8ad2e4" stroke="#fff" stroke-width=".7"/></svg>';
+  north.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#afdce8" stroke-width="1.1"/><path d="M16 3v3M16 26v3M3 16h3M26 16h3" stroke="#e3f7fd" stroke-width="1.1"/><path d="M16 5 10 17 16 15 22 17Z" fill="#f17475" stroke="#fff" stroke-width=".7"/><path d="M16 27 10 17 16 15 22 17Z" fill="#8ad2e4" stroke="#fff" stroke-width=".7"/></svg>';
   north.querySelector('svg').style.transform=rotation;north.style.transform='';
  }
- const glyph=paths=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#e3f7fd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
+ const glyph=paths=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#e3f7fd" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
  const reserve=()=>{const b=doc.createElement('button');b.type='button';b.disabled=true;return b;};
  const spare=glyph('<rect x="5" y="5" width="22" height="22" rx="4" stroke-dasharray="3 3"/><path d="M12 16h8M16 12v8"/>');
  const controls=[

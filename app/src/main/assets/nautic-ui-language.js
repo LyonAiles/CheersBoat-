@@ -139,7 +139,7 @@
   flags.setAttribute('aria-label',tr('Langue','Language','Taal'));
   for(const b of flags.querySelectorAll('button')){
    const lang=b.dataset.language;b.setAttribute('aria-pressed',String(catalog.language()===lang));
-   const label=catalog.text(b.id);b.title=label;b.setAttribute('aria-label',label);
+   const label=lang==='nl'?tr('Néerlandais','Dutch','Nederlands'):catalog.text(b.id);b.title=label;b.setAttribute('aria-label',label);
   }
  }
  function initialise(){

@@ -83,7 +83,7 @@ try{
  // v0.4.449 feedback: in the NEW chart toolbar, the badges must be ON the
  // actual squares, and the menu wrapper 1021 must not receive a SAV badge.
  map.classList.add('nautic-chart-toolbar');
- const toolbar=entry('testChartToolbar',null,rect(3,240,387,40),map);
+ const toolbar=entry('nauticMapToolbar',null,rect(3,240,387,40),map);
  const sonarSlot=entry('testSonarSlot',null,rect(51,240,48,40),toolbar);sonarSlot.className='chart-toolbar-slot';
  const compassSlot=entry('testCompassSlot',null,rect(3,240,48,40),toolbar);compassSlot.className='chart-toolbar-slot';
  const sonarMenu=entry('nauticSonarMenu',1021,rect(56,242,38,34),sonarSlot,'button');
@@ -99,6 +99,15 @@ try{
  }
  assert.equal(center(markerRect(chip(297)))[0],center(sonarMenu.getBoundingClientRect())[0],'297 directly below Sonde');
  assert.ok(!batches.at(-1).markers.some(m=>m.number===1021),'no native duplicate');
+ assert.ok(markerRect(chip(40)).top>=320,'40 lies below the toolbar and submenu');
+ map.classList.add('sondeur-deployed');w.NauticSAV.render(portrait);assert.equal(chip(54),null,'no recenter badge behind sonar graph');map.classList.remove('sondeur-deployed');
+ const flags=entry('nauticLanguageFlags',null,rect(8,2,70,20));
+ entry('nauticLanguageFrench',1005,rect(8,2,20,20),flags,'button');
+ entry('nauticLanguageEnglish',1006,rect(32,2,20,20),flags,'button');
+ entry('nauticLanguageDutch',1008,rect(56,2,22,20),flags,'button');
+ w.NauticSAV.render(portrait);assert.equal(chip(1005),null);assert.equal(chip(1006),null);assert.ok(markerRect(chip(1008)).left>=78,'single badge right of the flags');
+ for(const n of [1005,1006,1008])portrait.splice(portrait.findIndex(e=>e.number===n),1);flags.remove();
+
  help.click();for(const n of [52,1021,297,299])portrait.splice(portrait.findIndex(e=>e.number===n),1);
  toolbar.remove();mini.remove();map.classList.remove('nautic-chart-toolbar');
 
