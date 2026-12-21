@@ -80,6 +80,7 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
   w.eval(app.slice(app.indexOf('function weatherRows('),app.indexOf('function renderWeatherGustLine()'))+app.slice(app.indexOf('function weatherUiText('),app.indexOf('function speedDialog()'))+';window.renderForecast=renderWeatherForecast;');
   w.eval(app.slice(app.indexOf('let lastCompassBearing='),app.indexOf('function mapViewAtGps()')));
   const box=w.$('localWeatherForecast'),north=w.$('compass'),rose=w.$('nauticCompassRose');
+  assert.equal(rose.dataset.contrast,'day');w.nauticCompassContrast('dark');assert.equal(rose.dataset.contrast,'night');w.nauticCompassContrast('fiord');assert.equal(rose.dataset.contrast,'night');w.nauticCompassContrast('liberty');assert.equal(rose.dataset.contrast,'day');
   assert.equal(rose.hidden,false);assert.equal(north.getAttribute('aria-pressed'),'true');w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
   w.nauticDeviceHeading(JSON.stringify({status:'ok',heading:270}));assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)');assert.match(w.$('nauticCompassSource').textContent,/270°/);
   w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)','map rotation must not override device heading');

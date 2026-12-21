@@ -129,6 +129,8 @@ function installCompassRose(){
  window.addEventListener('nautic-language-change',()=>{language();renderCompass(true);});language();
 }
 installCompassRose();
+window.nauticCompassContrast=palette=>{const rose=$('nauticCompassRose');if(rose)rose.dataset.contrast=['dark','fiord'].includes(palette)?'night':'day';};
+window.nauticCompassContrast(window.nauticActivePalette?.());
 window.nauticNorthBearing=bearing=>{
  lastCompassBearing=Number.isFinite(Number(bearing))?Number(bearing):0;
  renderCompass();

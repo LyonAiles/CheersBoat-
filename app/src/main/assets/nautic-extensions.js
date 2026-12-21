@@ -17,6 +17,7 @@ state.mapEngine=navigationMapEngine(state.mapEngine);
 const dayNight=window.NauticDayNight.create();
 state.mapPalette=dayNight.effective(new Date(),latest);
 window.nauticActivePalette=()=>state.mapPalette;
+window.nauticCompassContrast?.(state.mapPalette);
 
 mapPitch=clampMapPitch(state.mapPitch);
 // L'horloge reste affichée, indépendamment des anciens réglages de visibilité.
@@ -190,6 +191,7 @@ function updateDayNight(){
  const effective=dayNight.effective(new Date(),latest);
  const previous=state.mapPalette;
  state.mapPalette=effective;
+ window.nauticCompassContrast?.(effective);
  const menu=get('mapPaletteChoice');if(menu)menu.value=dayNight.choice;
  window.dispatchEvent(new CustomEvent('nautic-palette-mode',{detail:dayNight.choice}));
  if(previous!==effective){
