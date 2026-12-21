@@ -527,10 +527,20 @@
   {"id":"settingAisVesselTransparency","number":1016,"family":"ais","group":"prediction","location":{"screen":"settings","steps":["nauticSettingsButton"],"status":"available"},"translations":{"fr":{"name":"Transparence des bateaux réels","help":"Régler la transparence des positions AIS reçues de 0 à 60 %, indépendamment des fantômes."},"en":{"name":"Real vessel transparency","help":"Adjust received AIS vessel transparency from 0 to 60%, independently of ghosts."},"nl":{"name":"Transparantie echte schepen","help":"Regel de transparantie van ontvangen AIS-schepen van 0 tot 60%, onafhankelijk van spookbeelden."}}},
   {"id":"settingAisVesselTransparencyValue","number":1017,"family":"ais","group":"prediction","location":{"screen":"settings","steps":["nauticSettingsButton"],"status":"available"},"translations":{"fr":{"name":"Valeur de transparence des bateaux réels","help":"Régler la transparence des positions AIS reçues de 0 à 60 %, indépendamment des fantômes."},"en":{"name":"Real vessel transparency value","help":"Adjust received AIS vessel transparency from 0 to 60%, independently of ghosts."},"nl":{"name":"Waarde transparantie echte schepen","help":"Regel de transparantie van ontvangen AIS-schepen van 0 tot 60%, onafhankelijk van spookbeelden."}}},
   {"id":"nauticWeatherSky","number":1018,"family":"carte","group":"display","location":{"screen":"dashboard","steps":[],"status":"conditional"},"translations":{"fr":{"name":"Ciel météo","help":"Représentation transparente de la météo locale sur le tiers supérieur de la carte fortement inclinée. Indicative, sans nouvelle requête."},"en":{"name":"Weather sky","help":"Translucent local weather in the upper third of the tilted chart. Indicative only, no extra request."},"nl":{"name":"Weerhemel","help":"Transparante weergave van lokaal weer bovenaan de gekantelde kaart. Indicatief, geen extra verzoek."}}},
+  {"id":"nauticWeatherSkyTest","number":1019,"family":"carte","group":"display","location":{"screen":"dashboard","steps":[],"status":"conditional"},"translations":{"fr":{"name":"Test des ciels","help":"Toucher la partie haute du ciel ou le bouton pour parcourir les simulations. Appui long : revenir à la météo réelle. Aucun effet sur les instruments."},"en":{"name":"Sky test","help":"Tap the upper sky or button to cycle simulations. Long press to return to actual weather. Instruments are unaffected."},"nl":{"name":"Hemeltest","help":"Tik bovenaan de hemel of op de knop om simulaties te doorlopen. Lang indrukken voor het echte weer. Instrumenten blijven ongewijzigd."}}},
  ];
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_sky_demo","translations":{"fr":"DÉMO","en":"DEMO","nl":"DEMO"}},
+  {"id":"ui_sky_test","translations":{"fr":"Tester les ciels","en":"Test skies","nl":"Hemels testen"}},
+  {"id":"ui_sky_next","translations":{"fr":"Ciel suivant · appui long : météo réelle","en":"Next sky · long press: actual weather","nl":"Volgende hemel · lang indrukken: echt weer"}},
+  {"id":"ui_sky_few","translations":{"fr":"Ciel peu nuageux","en":"Few clouds","nl":"Licht bewolkt"}},
+  {"id":"ui_sky_drizzle","translations":{"fr":"Bruine","en":"Drizzle","nl":"Motregen"}},
+  {"id":"ui_sky_heavy","translations":{"fr":"Pluie forte","en":"Heavy rain","nl":"Zware regen"}},
+  {"id":"ui_sky_freezing","translations":{"fr":"Pluie verglaçante","en":"Freezing rain","nl":"IJzel"}},
+  {"id":"ui_sky_storm","translations":{"fr":"Orages","en":"Thunderstorms","nl":"Onweer"}},
+
   {"id":"ui_palette_auto_day_night","translations":{"fr":"Automatique · jour/nuit","en":"Automatic · day/night","nl":"Automatisch · dag/nacht"}},
   {"id":"ui_palette_liberty","translations":{"fr":"Liberty · actuel","en":"Liberty · current","nl":"Liberty · huidig"},"source":"audit configuration et états conditionnels"},
   {"id":"ui_palette_positron","translations":{"fr":"Positron · sobre","en":"Positron · muted","nl":"Positron · gedempt"},"source":"audit configuration et états conditionnels"},

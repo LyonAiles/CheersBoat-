@@ -50,3 +50,7 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 - Anglais : miles/mph, pieds, °F, pouces de précipitations et gallons impériaux britanniques sur les affichages concernés. Réglages, limites de sécurité, sondeur, données et exports restent métriques. Les unités FR/NL ne changent pas.
 - SAV : boutons des caméras indisponibles plus visibles ; analyse descriptive distante sur le rayon sélectionné à partir de relevés successifs, mémoire indépendante (192 cibles) et sans intégration aux alertes/ETA/veille locale. La couverture et la fréquence des relevés distants dépendent du fournisseur.
 - Le lot d’apprentissage et de partage des navettes demeure suspendu sur demande de Lionel.
+
+## 21 décembre — ciel photographique
+- Trois photos CC0 incorporées en WebP (crédits dans assets/weather/CREDITS.txt), dégradé d’opacité accentué vers le bas. Cumulus, couvert, orage ; soleil/lune, brouillard, bruine, pluie forte, verglaçante, averses, neige. Traits de pluie verticaux gris, fins, pointillés et translucides, sans animation imposée.
+- Test visuel temporaire : toucher la partie haute du ciel ou le bouton 1019 parcourt 18 variantes jour/nuit, avec étiquette DÉMO. Au dernier état, retour en automatique ; appui long sur le bouton pour retour immédiat. Pas d’écriture des réglages ni des instruments météo. Glissements, sélection de destination et autres contrôles ne doivent pas déclencher le test.

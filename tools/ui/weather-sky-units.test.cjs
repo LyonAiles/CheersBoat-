@@ -8,8 +8,8 @@ assert.equal(U.format(1,'m',2,true),'3.28 ft');
 assert.equal(U.format(30,'km/h',1,false),'30.0 km/h');
 assert.equal(U.text('89 × 16 m',true),'292.0 × 52.5 ft');
 assert.equal(U.text('32 min',true),'32 min');
-assert.equal(S.condition(0),'clear');assert.equal(S.condition(2),'partly');assert.equal(S.condition(61),'rain');assert.equal(S.condition(73),'snow');assert.equal(S.condition(95),'storm');assert.equal(S.condition(undefined),null);
-const dom=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only'});
+assert.equal(S.condition(0),'clear');assert.equal(S.condition(2),'partly');assert.equal(S.condition(61),'rain');assert.equal(S.condition(73),'snow');assert.equal(S.condition(95),'storm');assert.equal(S.condition(undefined),null);assert.equal(S.condition(1),'few');assert.equal(S.condition(51),'drizzle');assert.equal(S.condition(65),'heavy');assert.equal(S.condition(66),'freezing');assert.equal(S.condition(81),'showers');assert.equal(S.palette.length,18);
+const dom=new JSDOM('<div id="mapWrap"><div id="nauticVectorMap"><canvas class="maplibregl-canvas"></canvas></div></div>',{runScripts:'outside-only'});
 try{
  const w=dom.window,d=w.document;let pitch=70,t=Date.now(),tick;w.nauticWeatherMapPitch=()=>pitch;w.Date.now=()=>t;w.nauticEvery=fn=>{tick=fn;};
  for(const f of ['nautic-units.js','nautic-object-numbers.js','nautic-ui-language.js','nautic-weather-sky.js'])w.eval(fs.readFileSync('app/src/main/assets/'+f,'utf8'));
@@ -17,6 +17,16 @@ try{
  w.dispatchEvent(new w.CustomEvent('nautic-weather-updated',{detail:{code:61,day:true,at:t}}));assert.equal(sky.hidden,false);assert.equal(sky.dataset.weather,'rain');
  pitch=0;tick();assert.ok(sky.hidden);pitch=70;tick();assert.equal(sky.hidden,false);
  w.dispatchEvent(new w.CustomEvent('nautic-weather-updated',{detail:{code:0,day:false,at:t,next:61}}));assert.equal(sky.dataset.night,'true');assert.equal(sky.dataset.trend,'rain');
+ const button=d.getElementById('nauticWeatherSkyTest'),wrap=d.getElementById('mapWrap'),canvas=d.querySelector('canvas');
+ assert.equal(button.hidden,false);button.click();assert.equal(sky.dataset.demo,'true');assert.equal(sky.dataset.weather,'clear');assert.equal(sky.dataset.night,'false');
+ w.dispatchEvent(new w.CustomEvent('nautic-weather-updated',{detail:{code:95,day:false,at:t}}));assert.equal(sky.dataset.weather,'clear','new actual forecast does not override the visual test');
+ for(let i=1;i<S.palette.length;i++)button.click();assert.equal(sky.dataset.weather,'storm');assert.equal(sky.dataset.night,'true');
+ button.click();assert.equal(sky.dataset.demo,'false');assert.equal(sky.dataset.weather,'storm','last demo returns to latest true forecast');
+ sky.getBoundingClientRect=()=>({left:0,right:400,top:40,bottom:200,height:160});
+ const evt=(type,x,y)=>canvas.dispatchEvent(new w.MouseEvent(type,{bubbles:true,clientX:x,clientY:y,cancelable:true}));
+ evt('pointerdown',100,65);evt('pointermove',140,65);evt('click',140,65);assert.equal(sky.dataset.demo,'false','pan is not test');
+ wrap.classList.add('nautic-select-destination');evt('pointerdown',100,65);evt('click',100,65);assert.equal(sky.dataset.demo,'false','destination selection is not hijacked');wrap.classList.remove('nautic-select-destination');
+ evt('pointerdown',100,65);evt('click',100,65);assert.equal(sky.dataset.demo,'true','tap upper sky cycles');button.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true}));assert.equal(sky.dataset.demo,'false');
  d.getElementById('mapWrap').classList.add('nautic-no-chart');tick();assert.ok(sky.hidden);d.getElementById('mapWrap').classList.remove('nautic-no-chart');t+=1800001;tick();assert.ok(sky.hidden);
 }finally{dom.window.close();}
 console.log('PASS weather sky only on inclined maps, freshness, night, rain and reversible imperial units');
