@@ -112,31 +112,50 @@ function enableMapRotation(){const el=document.getElementById('map');if(!el)retu
  el.addEventListener('touchstart',e=>{if(e.touches.length===2)rotationGesture={angle:angle(e.touches[0],e.touches[1]),base:userMapRotation}},{passive:true});
  el.addEventListener('touchmove',e=>{if(e.touches.length!==2||!rotationGesture)return;userMapRotation=rotationGesture.base+angle(e.touches[0],e.touches[1])-rotationGesture.angle;manualRotationUntil=Date.now()+8000;rotateMap()},{passive:true});
  el.addEventListener('touchend',e=>{if(e.touches.length<2)rotationGesture=null},{passive:true});}
-// The large rose reflects the camera bearing, not a fictional heading at rest.
-let lastCompassBearing=0;
+// Distinguish the magnetic device compass from the camera bearing fallback.
+let lastCompassBearing=0,deviceCompassSample=null,compassExpiry=null,lastCompassDisplay=null;
 function installCompassRose(){
  const north=$('compass'),wrap=$('mapWrap');if(!north||!wrap)return;
  const rose=document.createElement('div');rose.id='nauticCompassRose';rose.setAttribute('aria-hidden','true');
  const marks=Array.from({length:72},(_,i)=>'<line x1="150" y1="13" x2="150" y2="'+(i%18===0?29:i%6===0?23:18)+'" transform="rotate('+i*5+' 150 150)" stroke-width="'+(i%6===0?1.7:.8)+'"/>').join('');
  const labels=['N','E','S','O'];
  rose.innerHTML='<svg viewBox="0 0 300 300" aria-hidden="true"><g class="rose-turn" fill="none" stroke="#eaf8ff"><circle cx="150" cy="150" r="137" stroke-width="1.2"/>'+marks+'<path d="M150 5 L145 15 L155 15 Z" fill="#ff6370" stroke="#ff6370"/><g fill="#eaf8ff" stroke="none" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">'+labels.map((v,i)=>'<text data-rose-cardinal="'+i+'" x="'+[150,261,150,39][i]+'" y="'+[39,150,261,150][i]+'">'+v+'</text>').join('')+'</g></g></svg>';
+ const caption=document.createElement('span');caption.id='nauticCompassSource';rose.append(caption);
  wrap.append(rose);let enabled=true;try{enabled=localStorage.getItem('nautic-compass-rose')!=='false';}catch(_){}
  const render=()=>{rose.hidden=!enabled;north.setAttribute('aria-pressed',String(enabled));};
  function toggle(){enabled=!enabled;try{localStorage.setItem('nautic-compass-rose',String(enabled));}catch(_){}render();}
  north.setAttribute('role','button');north.tabIndex=0;north.addEventListener('click',toggle);north.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}});render();
  const language=()=>{const west=rose.querySelector('[data-rose-cardinal="3"]');if(west)west.textContent=window.NauticCatalog?.language()==='fr'||!window.NauticCatalog?'O':'W';};
- window.addEventListener('nautic-language-change',()=>{language();window.nauticNorthBearing?.(lastCompassBearing);});language();
+ window.addEventListener('nautic-language-change',()=>{language();renderCompass(true);});language();
 }
 installCompassRose();
 window.nauticNorthBearing=bearing=>{
+ lastCompassBearing=Number.isFinite(Number(bearing))?Number(bearing):0;
+ renderCompass();
+};
+window.nauticDeviceHeading=raw=>{
+ let sample;try{sample=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){return;}
+ clearTimeout(compassExpiry);
+ deviceCompassSample=sample&&['ok','low'].includes(sample.status)&&Number.isFinite(sample.heading)?sample:null;
+ if(deviceCompassSample)compassExpiry=setTimeout(()=>{deviceCompassSample=null;renderCompass(true);},4000);
+ renderCompass();
+};
+function renderCompass(force=false){
  const north=$('compass');if(!north)return;
- const angle=Number.isFinite(Number(bearing))?Number(bearing):0;
- lastCompassBearing=angle;
+ const sample=deviceCompassSample;
+ const angle=((sample?.heading??lastCompassBearing)%360+360)%360;
+ const status=sample?.status||'map';
+ const rounded=Math.round(angle)%360,display=status+'/'+rounded;
+ if(!force&&display===lastCompassDisplay)return;lastCompassDisplay=display;
  if(north.classList.contains('chart-toolbar-button')){const icon=north.querySelector('svg');if(icon)icon.style.transform=`rotate(${-angle}deg)`;}else north.style.transform=`rotate(${-angle}deg)`;
  const dial=$('nauticCompassRose')?.querySelector('.rose-turn');if(dial)dial.setAttribute('transform',`rotate(${-angle} 150 150)`);
  const tr=window.NauticCatalog?.uiText;
- north.setAttribute('aria-label',(tr?.('Afficher ou masquer la grande boussole')||'Afficher ou masquer la grande boussole')+' · '+Math.round((angle%360+360)%360)+'°');
-};
+ const source=status==='map'?'Orientation de la carte':status==='low'?'Cap magnétique · précision faible':'Cap magnétique';
+ const readout=(tr?.(source)||source)+' · '+rounded+'°';
+ const caption=$('nauticCompassSource');if(caption)caption.textContent=readout;
+ north.title=readout;north.setAttribute('aria-label',(tr?.('Afficher ou masquer la grande boussole')||'Afficher ou masquer la grande boussole')+' · '+readout);
+}
+renderCompass(true);
 function mapViewAtGps(){
  if(window.nauticVectorStatus?.().active)return window.nauticVectorAtGps?.()===true;
  const p=window.nauticMapDisplayFix||stableFix||latest;if(!map||!p)return false;

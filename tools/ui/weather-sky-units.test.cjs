@@ -81,6 +81,10 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
   w.eval(app.slice(app.indexOf('let lastCompassBearing='),app.indexOf('function mapViewAtGps()')));
   const box=w.$('localWeatherForecast'),north=w.$('compass'),rose=w.$('nauticCompassRose');
   assert.equal(rose.hidden,false);assert.equal(north.getAttribute('aria-pressed'),'true');w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
+  w.nauticDeviceHeading(JSON.stringify({status:'ok',heading:270}));assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)');assert.match(w.$('nauticCompassSource').textContent,/270°/);
+  w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)','map rotation must not override device heading');
+  w.nauticDeviceHeading({status:'low',heading:45});assert.match(w.$('nauticCompassSource').textContent,/précision faible/);
+  w.nauticDeviceHeading({status:'unreliable',heading:null});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');assert.match(w.$('nauticCompassSource').textContent,/Orientation de la carte/);
   north.click();assert.ok(rose.hidden);assert.equal(w.localStorage.getItem('nautic-compass-rose'),'false');north.click();assert.ok(!rose.hidden);
   for(const [lang,required,absent] of [
    ['nl',['Regen','Wind 12 km/h, uit 198°','windstoten 23 km/h','neerslag over de periode','Bron Open-Meteo','Lokale tijd van het apparaat.'],['Pluie','précipitations','provenance','actualisé']],
