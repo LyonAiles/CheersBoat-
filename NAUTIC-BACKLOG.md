@@ -59,3 +59,7 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 - Ciel : photos et dégradé conservés ; particules de pluie et neige supprimées ; démo 1019 mise en retrait sans recyclage du numéro. Interrupteur 1020 dans le menu météo 37, actif par défaut et mémorisé.
 - Affichage AIS limité selon la distance au centre de la carte et le zoom (1,5 à 40 km, environ 3,5 largeurs de carte), réduction progressive des silhouettes éloignées, disparition des traces au-delà. Les données, rayon sélectionné et alertes ne sont pas modifiés ; recentrer sur un navire distant le rend à nouveau visible.
 - Cases à cocher HTML présentées comme des interrupteurs, mêmes identifiants/événements ; trois écrans natifs Android utilisent Switch. Les radio-boutons exclusifs restent des radios. À vérifier visuellement sur appareil.
+
+## 21 décembre — ciel météo en exploration
+- Le ciel photographique suit le centre de la carte en navigation manuelle (y compris les panoramas de destination), puis retourne immédiatement à la météo GPS au recentrage. Le 37 et ses instruments restent météo GPS, sans modification de données ni de seuils.
+- Requête météo minimale après 2,5 s de stabilité, cache 5 km/30 min (12 zones maximum), intervalle minimal 10 s et 60 s de pause en cas d'échec. Pas de requête pendant le geste, hors carte inclinée, en arrière-plan ou si le ciel est désactivé ; le ciel local indisponible est masqué. Tests simulés ; rendu réel sur Android à valider.

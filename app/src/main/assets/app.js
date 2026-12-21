@@ -314,7 +314,7 @@ const weatherIcon=code=>code===0?'☀️':code<=2?'🌤️':code===3?'☁️':co
 function weatherSkyReading(){
  if(!weather||!weatherAt)return null;
  const next=weatherForecast?.time?.findIndex(t=>t>Date.now()/1000&&t<=Date.now()/1000+5400);
- return {code:weather.weather_code,day:weather.is_day!==0,at:weatherAt,next:next>=0?weatherForecast.weather_code?.[next]:null};
+ return {code:weather.weather_code,day:weather.is_day!==0,at:weatherAt,location:weatherLocation,next:next>=0?weatherForecast.weather_code?.[next]:null};
 }
 window.nauticWeatherSkyReading=weatherSkyReading;
 async function loadWeather(){

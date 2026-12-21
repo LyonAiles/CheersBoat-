@@ -15,18 +15,63 @@
  let enabled=true;try{enabled=root.localStorage.getItem(key)!=='false';}catch(_){}
  const sky=doc.createElement('div');sky.id='nauticWeatherSky';sky.hidden=true;sky.setAttribute('aria-hidden','true');
  sky.innerHTML='<i class="sky-picture"></i><i class="sky-next"></i><i class="sky-sun"></i><i class="sky-stars"></i>';wrap.append(sky);
- let reading=root.nauticWeatherSkyReading?.()||null;
+ let gpsReading=root.nauticWeatherSkyReading?.()||null;
+ // Exploration is independent of the GPS weather instruments. Cache by geographic
+ // proximity, rather than screen pixels or zoom, and query only after settling.
+ const TTL=1800000,NEAR=5,WAIT=2500,RATE=10000;
+ const valid=p=>Number.isFinite(p?.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p?.lon)&&Math.abs(p.lon)<=180;
+ const rad=n=>n*Math.PI/180;
+ function nearby(a,b){
+  if(!valid(a)||!valid(b))return false;
+  const h=Math.sin(rad(b.lat-a.lat)/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(rad(b.lon-a.lon)/2)**2;
+  return 12742*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))))<=NEAR;
+ }
+ const fresh=r=>Number.isFinite(r?.at)&&Date.now()-r.at<=TTL&&Date.now()-r.at>=0&&!!condition(r.code);
+ let cache=[],candidate=null,request=null,nextRequestAt=-Infinity;
+ function cancel(){if(request){const old=request;request=null;old.controller.abort();}}
+ function stop(){candidate=null;cancel();}
+ async function query(location){
+  const job={location,controller:new root.AbortController()};request=job;nextRequestAt=Date.now()+RATE;
+  const timeout=root.setTimeout(()=>job.controller.abort(),12000);
+  try{
+   const url='https://api.open-meteo.com/v1/forecast?latitude='+location.lat.toFixed(3)+'&longitude='+location.lon.toFixed(3)+'&current=weather_code,is_day&hourly=weather_code&forecast_hours=3&timeformat=unixtime&timezone=auto';
+   const response=await root.fetch(url,{signal:job.controller.signal});
+   if(!response.ok)throw Error('Weather unavailable');
+   const data=await response.json(),current=data.current;
+   if(request!==job)return;if(!condition(current?.weather_code))throw Error('Missing weather');
+   const now=Date.now(),next=data.hourly?.time?.findIndex(t=>t>now/1000&&t<=now/1000+5400);
+   cache=[{location,at:now,code:current.weather_code,day:current.is_day!==0,next:next>=0?data.hourly?.weather_code?.[next]:null},...cache.filter(r=>fresh(r)&&!nearby(r.location,location))].slice(0,12);
+  }catch(_){if(request===job)nextRequestAt=Date.now()+60000; /* Never substitute remote weather with GPS. */ }
+  finally{root.clearTimeout(timeout);if(request===job){request=null;render(false);}}
+ }
+ function selectReading(location,allowQuery){
+  if(!location?.manual){stop();return gpsReading;}
+  if(!valid(location)){stop();return null;}
+  if(request&&!nearby(request.location,location))cancel();
+  const cached=(fresh(gpsReading)&&nearby(gpsReading.location,location)?gpsReading:null)||cache.find(r=>fresh(r)&&nearby(r.location,location));
+  if(cached){stop();return cached;}
+  if(location.moving||root.nauticMapInteracting){stop();return null;}
+  if(!candidate||!nearby(candidate.location,location))candidate={location,since:Date.now()};
+  if(allowQuery&&!request&&Date.now()-candidate.since>=WAIT&&Date.now()>=nextRequestAt&&typeof root.fetch==='function'&&typeof root.AbortController==='function'){
+   query({lat:location.lat,lon:location.lon});
+  }
+  return null;
+ }
  const attr=(name,value)=>{if(sky.dataset[name]!==value)sky.dataset[name]=value;};
- function render(){
+ function render(allowQuery=true){
   const pitch=root.nauticWeatherMapPitch?.(),inclined=Number.isFinite(pitch)&&pitch>=45&&!wrap.classList.contains('nautic-no-chart');
-  const c=condition(reading?.code),fresh=Number.isFinite(reading?.at)&&Date.now()-reading.at<=1800000&&Date.now()-reading.at>=0;
-  const hidden=!enabled||!inclined||!c||!fresh;if(sky.hidden!==hidden)sky.hidden=hidden;
+  const permitted=enabled&&inclined&&!doc.hidden;
+  if(!permitted)stop();
+  const reading=permitted?selectReading(root.nauticWeatherMapLocation?.(),allowQuery!==false):null;
+  const c=condition(reading?.code);
+  const hidden=!permitted||!fresh(reading);if(sky.hidden!==hidden)sky.hidden=hidden;
   if(hidden)return;
-  attr('weather',c);attr('trend',condition(reading.next)||c);attr('night',reading.day===false?'true':'false');
+  attr('source',reading===gpsReading?'gps':'map');attr('weather',c);attr('trend',condition(reading.next)||c);attr('night',reading.day===false?'true':'false');
  }
  root.nauticWeatherSkyEnabled=()=>enabled;
  root.nauticSetWeatherSkyEnabled=value=>{enabled=value===true;try{root.localStorage.setItem(key,String(enabled));}catch(_){}render();};
- root.addEventListener('nautic-weather-updated',e=>{reading=e.detail||null;render();});
- for(const type of ['nauticmapidle','nauticaisready','resize','nautic-language-change'])root.addEventListener(type,render);
+ root.addEventListener('nautic-weather-updated',e=>{gpsReading=e.detail||null;render();});
+ for(const type of ['nauticmapidle','nauticmapfollow','nautic-weather-map-settled','nauticaisready','resize','nautic-language-change'])root.addEventListener(type,render);
+ root.addEventListener('nauticmapbusy',stop);doc.addEventListener('visibilitychange',render);
  render();(root.nauticEvery||root.setInterval)(render,1000,true);
 })(globalThis);

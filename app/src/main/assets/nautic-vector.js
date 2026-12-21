@@ -86,7 +86,7 @@
   });
   vector.on('error',e=>{if(!loaded)notice('Chargement vectoriel…');});
   vector.getCanvas().addEventListener('webglcontextlost',e=>{e.preventDefault();if(generation===request)fallback('Ressources graphiques insuffisantes');});
-  vector.on('moveend',viewportWorks);
+  vector.on('moveend',viewportWorks);vector.on('moveend',()=>window.dispatchEvent(new Event('nautic-weather-map-settled')));
   vector.on('dragstart',e=>{if((e.originalEvent?.touches?.length||window.nauticMapPointerCount||0)<2)window.nauticMapFreePan=true;});vector.on('move',()=>{window.nauticNorthBearing?.(vector.getBearing());if(window.nauticMapFreePan)positionBoat();});
   vector.on('rotate',()=>{if(window.nauticMapInteracting){userMapRotation=(heading??0)-vector.getBearing();manualRotationUntil=Date.now()+8000;}});
   vector.on('rotateend',e=>{if(e.originalEvent||window.nauticMapInteracting){userMapRotation=(heading??0)-vector.getBearing();manualRotationUntil=Date.now()+8000;}});
@@ -1699,6 +1699,10 @@
  }
  window.nauticEvery(syncSondeurAlerts, 1000, true);
  window.nauticWeatherMapPitch=()=>active&&vector?vector.getPitch():null;
+ window.nauticWeatherMapLocation=()=>{
+  if(!active||!vector)return null;
+  const c=vector.getCenter();return {lat:c.lat,lon:((c.lng+180)%360+360)%360-180,manual:window.nauticMapFreePan===true,moving:vector.isMoving()||window.nauticMapInteracting};
+ };
  window.nauticVectorStatus=()=>({active,failed,engine:navigationMapEngine(options.mapEngine)});
  settings(options);
 })();

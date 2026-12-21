@@ -9,7 +9,7 @@ assert.equal(U.format(30,'km/h',1,false),'30.0 km/h');
 assert.equal(U.text('89 × 16 m',true),'292.0 × 52.5 ft');
 assert.equal(U.text('32 min',true),'32 min');
 assert.equal(S.condition(0),'clear');assert.equal(S.condition(2),'partly');assert.equal(S.condition(61),'rain');assert.equal(S.condition(73),'snow');assert.equal(S.condition(95),'storm');assert.equal(S.condition(undefined),null);assert.equal(S.condition(1),'few');assert.equal(S.condition(51),'drizzle');assert.equal(S.condition(65),'heavy');assert.equal(S.condition(66),'freezing');assert.equal(S.condition(81),'showers');assert.equal(S.palette,undefined);
-const dom=new JSDOM('<div id="mapWrap"><div id="nauticVectorMap"><canvas class="maplibregl-canvas"></canvas></div></div>',{runScripts:'outside-only',url:'https://nautic.test/'});
+const dom=new JSDOM('<div id="mapWrap"><div id="nauticVectorMap"><canvas class="maplibregl-canvas"></canvas></div></div>',{pretendToBeVisual:true,runScripts:'outside-only',url:'https://nautic.test/'});
 try{
  const w=dom.window,d=w.document;let pitch=70,t=Date.now(),tick;w.nauticWeatherMapPitch=()=>pitch;w.Date.now=()=>t;w.nauticEvery=fn=>{tick=fn;};
  for(const f of ['nautic-units.js','nautic-object-numbers.js','nautic-ui-language.js','nautic-weather-sky.js'])w.eval(fs.readFileSync('app/src/main/assets/'+f,'utf8'));
@@ -32,3 +32,30 @@ try{
  d.getElementById('mapWrap').classList.add('nautic-no-chart');tick();assert.ok(sky.hidden);d.getElementById('mapWrap').classList.remove('nautic-no-chart');t+=1800001;tick();assert.ok(sky.hidden);
 }finally{dom.window.close();}
 console.log('PASS actual weather sky, switch in 37, no demo or particles, persistence and reversible imperial units');
+
+(async()=>{
+ const dom=new JSDOM('<div id="mapWrap"></div>',{pretendToBeVisual:true,runScripts:'outside-only',url:'https://nautic.test/'});
+ try{
+  const w=dom.window;let t=Date.now(),tick,position={lat:47.2,lon:-1.55,manual:false,moving:false},calls=[];
+  w.Date.now=()=>t;w.nauticEvery=fn=>{tick=fn;};w.nauticWeatherMapPitch=()=>70;w.nauticWeatherMapLocation=()=>position;
+  w.nauticWeatherSkyReading=()=>({code:0,day:true,at:t,location:{lat:47.2,lon:-1.55}});
+  w.fetch=(url,options)=>new Promise(resolve=>calls.push({url,signal:options.signal,resolve}));
+  w.eval(fs.readFileSync('app/src/main/assets/nautic-weather-sky.js','utf8'));
+  const sky=w.document.getElementById('nauticWeatherSky'),advance=ms=>{t+=ms;tick();};
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const result=code=>({ok:true,json:async()=>({current:{weather_code:code,is_day:0},hourly:{time:[Math.floor(t/1000)+1800],weather_code:[63]}})});
+  assert.equal(sky.dataset.weather,'clear');advance(10000);assert.equal(calls.length,0);
+  position={...position,manual:true,lon:-1.56};tick();assert.equal(sky.dataset.source,'gps');assert.equal(calls.length,0);
+  position={...position,lon:2.35,moving:true};advance(10000);assert.equal(calls.length,0);assert.ok(sky.hidden);
+  position.moving=false;tick();advance(2400);assert.equal(calls.length,0);advance(200);assert.equal(calls.length,1);assert.match(calls[0].url,/longitude=2.350/);
+  calls[0].resolve(result(95));await flush();assert.equal(sky.dataset.weather,'storm');assert.equal(sky.dataset.source,'map');assert.equal(sky.dataset.night,'true');
+  w.dispatchEvent(new w.CustomEvent('nautic-weather-updated',{detail:{code:2,day:true,at:t,location:{lat:47.2,lon:-1.55}}}));assert.equal(sky.dataset.weather,'storm','GPS update cannot overwrite explored weather');
+  position={...position,manual:false};w.dispatchEvent(new w.Event('nauticmapfollow'));assert.equal(sky.dataset.weather,'partly');
+  position={...position,manual:true};tick();assert.equal(sky.dataset.weather,'storm');assert.equal(calls.length,1,'return to cached local weather');
+  position={...position,lon:4.8};advance(10000);advance(2600);assert.equal(calls.length,2);
+  position={...position,manual:false};w.dispatchEvent(new w.Event('nauticmapfollow'));assert.ok(calls[1].signal.aborted);calls[1].resolve(result(73));await flush();assert.equal(sky.dataset.weather,'partly','late result must never alter GPS sky');
+  w.nauticSetWeatherSkyEnabled(false);position={...position,manual:true,lon:5.8};advance(10000);advance(3000);assert.equal(calls.length,2);assert.ok(sky.hidden);
+  w.nauticSetWeatherSkyEnabled(true);advance(3000);assert.equal(calls.length,3);calls[2].resolve({ok:false});await flush();advance(15000);assert.equal(calls.length,3,'failure backoff');assert.ok(sky.hidden);
+  console.log('PASS independently cached local weather, debounce, GPS recenter, cancellation and disabled mode');
+ }finally{dom.window.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});
