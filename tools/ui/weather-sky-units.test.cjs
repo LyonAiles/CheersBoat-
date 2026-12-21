@@ -28,7 +28,14 @@ try{
  w.$=id=>d.getElementById(id);w.latest=null;w.weatherForecast=null;w.renderWeatherForecast=()=>{};w.loadWeather=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
  const app=fs.readFileSync('app/src/main/assets/app.js','utf8');w.eval(app.slice(app.indexOf('function weatherDialog()'),app.indexOf('function renderWeatherForecast()'))+';window.openWeather=weatherDialog;');
  w.openWeather();const option=d.getElementById('nauticWeatherSkyOption');assert.equal(option.checked,true);assert.equal(option.getAttribute('role'),'switch');option.click();assert.ok(sky.hidden);assert.equal(w.localStorage.getItem('nautic-weather-sky-enabled'),'false');w.openWeather();w.openWeather();assert.equal(option.checked,false);option.click();assert.ok(!sky.hidden);
- const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');assert.ok(css.includes('input[type="checkbox"]:checked'));assert.ok(!css.includes('.sky-rain'));assert.ok(!css.includes('.sky-snow'));
+ const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
+ // Photo overlays must never start inside the sky with a straight rectangular edge.
+ for(const selector of ['#nauticWeatherSky[data-weather="few"] .sky-picture','#nauticWeatherSky[data-weather="partly"] .sky-picture','#nauticWeatherSky .sky-next']){
+  const rule=css.split(selector+'{').pop().split('}')[0];
+  assert.match(rule,/inset:0/);assert.match(rule,/mask-image:radial-gradient\(ellipse [\d%]+ [\d%]+ at/);assert.match(rule,/transparent 100%/);
+  assert.doesNotMatch(rule,/\b(?:left|height):/);
+ }
+assert.ok(css.includes('input[type="checkbox"]:checked'));assert.ok(!css.includes('.sky-rain'));assert.ok(!css.includes('.sky-snow'));
  d.getElementById('mapWrap').classList.add('nautic-no-chart');tick();assert.ok(sky.hidden);d.getElementById('mapWrap').classList.remove('nautic-no-chart');t+=1800001;tick();assert.ok(sky.hidden);
 }finally{dom.window.close();}
 console.log('PASS actual weather sky, switch in 37, no demo or particles, persistence and reversible imperial units');

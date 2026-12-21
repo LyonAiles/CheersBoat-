@@ -63,3 +63,7 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 ## 21 décembre — ciel météo en exploration
 - Le ciel photographique suit le centre de la carte en navigation manuelle (y compris les panoramas de destination), puis retourne immédiatement à la météo GPS au recentrage. Le 37 et ses instruments restent météo GPS, sans modification de données ni de seuils.
 - Requête météo minimale après 2,5 s de stabilité, cache 5 km/30 min (12 zones maximum), intervalle minimal 10 s et 60 s de pause en cas d'échec. Pas de requête pendant le geste, hors carte inclinée, en arrière-plan ou si le ciel est désactivé ; le ciel local indisponible est masqué. Tests simulés ; rendu réel sur Android à valider.
+
+## 21 décembre — retours v0.4.446
+- Fondu nuages/ciel bleu : les couches photo des éclaircies et de la tendance occupent toute la largeur du ciel et sont masquées progressivement sur les côtés et vers le bas. Suppression des limites rectilignes internes, transparence verticale générale inchangée. À valider visuellement sur Android.
+- SAV #39 : grande boussole sensible translucide de la taille de la carte, à concevoir séparément (non incluse dans cette correction visuelle).
