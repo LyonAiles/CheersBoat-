@@ -67,3 +67,7 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 ## 21 décembre — retours v0.4.446
 - Fondu nuages/ciel bleu : les couches photo des éclaircies et de la tendance occupent toute la largeur du ciel et sont masquées progressivement sur les côtés et vers le bas. Suppression des limites rectilignes internes, transparence verticale générale inchangée. À valider visuellement sur Android.
 - SAV #39 : grande boussole sensible translucide de la taille de la carte, à concevoir séparément (non incluse dans cette correction visuelle).
+
+## 21 décembre — retours v0.4.447
+- Météo 37 : rendu direct via catalogue FR/EN/NL des phrases dynamiques, états, légendes, infobulles, provenance, précipitations et source. Les unités anglaises restent converties une fois, les données GPS et prévisions inchangées.
+- Boussole 52 : grand cadran translucide centré sur la carte, graduations à 5°, orientation effective de la carte (même en exploration), O/W selon langue. Activé par défaut, toucher la petite flèche pour masquer/rétablir ; choix mémorisé. La rose ne capte aucun geste et disparaît sans carte. Rendu Android à valider.

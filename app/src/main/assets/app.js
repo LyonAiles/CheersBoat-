@@ -112,11 +112,30 @@ function enableMapRotation(){const el=document.getElementById('map');if(!el)retu
  el.addEventListener('touchstart',e=>{if(e.touches.length===2)rotationGesture={angle:angle(e.touches[0],e.touches[1]),base:userMapRotation}},{passive:true});
  el.addEventListener('touchmove',e=>{if(e.touches.length!==2||!rotationGesture)return;userMapRotation=rotationGesture.base+angle(e.touches[0],e.touches[1])-rotationGesture.angle;manualRotationUntil=Date.now()+8000;rotateMap()},{passive:true});
  el.addEventListener('touchend',e=>{if(e.touches.length<2)rotationGesture=null},{passive:true});}
+// The large rose reflects the camera bearing, not a fictional heading at rest.
+let lastCompassBearing=0;
+function installCompassRose(){
+ const north=$('compass'),wrap=$('mapWrap');if(!north||!wrap)return;
+ const rose=document.createElement('div');rose.id='nauticCompassRose';rose.setAttribute('aria-hidden','true');
+ const marks=Array.from({length:72},(_,i)=>'<line x1="150" y1="13" x2="150" y2="'+(i%18===0?29:i%6===0?23:18)+'" transform="rotate('+i*5+' 150 150)" stroke-width="'+(i%6===0?1.7:.8)+'"/>').join('');
+ const labels=['N','E','S','O'];
+ rose.innerHTML='<svg viewBox="0 0 300 300" aria-hidden="true"><g class="rose-turn" fill="none" stroke="#eaf8ff"><circle cx="150" cy="150" r="137" stroke-width="1.2"/>'+marks+'<path d="M150 5 L145 15 L155 15 Z" fill="#ff6370" stroke="#ff6370"/><g fill="#eaf8ff" stroke="none" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">'+labels.map((v,i)=>'<text data-rose-cardinal="'+i+'" x="'+[150,261,150,39][i]+'" y="'+[39,150,261,150][i]+'">'+v+'</text>').join('')+'</g></g></svg>';
+ wrap.append(rose);let enabled=true;try{enabled=localStorage.getItem('nautic-compass-rose')!=='false';}catch(_){}
+ const render=()=>{rose.hidden=!enabled;north.setAttribute('aria-pressed',String(enabled));};
+ function toggle(){enabled=!enabled;try{localStorage.setItem('nautic-compass-rose',String(enabled));}catch(_){}render();}
+ north.setAttribute('role','button');north.tabIndex=0;north.addEventListener('click',toggle);north.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}});render();
+ const language=()=>{const west=rose.querySelector('[data-rose-cardinal="3"]');if(west)west.textContent=window.NauticCatalog?.language()==='fr'||!window.NauticCatalog?'O':'W';};
+ window.addEventListener('nautic-language-change',()=>{language();window.nauticNorthBearing?.(lastCompassBearing);});language();
+}
+installCompassRose();
 window.nauticNorthBearing=bearing=>{
  const north=$('compass');if(!north)return;
  const angle=Number.isFinite(Number(bearing))?Number(bearing):0;
+ lastCompassBearing=angle;
  north.style.transform=`rotate(${-angle}deg)`;
- north.setAttribute('aria-label','Nord · carte orientée à '+Math.round((angle+360)%360)+' degrés');
+ const dial=$('nauticCompassRose')?.querySelector('.rose-turn');if(dial)dial.setAttribute('transform',`rotate(${-angle} 150 150)`);
+ const tr=window.NauticCatalog?.uiText;
+ north.setAttribute('aria-label',(tr?.('Afficher ou masquer la grande boussole')||'Afficher ou masquer la grande boussole')+' · '+Math.round((angle%360+360)%360)+'°');
 };
 function mapViewAtGps(){
  if(window.nauticVectorStatus?.().active)return window.nauticVectorAtGps?.()===true;
@@ -331,7 +350,7 @@ async function loadWeather(){
 
   const angle=(weather.wind_direction_10m+180-(heading??0))%360;$('windArrow').style.transform=`rotate(${angle}deg)`;
   updateWindCountdown();
- }catch(e){weatherReadout('weatherTime','Météo indisponible · toucher pour réessayer');const box=$('localWeatherForecast');if(box&&!weatherForecast)box.textContent='Météo indisponible. Vérifie la connexion, puis rouvre le panneau.'}
+ }catch(e){weatherReadout('weatherTime','Météo indisponible · toucher pour réessayer');const box=$('localWeatherForecast');if(box&&!weatherForecast)box.textContent=weatherUiText('Météo indisponible. Vérifie la connexion, puis rouvre le panneau.')}
  finally{windBusy=false}
 }
 function updateWindCountdown(){
@@ -387,13 +406,14 @@ function showCamUrl(u,i){if(!u)return;
   $('camMessage').hidden=false;return;
  }
 let img=$('cameraImg');img.hidden=false;img.src=u;img.onerror=()=>{$('camMessage').hidden=false;$('camMessage').textContent='Flux inaccessible ou format non pris en charge';img.hidden=true};img.onload=()=>{$('camMessage').hidden=true};let body=$('cam'+i+'Body');body.innerHTML='';let preview=document.createElement('img');preview.src=u;preview.alt='Aperçu caméra '+i;preview.style.cssText='width:100%;height:100%;object-fit:contain';preview.onerror=()=>{body.textContent='Caméra '+i+' : flux indisponible'};body.append(preview)}
+function weatherUiText(text){return window.NauticCatalog?.uiText(text)??text;}
 function weatherDialog(){
  let popup=$('nauticWeatherPopup');
  if(!popup){
   popup=document.createElement('dialog');
   popup.id='nauticWeatherPopup';
   popup.setAttribute('aria-labelledby','nauticWeatherTitle');
-  popup.innerHTML='<div class="dialogTop"><strong id="nauticWeatherTitle">Vent — prochaines 10 heures</strong><button type="button" aria-label="Fermer la météo">×</button></div><label class="nautic-weather-option"><input id="nauticWeatherSkyOption" type="checkbox" role="switch"> Ciel météo</label><div id="localWeatherForecast"></div>';
+  popup.innerHTML='<div class="dialogTop"><strong id="nauticWeatherTitle">Vent — prochaines 10 heures</strong><button type="button" aria-label="Fermer la météo">×</button></div><label class="nautic-weather-option"><input id="nauticWeatherSkyOption" type="checkbox" role="switch"> Ciel météo</label><div id="localWeatherForecast" data-no-i18n></div>';
   popup.querySelector('button').onclick=()=>popup.close();
   const skyOption=popup.querySelector('#nauticWeatherSkyOption');skyOption.onchange=()=>window.nauticSetWeatherSkyEnabled?.(skyOption.checked);
   popup.addEventListener('close',()=>{
@@ -409,32 +429,33 @@ function weatherDialog(){
  window.nauticDashboardResume?.();
  $('weatherCard').setAttribute('aria-expanded','true');
  renderWeatherForecast();
- if(!weatherForecast&&latest)$('localWeatherForecast').textContent='Chargement de la météo locale…';
+ if(!weatherForecast&&latest)$('localWeatherForecast').textContent=weatherUiText('Chargement de la météo locale…');
  loadWeather();
 }
 function renderWeatherForecast(){
  const box=$('localWeatherForecast');if(!box||!$('nauticWeatherPopup')?.open)return;
- if(!latest){box.textContent='Position GPS nécessaire pour la météo locale.';return}
- if(!weatherForecast||!weather){box.textContent='Météo indisponible. Vérifie la connexion, puis rouvre le panneau.';return}
+ if(!latest){box.textContent=weatherUiText('Position GPS nécessaire pour la météo locale.');return}
+ if(!weatherForecast||!weather){box.textContent=weatherUiText('Météo indisponible. Vérifie la connexion, puis rouvre le panneau.');return}
  const units=displayUnits(),convert=(v,k)=>Number.isFinite(v)?(units?.value(v,k)??v):v,windUnit=units?.unit('km/h')||'km/h',tempUnit=units?.unit('°C')||'°C',rainUnit=units?.unit('mm')||'mm';
  const rows=weatherRows(weatherForecast).map(p=>({...p,v:convert(p.v,'km/h'),g:convert(p.g,'km/h'),rain:convert(p.rain,'mm')}));
  const valid=rows.filter(p=>Number.isFinite(p.v)&&Number.isFinite(p.g));
- if(!valid.length){box.textContent='Prévisions de vent indisponibles.';return}
+ if(!valid.length){box.textContent=weatherUiText('Prévisions de vent indisponibles.');return}
  const max=Math.max(10,Math.ceil(Math.max(...valid.map(p=>Math.max(p.v,p.g)))/10)*10);
  const x=i=>48+i*58,y=v=>205-v/max*170;
  const line=key=>forecastLine(rows,key,x,y);
- const time=t=>new Date(t*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+ const lang=window.NauticCatalog?.language()||'fr',locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL'}[lang]||'fr-FR',tr=weatherUiText;
+ const time=t=>new Date(t*1000).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'});
  const condition=code=>code===0?'Ciel dégagé':code<=2?'Éclaircies':code===3?'Ciel couvert':code<=48?'Brouillard':code<=67?'Pluie':code<=77?'Neige':code<=82?'Averses':code<=86?'Averses de neige':'Orages';
  const rain=rows.every(p=>Number.isFinite(p.rain))?rows.reduce((n,p)=>n+p.rain,0):null;
  const value=v=>Number.isFinite(v)?Math.round(v):'—';
- box.innerHTML=`<p>${weatherIcon(weather.weather_code)} <b>${condition(weather.weather_code)} · ${value(convert(weather.temperature_2m,'°C'))} ${tempUnit}</b><br>Vent ${value(convert(weather.wind_speed_10m,'km/h'))} ${windUnit}, provenance ${value(weather.wind_direction_10m)}° · rafales ${value(convert(weather.wind_gusts_10m,'km/h'))} ${windUnit}.</p>
- <p>Rafales prévues jusqu’à <b>${Math.round(Math.max(...valid.map(p=>p.g)))} ${windUnit}</b>${rain===null?'':` · précipitations sur la période ${rain.toFixed(rainUnit==='in'?2:1)} ${rainUnit}`}.</p>
- <div style="overflow-x:auto"><svg viewBox="0 0 610 255" style="width:100%;min-width:540px" role="img" aria-label="Vent et rafales horaires en kilomètres par heure">
+ box.innerHTML=`<p>${weatherIcon(weather.weather_code)} <b>${tr(condition(weather.weather_code))} · ${value(convert(weather.temperature_2m,'°C'))} ${tempUnit}</b><br>${tr('Vent')} ${value(convert(weather.wind_speed_10m,'km/h'))} ${windUnit}, ${tr('provenance')} ${value(weather.wind_direction_10m)}° · ${tr('rafales')} ${value(convert(weather.wind_gusts_10m,'km/h'))} ${windUnit}.</p>
+ <p>${tr('Rafales prévues jusqu’à')} <b>${Math.round(Math.max(...valid.map(p=>p.g)))} ${windUnit}</b>${rain===null?'':` ${tr('· précipitations sur la période')} ${rain.toFixed(rainUnit==='in'?2:1)} ${rainUnit}`}.</p>
+ <div style="overflow-x:auto"><svg viewBox="0 0 610 255" style="width:100%;min-width:540px" role="img" aria-label="${tr('Vent et rafales horaires')} (${windUnit})">
  ${[0,1,2,3,4].map(i=>{const v=max*i/4;return `<line x1="44" y1="${y(v)}" x2="580" y2="${y(v)}" stroke="#497080"/><text x="5" y="${y(v)+4}" fill="#eaf8ff" font-size="12">${v}</text>`}).join('')}
  <text x="5" y="17" fill="#eaf8ff" font-size="12">${windUnit}</text><path d="${line('v')}" fill="none" stroke="#45d5f3" stroke-width="3"/><path d="${line('g')}" fill="none" stroke="#ffb95e" stroke-width="3"/>
- ${rows.map((p,i)=>`<text x="${x(i)}" y="233" text-anchor="middle" fill="#eaf8ff" font-size="11">${time(p.t)}</text>${['v','g'].map(k=>Number.isFinite(p[k])?`<circle cx="${x(i)}" cy="${y(p[k])}" r="3" fill="${k==='v'?'#45d5f3':'#ffb95e'}"><title>${time(p.t)} · ${k==='v'?'Vent':'Rafales'} ${Math.round(p[k])} ${windUnit}</title></circle>`:'').join('')}`).join('')}</svg></div>
- <p><span style="color:#45d5f3">● Vent</span> · <span style="color:#ffb95e">● Rafales</span></p>
- <p class="muted">Source Open-Meteo · position ${weatherLocation.lat.toFixed(4)}, ${weatherLocation.lon.toFixed(4)} · actualisé à ${new Date(weatherAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}. Heures locales de l’appareil.</p>`;
+ ${rows.map((p,i)=>`<text x="${x(i)}" y="233" text-anchor="middle" fill="#eaf8ff" font-size="11">${time(p.t)}</text>${['v','g'].map(k=>Number.isFinite(p[k])?`<circle cx="${x(i)}" cy="${y(p[k])}" r="3" fill="${k==='v'?'#45d5f3':'#ffb95e'}"><title>${time(p.t)} · ${tr(k==='v'?'Vent':'Rafales')} ${Math.round(p[k])} ${windUnit}</title></circle>`:'').join('')}`).join('')}</svg></div>
+ <p><span style="color:#45d5f3">${tr('● Vent')}</span> · <span style="color:#ffb95e">${tr('● Rafales')}</span></p>
+ <p class="muted">${tr('Source Open-Meteo · position')} ${weatherLocation.lat.toFixed(4)}, ${weatherLocation.lon.toFixed(4)} ${tr('· actualisé à')} ${new Date(weatherAt).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})}. ${tr('Heures locales de l’appareil.')}</p>`;
 }
 window.addEventListener('nautic-weather-updated',renderWeatherForecast);
 function speedDialog(){modal('Vitesse GPS','<p>Le cadran démarre à <b>0–30 km/h</b> et élargit son échelle si nécessaire. La vitesse affichée provient du GPS.</p><p class="muted">La mesure peut être instable à très faible vitesse. Aucune vitesse fictive n’est affichée.</p>')}

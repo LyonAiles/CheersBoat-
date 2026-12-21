@@ -66,3 +66,33 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
   console.log('PASS independently cached local weather, debounce, GPS recenter, cancellation and disabled mode');
  }finally{dom.window.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
+
+// The actual rendered forecast must be wholly translated, including nested SVG
+// tooltips and dynamic phrases split by HTML. Test instant language switching.
+{
+ const dom=new JSDOM('<div id="mapWrap"><div id="compass"></div></div><dialog id="nauticWeatherPopup" open><div id="localWeatherForecast" data-no-i18n></div></dialog>',{runScripts:'outside-only',url:'https://nautic.test/'});
+ try{
+  const w=dom.window,d=w.document;const app=fs.readFileSync('app/src/main/assets/app.js','utf8');
+  for(const f of ['nautic-units.js','nautic-object-numbers.js','nautic-ui-language.js'])w.eval(fs.readFileSync('app/src/main/assets/'+f,'utf8'));
+  w.$=id=>d.getElementById(id);w.latest={lat:47,lon:-1};w.weatherLocation=w.latest;w.weatherAt=Date.now();w.weather={weather_code:61,temperature_2m:9,wind_speed_10m:12,wind_direction_10m:198,wind_gusts_10m:23};
+  w.weatherForecast={time:[Math.floor(Date.now()/1000)+3600],wind_speed_10m:[12],wind_gusts_10m:[41],precipitation:[7.2]};
+  w.weatherIcon=()=> '🌧️';w.displayUnits=()=>w.NauticUnits;
+  w.eval(app.slice(app.indexOf('function weatherRows('),app.indexOf('function renderWeatherGustLine()'))+app.slice(app.indexOf('function weatherUiText('),app.indexOf('function speedDialog()'))+';window.renderForecast=renderWeatherForecast;');
+  w.eval(app.slice(app.indexOf('let lastCompassBearing='),app.indexOf('function mapViewAtGps()')));
+  const box=w.$('localWeatherForecast'),north=w.$('compass'),rose=w.$('nauticCompassRose');
+  assert.equal(rose.hidden,false);assert.equal(north.getAttribute('aria-pressed'),'true');w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
+  north.click();assert.ok(rose.hidden);assert.equal(w.localStorage.getItem('nautic-compass-rose'),'false');north.click();assert.ok(!rose.hidden);
+  for(const [lang,required,absent] of [
+   ['nl',['Regen','Wind 12 km/h, uit 198°','windstoten 23 km/h','neerslag over de periode','Bron Open-Meteo','Lokale tijd van het apparaat.'],['Pluie','précipitations','provenance','actualisé']],
+   ['en',['Rain','Wind 7 mph, from 198°','gusts 14 mph','precipitation over the period','Local device time.'],['Pluie','précipitations','provenance','actualisé']],
+   ['fr',['Pluie','Vent 12 km/h, provenance 198°','rafales 23 km/h','précipitations sur la période','Heures locales de l’appareil.'],['Regen','Windstoten']]]){
+   w.NauticCatalog.setLanguage(lang);w.renderForecast();
+   for(const phrase of required)assert.ok(box.textContent.includes(phrase),lang+': '+phrase+' '+box.textContent);
+   for(const phrase of absent)assert.ok(!box.textContent.includes(phrase),lang+': unexpected '+phrase);
+   assert.equal(rose.querySelector('[data-rose-cardinal="3"]').textContent,lang==='fr'?'O':'W');
+   assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
+  }
+  assert.match(fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8'),/#mapWrap #nauticCompassRose\{[^}]*pointer-events:none/);
+  console.log('PASS full FR/EN/NL weather forecast, units, live large compass, language and toggle');
+ }finally{dom.window.close();}
+}

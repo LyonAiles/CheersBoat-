@@ -273,7 +273,7 @@
   {"id":"mapCameraStarboard","number":47,"family":"cameras","group":"views","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Médaillon droit","help":"Médaillon droit"},"en":{"name":"Starboard camera inset","help":"Displays the right camera inset."},"nl":{"name":"Stuurboordcamera inzet","help":"Toont het rechter camerabeeld."}}},
   {"id":"mapGps","number":50,"family":"carte","group":"orientation","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Position GPS","help":"Position GPS et précision"},"en":{"name":"GPS position","help":"Displays GPS position and accuracy."},"nl":{"name":"GPS-positie","help":"Toont de GPS-positie en nauwkeurigheid."}}},
   {"id":"windWidget","number":51,"family":"weather","group":"weather","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Vent","help":"Vitesse et direction du vent"},"en":{"name":"Wind","help":"Displays wind speed and direction."},"nl":{"name":"Wind","help":"Toont windsnelheid en windrichting."}}},
-  {"id":"compass","number":52,"family":"carte","group":"orientation","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Boussole","help":"Orientation de la carte"},"en":{"name":"Compass","help":"Displays chart orientation."},"nl":{"name":"Kompas","help":"Toont de oriëntatie van de kaart."}}},
+  {"id":"compass","number":52,"family":"carte","group":"orientation","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Boussole","help":"Orientation de la carte ; toucher pour afficher ou masquer le grand cadran translucide."},"en":{"name":"Compass","help":"Displays chart orientation; tap to show or hide the large translucent compass rose."},"nl":{"name":"Kompas","help":"Toont de oriëntatie van de kaart; tik om de grote doorschijnende kompasroos te tonen of verbergen."}}},
   {"id":"mapLayers","number":53,"family":"carte","group":"display","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Choix de la carte","help":"Choisir le fond de carte"},"en":{"name":"Chart selection","help":"Choose the chart background."},"nl":{"name":"Kaartkeuze","help":"Kies de kaartachtergrond."}}},
   {"id":"mapRecenter","number":54,"family":"carte","group":"orientation","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Recentrage","help":"Recentrer la carte et alterner le niveau de zoom"},"en":{"name":"Recentre chart","help":"Recentre the chart and switch zoom level."},"nl":{"name":"Kaart centreren","help":"Centreer de kaart en wissel het zoomniveau."}}},
   {"id":"fullscreenToggle","number":55,"family":"carte","group":"display","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Plein écran","help":"Plein écran"},"en":{"name":"Full screen","help":"Switch to full-screen display."},"nl":{"name":"Volledig scherm","help":"Schakel naar volledig scherm."}}},
@@ -533,6 +533,14 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_weather_compass_448_0","translations":{"fr":"Vent","en":"Wind","nl":"Wind"}},
+  {"id":"ui_weather_compass_448_1","translations":{"fr":"Rafales","en":"Gusts","nl":"Windstoten"}},
+  {"id":"ui_weather_compass_448_2","translations":{"fr":"provenance","en":"from","nl":"uit"}},
+  {"id":"ui_weather_compass_448_3","translations":{"fr":"rafales","en":"gusts","nl":"windstoten"}},
+  {"id":"ui_weather_compass_448_4","translations":{"fr":"Averses de neige","en":"Snow showers","nl":"Sneeuwbuien"}},
+  {"id":"ui_weather_compass_448_5","translations":{"fr":"Heures locales de l’appareil.","en":"Local device time.","nl":"Lokale tijd van het apparaat."}},
+  {"id":"ui_weather_compass_448_6","translations":{"fr":"Vent et rafales horaires","en":"Hourly wind and gusts","nl":"Wind en windstoten per uur"}},
+  {"id":"ui_weather_compass_448_7","translations":{"fr":"Afficher ou masquer la grande boussole","en":"Show or hide the large compass","nl":"Groot kompas tonen of verbergen"}},
   {"id":"ui_sky_demo","translations":{"fr":"DÉMO","en":"DEMO","nl":"DEMO"}},
   {"id":"ui_sky_test","translations":{"fr":"Tester les ciels","en":"Test skies","nl":"Hemels testen"}},
   {"id":"ui_sky_next","translations":{"fr":"Ciel suivant · appui long : météo réelle","en":"Next sky · long press: actual weather","nl":"Volgende hemel · lang indrukken: echt weer"}},
