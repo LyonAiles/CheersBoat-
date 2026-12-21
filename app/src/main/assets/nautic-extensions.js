@@ -210,18 +210,28 @@ function mapDialog(){
  const colorSettings=[['mapWaterOnly','water','Transparence de l’eau'],['mapGreenOnly','green','Transparence de la végétation'],['mapLightOnly','light','Transparence des zones claires']];
  openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
  <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice"><option value="auto" ${dayNight.choice==='auto'?'selected':''}>Automatique · jour/nuit</option>${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${dayNight.choice===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label,({liberty:'Liberty · huidig',bright:'Bright · kleurrijk',positron:'Positron · gedempt',dark:'Dark · nacht',fiord:'Fiord · donkerblauw'})[id]||label)}</option>`).join('')}</select><output id="mapPaletteEffective">${vectorPalettes[state.mapPalette]}</output></label>
+ <div class="nautic-local-settings-bar"><button type="button" id="mapLocalSettings" aria-label="Paramètres de la carte" aria-expanded="false">⚙</button></div><section id="mapLocalOptions" class="nautic-local-settings" hidden>
  <label>${objectLabel("mapPitch","Inclinaison de la carte")} <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
  <label class="nautic-map-transparency">${objectLabel("mapTransparency","Transparence des boutons et pop-up")} <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
+ <label>Rafraîchissement du point GPS : <output id="gpsMapRefreshValue">1 s</output><input type="range" id="gpsMapRefresh" data-object-number="714" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
+ <p class="muted">Cadence d’affichage de la position sur la carte, selon les relevés GPS disponibles.</p>
  <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> ${objectLabel('mapShowScale','Échelle cartographique')}</label>
  <fieldset><legend>${tr("Transparences sélectives · MapLibre","Selective transparency · MapLibre","Selectieve transparantie · MapLibre")}</legend>
  ${colorSettings.map(([id,kind,label])=>{const percent=window.nauticWaterOnly?.getTransparency(kind)??0;return '<label>'+objectLabel(id,label)+' <output>'+percent+' %</output><input id="'+id+'" type="range" min="0" max="100" step="5" value="'+percent+'"></label>';}).join('')}</fieldset>
- <details id="mapPaletteColors"><summary>Transparence par couleur</summary><p class="muted">Réglages propres à cette palette. Attention : les routes et les libellés du fond peuvent devenir moins visibles. Les couleurs personnalisées priment sur les réglages sélectifs pour les couches concernées.</p><div id="mapPaletteColorRows"></div><button id="mapPaletteColorsReset" type="button">Réinitialiser les couleurs de cette palette</button></details>
+ <details id="mapPaletteColors"><summary>Transparence par couleur</summary><p class="muted">Réglages propres à cette palette. Attention : les routes et les libellés du fond peuvent devenir moins visibles. Les couleurs personnalisées priment sur les réglages sélectifs pour les couches concernées.</p><div id="mapPaletteColorRows"></div><button id="mapPaletteColorsReset" type="button">Réinitialiser les couleurs de cette palette</button></details></section>
  <p class="muted">${tr("Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.","Perspective view. OpenSeaMap adds available navigation marks. Internet connection required.","Perspectiefweergave. OpenSeaMap voegt beschikbare vaarwegmarkeringen toe. Internetverbinding vereist.")}</p>`);
+ const gear=get('mapLocalSettings'),local=get('mapLocalOptions');gear.onclick=()=>{local.hidden=!local.hidden;gear.setAttribute('aria-expanded',String(!local.hidden));window.nauticNumberObjects?.();};
  get('chooseNoMap').onclick=()=>{state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{state.mapEngine='vector';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('mapPaletteChoice').onchange=e=>{dayNight.select(e.target.value);updateDayNight();};
  get('mapPaletteColorsReset').onclick=()=>window.nauticWaterOnly?.resetColors(selectedVectorPalette(state.mapPalette));renderPaletteColors();
  for(const [id,kind] of colorSettings){const slider=get(id);slider.oninput=()=>{const percent=Number(slider.value);slider.previousElementSibling.textContent=percent+' %';window.nauticWaterOnly?.setTransparency(percent,kind);};}
+ const gpsSteps=[250,500,1000,2000,5000];
+ const gpsSlider=get('gpsMapRefresh'),gpsValue=get('gpsMapRefreshValue');
+ const labelGps=ms=>gpsValue.textContent=(ms/1000).toLocaleString('fr-FR')+' s';
+ gpsSlider.value=String(Math.max(0,gpsSteps.indexOf(window.nauticGpsRefresh?.()||1000)));
+ labelGps(gpsSteps[Number(gpsSlider.value)]);
+ gpsSlider.oninput=()=>{const ms=gpsSteps[Number(gpsSlider.value)];labelGps(ms);window.nauticSetGpsRefresh?.(ms);};
  const scale=get('mapShowScale');scale.onchange=()=>{localStorage.setItem('nautic-map-scale',String(scale.checked));window.nauticUpdateMapScale?.();};
  const transparency=get('mapTransparency');
  transparency.oninput=()=>{
@@ -600,9 +610,6 @@ function settingsDialog(){
  <label><span>${objectLabel("settingCentralHeight","Hauteur de l’écran central")} :</span> <output id="settingCentralHeightValue">${Math.max(0,Math.min(100,Number(state.appearance.centralHeight)||0))} %</output><input type="range" id="settingCentralHeight" min="0" max="100" step="5" value="${Math.max(0,Math.min(100,Number(state.appearance.centralHeight)||0))}"></label>
  <p class="muted">0 % : disposition habituelle. Réduit d’abord les espaces verticaux entre les rangées et autour de la carte, puis légèrement la hauteur des boutons.</p>
  <label>Taille générale : <output id="settingScaleValue">${state.appearance.scale}%</output><input type="range" id="settingScale" min="80" max="130" step="5" value="${state.appearance.scale}"></label>
- <h3>Carte · GPS</h3>
- <label>Rafraîchissement du point GPS : <output id="gpsMapRefreshValue">1 s</output><input type="range" id="gpsMapRefresh" data-object-number="714" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
- <p class="muted">Cadence d’affichage de la position sur la carte, selon les relevés GPS disponibles.</p>
  <h3>Tableau de bord</h3>${dashboardButtons.map(([id,label])=>`<label class="settingRow"><input type="checkbox" data-button="${id}" ${state.buttons[id]===false?'':'checked'}><span>${label}</span></label>`).join('')}
  <h3>Mon Bateau · localisation</h3>
  <label>Position utilisée pour la météo et les informations locales<select id="settingBoatLocation" class="nautic-select"><option value="chatillon" ${(state.boatLocation?.mode||'chatillon')==='chatillon'?'selected':''}>Châtillon-sur-Loire</option><option value="gps" ${state.boatLocation?.mode==='gps'?'selected':''}>GPS actuel</option><option value="saved" ${state.boatLocation?.mode==='saved'?'selected':''}>Point GPS mémorisé</option></select></label>
@@ -745,12 +752,7 @@ function settingsDialog(){
  };
  get('settingCentralHeight').onchange=()=>{persist();if(map)map.invalidateSize();window.nauticDashboardResume?.();};
 
- const gpsSteps=[250,500,1000,2000,5000];
- const gpsSlider=get('gpsMapRefresh'),gpsValue=get('gpsMapRefreshValue');
- const labelGps=ms=>gpsValue.textContent=(ms/1000).toLocaleString('fr-FR')+' s';
- gpsSlider.value=String(Math.max(0,gpsSteps.indexOf(window.nauticGpsRefresh?.()||1000)));
- labelGps(gpsSteps[Number(gpsSlider.value)]);
- gpsSlider.oninput=()=>{const ms=gpsSteps[Number(gpsSlider.value)];labelGps(ms);window.nauticSetGpsRefresh?.(ms);};
+
 
  get('settingBoatRemember').onclick=()=>{
   const status=get('settingBoatLocationStatus');status.textContent='Recherche GPS…';

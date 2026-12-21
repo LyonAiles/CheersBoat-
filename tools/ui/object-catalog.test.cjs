@@ -9,7 +9,7 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  w.HTMLElement.prototype.scrollIntoView=function(){};
  w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));
  const c=w.NauticCatalog;
- assert.equal(c.records.length,283);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
+ assert.equal(c.records.length,287);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
  assert.ok(c.uiRecords.length>=500);
  assert.equal(new Set(c.uiRecords.map(row=>row.id)).size,c.uiRecords.length);
  assert.equal(new Set(c.uiRecords.map(row=>row.translations.fr)).size,c.uiRecords.length);
@@ -21,14 +21,14 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
   assert.ok(c.families[row.family]?.groups[row.group]);assert.ok(row.location.screen);assert.ok(Array.isArray(row.location.steps));
   for(const lang of ['fr','en','nl']){assert.ok(row.translations[lang].name);assert.ok(row.translations[lang].help);}
  }
- assert.equal(c.lookup(1001).id,'mapWaterOnly');assert.deepEqual(Array.from(c.lookup(1001).location.steps),['mapLayers']);
- assert.equal(c.lookup(1014).id,'mapPaletteColors');assert.equal(c.lookup(1015).id,'mapPaletteColorsReset');assert.equal(c.lookup(1012).id,'mapGreenOnly');assert.equal(c.lookup(1013).id,'mapLightOnly');for(const n of [1012,1013])assert.deepEqual(Array.from(c.lookup(n).location.steps),['mapLayers']);
+ assert.equal(c.lookup(1001).id,'mapWaterOnly');assert.deepEqual(Array.from(c.lookup(1001).location.steps),['mapLayers','mapLocalSettings']);
+ assert.equal(c.lookup(1014).id,'mapPaletteColors');assert.equal(c.lookup(1015).id,'mapPaletteColorsReset');assert.equal(c.lookup(1012).id,'mapGreenOnly');assert.equal(c.lookup(1013).id,'mapLightOnly');for(const n of [1012,1013])assert.deepEqual(Array.from(c.lookup(n).location.steps),['mapLayers','mapLocalSettings']);
  assert.equal(c.lookup(956).location.status,'retired');
  assert.equal(c.language(),'fr');
  w.eval(fs.readFileSync(assets+'nautic-sav.js','utf8'));
  w.eval(fs.readFileSync(assets+'nautic-help.js','utf8'));
  let clickCount=0;
- get('mapLayers').onclick=()=>{get('content').innerHTML='<input id="mapWaterOnly" value="35">';get('mapWaterOnly').onclick=()=>clickCount++;get('dialog').showModal();};
+ get('mapLayers').onclick=()=>{get('content').innerHTML='<button id="mapLocalSettings">⚙</button><section id="mapLocalOptions" hidden><input id="mapWaterOnly" value="35"></section>';get('mapLocalSettings').onclick=()=>{get('mapLocalOptions').hidden=false;};get('mapWaterOnly').onclick=()=>clickCount++;get('dialog').showModal();};
  w.nauticShowHelp();
  assert.equal(d.querySelectorAll('[data-help-family]').length,10);
  d.querySelector('[data-help-family="carte"]').click();
@@ -36,7 +36,7 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  d.querySelector('[data-help-object="mapWaterOnly"]').click();
  assert.ok(d.getElementById('nauticHelpTitle').textContent.includes('Transparence'));
  d.querySelector('[data-help-locate="mapWaterOnly"]').click();
- await new Promise(resolve=>setTimeout(resolve,200));
+ await new Promise(resolve=>setTimeout(resolve,350));
  assert.equal(d.querySelector('.nautic-locate-marker').textContent,'1001');
  assert.equal(get('mapWaterOnly').value,'35');assert.equal(clickCount,0);assert.equal(get('nauticHelpDialog').open,false);
  get('dialog').close();

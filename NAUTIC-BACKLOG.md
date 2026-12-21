@@ -80,3 +80,10 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 ## 21 décembre — retours v0.4.449
 - Barre principale 8 emplacements (6 commandes, 2 libres), carrés agrandis selon la largeur des cellules. Sous-menu sondeur limité à quatre cellules/un maximum de 160 px et aligné sous Sonde : 297, 294, 903, 299 de gauche à droite.
 - SAV : badges centrés **sur** chaque bouton de la barre et du sous-menu, aucune étiquette 1021 affichée en mode numéros (identifiant et recherche conservés). 297 sous Sonde. Pictogrammes Sonde et alimentation dessinés sans caractère dépendant de la police Android. Rendu réel à valider.
+
+## 21 décembre — réglages locaux
+- Règle durable : regrouper les réglages par secteur ; engrenage local lorsqu’un popup comporte des options, réglages transversaux au 20. Numéros historiques conservés.
+- AIS : 1023 ouvre la boîte locale (rayon, vitesse d’animation, affichage, réception, projection, alertes et traces) ; raccourci 1026 au 20. Réglages immédiatement appliqués comme auparavant.
+- Carte : 1024 ouvre les réglages d’affichage, inclinaison, échelle, transparences et cadence GPS 714. Le choix de fond et de palette reste au premier plan ; les réglages d’ouvrages et moteur dans le formulaire transactionnel général restent à migrer séparément.
+- Météo : 1025 ouvre les options locales, ciel météo 1020 ; prévision inchangée. Sondeur : boîte locale 299 déjà existante.
+- Garder les chemins du catalogue SAV vers la boîte locale, ne jamais déclencher une acquisition lors d’une recherche de numéro.

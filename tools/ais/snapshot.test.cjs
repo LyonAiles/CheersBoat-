@@ -47,7 +47,7 @@ try{
  slider.value='10';slider.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,350));assert.ok(!frame.points.find(p=>p.id==='226010041'||p.id==='226010041-ghost'),'reducing radius removes vessel and ghost immediately');
  slider.value='100';slider.dispatchEvent(new w.Event('change'));w.nauticAISForeground(false);await new Promise(r=>setTimeout(r,600));assert.equal(wideRequests.length,requestsBeforeHide,'no broad refresh in background even with pending slider request');
  w.nauticAISForeground(true);
- w.document.getElementById('dialogContent').innerHTML='<div id="settingNetworkReport"></div>';await new Promise(r=>setTimeout(r,0));const input=w.document.getElementById('settingAisTraffic');input.checked=false;input.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,300));assert.equal(frame.points.length,0);
+ w.document.getElementById('dialogContent').innerHTML='<div id="aisLocalOptions"></div>';await new Promise(r=>setTimeout(r,0));const input=w.document.getElementById('settingAisTraffic');input.checked=false;input.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,300));assert.equal(frame.points.length,0);
  console.log('PASS startup snapshot fallback during silent SSE, honest timestamps/cadence and disable cleanup');
 }finally{dom.window.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

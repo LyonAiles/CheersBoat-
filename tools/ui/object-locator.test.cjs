@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
 (async()=>{
- const dom=new JSDOM('<div id="app"><button id="nauticSettingsButton">Paramètres</button><button id="mapLayers">Carte</button><button id="mapRecenter">GPS</button><button id="notesCard">Notes</button></div><dialog id="dialog"><div id="content"></div></dialog>',{runScripts:'outside-only',pretendToBeVisual:true});
+ const dom=new JSDOM('<div id="app"><button id="nauticSettingsButton">Paramètres</button><button id="mapLayers">Carte</button><button id="nauticMapAIS">AIS</button><button id="mapRecenter">GPS</button><button id="notesCard">Notes</button></div><dialog id="dialog"><div id="content"></div></dialog>',{runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document,get=id=>d.getElementById(id),dialog=get('dialog'),content=get('content'),messages=[],native=[],captures=[],delays=[];let triggered=0,opened=0,scrolled=0;
  const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
  w.HTMLElement.prototype.getBoundingClientRect=function(){return this===dialog?rect(30,40,360,600):rect(60,100,180,30)};
@@ -10,8 +10,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  w.NauticAndroid={objectLocationMessage:m=>messages.push(m),locateNativeObject:id=>native.push(id),captureSavFeedback:(...args)=>captures.push(args),openSavFeedback:()=>assert.fail('locator must not open feedback automatically')};
  w.eval(fs.readFileSync('app/src/main/assets/nautic-object-numbers.js','utf8'));
  w.eval(fs.readFileSync('app/src/main/assets/nautic-sav.js','utf8'));
- get('mapLayers').onclick=()=>{opened++;content.innerHTML='<input id="mapWaterOnly" value="42"><select id="mapPaletteChoice"><option>Jour</option></select>';get('mapWaterOnly').onclick=()=>triggered++;dialog.showModal();};
- get('nauticSettingsButton').onclick=()=>{opened++;content.innerHTML='<details><summary>AIS</summary><details><summary>Animation</summary><input id="settingAisGhostTransparency" value="50"></details></details><button id="settingsSave">Enregistrer</button>';get('settingAisGhostTransparency').onclick=()=>triggered++;dialog.showModal();};
+ get('mapLayers').onclick=()=>{opened++;content.innerHTML='<button id="mapLocalSettings">⚙</button><section id="mapLocalOptions" hidden><input id="mapWaterOnly" value="42"></section><select id="mapPaletteChoice"><option>Jour</option></select>';get('mapLocalSettings').onclick=()=>{get('mapLocalOptions').hidden=false;};get('mapWaterOnly').onclick=()=>triggered++;dialog.showModal();};
+ get('nauticMapAIS').onclick=()=>{opened++;content.innerHTML='<button id="aisLocalSettings">⚙</button><section id="aisLocalOptions" hidden><details><summary>AIS</summary><details><summary>Animation</summary><input id="settingAisGhostTransparency" value="50"></details></details></section><button id="settingsSave">Enregistrer</button>';get('aisLocalSettings').onclick=()=>{get('aisLocalOptions').hidden=false;};get('settingAisGhostTransparency').onclick=()=>triggered++;dialog.showModal();};
  get('mapRecenter').onclick=()=>triggered++;
  const marker=()=>d.querySelector('.nautic-locate-marker');
  assert.equal(await w.nauticLocateObject(1001),true);assert.equal(opened,1);

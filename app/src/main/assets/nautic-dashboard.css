@@ -977,3 +977,11 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 
 /* Map-only objects must not show through the sonar chart. The main toolbar remains accessible. */
 #app #mapWrap.sondeur-deployed :is(#mapRecenter,#mapZoomIn,#mapZoomOut,#nauticMapScale,#windWidget,#nauticWeatherSky,#nauticDestinationStatus,#nauticWaterwayStatus,#nauticAccessibleStatus,#nauticSignButton,.maplibregl-ctrl-group,.leaflet-control-zoom){display:none!important}
+
+/* Local settings stay near their function; a compact gear reveals their options. */
+.nautic-local-settings[hidden],#aisJournalView[hidden]{display:none!important}
+.nautic-local-settings-bar{display:flex;justify-content:flex-end;align-items:center;margin:2px 0 5px}
+.nautic-local-settings-bar button,#weatherLocalSettings{min-width:36px;min-height:36px;padding:3px 8px;font-size:21px;line-height:1;border-radius:8px}
+.nautic-local-settings-bar button[aria-expanded="true"],#weatherLocalSettings[aria-expanded="true"]{background:#216579;border-color:#a1e2ed}
+#aisJournalActions{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0}
+.nautic-local-settings{min-width:0}

@@ -12,6 +12,9 @@ try{
  for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-journal.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
  assert.equal(streams.length,0,'default off');assert.equal(w.document.getElementById('aisTrafficStatus').hidden,true,'945 starts hidden');
  w.document.getElementById('dialogContent').innerHTML='<div id="settingNetworkReport"></div>';
+ await new Promise(r=>setTimeout(r,0));assert.ok(w.document.getElementById('settingAisLocalShortcut'));assert.equal(w.document.getElementById('settingAisTraffic'),null,'global settings contain shortcut only');
+ w.modal=(title,body)=>{w.document.getElementById('dialogContent').innerHTML=body;};
+ w.document.getElementById('settingAisLocalShortcut').click();assert.ok(!w.document.getElementById('aisLocalOptions').hidden);assert.ok(w.document.getElementById('aisJournalView').hidden);
  await new Promise(r=>setTimeout(r,0));
  const control=w.document.getElementById('settingAisTraffic');assert.ok(control);assert.ok(w.document.getElementById('settingAisGhosts').checked);assert.equal(w.document.getElementById('settingAisEta').checked,false);assert.equal(w.document.getElementById('settingAisTrematage').checked,false);assert.equal(w.document.getElementById('settingAisTrematageMinutes').value,'3');assert.equal(w.document.getElementById('settingAisGhostMinutes').value,'30');
  const delay=w.document.getElementById('settingAisTrematageMinutes');delay.value='5.5';delay.dispatchEvent(new w.Event('input'));assert.equal(w.localStorage.getItem('nautic-ais-trematage-minutes'),'5.5');

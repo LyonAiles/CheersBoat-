@@ -413,8 +413,9 @@ function weatherDialog(){
   popup=document.createElement('dialog');
   popup.id='nauticWeatherPopup';
   popup.setAttribute('aria-labelledby','nauticWeatherTitle');
-  popup.innerHTML='<div class="dialogTop"><strong id="nauticWeatherTitle">Vent — prochaines 10 heures</strong><button type="button" aria-label="Fermer la météo">×</button></div><label class="nautic-weather-option"><input id="nauticWeatherSkyOption" type="checkbox" role="switch"> Ciel météo</label><div id="localWeatherForecast" data-no-i18n></div>';
-  popup.querySelector('button').onclick=()=>popup.close();
+  popup.innerHTML='<div class="dialogTop"><strong id="nauticWeatherTitle">Vent — prochaines 10 heures</strong><button type="button" id="weatherLocalSettings" aria-label="Paramètres météo" aria-expanded="false">⚙</button><button type="button" aria-label="Fermer la météo">×</button></div><section id="weatherLocalOptions" class="nautic-local-settings" hidden><label class="nautic-weather-option"><input id="nauticWeatherSkyOption" type="checkbox" role="switch"> Ciel météo</label></section><div id="localWeatherForecast" data-no-i18n></div>';
+  popup.querySelector('button[aria-label="Fermer la météo"]').onclick=()=>popup.close();
+  const gear=popup.querySelector('#weatherLocalSettings'),local=popup.querySelector('#weatherLocalOptions');gear.onclick=()=>{local.hidden=!local.hidden;gear.setAttribute('aria-expanded',String(!local.hidden));window.nauticNumberObjects?.();};
   const skyOption=popup.querySelector('#nauticWeatherSkyOption');skyOption.onchange=()=>window.nauticSetWeatherSkyEnabled?.(skyOption.checked);
   popup.addEventListener('close',()=>{
    $('weatherCard').setAttribute('aria-expanded','false');
@@ -423,6 +424,7 @@ function weatherDialog(){
   document.body.append(popup);
  }
  if(popup.open){popup.close();return;}
+ popup.querySelector('#weatherLocalOptions').hidden=true;popup.querySelector('#weatherLocalSettings').setAttribute('aria-expanded','false');
  popup.querySelector('#nauticWeatherSkyOption').checked=window.nauticWeatherSkyEnabled?.()!==false;
  popup.showModal();
  window.NauticUI?.refresh?.();
