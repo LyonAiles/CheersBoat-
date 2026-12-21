@@ -12,6 +12,7 @@
  const headerAnchors=new Set(['nauticSettingsButton','nauticExitButton']);
  const sonarAnchors=new Set(['sondeurReplay','sondeurDepth','sondeurTemperature','sondeurToggle','sondeurOptions','sondeurPlay']);
  const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus','windWidget','nauticMapScale','nauticTidalStatus']);
+ const chartToolbarTarget=node=>!!node?.closest('.nautic-chart-toolbar')&&!!node.closest('.chart-toolbar-slot,.sondeur-tools');
  const mapAnchors=new Set(['mapRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
  let helpButton=null;
  function syncHelp(){
@@ -122,14 +123,16 @@
   const anchor=(w,h)=>rect(clamp(r.right-w-1,bounds.left,bounds.right-w),clamp(r.top+1,bounds.top,bounds.bottom-h),clamp(r.right-1,bounds.left+w,bounds.right),clamp(r.top+1+h,bounds.top+h,bounds.bottom));
   const near=(p,a)=>Math.hypot(p.left-a.left,p.top-a.top);
   const sizes=[[36,34],[34,32],[30,30],[26,26],[22,22],[18,18]];
-  // Chart toolbar numbers use the reserved gaps, outside the actual square.
-  if(target.node?.closest('.chart-toolbar-slot')){
-   for(const [w,h] of [[24,23],[21,22],[18,20]]){
-    const y=Math.round(r.top+1);
-    for(const x of [Math.round(r.right+1),Math.round(r.left-w-1)]){
-     const p=rect(x,y,x+w,y+h);if(clear(p)&&distinct(p))return p;
-    }
+  // The new compact toolbar owns its buttons: place numbers ON their squares.
+  // Never send a number to a neighbouring button just to preserve a free gap.
+  if(chartToolbarTarget(target.node)){
+   for(const size of [26,24,22,20,18]){
+    const w=Math.min(size,r.width-2),h=Math.min(size-2,r.height-2);
+    if(w<14||h<14)continue;
+    const x=(r.left+r.right-w)/2,y=(r.top+r.bottom-h)/2,p=rect(x,y,x+w,y+h);
+    if(clear(p))return p;
    }
+   return null;
   }
   // Align compact header controls and the chart rail on their true centreline.
   // Reserve the help button, clock and battery strip before placing any markers.
@@ -252,7 +255,7 @@
   }
   const surface=screen();
   const dialogRect=dialog?.getBoundingClientRect(),bounds=dialogRect?.width&&dialogRect?.height?intersect(surface,dialogRect):surface;
-  const visibleEntries=entries.filter(e=>!omitted.has(e.id)).map(e=>{
+  const visibleEntries=entries.filter(e=>!omitted.has(e.id)&&e.id!=='nauticSonarMenu').map(e=>{
    // Target the actual phone button under its canonical number 35, without a second 811.
    const node=e.id==='nauticCallsSlot'?(doc.getElementById('dashboardPhone')||e.node):e.node;
    const r=e.id==='mapWrap'?(visibleRect(doc.getElementById('nauticVectorMap'),dialog)||visibleRect(doc.getElementById('map'),dialog)||visibleRect(node,dialog)):visibleRect(node,dialog);
@@ -273,7 +276,7 @@
   const used=[],ids=new Set(),nativeMarkers=[];
   const native=!dialog&&typeof root.NauticAndroid?.setSavMarkers==='function';
   // Reserve the top-right corners before placing the smaller objects nearby.
-  visibleEntries.sort((a,b)=>Number(headerAnchors.has(b.id))-Number(headerAnchors.has(a.id))||Number(sonarAnchors.has(b.id))-Number(sonarAnchors.has(a.id))||Number(labelAnchors.has(b.id))-Number(labelAnchors.has(a.id))||Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
+  visibleEntries.sort((a,b)=>Number(chartToolbarTarget(b.node))-Number(chartToolbarTarget(a.node))||Number(headerAnchors.has(b.id))-Number(headerAnchors.has(a.id))||Number(sonarAnchors.has(b.id))-Number(sonarAnchors.has(a.id))||Number(labelAnchors.has(b.id))-Number(labelAnchors.has(a.id))||Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
   for(const entry of visibleEntries){
    const p=place(entry,blocks,used,bounds);
    if(p)used.push(p);

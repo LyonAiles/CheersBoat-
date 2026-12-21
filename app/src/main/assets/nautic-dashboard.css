@@ -935,25 +935,28 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #mapWrap #nauticCompassRose[hidden],#mapWrap.nautic-no-chart #nauticCompassRose{display:none!important}
 #mapWrap #compass[role="button"]{cursor:pointer;touch-action:manipulation}
 
-/* Independent chart toolbar. The visually square icons sit in broader hit cells;
-   the narrow gaps remain available to the SAV overlay. */
-#app #mapWrap #nauticMapToolbar{position:absolute;inset:0 0 auto;z-index:860;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;padding:2px 6px 1px;gap:0;pointer-events:auto;background:rgba(13,54,72,var(--nautic-ui-opacity,.83));border-bottom:1px solid #5b92a655;min-height:36px}
+/* Eight chart slots, six populated today. SAV numbers follow the actual squares. */
+#app #mapWrap #nauticMapToolbar{position:absolute;inset:0 0 auto;z-index:860;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:center;padding:2px 4px 1px;gap:0;pointer-events:auto;background:rgba(13,54,72,var(--nautic-ui-opacity,.83));border-bottom:1px solid #5b92a655;min-height:36px}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-slot{display:grid;justify-items:center;align-content:center;min-width:0;gap:1px;touch-action:manipulation;cursor:pointer}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-caption{font-size:clamp(7px,1.9vw,9px);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;color:#b4dce6;pointer-events:none}
-#app #mapWrap #nauticMapToolbar .chart-toolbar-button{position:relative!important;inset:auto!important;margin:0!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:clamp(24px,7vw,32px)!important;height:clamp(24px,7vw,32px)!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;padding:0!important;border-radius:6px!important;border:1px solid #6fa7b4!important;background:#143d52bc!important;box-shadow:none!important;font-size:0!important;line-height:1!important;opacity:1!important;transform:none!important;overflow:visible!important}
-#app #mapWrap #nauticMapToolbar .chart-toolbar-button:not(#compass)::before{content:attr(data-chart-icon);font-size:clamp(15px,4.4vw,20px);line-height:1;color:#e3f7fd}
-#app #mapWrap #nauticMapToolbar #compass svg{width:15px;height:24px;max-height:90%;filter:none}
+#app #mapWrap #nauticMapToolbar .chart-toolbar-button{position:relative!important;inset:auto!important;margin:0!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:min(calc(100% - 4px),48px)!important;height:auto!important;aspect-ratio:1;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;padding:0!important;border-radius:6px!important;border:1px solid #6fa7b4!important;background:#143d52bc!important;box-shadow:none!important;font-size:0!important;line-height:1!important;opacity:1!important;transform:none!important;overflow:visible!important}
+#app #mapWrap #nauticMapToolbar .chart-toolbar-button:not(#compass,#nauticSonarMenu)::before{content:attr(data-chart-icon);font-size:clamp(15px,4.4vw,20px);line-height:1;color:#e3f7fd}
+#app #mapWrap #nauticMapToolbar #compass svg{width:19px;height:30px;max-height:90%;filter:none}
+#app #mapWrap #nauticMapToolbar #nauticSonarMenu svg{width:76%;height:76%;color:#e3f7fd}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-button:is([aria-expanded="true"],[aria-pressed="true"]){background:#216579c9!important;border-color:#a1e2ed!important}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-button[hidden]{display:none!important}
 #nauticMapToolbar .chart-toolbar-slot:has(.chart-toolbar-button[hidden]) .chart-toolbar-caption{visibility:hidden}
 #app #mapWrap.nautic-chart-toolbar #nauticSondeur{top:var(--sondeur-toolbar-height,36px);z-index:850}
-#app #mapWrap.nautic-chart-toolbar .sondeur-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;padding:3px 8px;gap:3px!important;min-height:34px;background:#123d51e8;opacity:1;align-items:center;justify-items:center}
+#app #mapWrap.nautic-chart-toolbar .sondeur-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;width:min(calc(50% - 4px),160px);margin-left:max(calc(12.5% + 3px),calc(18.75% - 17.5px));align-self:flex-start;padding:3px 0;gap:0!important;min-height:34px;box-sizing:border-box;border-radius:0 0 8px 8px;background:#123d51e8;opacity:1;align-items:center;justify-items:center}
 #app #mapWrap.nautic-chart-toolbar .sondeur-tools[hidden]{display:none!important}
 #app #mapWrap.nautic-chart-toolbar .sondeur-title,#app #mapWrap.nautic-chart-toolbar .sondeur-actions{display:contents}
 #app #mapWrap.nautic-chart-toolbar .sondeur-measures,#app #mapWrap.nautic-chart-toolbar #sondeurTitle,#app #mapWrap.nautic-chart-toolbar #sonarPhoneBadge{display:none!important}
-#app #mapWrap.nautic-chart-toolbar .sondeur-tools button{width:31px!important;height:31px!important;min-width:0!important;min-height:0!important;padding:0!important;display:grid;place-items:center;border-radius:6px;font-size:19px!important;line-height:1}
-#app #mapWrap.nautic-chart-toolbar #sondeurToggle{font-size:0!important}
-#app #mapWrap.nautic-chart-toolbar #sondeurToggle::before{content:"⏻";font-size:20px}
+#app #mapWrap.nautic-chart-toolbar .sondeur-tools button{position:relative;width:min(calc(100% - 4px),31px)!important;height:auto!important;aspect-ratio:1;min-width:0!important;min-height:0!important;padding:0!important;display:grid;place-items:center;border-radius:6px;font-size:19px!important;line-height:1}
+#app #mapWrap.nautic-chart-toolbar #sondeurToggle{grid-column:1;grid-row:1;font-size:0!important}
+#app #mapWrap.nautic-chart-toolbar #sondeurReplay{grid-column:2;grid-row:1}
+#app #mapWrap.nautic-chart-toolbar #sondeurPlay{grid-column:3;grid-row:1}
+#app #mapWrap.nautic-chart-toolbar #sondeurOptions{grid-column:4;grid-row:1}
+#app #mapWrap.nautic-chart-toolbar #sondeurToggle::before{content:"";position:absolute;inset:21%;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e3f7fd' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2v10M6.3 5.3a9 9 0 1 0 11.4 0'/%3E%3C/svg%3E")}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth{position:absolute!important;left:50%;top:6px;transform:translateX(-50%);width:auto!important;min-width:70px;padding:2px 9px;border-radius:8px;background:#082a3cba;z-index:4;pointer-events:none;text-align:center}
 #app #mapWrap.nautic-chart-toolbar:has(.sondeur-tools:not([hidden])) #sondeurDepth{top:43px}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth[data-demo="true"]::before{content:attr(data-demo-label);display:block;font:600 9px system-ui;color:#ffd69c}

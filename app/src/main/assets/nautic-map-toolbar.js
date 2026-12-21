@@ -4,11 +4,13 @@
  const bar=doc.createElement('nav');bar.id='nauticMapToolbar';bar.setAttribute('aria-label','Carte');
  const create=(id,action)=>{const b=doc.createElement('button');b.type='button';b.id=id;b.onclick=action;return b;};
  const sonar=create('nauticSonarMenu',()=>root.nauticSondeurMenu?.(!root.nauticSondeurMenu?.()));
+ // Draw the transducer and its expanding acoustic beam, independent of fonts.
+ sonar.innerHTML='<svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h24l-4 5H8L4 5Z" fill="currentColor" fill-opacity=".26"/><path d="M13 10h6v4h-6zM13 14 5 28M19 14l8 14M10 19q6 4 12 0M8 23q8 6 16 0M6 27q10 8 20 0"/></svg>';
  sonar.setAttribute('aria-controls','nauticSondeur');sonar.setAttribute('aria-expanded','false');
  const ais=create('nauticMapAIS',()=>doc.getElementById('aisTrafficStatus')?.click());
  const controls=[
   ['compass','Boussole','',doc.getElementById('compass')],
-  ['nauticSonarMenu','Sonde','≋',sonar],
+  ['nauticSonarMenu','Sonde','',sonar],
   ['nauticDestination','Destination','⚑',doc.getElementById('nauticDestination')],
   ['mapLayers','Cartes','▤',doc.getElementById('mapLayers')],
   ['nauticMapAIS','AIS','☷',ais],

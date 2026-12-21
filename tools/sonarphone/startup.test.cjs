@@ -15,6 +15,14 @@ try {
  const originalCompass=get('compass'),originalLayers=get('mapLayers');let journals=0;get('aisTrafficStatus').onclick=()=>journals++;
  w.eval(fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8'));
  assert.equal(get('nauticMapToolbar').querySelectorAll('.chart-toolbar-slot').length,6);
+ assert.ok(get('nauticSonarMenu').querySelector('svg'),'font-independent transducer icon');
+ const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
+ assert.match(css,/#nauticMapToolbar\{[^}]*grid-template-columns:repeat\(8,/,'two additional slots reserved');
+ assert.match(css,/#sondeurToggle\{grid-column:1;grid-row:1/,'297 comes first, directly beneath Sonde');
+ assert.match(css,/#sondeurReplay\{grid-column:2;grid-row:1/);
+ assert.match(css,/#sondeurPlay\{grid-column:3;grid-row:1/);
+ assert.match(css,/#sondeurOptions\{grid-column:4;grid-row:1/);
+ assert.match(css,/#sondeurToggle::before\{[^}]*data:image\/svg/,'power pictogram compatible with Android fonts');
  assert.equal(get('compass'),originalCompass);assert.equal(get('mapLayers'),originalLayers);
  assert.ok(get('nauticMapToolbar').contains(originalLayers));assert.ok(get('weatherCard').contains(get('sondeurTemperature')));
  assert.ok(get('sondeurDepth').hidden);assert.ok(get('sondeurTemperature').hidden);

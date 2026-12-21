@@ -76,3 +76,7 @@ Reprendre uniquement lorsque les idées et corrections prioritaires seront épui
 - Barre indépendante : boussole 52, menu sondeur 1021, destination 832, cartes 53, journal AIS 1022 (le 945 reste en bas), services 976 ; commandes originales déplacées sans changer leur comportement. Zoom et recentrage restent sur la carte. Pictogrammes carrés, légendes réduites, espace SAV entre boutons.
 - Sous-menu sondeur fermé au démarrage, n'active pas de capteur. 297, relecture, démo et réglages conservent leurs numéros/actions ; profondeur 942 centrée au sommet de la carte, température 941 dans la tuile météo 37 seulement en acquisition demandée ou démo. Valeur de température inconnue en démo (tiret), marquage fictif explicite pour profondeur ; unités température FR/EN/NL.
 - Tests DOM de non-démarrage, navigation et visibilité, traitement réel/démo ; rendu en portrait/paysage et densité SAV à valider sur appareil.
+
+## 21 décembre — retours v0.4.449
+- Barre principale 8 emplacements (6 commandes, 2 libres), carrés agrandis selon la largeur des cellules. Sous-menu sondeur limité à quatre cellules/un maximum de 160 px et aligné sous Sonde : 297, 294, 903, 299 de gauche à droite.
+- SAV : badges centrés **sur** chaque bouton de la barre et du sous-menu, aucune étiquette 1021 affichée en mode numéros (identifiant et recherche conservés). 297 sous Sonde. Pictogrammes Sonde et alimentation dessinés sans caractère dépendant de la police Android. Rendu réel à valider.

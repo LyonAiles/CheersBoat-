@@ -80,6 +80,28 @@ try{
  for(const n of [297,299]){const r=markerRect(chip(n));assert.ok(r.left>=284&&r.right<=348,'sonar number between controls '+n);assert.ok(!overlap(r,toggle.getBoundingClientRect())&&!overlap(r,gear.getBoundingClientRect()));}
  assert.ok(!overlap(markerRect(chip(297)),markerRect(chip(299))));help.click();
  portrait.splice(portrait.findIndex(e=>e.number===297),2);bar.remove();
+ // v0.4.449 feedback: in the NEW chart toolbar, the badges must be ON the
+ // actual squares, and the menu wrapper 1021 must not receive a SAV badge.
+ map.classList.add('nautic-chart-toolbar');
+ const toolbar=entry('testChartToolbar',null,rect(3,240,387,40),map);
+ const sonarSlot=entry('testSonarSlot',null,rect(51,240,48,40),toolbar);sonarSlot.className='chart-toolbar-slot';
+ const compassSlot=entry('testCompassSlot',null,rect(3,240,48,40),toolbar);compassSlot.className='chart-toolbar-slot';
+ const sonarMenu=entry('nauticSonarMenu',1021,rect(56,242,38,34),sonarSlot,'button');
+ const compass=entry('compass',52,rect(8,242,38,34),compassSlot,'button');
+ const mini=entry('testSonarMini',null,rect(55,280,160,40),ref('nauticSondeur'));mini.className='sondeur-tools';
+ const switchNode=entry('sondeurToggle',297,rect(60,284,30,30),mini,'button');
+ const optionsNode=entry('sondeurOptions',299,rect(180,284,30,30),mini,'button');
+ w.NauticSAV.render(portrait);help.click();assert.equal(chip(1021),null,'opening wrapper has no badge');
+ for(const n of [52,297,299]){
+  const r=portrait.find(e=>e.number===n).r,p=markerRect(chip(n));
+  assert.ok(p.left>=r.left&&p.right<=r.right&&p.top>=r.top&&p.bottom<=r.bottom,'number stays on own square '+n);
+  assert.deepEqual(center(p),center(r));
+ }
+ assert.equal(center(markerRect(chip(297)))[0],center(sonarMenu.getBoundingClientRect())[0],'297 directly below Sonde');
+ assert.ok(!batches.at(-1).markers.some(m=>m.number===1021),'no native duplicate');
+ help.click();for(const n of [52,1021,297,299])portrait.splice(portrait.findIndex(e=>e.number===n),1);
+ toolbar.remove();mini.remove();map.classList.remove('nautic-chart-toolbar');
+
  // Modern Android captures the current frame before hiding the UI and blocks a second choice.
  const captures=[];
  w.NauticAndroid.captureSavFeedback=(...args)=>{assert.ok(layer(),'numbers remain visible during frame capture');assert.equal(w.NauticSAV.isActive(),true);captures.push(args);};
