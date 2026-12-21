@@ -535,10 +535,15 @@
   {"id":"mapLocalSettings","number":1024,"family":"carte","group":"display","location":{"screen":"chartOptions","steps":["mapLayers"],"status":"available"},"translations":{"fr":{"name":"Paramètres de la carte","help":"Ouvrir les réglages de cette fonction."},"en":{"name":"Chart settings","help":"Open the settings for this function."},"nl":{"name":"Kaartinstellingen","help":"Open de instellingen voor deze functie."}}},
   {"id":"weatherLocalSettings","number":1025,"family":"weather","group":"weather","location":{"screen":"weather","steps":["weatherCard"],"status":"available"},"translations":{"fr":{"name":"Paramètres météo","help":"Ouvrir les réglages de cette fonction."},"en":{"name":"Weather settings","help":"Open the settings for this function."},"nl":{"name":"Weerinstellingen","help":"Open de instellingen voor deze functie."}}},
   {"id":"settingAisLocalShortcut","number":1026,"family":"ais","group":"reception","location":{"screen":"settings","steps":["nauticSettingsButton"],"status":"available"},"translations":{"fr":{"name":"Paramètres AIS","help":"Ouvrir les réglages de cette fonction."},"en":{"name":"AIS settings","help":"Open the settings for this function."},"nl":{"name":"AIS-instellingen","help":"Open de instellingen voor deze functie."}}},
+  {"id":"nauticMapDayNight","number":1027,"family":"carte","group":"display","location":{"screen":"dashboard","steps":[],"status":"available"},"translations":{"fr":{"name":"Jour/nuit","help":"Alterner entre l’autre palette, jour ou nuit, puis revenir au mode automatique. Choix non mémorisé."},"en":{"name":"Day/night","help":"Cycle through the opposite palette, day or night, then return to automatic. Session only."},"nl":{"name":"Dag/nacht","help":"Wissel naar het andere kaartthema, dag of nacht, en daarna terug naar automatisch. Alleen voor deze sessie."}}},
  ];
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_chart_daynight_night","translations":{"fr":"Nuit","en":"Night","nl":"Nacht"}},
+  {"id":"ui_chart_daynight_day","translations":{"fr":"Jour","en":"Day","nl":"Dag"}},
+  {"id":"ui_chart_daynight_auto","translations":{"fr":"Auto","en":"Auto","nl":"Auto"}},
+  {"id":"ui_chart_daynight_mode","translations":{"fr":"Jour/nuit","en":"Day/night","nl":"Dag/nacht"}},
   {"id":"ui_ais_local_shortcut","translations":{"fr":"⚙ Paramètres AIS","en":"⚙ AIS settings","nl":"⚙ AIS-instellingen"}},
   {"id":"ui_ais_local_title","translations":{"fr":"Paramètres AIS","en":"AIS settings","nl":"AIS-instellingen"}},
   {"id":"ui_map_local_title","translations":{"fr":"Paramètres de la carte","en":"Chart settings","nl":"Kaartinstellingen"}},

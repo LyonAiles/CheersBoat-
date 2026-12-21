@@ -66,7 +66,7 @@
   const c=condition(reading?.code);
   const hidden=!permitted||!fresh(reading);if(sky.hidden!==hidden)sky.hidden=hidden;
   if(hidden)return;
-  attr('source',reading===gpsReading?'gps':'map');attr('weather',c);attr('trend',condition(reading.next)||c);attr('night',reading.day===false?'true':'false');
+  attr('source',reading===gpsReading?'gps':'map');attr('weather',c);attr('trend',condition(reading.next)||c);const daytime=valid(reading.location)&&root.NauticDayNight?.daylight?root.NauticDayNight.daylight(new Date(),reading.location):reading.day!==false;attr('night',daytime?'false':'true');
  }
  root.nauticWeatherSkyEnabled=()=>enabled;
  root.nauticSetWeatherSkyEnabled=value=>{enabled=value===true;try{root.localStorage.setItem(key,String(enabled));}catch(_){}render();};

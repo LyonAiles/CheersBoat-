@@ -15,7 +15,7 @@ try {
  const originalCompass=get('compass'),originalLayers=get('mapLayers');let journals=0;get('aisTrafficStatus').onclick=()=>journals++;
  w.eval(fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8'));
  assert.equal(get('nauticMapToolbar').querySelectorAll('.chart-toolbar-slot').length,8);
- assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,2);
+ assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,1);
  assert.deepEqual([...get('nauticMapReadouts').children].map(el=>el.id),['nauticTidalStatus','aisTrafficStatus','mapGps']);
  assert.ok(get('nauticSonarMenu').querySelector('svg'),'font-independent transducer icon');
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');

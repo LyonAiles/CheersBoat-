@@ -1502,13 +1502,16 @@
   if(bakeryTileEngine===vector&&Date.now()-bakeryTileTime<2000)return bakeryTileItems;
   bakeryTileEngine=vector;bakeryTileTime=Date.now();const found=new Map();
   try{
-   const sources=new Set((vector.getStyle().layers||[]).filter(layer=>layer['source-layer']==='poi').map(layer=>layer.source));
+   const style=vector.getStyle(),sources=new Set((style.layers||[]).filter(layer=>layer['source-layer']==='poi').map(layer=>layer.source));
+   // Palette Dark may omit visible POI layers. The underlying vector tiles still contain them.
+   if(!sources.size)for(const [id,source] of Object.entries(style.sources||{}))if(source.type==='vector')sources.add(id);
    const filter=['any',['==','subclass','bakery'],['==','class','bakery'],['==','shop','bakery'],['==','subclass','pastry'],['==','class','pastry'],['==','shop','pastry'],['==','class','grocery'],['in','subclass','supermarket','convenience','grocery','greengrocer','deli','marketplace']];
-   for(const source of sources)for(const feature of vector.querySourceFeatures(source,{sourceLayer:'poi',filter})){
+   for(const source of sources){let features=[];try{features=vector.querySourceFeatures(source,{sourceLayer:'poi',filter});}catch(_){continue;}for(const feature of features){
     const p=feature.properties||{},c=feature.geometry?.coordinates;if(feature.geometry?.type!=='Point'||!Array.isArray(c)||!Number.isFinite(c[0])||!Number.isFinite(c[1]))continue;
     const bakery=['bakery','pastry'].some(type=>[p.class,p.subclass,p.shop].includes(type)),food=['supermarket','convenience','grocery','greengrocer','deli','marketplace'].some(type=>[p.subclass,p.shop].includes(type))||p.class==='grocery'&&!p.subclass;if(!bakery&&!food)continue;
     const name=p['name:fr']||p.name||(bakery?'Boulangerie':'Alimentation'),key='tile/'+source+'/'+(feature.id??[c[0],c[1],name].join('/'));
     found.set(key,{key,kind:bakery?'bakery':'food',lat:c[1],lon:c[0],name,hours:p.opening_hours||'',source:'carte'});
+   }
    }
   }catch(_){/* A style/engine change may interrupt a tile query. */}
   bakeryTileItems=[...found.values()];return bakeryTileItems;

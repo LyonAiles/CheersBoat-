@@ -191,12 +191,15 @@ function updateDayNight(){
  const previous=state.mapPalette;
  state.mapPalette=effective;
  const menu=get('mapPaletteChoice');if(menu)menu.value=dayNight.choice;
+ window.dispatchEvent(new CustomEvent('nautic-palette-mode',{detail:dayNight.choice}));
  if(previous!==effective){
   const current=get('mapPaletteEffective');if(current)current.textContent=vectorPalettes[effective];
   if(state.mapEngine==='vector')window.nauticApplyNavigation?.(state);
   renderPaletteColors();
  }
 }
+window.nauticDayNightMode=()=>dayNight.choice;
+window.nauticToggleDayNight=()=>{dayNight.cycle(new Date(),latest);updateDayNight();};
 // A minute is sufficient for sunrise/sunset; first fix corrects the fallback.
 let havePaletteFix=!!latest;
 window.addEventListener('nauticgpsfix',()=>{if(!havePaletteFix){havePaletteFix=true;updateDayNight();}});

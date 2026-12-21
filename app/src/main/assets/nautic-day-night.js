@@ -16,11 +16,19 @@
   return sinAlt>=Math.sin(-.833*rad);
  }
  function create(){
-  let choice='auto';
+  let choice='auto',manualStart=null;
   const allowed=['auto','liberty','bright','positron','dark','fiord'];
   return {
    get choice(){return choice;},
-   select(value){if(allowed.includes(value))choice=value;return choice;},
+   select(value){if(allowed.includes(value)){choice=value;manualStart=null;}return choice;},
+   cycle(date,fix){
+    if(!manualStart||choice==='auto'){
+     const effective=this.effective(date,fix);
+     manualStart=choice=effective==='dark'?'liberty':'dark';
+    }else if(choice===manualStart){choice=choice==='dark'?'liberty':'dark';}
+    else{choice='auto';manualStart=null;}
+    return choice;
+   },
    effective(date,fix){return choice==='auto'?(daylight(date,fix)?'liberty':'dark'):choice;}
   };
  }
