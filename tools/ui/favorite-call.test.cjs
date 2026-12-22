@@ -5,12 +5,12 @@ const calls=[],state={testMode:true},ctx={state,window:{},testNumber:'TEST_ONLY'
 vm.runInNewContext(src,ctx);
 ctx.window.nauticFavoriteCall();assert.equal(calls.pop()[0],'settings');
 state.favoritePhone='112';ctx.window.nauticFavoriteCall();assert.equal(calls.pop()[0],'settings');
-state.favoritePhone='+33 6 12 34 56 78';ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(),['dial','TEST_ONLY']);
+state.favoritePhone='+33 6 12 34 56 78';ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(),['native','favoriteCall','+33612345678',true]);
 state.testMode=false;ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(),['native','favoriteCall','+33612345678',true]);
 state.favoriteSpeaker=false;ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(),['native','favoriteCall','+33612345678',false]);
 state.callMode='sip';ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(),['dial','+33612345678']);
 const java=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
-assert.match(java,/settings\.optBoolean\("testMode",true\)/);assert.match(java,/EXTRA_START_CALL_WITH_SPEAKERPHONE/);assert.match(java,/requestPermissions\(new String\[\]\{Manifest.permission.CALL_PHONE\},FAVORITE_CALL\);return;/);
+assert.doesNotMatch(java.slice(java.indexOf("private void placeOrdinaryCall"),java.indexOf("@JavascriptInterface public void call(String number)")),/testMode|call\(number\)/);assert.match(java,/EXTRA_START_CALL_WITH_SPEAKERPHONE/);assert.match(java,/requestPermissions\(new String\[\]\{Manifest.permission.CALL_PHONE\},requestCode\);return;/);
 const {JSDOM}=require('jsdom'),dom=new JSDOM('<div id="nauticCallsSlot"></div><button id="nauticContactsButton"></button>',{runScripts:'outside-only'});
 const w=dom.window,d=w.document;let dial=0,short=0,holdTimer;const actions=[];w.actions=actions;w.nauticFavoriteCall=()=>dial++;w.setTimeout=(fn,ms)=>{if(ms===650)holdTimer=fn;return 1;};w.clearTimeout=()=>{holdTimer=null;};
 const dash=fs.readFileSync('app/src/main/assets/nautic-dashboard.js','utf8');
@@ -26,4 +26,4 @@ pointer('pointerdown');holdTimer();pointer('pointerup');phone.click();assert.dee
 w.nauticDashboardPhoneState('{}');assert.equal(phone.classList.contains('dashboard-on-call'),false);assert.equal(phone.querySelector('small').hidden,true);
 pointer('pointerdown');pointer('pointerup');phone.click();assert.equal(short,2);
 dom.window.close();
-console.log('PASS favorite validation, test-mode isolation, speaker option, SIP fallback and permission guard');
+console.log('PASS favorite validation, SOS test independence, speaker option, SIP fallback and permission guard');

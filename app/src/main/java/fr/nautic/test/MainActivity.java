@@ -42,7 +42,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
 public class MainActivity extends Activity {
- private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, GPS=100, CAMERA=101, CALLS=103, FAVORITE_CALL=104;
+ private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, GPS=100, CAMERA=101, CALLS=103, FAVORITE_CALL=104, CONTACT_CALL=105;
  private String captureToMove;
  private WebView web;
  private NauticPhonePanel dashboardPhonePanel;
@@ -688,38 +688,38 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void dashboardCallControls(){runOnUiThread(()->{
    if(NauticInCallService.instance()!=null)startActivity(new Intent(MainActivity.this,NauticDialActivity.class).setAction("fr.nautic.SHOW_CALLS"));
   });}
+  // The SOS test setting has no effect on regular calls from 35.
+  private void placeOrdinaryCall(String number,boolean speaker,int requestCode){
+   if(number==null||!number.matches("[+]?[0-9]{7,15}")){toast("Numéro de téléphone invalide.");return;}
+   if(android.telephony.PhoneNumberUtils.isEmergencyNumber(number)){toast("Pour joindre les secours, utilise le bouton SOS (31).");return;}
+   if(!phoneRoleActive()){toast("Sélectionne Nautic comme composeur par défaut (35 → ⚙).");return;}
+   if(checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
+    requestPermissions(new String[]{Manifest.permission.CALL_PHONE},requestCode);return;
+   }
+   try{
+    android.telecom.TelecomManager t=getSystemService(android.telecom.TelecomManager.class);
+    if(t==null){toast("Téléphone indisponible");return;}
+    if(t.isInCall())return;
+    Bundle extras=new Bundle();extras.putBoolean(android.telecom.TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE,speaker);
+    t.placeCall(Uri.fromParts("tel",number,null),extras);
+   }catch(Exception e){toast("Téléphone indisponible");}
+  }
   @JavascriptInterface public void directContactCall(String number){runOnUiThread(()->{
    JSONObject settings;
    try{settings=new JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}"));}catch(Exception e){return;}
-   if(settings.optBoolean("testMode",true)||"sip".equals(settings.optString("callMode"))||number==null||!number.matches("[+]?[0-9]{7,15}"))return;
-   if(!phoneRoleActive()||checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){call(number);return;}
-   try{
-    android.telecom.TelecomManager t=getSystemService(android.telecom.TelecomManager.class);
-    if(t==null||android.telephony.PhoneNumberUtils.isEmergencyNumber(number)){call(number);return;}
-    if(t.isInCall())return;
-    t.placeCall(Uri.fromParts("tel",number,null),new Bundle());
-   }catch(Exception e){call(number);}
+   if("sip".equals(settings.optString("callMode")))return;
+   placeOrdinaryCall(number,false,CONTACT_CALL);
   });}
   @JavascriptInterface public void favoriteFeedback(){runOnUiThread(()->{
    interactionSound("hold");
    try{android.os.Vibrator vibrator=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(vibrator!=null&&vibrator.hasVibrator()){if(android.os.Build.VERSION.SDK_INT>=26)vibrator.vibrate(android.os.VibrationEffect.createOneShot(85,android.os.VibrationEffect.DEFAULT_AMPLITUDE));else vibrator.vibrate(85);}}catch(Exception ignored){}
   });}
   @JavascriptInterface public void favoriteCall(String number,boolean speaker){runOnUiThread(()->{
-   // Only the saved ordinary favourite can start a direct call; test mode,
-   // short numbers, emergency controls and SIP retain their existing path.
+   // Only the saved ordinary favourite can start a direct call.
    JSONObject settings;
    try{settings=new JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}"));}catch(Exception invalid){return;}
-   if(number==null||!number.matches("[+]?[0-9]{7,15}")||!number.equals(settings.optString("favoritePhone"))||settings.optBoolean("testMode",true)||"sip".equals(settings.optString("callMode")))return;
-   try{
-    if(checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
-     requestPermissions(new String[]{Manifest.permission.CALL_PHONE},FAVORITE_CALL);return;
-    }
-    android.telecom.TelecomManager telecom=(android.telecom.TelecomManager)getSystemService(TELECOM_SERVICE);
-    if(telecom==null||android.telephony.PhoneNumberUtils.isEmergencyNumber(number)){call(number);return;}
-    if(phoneRoleActive()&&telecom.isInCall())return;
-    Bundle extras=new Bundle();extras.putBoolean(android.telecom.TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE,speaker&&settings.optBoolean("favoriteSpeaker",true));
-    telecom.placeCall(Uri.fromParts("tel",number,null),extras);
-   }catch(Exception e){call(number);}
+   if(number==null||!number.equals(settings.optString("favoritePhone"))||"sip".equals(settings.optString("callMode")))return;
+   placeOrdinaryCall(number,speaker&&settings.optBoolean("favoriteSpeaker",true),FAVORITE_CALL);
   });}
   @JavascriptInterface public void call(String number){runOnUiThread(()->{
    try{Intent intent=new Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",number,null));if(phoneRoleActive())intent.setClass(MainActivity.this,NauticDialActivity.class).putExtra("returnToDashboard",true);startActivity(intent);}
@@ -948,6 +948,10 @@ public class MainActivity extends Activity {
   if(code==FAVORITE_CALL){
    if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)Toast.makeText(this,NauticLanguage.text(this,"Appui long à nouveau pour appeler le favori","Hold again to call the favourite","Houd opnieuw ingedrukt om de favoriet te bellen"),Toast.LENGTH_LONG).show();
    else Toast.makeText(this,NauticLanguage.text(this,"Autorisation d’appel refusée","Call permission denied","Beltoestemming geweigerd"),Toast.LENGTH_LONG).show();
+  }
+  if(code==CONTACT_CALL){
+   if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)toast("Appuie à nouveau sur Appeler dans le 35.");
+   else toast("Autorisation d’appel refusée");
   }
   if(code==CALLS){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)sendRecentCalls();else js("nauticPhoneCallHistory","[]");}
   if(code==CAMERA&&pendingCamera!=null){PermissionRequest r=pendingCamera;pendingCamera=null;
