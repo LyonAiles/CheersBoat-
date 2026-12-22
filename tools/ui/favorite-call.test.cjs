@@ -12,13 +12,18 @@ state.callMode='sip';ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(
 const java=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
 assert.match(java,/settings\.optBoolean\("testMode",true\)/);assert.match(java,/EXTRA_START_CALL_WITH_SPEAKERPHONE/);assert.match(java,/requestPermissions\(new String\[\]\{Manifest.permission.CALL_PHONE\},FAVORITE_CALL\);return;/);
 const {JSDOM}=require('jsdom'),dom=new JSDOM('<div id="nauticCallsSlot"></div><button id="nauticContactsButton"></button>',{runScripts:'outside-only'});
-const w=dom.window,d=w.document;let dial=0,short=0,holdTimer;w.nauticFavoriteCall=()=>dial++;w.setTimeout=(fn,ms)=>{if(ms===650)holdTimer=fn;return 1;};w.clearTimeout=()=>{holdTimer=null;};
+const w=dom.window,d=w.document;let dial=0,short=0,holdTimer;const actions=[];w.actions=actions;w.nauticFavoriteCall=()=>dial++;w.setTimeout=(fn,ms)=>{if(ms===650)holdTimer=fn;return 1;};w.clearTimeout=()=>{holdTimer=null;};
 const dash=fs.readFileSync('app/src/main/assets/nautic-dashboard.js','utf8');
-w.eval("const $=id=>document.getElementById(id),contacts=$('nauticContactsButton'),bridge=null,call=()=>{};contacts.onclick=()=>window.shortClick();"+dash.slice(dash.indexOf("const slot=$('nauticCallsSlot');"),dash.indexOf(' for(const [id,symbol,label]')));
+w.eval("const $=id=>document.getElementById(id),contacts=$('nauticContactsButton'),bridge=null,call=(...a)=>window.actions.push(a);contacts.onclick=()=>window.shortClick();"+dash.slice(dash.indexOf("const slot=$('nauticCallsSlot');"),dash.indexOf(' for(const [id,symbol,label]')));
 w.shortClick=()=>short++;const phone=d.getElementById('dashboardPhone');
 function pointer(type,x=0){const e=new w.Event(type,{bubbles:true});Object.assign(e,{button:0,isPrimary:true,pointerId:1,clientX:x,clientY:0});phone.dispatchEvent(e);}
 pointer('pointerdown');pointer('pointerup');phone.click();assert.equal(short,1);assert.equal(dial,0);
 pointer('pointerdown');assert.ok(holdTimer);holdTimer();pointer('pointerup');phone.click();assert.equal(dial,1);assert.equal(short,1,'hold never opens normal dialog on release');
 pointer('pointerdown');pointer('pointermove',30);assert.equal(holdTimer,null);assert.equal(dial,1);
+w.nauticDashboardPhoneState(JSON.stringify({id:42,connected:Date.now()-62000}));assert.ok(phone.classList.contains('dashboard-on-call'));assert.equal(phone.querySelector('small').hidden,false);assert.equal(phone.querySelector('small').textContent,'01:02');
+pointer('pointerdown');pointer('pointerup');phone.click();assert.deepEqual(Array.from(actions.pop()),['dashboardHangup',42]);assert.equal(short,1);
+pointer('pointerdown');holdTimer();pointer('pointerup');phone.click();assert.deepEqual(Array.from(actions.pop()),['dashboardCallControls']);assert.equal(dial,1);
+w.nauticDashboardPhoneState('{}');assert.equal(phone.classList.contains('dashboard-on-call'),false);assert.equal(phone.querySelector('small').hidden,true);
+pointer('pointerdown');pointer('pointerup');phone.click();assert.equal(short,2);
 dom.window.close();
 console.log('PASS favorite validation, test-mode isolation, speaker option, SIP fallback and permission guard');

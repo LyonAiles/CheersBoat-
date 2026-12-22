@@ -13,7 +13,8 @@ final class NauticPhonePanel extends LinearLayout {
  private final Activity host;
  private final Runnable observer=this::refresh;
  private final boolean compact;
- private boolean attached;
+ private boolean attached,dashboardControlsAvailable;
+ void dashboardControlsAvailable(){dashboardControlsAvailable=true;refresh();}
  NauticPhonePanel(Activity host,boolean compact){
   super(host);this.host=host;this.compact=compact;setOrientation(VERTICAL);
   setPadding(dp(7),dp(4),dp(7),dp(4));setBackgroundColor(0xf2113748);setVisibility(GONE);
@@ -29,6 +30,7 @@ final class NauticPhonePanel extends LinearLayout {
  private void refresh(){
   NauticInCallService service=NauticInCallService.instance();removeAllViews();
   if(service==null||service.snapshot().isEmpty()){setVisibility(GONE);return;}
+  if(compact&&dashboardControlsAvailable&&service.dashboardCall()!=null){setVisibility(GONE);return;}
   setVisibility(VISIBLE);
   for(Map.Entry<Integer,Call> entry:service.snapshot().entrySet()){
    final int id=entry.getKey();Call c=entry.getValue();if(!NauticInCallService.live(c))continue;

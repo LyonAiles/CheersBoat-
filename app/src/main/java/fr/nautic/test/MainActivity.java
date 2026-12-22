@@ -45,6 +45,17 @@ public class MainActivity extends Activity {
  private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, GPS=100, CAMERA=101, CALLS=103, FAVORITE_CALL=104;
  private String captureToMove;
  private WebView web;
+ private NauticPhonePanel dashboardPhonePanel;
+ private boolean phoneObserverAttached;
+ private final Runnable phoneObserver=this::refreshDashboardPhone;
+ private void refreshDashboardPhone(){
+  if(web==null||isDestroyed())return;
+  NauticInCallService service=NauticInCallService.instance();
+  java.util.Map.Entry<Integer,android.telecom.Call> entry=service==null?null:service.dashboardCall();
+  JSONObject data=new JSONObject();
+  try{if(entry!=null){data.put("id",entry.getKey());android.telecom.Call c=entry.getValue();data.put("connected",c.getState()==android.telecom.Call.STATE_ACTIVE&&c.getDetails()!=null?c.getDetails().getConnectTimeMillis():0);}}catch(Exception ignored){}
+  js("nauticDashboardPhoneState",data.toString());
+ }
  private DeviceCompass deviceCompass;
  private android.widget.FrameLayout dashboardLayer,savMarkerLayer;
  private DashboardCameras dashboardCameras;
@@ -296,7 +307,7 @@ public class MainActivity extends Activity {
   dashboard.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
    if(r-l!=or-ol||b-t!=ob-ot)updateDashboardInsets(dashboard,batteryBox,androidx.core.view.ViewCompat.getRootWindowInsets(dashboard));
   });
-  NauticPhonePanel phonePanel=new NauticPhonePanel(this,true);
+  NauticPhonePanel phonePanel=new NauticPhonePanel(this,true);dashboardPhonePanel=phonePanel;
   android.widget.FrameLayout.LayoutParams phoneLayout=new android.widget.FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
   phoneLayout.setMargins((int)(7*density),0,(int)(7*density),(int)(8*density));
   dashboard.addView(phonePanel,phoneLayout);
@@ -667,6 +678,28 @@ public class MainActivity extends Activity {
     else{Intent change=new Intent(android.telecom.TelecomManager.ACTION_CHANGE_DEFAULT_DIALER);change.putExtra(android.telecom.TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,getPackageName());startActivityForResult(change,412);}
    }catch(Exception e){toast("Application téléphonique indisponible");}
   });}
+  @JavascriptInterface public void dashboardPhoneReady(){runOnUiThread(()->{
+   if(!phoneObserverAttached){phoneObserverAttached=true;NauticInCallService.subscribe(phoneObserver);}else refreshDashboardPhone();
+   if(dashboardPhonePanel!=null)dashboardPhonePanel.dashboardControlsAvailable();
+  });}
+  @JavascriptInterface public void dashboardHangup(int id){runOnUiThread(()->{
+   NauticInCallService service=NauticInCallService.instance();if(service!=null)service.hangupDashboard(id);refreshDashboardPhone();
+  });}
+  @JavascriptInterface public void dashboardCallControls(){runOnUiThread(()->{
+   if(NauticInCallService.instance()!=null)startActivity(new Intent(MainActivity.this,NauticDialActivity.class).setAction("fr.nautic.SHOW_CALLS"));
+  });}
+  @JavascriptInterface public void directContactCall(String number){runOnUiThread(()->{
+   JSONObject settings;
+   try{settings=new JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}"));}catch(Exception e){return;}
+   if(settings.optBoolean("testMode",true)||"sip".equals(settings.optString("callMode"))||number==null||!number.matches("[+]?[0-9]{7,15}"))return;
+   if(!phoneRoleActive()||checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){call(number);return;}
+   try{
+    android.telecom.TelecomManager t=getSystemService(android.telecom.TelecomManager.class);
+    if(t==null||android.telephony.PhoneNumberUtils.isEmergencyNumber(number)){call(number);return;}
+    if(t.isInCall())return;
+    t.placeCall(Uri.fromParts("tel",number,null),new Bundle());
+   }catch(Exception e){call(number);}
+  });}
   @JavascriptInterface public void favoriteFeedback(){runOnUiThread(()->{
    interactionSound("hold");
    try{android.os.Vibrator vibrator=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(vibrator!=null&&vibrator.hasVibrator()){if(android.os.Build.VERSION.SDK_INT>=26)vibrator.vibrate(android.os.VibrationEffect.createOneShot(85,android.os.VibrationEffect.DEFAULT_AMPLITUDE));else vibrator.vibrate(85);}}catch(Exception ignored){}
@@ -682,7 +715,8 @@ public class MainActivity extends Activity {
      requestPermissions(new String[]{Manifest.permission.CALL_PHONE},FAVORITE_CALL);return;
     }
     android.telecom.TelecomManager telecom=(android.telecom.TelecomManager)getSystemService(TELECOM_SERVICE);
-    if(telecom==null){call(number);return;}
+    if(telecom==null||android.telephony.PhoneNumberUtils.isEmergencyNumber(number)){call(number);return;}
+    if(phoneRoleActive()&&telecom.isInCall())return;
     Bundle extras=new Bundle();extras.putBoolean(android.telecom.TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE,speaker&&settings.optBoolean("favoriteSpeaker",true));
     telecom.placeCall(Uri.fromParts("tel",number,null),extras);
    }catch(Exception e){call(number);}
@@ -799,7 +833,7 @@ public class MainActivity extends Activity {
  @Override protected void onResume(){
   super.onResume();if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();WatchService.foreground(this);WaterDailyReceiver.schedule(this,false);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
-  js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");
+  js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");refreshDashboardPhone();
   if(reducedWithButton){reducedWithButton=false;NauticUpdates.check(this);}
   String saved=getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-v04","");
   if(!saved.isEmpty())js("nauticCameraAddressSync",saved);
@@ -921,7 +955,7 @@ public class MainActivity extends Activity {
     r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
  }
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
   super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.applyDashboard(this);
  }

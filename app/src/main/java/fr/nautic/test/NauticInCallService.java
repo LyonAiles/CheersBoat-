@@ -20,6 +20,21 @@ public final class NauticInCallService extends InCallService {
  static void unsubscribe(Runnable listener){listeners.remove(listener);}
  static NauticInCallService instance(){return current;}
  Map<Integer,Call> snapshot(){return new LinkedHashMap<>(calls);}
+ // Only a single non-ringing live call is eligible for the dashboard shortcut.
+ Map.Entry<Integer,Call> dashboardCall(){
+  Map.Entry<Integer,Call> result=null;
+  for(Map.Entry<Integer,Call> e:calls.entrySet()){
+   if(!live(e.getValue()))continue;
+   if(result!=null||ringing(e.getValue()))return null;
+   result=e;
+  }
+  return result;
+ }
+ void hangupDashboard(int id){
+  Map.Entry<Integer,Call> call=dashboardCall();
+  if(call!=null&&call.getKey()==id)command(id,"hangup");
+ }
+
  private String tr(String fr,String en,String nl){return NauticLanguage.text(this,fr,en,nl);}
  static String number(Call call){
   if(call==null||call.getDetails()==null||call.getDetails().getHandle()==null)return "";

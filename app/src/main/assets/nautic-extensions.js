@@ -378,7 +378,7 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
   const recent=selectedRecent!==null?[...phoneHistory,...(state.recentCalls||[])].filter((c,i,arr)=>arr.findIndex(x=>x.number===c.number)===i)[selectedRecent]:null;
   const c=recent?{label:recent.label,phone:recent.number,mode:recent.mode||'call',type:recent.label}:contacts[selected];
   if(!state.testMode){state.recentCalls=[{label:c.label,number:n,mode:c.mode},...(state.recentCalls||[]).filter(x=>x.number!==n)].slice(0,8);persist()}
-  if(mode==='urgent'&&c.mode==='sms'){const msg=get('emText').value;if(get('emAttachPhoto').checked)shareEmergencyPhoto(n,msg);else smsNumber(n,msg)}else callNumber(n,!!c.urgent)
+  if(mode==='urgent'&&c.mode==='sms'){const msg=get('emText').value;if(get('emAttachPhoto').checked)shareEmergencyPhoto(n,msg);else smsNumber(n,msg)}else if(mode==='contacts'&&!c.urgent&&state.testMode===false&&state.callMode!=='sip'&&normalizeFavorite(n)&&native?.phoneRoleActive?.()&&nativeCall('directContactCall',normalizeFavorite(n))){dialog.close();}else callNumber(n,!!c.urgent)
  };
  get('emContacts').onclick=()=>{if(!nativeCall('pickContact'))alert((window.NauticUI?.translate||String)('Sélecteur de contacts indisponible'))};
 }
