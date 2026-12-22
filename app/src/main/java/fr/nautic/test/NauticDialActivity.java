@@ -14,19 +14,28 @@ import android.widget.*;
 public class NauticDialActivity extends Activity {
  private EditText number;private LinearLayout dial;private NauticPhonePanel calls;
  private boolean showingCalls,observing;
- private final Runnable callObserver=()->{if(showingCalls){NauticInCallService s=NauticInCallService.instance();if(s==null||s.dashboardCall()==null)finish();}};
+ private final Runnable callObserver=()->{if(showingCalls){NauticInCallService s=NauticInCallService.instance();if(s==null||s.dashboardCall()==null)closePhoneScreen();}};
  private static final int CALL_PERMISSION=411;
  private String tr(String fr,String en,String nl){return NauticLanguage.text(this,fr,en,nl);}
- private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ private int dp(int n){return NauticPhoneTheme.dp(this,n);}
+ private void closePhoneScreen(){if(this instanceof NauticCallScreenActivity&&isTaskRoot())finishAndRemoveTask();else finish();}
+ private Button dialButton(String text,int color){Button b=new Button(this);b.setText(text);NauticPhoneTheme.style(b,color,18);return b;}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
-  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(12),dp(18),dp(12),dp(12));page.setBackgroundColor(0xff092738);setContentView(page);
+  getWindow().setStatusBarColor(NauticPhoneTheme.INK);getWindow().setNavigationBarColor(NauticPhoneTheme.INK);
+  getWindow().getDecorView().setSystemUiVisibility(0);
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackground(NauticPhoneTheme.background());setContentView(scroll);
+  FrameLayout frame=new FrameLayout(this);scroll.addView(frame,new ScrollView.LayoutParams(-1,-2));
+  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(16),dp(26),dp(16),dp(22));
+  int width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(460));
+  FrameLayout.LayoutParams pageParams=new FrameLayout.LayoutParams(width,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);frame.addView(page,pageParams);
+  TextView brand=NauticPhoneTheme.label(this,"⚓  Nautic",24,NauticPhoneTheme.CYAN);brand.setTypeface(android.graphics.Typeface.SERIF,android.graphics.Typeface.BOLD_ITALIC);brand.setPadding(0,0,0,dp(18));page.addView(brand);
   calls=new NauticPhonePanel(this,false);page.addView(calls,new LinearLayout.LayoutParams(-1,-2));
-  dial=new LinearLayout(this);dial.setOrientation(LinearLayout.VERTICAL);page.addView(dial);
-  number=new EditText(this);number.setSingleLine(true);number.setTextColor(0xffe6f6fc);number.setTextSize(24);number.setInputType(android.text.InputType.TYPE_CLASS_PHONE);number.setHint(tr("Numéro","Number","Nummer"));dial.addView(number);
-  for(String set:new String[]{"123","456","789","*0#+"}){LinearLayout row=new LinearLayout(this);dial.addView(row);for(char c:set.toCharArray()){Button b=new Button(this);b.setText(String.valueOf(c));row.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));b.setOnClickListener(v->number.append(String.valueOf(c)));}}
-  Button call=new Button(this);call.setText(tr("Appeler","Call","Bellen"));dial.addView(call);call.setOnClickListener(v->place());
-  Button close=new Button(this);close.setText(tr("Retour","Back","Terug"));page.addView(close);close.setOnClickListener(v->finish());
+  dial=new LinearLayout(this);dial.setOrientation(LinearLayout.VERTICAL);dial.setPadding(dp(12),dp(12),dp(12),dp(12));dial.setBackground(NauticPhoneTheme.surface(this,NauticPhoneTheme.PANEL,0xff478aa0,22));page.addView(dial);
+  number=new EditText(this);number.setSingleLine(true);number.setTextColor(NauticPhoneTheme.TEXT);number.setHintTextColor(NauticPhoneTheme.MUTED);number.setTextSize(24);number.setInputType(android.text.InputType.TYPE_CLASS_PHONE);number.setHint(tr("Numéro","Number","Nummer"));number.setBackground(NauticPhoneTheme.surface(this,NauticPhoneTheme.INK,0xff478aa0,14));number.setPadding(dp(12),dp(10),dp(12),dp(10));dial.addView(number);
+  for(String set:new String[]{"123","456","789","*0#+"}){LinearLayout row=new LinearLayout(this);dial.addView(row);for(char c:set.toCharArray()){Button b=dialButton(String.valueOf(c),NauticPhoneTheme.BLUE);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(50),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(b,lp);b.setOnClickListener(v->number.append(String.valueOf(c)));}}
+  Button call=dialButton(tr("Appeler","Call","Bellen"),NauticPhoneTheme.GREEN);dial.addView(call,new LinearLayout.LayoutParams(-1,dp(58)));call.setOnClickListener(v->place());
+  Button close=dialButton(tr("Réduire","Minimize","Minimaliseren"),NauticPhoneTheme.INK);LinearLayout.LayoutParams closeParams=new LinearLayout.LayoutParams(-1,dp(48));closeParams.topMargin=dp(12);page.addView(close,closeParams);close.setOnClickListener(v->closePhoneScreen());
   apply(getIntent());
  }
  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);apply(intent);}
