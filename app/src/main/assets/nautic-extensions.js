@@ -325,13 +325,28 @@ window.nauticFavoriteCall=()=>{
  if(state.callMode==='sip'){callNumber(favorite);return;}
  if(!nativeCall('favoriteCall',favorite,state.favoriteSpeaker!==false))alert((window.NauticUI?.translate||String)('Appel direct indisponible. Utilise Nautic sur Android.'));
 };
+// Keep the Android call log intact; exclusions are local to Nautic.
+const recentNumberKey=value=>String(value||'').trim().replace(/[ .()\-]/g,'');
+const recentOutgoingList=()=>{
+ const hidden=new Set(Array.isArray(state.hiddenRecentCalls)?state.hiddenRecentCalls:[]),seen=new Set();
+ return phoneHistory.filter(c=>{const key=recentNumberKey(c.number);if(!key||hidden.has(key)||seen.has(key))return false;seen.add(key);return true;}).slice(0,12);
+};
+function bindRecentSwipe(el,onReject){
+ let start=null,swiped=false;
+ const reset=()=>{start=null;el.style.transform='';el.style.opacity='';};
+ el.addEventListener('pointerdown',e=>{if(e.button!==0||e.isPrimary===false)return;swiped=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};el.setPointerCapture?.(e.pointerId);});
+ el.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>10){el.style.transform='translateX('+Math.max(-100,Math.min(100,dx))+'px)';el.style.opacity=String(Math.max(.35,1-Math.abs(dx)/180));}});
+ el.addEventListener('pointercancel',reset);
+ el.addEventListener('pointerup',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;swiped=Math.abs(dx)>=Math.max(46,el.clientWidth*.25)&&Math.abs(dx)>Math.abs(dy)*1.5;reset();if(swiped){e.preventDefault();onReject();}});
+ el.addEventListener('click',e=>{if(swiped){e.preventDefault();e.stopImmediatePropagation();swiped=false;}},true);
+}
 function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
  const contacts=[...contactDefaults,...state.contacts.map(c=>({...c,mode:'call'}))];
  let selected=locateSms?Math.max(0,contacts.findIndex(c=>c.urgent&&c.mode==='sms')):mode==='urgent'?0:Math.max(0,contacts.findIndex(c=>!c.urgent)),selectedRecent=null,autoMessage='';
  openModal(mode==='urgent'?'Urgences':'Derniers appels',`${mode==='urgent'?`<p class="${state.testMode?'testBadge':'muted'}">${state.testMode?'MODE TEST — aucun appel aux secours : numéro personnel uniquement':'MODE RÉEL — vérifie avant de contacter les secours'}</p>`:''}
  ${mode==='urgent'?'<h3>🚨 URGENCES</h3><div id="emUrgent" class="emChoices"></div>':''}
 
- ${mode==='contacts'?'<div class="nautic-local-settings-bar"><button type="button" id="favoriteCallSettings" aria-label="Paramètres du numéro favori" aria-expanded="false">⚙</button></div><section id="favoriteCallOptions" class="nautic-local-settings" hidden><label class="formLabel">'+objectLabel('favoriteCallNumber','Numéro favori')+'<input id="favoriteCallNumber" type="tel" inputmode="tel" value="'+esc(state.favoritePhone||'')+'"></label><label><input id="favoriteCallSpeaker" type="checkbox" '+(state.favoriteSpeaker!==false?'checked':'')+'> '+objectLabel('favoriteCallSpeaker','Haut-parleur au démarrage')+'</label><button type="button" id="favoriteCallSave">'+tr('Mémoriser le favori','Save favourite','Favoriet opslaan')+'</button><label class="formLabel nautic-phone-role">'+objectLabel('nauticPhoneRole','Téléphone intégré Android')+'<button type="button" id="nauticPhoneRole">'+tr("Choisir le composeur par défaut","Choose default dialler","Standaard kiezer kiezen")+'</button><output id="nauticPhoneRoleStatus"></output></label><p class="muted">'+tr("Android : Applications → Applis par défaut → Composeur (ou Application Téléphone) → Nautic. Pour annuler, sélectionner le composeur d’origine. Le réglage numéro de l’appelant et spam est indépendant.","Android: Apps → Default apps → Dialler (or Phone app) → Nautic. To undo, select your original dialler. Caller ID and spam settings are separate.","Android: Apps → Standaard-apps → Kiezer (of Telefoon-app) → Nautic. Kies de oorspronkelijke kiezer om dit ongedaan te maken. Beller-ID en spam staan hier los van.")+'</p><p class="muted">'+tr('Appui long : appel direct du favori.','Hold to call the favourite directly.','Houd ingedrukt om de favoriet direct te bellen.')+'</p></section><section class="emPanel"><h3>Derniers numéros</h3><div id="recentCalls" class="emChoices"></div></section>':''}
+ ${mode==='contacts'?'<div class="nautic-local-settings-bar"><button type="button" id="favoriteCallSettings" aria-label="Paramètres du numéro favori" aria-expanded="false">⚙</button></div><section id="favoriteCallOptions" class="nautic-local-settings" hidden><label class="formLabel">'+objectLabel('favoriteCallNumber','Numéro favori')+'<input id="favoriteCallNumber" type="tel" inputmode="tel" value="'+esc(state.favoritePhone||'')+'"></label><label><input id="favoriteCallSpeaker" type="checkbox" '+(state.favoriteSpeaker!==false?'checked':'')+'> '+objectLabel('favoriteCallSpeaker','Haut-parleur au démarrage')+'</label><button type="button" id="favoriteCallSave">'+tr('Mémoriser le favori','Save favourite','Favoriet opslaan')+'</button><button type="button" id="restoreRecentCalls">'+objectLabel('restoreRecentCalls','Rétablir les numéros masqués')+'</button><label class="formLabel nautic-phone-role">'+objectLabel('nauticPhoneRole','Téléphone intégré Android')+'<button type="button" id="nauticPhoneRole">'+tr("Choisir le composeur par défaut","Choose default dialler","Standaard kiezer kiezen")+'</button><output id="nauticPhoneRoleStatus"></output></label><p class="muted">'+tr("Android : Applications → Applis par défaut → Composeur (ou Application Téléphone) → Nautic. Pour annuler, sélectionner le composeur d’origine. Le réglage numéro de l’appelant et spam est indépendant.","Android: Apps → Default apps → Dialler (or Phone app) → Nautic. To undo, select your original dialler. Caller ID and spam settings are separate.","Android: Apps → Standaard-apps → Kiezer (of Telefoon-app) → Nautic. Kies de oorspronkelijke kiezer om dit ongedaan te maken. Beller-ID en spam staan hier los van.")+'</p><p class="muted">'+tr('Appui long : appel direct du favori.','Hold to call the favourite directly.','Houd ingedrukt om de favoriet direct te bellen.')+'</p></section><section class="emPanel"><h3>Derniers appels sortants</h3><div id="recentCalls" class="emChoices"></div></section>':''}
  <section class="emPanel"><h3 id="emSelected"></h3><label class="formLabel">Numéro<input id="emPhone" type="tel"></label>
  <div id="smsFields"><label class="formLabel">Message<textarea id="emText"></textarea></label>
  <label class="settingRow"><input type="checkbox" id="emAttachPhoto"><span>Joindre la photo du bateau (partage/MMS compatible)</span></label></div>
@@ -348,12 +363,25 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
   const drawGroup=(id,items)=>{const box=get(id);box.innerHTML=items.map(([c,i])=>`<button type="button" class="emChoice ${selectedRecent===null&&selected===i?'active':''}" data-target="${i}"><span>${esc(c.icon|| (c.mode==='sms'?'✉':'☎'))}</span><strong>${esc(c.label)}</strong></button>`).join('');box.querySelectorAll('[data-target]').forEach(el=>el.onclick=()=>{selected=Number(el.dataset.target);selectedRecent=null;draw();refresh()})};
   if(mode==='urgent')drawGroup('emUrgent',contacts.map((c,i)=>[c,i]).filter(([c])=>c.urgent));
 
-  const list=[...phoneHistory,...(Array.isArray(state.recentCalls)?state.recentCalls:[])].filter((c,i,arr)=>arr.findIndex(x=>x.number===c.number)===i).slice(0,12);
-  if(mode==='contacts')get('recentCalls').innerHTML=list.length?list.map((c,i)=>`<button type="button" class="emChoice ${selectedRecent===i?'active':''}" data-recent="${i}"><span>↺</span><strong data-no-i18n>${esc(c.label)}</strong><small data-no-i18n>${esc(c.number)}</small></button>`).join(''):'<p class="muted">Aucun contact récent</p>';
-  if(mode==='contacts')get('recentCalls').querySelectorAll('[data-recent]').forEach(el=>el.onclick=()=>{selectedRecent=Number(el.dataset.recent);draw();refresh()});
+  const list=recentOutgoingList();
+  if(mode==='contacts')get('recentCalls').innerHTML=list.length?list.map((c,i)=>`<button type="button" class="emChoice ${selectedRecent===recentNumberKey(c.number)?'active':''}" data-recent="${i}"><span>↺</span><strong data-no-i18n>${esc(c.label)}</strong><small data-no-i18n>${esc(c.number)}</small></button>`).join(''):'<p class="muted">Aucun appel sortant récent</p>';
+  if(mode==='contacts'){
+   const restore=get('restoreRecentCalls');if(restore)restore.disabled=!(state.hiddenRecentCalls||[]).length;
+   get('recentCalls').querySelectorAll('[data-recent]').forEach(el=>{
+    const i=Number(el.dataset.recent),key=recentNumberKey(list[i].number);
+    el.onclick=()=>{selectedRecent=key;draw();refresh();};
+    bindRecentSwipe(el,()=>{
+     const before=state.hiddenRecentCalls;
+     state.hiddenRecentCalls=[...new Set([...(Array.isArray(before)?before:[]),key])];
+     if(persist()===false){state.hiddenRecentCalls=before;return;}
+     if(selectedRecent===key){selectedRecent=null;draw();refresh();get('emPhone').value='';}
+     else draw();
+    });
+   });
+  }
  }
  function refresh(){
-  const recent=selectedRecent!==null?[...phoneHistory,...(state.recentCalls||[])].filter((c,i,arr)=>arr.findIndex(x=>x.number===c.number)===i)[selectedRecent]:null;
+  const recent=selectedRecent!==null?recentOutgoingList().find(c=>recentNumberKey(c.number)===selectedRecent):null;
   const c=recent?{label:recent.label,phone:recent.number,mode:recent.mode||'call',type:recent.label}:contacts[selected];
   const selectedLabel=document.createElement('span');
   selectedLabel.textContent=c.label;
@@ -374,17 +402,18 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
   const gear=get('favoriteCallSettings'),panel=get('favoriteCallOptions'),field=get('favoriteCallNumber'),speaker=get('favoriteCallSpeaker');
   const show=()=>{panel.hidden=false;gear.setAttribute('aria-expanded','true');window.nauticNumberObjects?.();};
   gear.onclick=()=>{if(panel.hidden)show();else{panel.hidden=true;gear.setAttribute('aria-expanded','false');}};
+  get('restoreRecentCalls').onclick=()=>{const before=state.hiddenRecentCalls;state.hiddenRecentCalls=[];if(persist()===false){state.hiddenRecentCalls=before;return;}draw();};
   get('favoriteCallSave').onclick=()=>{const value=field.value.trim(),number=normalizeFavorite(value);if(value&&!number){alert(tr('Numéro favori invalide','Invalid favourite number','Ongeldig favoriet nummer'));return;}const before=state.favoritePhone,oldSpeaker=state.favoriteSpeaker;state.favoritePhone=number;state.favoriteSpeaker=speaker.checked;if(!persist()){state.favoritePhone=before;state.favoriteSpeaker=oldSpeaker;return;}panel.hidden=true;gear.setAttribute('aria-expanded','false');};
   get('nauticPhoneRole').onclick=()=>{if(!nativeCall('requestPhoneRole'))alert(tr('Téléphone intégré indisponible','Integrated phone unavailable','Geïntegreerde telefoon niet beschikbaar'));};
   window.nauticPhoneRoleRefresh=()=>{const out=get('nauticPhoneRoleStatus');if(out)out.textContent=native?.phoneRoleActive?.()?tr('Nautic est le téléphone par défaut','Nautic is the default phone app','Nautic is de standaard telefoonapp'):tr('Application système active','System phone app active','Systeemtelefoonapp actief');};
   window.nauticPhoneRoleRefresh();
   if(openFavorite)show();
  }
- if(mode==='contacts'){get('recentCalls').addEventListener('nautic-history-ready',()=>{selectedRecent=null;draw();refresh()});nativeCall('recentPhoneCalls');}
+ if(mode==='contacts'){get('recentCalls').addEventListener('nautic-history-ready',()=>{if(selectedRecent&&!recentOutgoingList().some(c=>recentNumberKey(c.number)===selectedRecent)){selectedRecent=null;draw();refresh();get('emPhone').value='';}else draw();});nativeCall('recentPhoneCalls');}
  resolveEmergencyAddress().then(address=>{const field=get('emText');if(!field)return;const previous=autoMessage;field.dataset.address=address;const c=contacts[selected];autoMessage=messageFor(c,address);if(field.value===previous)field.value=autoMessage});
  const contactAction=(withSpeaker=false)=>{
   const n=mode==='urgent'&&state.testMode?testNumber:get('emPhone').value.trim();if(!n){alert((window.NauticUI?.translate||String)('Numéro manquant. Renseigne-le dans les paramètres.'));return}
-  const recent=selectedRecent!==null?[...phoneHistory,...(state.recentCalls||[])].filter((c,i,arr)=>arr.findIndex(x=>x.number===c.number)===i)[selectedRecent]:null;
+  const recent=selectedRecent!==null?recentOutgoingList().find(c=>recentNumberKey(c.number)===selectedRecent):null;
   const c=recent?{label:recent.label,phone:recent.number,mode:recent.mode||'call',type:recent.label}:contacts[selected];
   if(mode==='contacts'){
    const ordinary=normalizeFavorite(n);
@@ -914,7 +943,7 @@ if(state.mapEngine==='legacy')setLayer(state.map);
 /* Contacts : noms et numéros lisibles, sans colonnes étroites. */
 (function(){const style=document.createElement('style');style.textContent=`
 #dialog #recentCalls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:7px}
-#dialog #recentCalls .emChoice{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;min-height:56px;height:auto;padding:8px 12px;gap:2px;text-align:left}
+#dialog #recentCalls .emChoice{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;min-height:56px;height:auto;padding:8px 12px;gap:2px;text-align:left;touch-action:pan-y}
 #dialog #recentCalls .emChoice>span{display:none}
 #dialog #recentCalls .emChoice strong{display:block;max-width:100%;font-size:clamp(13px,1.4vw,19px);line-height:1.15;overflow-wrap:anywhere;word-break:normal;white-space:normal}
 #dialog #recentCalls .emChoice small{display:block;max-width:100%;font-size:clamp(11px,1.1vw,15px);line-height:1.2;overflow-wrap:anywhere;white-space:normal}

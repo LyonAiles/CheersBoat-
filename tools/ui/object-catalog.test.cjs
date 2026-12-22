@@ -9,7 +9,7 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  w.HTMLElement.prototype.scrollIntoView=function(){};
  w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));
  const c=w.NauticCatalog;
- assert.equal(c.records.length,295);assert.equal(c.lookup(1034).id,"emSpeakerAction");assert.match(c.lookup(1033).translations.fr.help,/Conserver Orange Téléphone/);assert.match(c.lookup(1033).translations.fr.help,/refuser pour conserver Nautic/);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
+ assert.equal(c.records.length,296);assert.equal(c.lookup(1034).id,"emSpeakerAction");assert.equal(c.lookup(1035).id,"restoreRecentCalls");assert.match(c.lookup(1033).translations.fr.help,/Conserver Orange Téléphone/);assert.match(c.lookup(1033).translations.fr.help,/refuser pour conserver Nautic/);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
  assert.ok(c.uiRecords.length>=500);
  assert.equal(new Set(c.uiRecords.map(row=>row.id)).size,c.uiRecords.length);
  assert.equal(new Set(c.uiRecords.map(row=>row.translations.fr)).size,c.uiRecords.length);

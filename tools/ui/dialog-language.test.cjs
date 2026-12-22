@@ -29,5 +29,23 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i></div
  w.openEmergency('contacts');d.querySelector('[data-recent="0"]').click();get('emAction').click();assert.equal(dialled[0][0],'0100000000');assert.equal(dialled[0][1],false);assert.equal(w.dialog.open,false);
  w.openEmergency('contacts');d.querySelector('[data-recent="0"]').click();get('emSpeakerAction').click();assert.equal(dialled[1][0],'0100000000');assert.equal(dialled[1][1],true);assert.equal(w.dialog.open,false);
  w.openEmergency('urgent');const sosTest=get('emPhone').value;w.callNumber=(n)=>dialled.push([n]);get('emPhone').value='112';get('emAction').click();assert.equal(dialled[2][0],sosTest);assert.notEqual(dialled[2][0],'112');
+ // Swipe dismisses only a Nautic entry and fills the 12 slots from older outgoing calls.
+ w.phoneHistory=Array.from({length:15},(_,i)=>({label:'Call '+i,number:'06000000'+String(i).padStart(2,'0')}));
+ w.openEmergency('contacts');
+ assert.equal(d.querySelectorAll('[data-recent]').length,12);
+ const first=d.querySelector('[data-recent="0"]');first.click();
+ const swipe=d.querySelector('[data-recent="0"]');
+ function pointer(el,type,x,y=0){const e=new w.Event(type,{bubbles:true,cancelable:true});Object.assign(e,{button:0,isPrimary:true,pointerId:1,clientX:x,clientY:y});el.dispatchEvent(e);}
+ pointer(swipe,'pointerdown',100);pointer(swipe,'pointermove',20);pointer(swipe,'pointerup',20);swipe.click();
+ assert.equal(get('emPhone').value,'','dismissed selected number must not be dialled');
+ assert.equal(d.querySelectorAll('[data-recent]').length,12);
+ assert.ok(d.querySelector('[data-recent="11"]').textContent.includes('0600000012'));
+ assert.ok(!get('recentCalls').textContent.includes('0600000000'));
+ w.openEmergency('contacts');assert.ok(!get('recentCalls').textContent.includes('0600000000'));
+ const next=d.querySelector('[data-recent="0"]');pointer(next,'pointerdown',10);pointer(next,'pointerup',15,90);
+ assert.ok(get('recentCalls').textContent.includes('0600000001'),'vertical scroll must not dismiss');
+ get('favoriteCallSettings').click();get('restoreRecentCalls').click();assert.ok(get('recentCalls').textContent.includes('0600000000'));
+ const java=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
+ assert.match(java,/CallLog\.Calls\.TYPE\+"=\?",new String\[\]\{String\.valueOf\(CallLog\.Calls\.OUTGOING_TYPE\)\}/);
  console.log('PASS actual emergency, recent calls and logbook dynamic captions in FR/EN/NL; private names unchanged.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>dom.window.close());

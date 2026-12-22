@@ -834,9 +834,9 @@ public class MainActivity extends Activity {
   JSONArray out=new JSONArray();
   try(Cursor c=getContentResolver().query(CallLog.Calls.CONTENT_URI,
    new String[]{CallLog.Calls.NUMBER,CallLog.Calls.CACHED_NAME,CallLog.Calls.TYPE},
-   null,null,CallLog.Calls.DATE+" DESC")){
+   CallLog.Calls.TYPE+"=?",new String[]{String.valueOf(CallLog.Calls.OUTGOING_TYPE)},CallLog.Calls.DATE+" DESC")){
    if(c!=null){java.util.HashSet<String> seen=new java.util.HashSet<>();
-    while(c.moveToNext()&&out.length()<12){
+    while(c.moveToNext()&&out.length()<200){
      String number=c.getString(0),name=c.getString(1);
      if(number==null||number.trim().isEmpty()||!seen.add(number))continue;
      JSONObject item=new JSONObject();item.put("number",number);
