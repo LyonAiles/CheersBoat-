@@ -18,8 +18,8 @@ try {
  assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,1);
  const lower=get('nauticMapLowerToolbar');
  assert.equal(lower.previousElementSibling,get('mapWrap'),'lower row is outside the actual chart');
- assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,4);
- const buttons=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops'].map(get);
+ assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,1);assert.equal(lower.children[5].disabled,true);
+ const buttons=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops','mapQuickTransports'].map(get);
  assert.ok(buttons.every(b=>b.querySelector('svg')&&b.getAttribute('aria-pressed')==='true'));
  const layerChanges=[];w.addEventListener('nautic-chart-layers',e=>layerChanges.push(e.detail));
  buttons[0].click();assert.equal(buttons[0].getAttribute('aria-pressed'),'false');assert.ok(get('mapWrap').classList.contains('nautic-hide-works'));
@@ -28,24 +28,68 @@ try {
  buttons[0].click();assert.equal(w.NauticChartLayers.enabled('works'),true);
  assert.equal(w.NauticChartLayers.enabled('alerts'),false);buttons[1].click();
  assert.deepEqual(layerChanges,['works','alerts','works','alerts']);
- // Each palette has its own layer IDs and original filter/layout values.
+ // The last two controls change pitch by 5°; they are commands, not toggles.
+ const pitches=[];w.nauticAdjustMapPitch=n=>pitches.push(n);
+ assert.equal(lower.children[6].id,'mapQuickPitchUp');assert.equal(lower.children[7].id,'mapQuickPitchDown');
+ lower.children[6].click();lower.children[7].click();assert.deepEqual(pitches,[5,-5]);
+ assert.equal(lower.children[6].hasAttribute('aria-pressed'),false);
+ // Each palette has its own original filter/layout values. Model typical
+ // OpenFreeMap layers (including transportation_name road shields).
  const place={id:'place_city',type:'symbol','source-layer':'place',layout:{'text-field':['get','name']}};
- const rail={id:'railway',type:'line','source-layer':'transportation'};
+ const rail={id:'road_major_rail',type:'line','source-layer':'transportation',filter:['==',['get','class'],'rail']};
+ const road={id:'road_minor',type:'line','source-layer':'transportation',filter:['==',['get','class'],'minor']};
+ const street={id:'highway-shield-non-us',type:'symbol','source-layer':'transportation_name',layout:{'text-field':['get','ref'],'icon-image':'shield'},paint:{'text-opacity':.8}};
  const poi={id:'poi_r1',type:'symbol','source-layer':'poi',filter:['==','rank',1],layout:{'text-field':'{name}'}};
  const own={id:'nautic-works',type:'symbol','source-layer':'poi',layout:{'text-field':'{label}'}};
  const shop={id:'poi_shop',type:'symbol','source-layer':'poi'};
- const nativeLayers=[place,rail,poi,own,shop],makeEngine=()=>({getStyle:()=>({layers:nativeLayers}),changes:[],setLayoutProperty(id,k,v){this.changes.push([id,k,v]);},setFilter(id,v){this.changes.push([id,'filter',v]);}});
- const engine=makeEngine();w.NauticChartLayers.apply(engine);assert.equal(engine.changes.length,0);
- buttons[2].click();buttons[3].click();w.NauticChartLayers.apply(engine);
- assert.equal(JSON.stringify(engine.changes[0]),JSON.stringify(['place_city','text-field','']));
- assert.equal(JSON.stringify(engine.changes[1].slice(0,2)),JSON.stringify(['poi_r1','filter']));
- assert.equal(JSON.stringify(engine.changes[1][2][1]),JSON.stringify(['==',['get','rank'],1]));
- assert.equal(engine.changes[2][0],'poi_shop');
- assert.ok(!engine.changes.some(c=>['railway','nautic-works'].includes(c[0])));
- const newPalette=makeEngine();w.NauticChartLayers.apply(newPalette);assert.equal(newPalette.changes.length,3);
- buttons[2].click();buttons[3].click();w.NauticChartLayers.apply(newPalette);
- assert.equal(JSON.stringify(newPalette.changes[3]),JSON.stringify(['place_city','text-field',['get','name']]));
- assert.equal(JSON.stringify(newPalette.changes[4]),JSON.stringify(['poi_r1','filter',['==','rank',1]]));
+ const parkingArea={id:'landuse_parking',type:'fill','source-layer':'landuse'};
+ const park={id:'landuse_park',type:'fill','source-layer':'landuse',filter:['==',['get','class'],'park']};
+ const nativeLayers=[place,rail,road,street,poi,own,shop,parkingArea,park];
+ const makeEngine=()=>({getStyle:()=>({layers:nativeLayers}),changes:[],filters:new Map(),setLayoutProperty(id,k,v){this.changes.push([id,k,v]);},setPaintProperty(id,k,v){this.changes.push([id,k,v]);},setFilter(id,v){this.changes.push([id,'filter',v]);this.filters.set(id,v);}});
+ const equal=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
+ function evaluate(expr,feature){
+  if(!Array.isArray(expr))return expr;
+  const [op,...arr]=expr,ev=x=>evaluate(x,feature);
+  switch(op){
+   case 'get':return feature[arr[0]];
+   case 'literal':return arr[0];
+   case 'coalesce':return arr.map(ev).find(x=>x!=null);
+   case 'all':return arr.every(ev);
+   case 'any':return arr.some(ev);
+   case '!':return !ev(arr[0]);
+   case '==':return ev(arr[0])===ev(arr[1]);
+   case 'in':return ev(arr[1]).includes(ev(arr[0]));
+   default:throw Error(op);
+  }
+ }
+ const allowed=(engine,id,feature)=>evaluate(engine.filters.get(id)??nativeLayers.find(l=>l.id===id)?.filter??true,feature);
+ const engine=makeEngine();w.NauticChartLayers.apply(engine);
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'parking'}),false,'parking points removed by default');
+ assert.equal(allowed(engine,'landuse_parking',{}),false,'parking polygons removed by default');
+ assert.equal(allowed(engine,'landuse_park',{class:'park'}),true,'green parks unaffected');
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'hospital'}),true);
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'rail'}),true,'transport initially visible');
+ buttons[2].click();buttons[3].click();buttons[4].click();w.NauticChartLayers.apply(engine);
+ assert.ok(engine.changes.some(c=>c[0]==='place_city'&&c[1]==='text-field'&&c[2]===''));
+ assert.ok(engine.changes.some(c=>c[0]==='highway-shield-non-us'&&c[1]==='text-opacity'&&c[2]===0));
+ assert.equal(allowed(engine,'highway-shield-non-us',{class:'minor'}),false,'entire street name/shield layer hidden');
+ assert.equal(allowed(engine,'road_major_rail',{class:'rail'}),false,'rail geometry hidden by transport switch');
+ assert.equal(allowed(engine,'road_minor',{class:'minor'}),true,'ordinary roads remain visible');
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'rail'}),false);
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'shop'}),false);
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'hospital'}),true);
+ assert.ok(!engine.changes.some(c=>c[0]==='nautic-works'));
+ const newPalette=makeEngine();w.NauticChartLayers.apply(newPalette);
+ assert.equal(allowed(newPalette,'poi_r1',{rank:1,class:'parking'}),false);
+ assert.equal(allowed(newPalette,'poi_r1',{rank:1,class:'bus'}),false);
+ buttons[2].click();buttons[3].click();buttons[4].click();w.NauticChartLayers.apply(newPalette);
+ assert.ok(newPalette.changes.some(c=>c[0]==='place_city'&&JSON.stringify(c[2])===JSON.stringify(['get','name'])));
+ assert.ok(newPalette.changes.some(c=>c[0]==='highway-shield-non-us'&&c[1]==='text-opacity'&&c[2]===.8));
+ assert.equal(allowed(newPalette,'poi_r1',{rank:1,class:'rail'}),true);
+ assert.equal(allowed(newPalette,'poi_r1',{rank:1,class:'shop'}),true);
+ assert.equal(allowed(newPalette,'poi_r1',{rank:2,class:'shop'}),false,'original filter preserved');
+ assert.equal(allowed(newPalette,'poi_r1',{rank:1,class:'parking'}),false,'parking never returns after toggle or palette');
+ assert.equal(allowed(newPalette,'road_major_rail',{class:'rail'}),true);
  assert.ok(Object.values(JSON.parse(w.localStorage.getItem('nautic-map-quick-layers'))).every(Boolean));
  // Works are gated while their own detailed filters remain untouched. Extract the
  // actual rendering selector without bootstrapping remote map libraries.
@@ -55,6 +99,16 @@ try {
  vm.createContext(ctx);vm.runInContext(vectorCode.slice(start,end),ctx);
  assert.equal(ctx.mapWorks().length,2);buttons[0].click();assert.equal(ctx.mapWorks().length,0);
  assert.equal(ctx.options.waterwayWorks,true);buttons[0].click();assert.equal(ctx.mapWorks().length,2);
+ const extension=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8'),app=fs.readFileSync('app/src/main/assets/app.js','utf8');
+ const pitchContext={window:{nauticApplyMapPitch(){pitchContext.applied++;}},state:{mapEngine:'vector',mapPitch:75},mapPitch:75,MAX_VECTOR_PITCH:80,MAX_CLASSIC_PITCH:45,get:()=>null,rotateMap(){pitchContext.rotated++;},persist(){pitchContext.saved++;},applied:0,rotated:0,saved:0};
+ vm.createContext(pitchContext);
+ vm.runInContext(app.slice(app.indexOf('function clampMapPitch('),app.indexOf('let mapPitch=')),pitchContext);
+ vm.runInContext(extension.slice(extension.indexOf('function chartPitchLimit('),extension.indexOf('function mapDialog()')),pitchContext);
+ const pitch=pitchContext.window.nauticAdjustMapPitch;
+ assert.equal(pitch(5),80);assert.equal(pitch(5),80);assert.equal(pitch(-5),75);
+ pitchContext.state.mapEngine='legacy';assert.equal(pitch(5),45);pitchContext.mapPitch=2;assert.equal(pitch(-5),0);
+ assert.equal(pitchContext.state.mapPitch,0);assert.equal(pitchContext.saved,5);assert.equal(pitchContext.applied,5);
+
 
  assert.equal(new Set([...lower.children].map(b=>b.style.getPropertyValue('--lower-slot-color'))).size,8);
  assert.equal(lower.hidden,true);

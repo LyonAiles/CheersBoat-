@@ -44,12 +44,16 @@
  const tr=fr=>root.NauticCatalog?.uiText(fr)??fr;
  // The quick switches are display gates, not changes to the detailed navigation
  // preferences. In particular, hiding a sounder alert never stops the sounder.
- const layersKey='nautic-map-quick-layers',layerKeys=['works','alerts','names','shops'];
+ const layersKey='nautic-map-quick-layers',layerKeys=['works','alerts','names','shops','transports'];
  let saved={};try{saved=JSON.parse(root.NauticAndroid?.readSetting?.(layersKey)||root.localStorage.getItem(layersKey)||'{}')||{};}catch(_){}
  const enabled=Object.fromEntries(layerKeys.map(key=>[key,saved[key]!==false]));
  const originalStyles=new WeakMap();
  const commercial=['shop','shops','retail','shopping','commercial','marketplace','supermarket','convenience','grocery','greengrocer','deli','bakery','pastry','butcher','seafood','cheese','department_store','mall','clothes','clothing','shoes','fashion','beauty','hairdresser','florist','gift','books','electronics','hardware','furniture','alcohol_shop','wine','beverages','kiosk','restaurant','fast_food','food_court','cafe','bar','pub','ice_cream'];
- const merchant=['any',...['class','subclass','shop','amenity'].map(key=>['in',['coalesce',['get',key],''],['literal',commercial]])];
+ const membership=(keys,values)=>['any',...keys.map(key=>['in',['coalesce',['get',key],''],['literal',values]])];
+ const merchant=membership(['class','subclass','shop','amenity'],commercial);
+ const parking=membership(['class','subclass','amenity','landuse','building','service'],['parking','parking_entrance','parking_space','parking_garage','parking_aisle','bicycle_parking','motorcycle_parking','park_and_ride']);
+ // Land and public transport only: nautical ferries, routes and Nautic overlays stay visible.
+ const transport=membership(['class','subclass','railway','public_transport','amenity','aerialway'],['rail','railway','railway_station','train','train_station','transit','light_rail','subway','subway_entrance','tram','tram_stop','monorail','narrow_gauge','funicular','bus','bus_stop','bus_station','busway','public_transport','platform','stop_position','cable_car','gondola','aerialway','airport','aerodrome']);
  // Normalize old OpenMapTiles filters before combining them with expressions.
  function expression(filter){
   if(!Array.isArray(filter))return filter;
@@ -60,23 +64,43 @@
   if(op==='!has'&&typeof key==='string')return ['!',['has',key]];
   return filter;
  }
+ // The original style belongs to each MapLibre engine. Always rebuild the
+ // filter from that original rather than stacking filters from earlier clicks.
+ const token=(value,words)=>new RegExp('(^|[-_])(?:'+words+')(?:$|[-_])','i').test(value);
  function apply(engine){
   if(!engine?.getStyle||!engine.setLayoutProperty||!engine.setFilter)return;
   let records=originalStyles.get(engine);if(!records){records=new Map();originalStyles.set(engine,records);}
   for(const layer of engine.getStyle()?.layers||[]){
-   if(layer.type!=='symbol'||/^nautic[-_]/i.test(layer.id))continue;
-   const source=String(layer['source-layer']||''),id=layer.id;
-   const poi=/^(poi|shop|retail|commerce)(?:$|[-_])/i.test(source)||/(^|[-_])(poi|shop|shops|retail|commerce)(?:$|[-_])/i.test(id);
-   const dedicated=/^(shop|retail|commerce)(?:$|[-_])/i.test(source)||/(^|[-_])(shop|shops|shopping|retail|commerce|bakery|supermarket|restaurant|grocery)(?:$|[-_])/i.test(id);
+   if(/^nautic[-_]/i.test(layer.id))continue;
+   const source=String(layer['source-layer']||''),id=layer.id,symbol=layer.type==='symbol';
+   const poi=token(source,'poi|shop|retail|commerce')||token(id,'poi|shop|shops|retail|commerce');
+   const dedicatedShop=token(source,'shop|retail|commerce')||token(id,'shop|shops|shopping|retail|commerce|bakery|supermarket|restaurant|grocery');
+   const dedicatedParking=token(source,'parking')||token(id,'parking|parking_entrance|parking_space|parking_aisle|park_and_ride');
+   const parkingScope=poi||dedicatedParking||(['fill','fill-extrusion'].includes(layer.type)&&['landuse','landcover','building','transportation'].includes(source));
+   const streetLabels=symbol&&(source==='transportation_name'||token(source,'road_name|street_name|highway_name')||token(id,'highway[-_]name|street[-_]name|road[-_]name|highway[-_]ref|road[-_]shield|highway[-_]shield'));
+   const dedicatedTransit=source==='aerodrome_label'||source==='aeroway'||token(source,'railway|transit|public_transport')||token(id,'rail|railway|transit|tram|subway|bus|cablecar|cable_car|airport|aerodrome');
+   const transportScope=dedicatedTransit||poi||['transportation','transportation_name','landuse'].includes(source);
    let record=records.get(id);
-   if(!record){record={text:layer.layout?.['text-field'],filter:layer.filter,poi,dedicated,namesOff:false,shopsOff:false};records.set(id,record);}
-   // Text-field alone leaves road shields, icons and other map geometry intact.
-   if(!record.poi&&record.text!==undefined&&record.namesOff===enabled.names){
-    try{engine.setLayoutProperty(id,'text-field',enabled.names?record.text:'');record.namesOff=!enabled.names;}catch(_){}
+   if(!record){record={text:layer.layout?.['text-field'],opacity:layer.paint?.['text-opacity'],filter:layer.filter,signature:'[]',namesOff:false};records.set(id,record);}
+   // A road name may have an icon/shield as well as a text-field. Excluding
+   // every feature in its label layer removes both, without touching roads.
+   const blocks=[];
+   if(parkingScope)blocks.push(dedicatedParking?['literal',false]:['!',parking]);
+   if(!enabled.shops&&(poi||dedicatedShop))blocks.push(dedicatedShop?['literal',false]:['!',merchant]);
+   if(!enabled.transports&&transportScope)blocks.push(dedicatedTransit?['literal',false]:['!',transport]);
+   if(!enabled.names&&streetLabels)blocks.push(['literal',false]);
+   const signature=JSON.stringify(blocks);
+   if(signature!==record.signature){
+    const filters=[...(record.filter?[expression(record.filter)]:[]),...blocks];
+    try{engine.setFilter(id,blocks.length?(filters.length===1?filters[0]:['all',...filters]):record.filter??null);record.signature=signature;}catch(_){}
    }
-   if((record.poi||record.dedicated)&&record.shopsOff===enabled.shops){
-    const keep=record.dedicated?['literal',false]:['!',merchant];
-    try{engine.setFilter(id,enabled.shops?(record.filter??null):record.filter?['all',expression(record.filter),keep]:keep);record.shopsOff=!enabled.shops;}catch(_){}
+   // Text opacity backs up the layout change so cached glyphs cannot survive.
+   // Preserve unrelated symbol pictograms and the independent commerce layer.
+   if(symbol&&(!poi||streetLabels)&&record.text!==undefined&&record.namesOff===enabled.names){
+    let changed=false;
+    try{engine.setLayoutProperty(id,'text-field',enabled.names?record.text:'');changed=true;}catch(_){}
+    try{if(engine.setPaintProperty){engine.setPaintProperty(id,'text-opacity',enabled.names?(record.opacity??1):0);changed=true;}}catch(_){}
+    if(changed)record.namesOff=!enabled.names;
    }
   }
  }
@@ -86,10 +110,14 @@
   ['works','mapQuickWorks','Ouvrages et panneaux fluviaux',glyph('<path d="M3 8h26M5 8v14m22-14v14M5 12l11 8 11-8M3 26q4-3 8 0t8 0t10 0"/><path d="M16 3v6"/>')],
   ['alerts','mapQuickSounderAlerts','Points d’alerte du sondeur',glyph('<path d="M4 5h24M16 5v4M7 25l9-15 9 15zM16 16v4"/><circle cx="16" cy="23" r=".7"/>')],
   ['names','mapQuickNames','Noms et lieux',glyph('<path d="M14 4h16v13H19l-5 5v-5M18 8h8M18 12h5M10 6a6 6 0 0 0-7 6c0 5 7 11 7 11s7-6 7-11"/><circle cx="10" cy="12" r="2"/>')],
-  ['shops','mapQuickShops','Commerces',glyph('<path d="M2 5h5l4 15h15l4-11H8M10 24h17"/><circle cx="13" cy="27" r="2"/><circle cx="25" cy="27" r="2"/>')]
+  ['shops','mapQuickShops','Commerces',glyph('<path d="M2 5h5l4 15h15l4-11H8M10 24h17"/><circle cx="13" cy="27" r="2"/><circle cx="25" cy="27" r="2"/>')],
+  ['transports','mapQuickTransports','Trains et transports',glyph('<rect x="7" y="3" width="18" height="22" rx="4"/><path d="M7 16h18M16 3v13M10 25l-4 5m16-5 4 5M10 29h12"/><circle cx="11" cy="21" r="1"/><circle cx="21" cy="21" r="1"/>')],
+  null,
+  [null,'mapQuickPitchUp','Augmenter l’inclinaison',glyph('<path d="M3 25 29 18M6 17 26 11M20 3v10M15 8h10"/>'),5],
+  [null,'mapQuickPitchDown','Diminuer l’inclinaison',glyph('<path d="M3 25 29 18M6 17 26 11M15 8h10"/>'),-5]
  ];
  function syncQuick(){
-  for(const [key,id] of quick){doc.getElementById(id)?.setAttribute('aria-pressed',String(enabled[key]));wrap.classList.toggle('nautic-hide-'+key,!enabled[key]);}
+  for(const entry of quick){if(!entry||!entry[0])continue;const [key,id]=entry;doc.getElementById(id)?.setAttribute('aria-pressed',String(enabled[key]));wrap.classList.toggle('nautic-hide-'+key,!enabled[key]);}
  }
  root.NauticChartLayers={enabled:key=>enabled[key]!==false,apply,set(key,value){
   if(!layerKeys.includes(key))return;
@@ -98,7 +126,7 @@
   syncQuick();root.dispatchEvent(new CustomEvent('nautic-chart-layers',{detail:key}));
  }};
  for(const [i,color] of colors.entries()){
-  const entry=quick[i],b=entry?create(entry[1],()=>root.NauticChartLayers.set(entry[0],!enabled[entry[0]])):reserve();
+  const entry=quick[i],b=entry?create(entry[1],()=>entry[4]?root.nauticAdjustMapPitch?.(entry[4]):root.NauticChartLayers.set(entry[0],!enabled[entry[0]])):reserve();
   b.style.setProperty('--lower-slot-color',color);
   if(entry)b.innerHTML=entry[3];else b.textContent='+';
   lower.append(b);

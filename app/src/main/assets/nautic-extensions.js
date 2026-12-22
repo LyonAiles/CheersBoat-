@@ -208,8 +208,22 @@ window.addEventListener('nauticgpsfix',()=>{if(!havePaletteFix){havePaletteFix=t
 window.nauticEvery(()=>{if(dayNight.choice==='auto')updateDayNight();},60000,true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dayNight.choice==='auto')updateDayNight();});
 
+// Both chart settings and the two lower quick buttons share one pitch setter.
+function chartPitchLimit(){return state.mapEngine==='legacy'?MAX_CLASSIC_PITCH:MAX_VECTOR_PITCH;}
+function setChartPitch(value,save=false){
+ mapPitch=clampMapPitch(value,chartPitchLimit());
+ const input=get('mapPitch'),output=get('mapPitchValue');
+ if(input)input.value=String(mapPitch);
+ if(output)output.textContent=mapPitch+'°';
+ rotateMap();
+ window.nauticApplyMapPitch?.();
+ if(save){state.mapPitch=mapPitch;persist();}
+ return mapPitch;
+}
+window.nauticAdjustMapPitch=delta=>setChartPitch(mapPitch+(delta===5?5:delta===-5?-5:0),true);
+
 function mapDialog(){
- const pitchLimit=()=>state.mapEngine==='legacy'?MAX_CLASSIC_PITCH:MAX_VECTOR_PITCH;
+ const pitchLimit=chartPitchLimit;
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
  const displayedTransparency=mapTransparency(state.mapTransparency);
  const colorSettings=[['mapWaterOnly','water','Transparence de l’eau'],['mapGreenOnly','green','Transparence de la végétation'],['mapLightOnly','light','Transparence des zones claires']];
@@ -255,12 +269,7 @@ function mapDialog(){
   pitchValue.textContent=pitchInput.value+'°';
   dialog.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
  });
- pitchInput.oninput=()=>{
-  mapPitch=clampMapPitch(pitchInput.value,pitchLimit());
-  pitchValue.textContent=mapPitch+'°';
-  rotateMap();
-  window.nauticApplyMapPitch?.();
- };
+ pitchInput.oninput=()=>setChartPitch(pitchInput.value);
  pitchInput.onchange=()=>{state.mapPitch=mapPitch;persist()};
 }
 layers.onclick=mapDialog;
