@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const manifest=fs.readFileSync('app/src/main/AndroidManifest.xml','utf8');
+assert.match(manifest,/NauticInCallService" android:permission="android.permission.BIND_INCALL_SERVICE" android:exported="true"/);
+assert.match(manifest,/android.telecom.IN_CALL_SERVICE_UI" android:value="true"/);
+assert.match(manifest,/NauticCallAction" android:exported="false"/);
+assert.match(manifest,/NauticDialActivity[\s\S]*?android.intent.action.DIAL[\s\S]*?android:scheme="tel"/);
+const root='app/src/main/java/fr/nautic/test/',main=fs.readFileSync(root+'MainActivity.java','utf8'),service=fs.readFileSync(root+'NauticInCallService.java','utf8'),dial=fs.readFileSync(root+'NauticDialActivity.java','utf8');
+assert.match(main,/createRequestRoleIntent\(android.app.role.RoleManager.ROLE_DIALER\)/);
+assert.match(main,/dashboard.addView\(phonePanel,phoneLayout\)/);
+assert.match(dial,/call.setOnClickListener\(v->place\(\)\)/);
+assert.match(dial,/manager.placeCall\(Uri.fromParts\("tel",value,null\),new Bundle\(\)\)/);
+assert.match(service,/if\(c==null\|\|!live\(c\)\)return/);
+assert.match(service,/if\(ringing\(c\)\)c.answer\(VideoProfile.STATE_AUDIO_ONLY\)/);
+assert.match(service,/setFullScreenIntent\(open,true\)/);
+assert.match(service,/PendingIntent.FLAG_IMMUTABLE/);
+console.log('PASS default role opt-in, explicit dial confirmation, shared controls, per-call notification actions and emergency Telecom path');

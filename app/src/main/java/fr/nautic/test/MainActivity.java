@@ -296,6 +296,10 @@ public class MainActivity extends Activity {
   dashboard.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
    if(r-l!=or-ol||b-t!=ob-ot)updateDashboardInsets(dashboard,batteryBox,androidx.core.view.ViewCompat.getRootWindowInsets(dashboard));
   });
+  NauticPhonePanel phonePanel=new NauticPhonePanel(this,true);
+  android.widget.FrameLayout.LayoutParams phoneLayout=new android.widget.FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+  phoneLayout.setMargins((int)(7*density),0,(int)(7*density),(int)(8*density));
+  dashboard.addView(phonePanel,phoneLayout);
   setContentView(dashboard);
   androidx.core.view.ViewCompat.requestApplyInsets(dashboard);
   timerPerformance=new TimerPerformance(this);
@@ -653,6 +657,16 @@ public class MainActivity extends Activity {
    catch(Exception e){return "?";}
   }
   @JavascriptInterface public void minimizeApp(){runOnUiThread(()->reducedWithButton=moveTaskToBack(true));}
+  @JavascriptInterface public boolean phoneRoleActive(){
+   try{android.telecom.TelecomManager t=getSystemService(android.telecom.TelecomManager.class);return t!=null&&getPackageName().equals(t.getDefaultDialerPackage());}catch(Exception e){return false;}
+  }
+  @JavascriptInterface public void requestPhoneRole(){runOnUiThread(()->{
+   try{
+    if(phoneRoleActive()){startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));return;}
+    if(android.os.Build.VERSION.SDK_INT>=29){android.app.role.RoleManager roles=getSystemService(android.app.role.RoleManager.class);if(roles==null||!roles.isRoleAvailable(android.app.role.RoleManager.ROLE_DIALER))throw new IllegalStateException();startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_DIALER),412);}
+    else{Intent change=new Intent(android.telecom.TelecomManager.ACTION_CHANGE_DEFAULT_DIALER);change.putExtra(android.telecom.TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,getPackageName());startActivityForResult(change,412);}
+   }catch(Exception e){toast("Application téléphonique indisponible");}
+  });}
   @JavascriptInterface public void favoriteFeedback(){runOnUiThread(()->{
    interactionSound("hold");
    try{android.os.Vibrator vibrator=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(vibrator!=null&&vibrator.hasVibrator()){if(android.os.Build.VERSION.SDK_INT>=26)vibrator.vibrate(android.os.VibrationEffect.createOneShot(85,android.os.VibrationEffect.DEFAULT_AMPLITUDE));else vibrator.vibrate(85);}}catch(Exception ignored){}
@@ -674,7 +688,7 @@ public class MainActivity extends Activity {
    }catch(Exception e){call(number);}
   });}
   @JavascriptInterface public void call(String number){runOnUiThread(()->{
-   try{startActivity(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(number))));}
+   try{Intent intent=new Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",number,null));if(phoneRoleActive())intent.setClass(MainActivity.this,NauticDialActivity.class).putExtra("returnToDashboard",true);startActivity(intent);}
    catch(Exception e){toast("Téléphone indisponible");}
   });}
   @JavascriptInterface public void dialSip(String number,String domain){runOnUiThread(()->{
@@ -785,7 +799,7 @@ public class MainActivity extends Activity {
  @Override protected void onResume(){
   super.onResume();if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();WatchService.foreground(this);WaterDailyReceiver.schedule(this,false);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
-  js("nauticDashboardResume","");
+  js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");
   if(reducedWithButton){reducedWithButton=false;NauticUpdates.check(this);}
   String saved=getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-v04","");
   if(!saved.isEmpty())js("nauticCameraAddressSync",saved);

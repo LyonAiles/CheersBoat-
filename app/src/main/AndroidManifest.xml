@@ -12,6 +12,7 @@
  <uses-permission android:name="android.permission.CAMERA"/>
  <uses-permission android:name="android.permission.READ_CALL_LOG"/>
  <uses-permission android:name="android.permission.CALL_PHONE"/>
+ <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
  <uses-feature android:name="android.hardware.telephony" android:required="false"/>
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <queries>
@@ -30,6 +31,15 @@
   <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="fullUser" android:configChanges="orientation|screenSize|keyboardHidden" android:resizeableActivity="true" android:supportsPictureInPicture="false">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
+  <activity android:name=".NauticDialActivity" android:exported="true" android:launchMode="singleTop">
+   <intent-filter><action android:name="android.intent.action.DIAL"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+   <intent-filter><action android:name="android.intent.action.DIAL"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="tel"/></intent-filter>
+  </activity>
+  <service android:name=".NauticInCallService" android:permission="android.permission.BIND_INCALL_SERVICE" android:exported="true">
+   <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true"/>
+   <intent-filter><action android:name="android.telecom.InCallService"/></intent-filter>
+  </service>
+  <receiver android:name=".NauticCallAction" android:exported="false"/>
   <activity android:name=".BoatActivity" android:exported="false"/>
   <service android:name=".TrematageService" android:exported="false"/>
   <service android:name=".Camera42Service" android:exported="false"/>
