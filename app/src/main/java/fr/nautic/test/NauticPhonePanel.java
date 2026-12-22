@@ -24,9 +24,9 @@ final class NauticPhonePanel extends LinearLayout {
  @Override protected void onAttachedToWindow(){super.onAttachedToWindow();if(!attached){attached=true;NauticInCallService.subscribe(observer);}}
  @Override protected void onDetachedFromWindow(){if(attached){NauticInCallService.unsubscribe(observer);attached=false;}super.onDetachedFromWindow();}
  private Button button(LinearLayout row,String label,int color,Runnable click){
-  Button b=new Button(host);b.setText(label);b.setTextSize(compact?11:15);b.setAllCaps(false);b.setTextColor(0xfff0f9fc);b.setBackgroundColor(color);b.setMinHeight(dp(44));b.setMinimumHeight(dp(44));LinearLayout.LayoutParams lp=new LayoutParams(0,dp(46),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(b,lp);b.setOnClickListener(v->click.run());return b;
+  Button b=new Button(host);b.setText(label);b.setTextSize(compact?11:18);b.setAllCaps(false);b.setTextColor(0xfff0f9fc);b.setBackgroundColor(color);b.setMinHeight(dp(44));b.setMinimumHeight(dp(44));LinearLayout.LayoutParams lp=new LayoutParams(0,dp(compact?46:62),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(b,lp);b.setOnClickListener(v->click.run());return b;
  }
- private TextView text(String value){TextView t=new TextView(host);t.setText(value);t.setTextColor(0xffe6f4f8);t.setTextSize(compact?12:18);t.setGravity(Gravity.CENTER);return t;}
+ private TextView text(String value){TextView t=new TextView(host);t.setText(value);t.setTextColor(0xffe6f4f8);t.setTextSize(compact?12:22);t.setGravity(Gravity.CENTER);return t;}
  private void refresh(){
   NauticInCallService service=NauticInCallService.instance();removeAllViews();
   if(service==null||service.snapshot().isEmpty()){setVisibility(GONE);return;}

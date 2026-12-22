@@ -1003,3 +1003,6 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #dashboardPhone.dashboard-on-call{background:#a82f37!important;color:#fff!important;box-shadow:inset 0 0 0 2px #f4a1a1!important}
 #app #dashboardPhone .dashboard-phone-time{display:block;font-size:clamp(10px,2.4vw,16px);font-variant-numeric:tabular-nums;line-height:1}
 #app #dashboardPhone .dashboard-phone-time[hidden]{display:none}
+
+#app #dashboardPhone.dashboard-incoming-call{background:#187b65!important;color:#fff!important;box-shadow:inset 0 0 0 3px #a0f4cd!important}
+#app #dashboardPhone.dashboard-incoming-call .dashboard-phone-time{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;padding:0 3px}
