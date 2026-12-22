@@ -214,7 +214,8 @@ function updateCourse(course,now){
   }
  }
  headingCandidate=null;
- targetHeading=(targetHeading+difference*.35+360)%360;
+ // Once a large turn is confirmed, aim directly at it; small turns retain light smoothing.
+ targetHeading=(targetHeading+difference*(Math.abs(difference)>65?1:.8)+360)%360;
 }
 const gpsRefreshSteps=[250,500,1000,2000,5000];
 let gpsMapRefreshMs=1000,lastGpsMapRefresh=null,displayGpsFix=null;
@@ -237,7 +238,7 @@ function animateFollow(){
  if(!map||!gpsFollowTarget)return;
  if(targetHeading!==null){
   const difference=angleDifference(targetHeading,heading??targetHeading);
-  const step=Math.sign(difference)*Math.min(Math.abs(difference),12*dt);
+  const step=Math.sign(difference)*Math.min(Math.abs(difference),Math.max(28,Math.min(72,Math.abs(difference)*2))*dt);
   heading=((heading??targetHeading)+step+360)%360;
   $('headingValue').textContent=Math.round(heading)+'°';
  }
@@ -281,6 +282,26 @@ function gpsDisplaySpeed(raw,lastMotion,now,uncertainty){
  const hold=Math.max(6500,Math.min(30000,2000+2*uncertainty/Math.max(.4,raw/3.6)*1000));
  return now-lastMotion<=hold?raw:0;
 }
+// A credible GPS course should not wait for the full position deadband.
+// Require two moving, accurate fixes and plausible displacement before
+// using the short baseline; otherwise defer to confirmed movement.
+function gpsCourseForFix(point,previous,anchor,confirmed){
+ const validHeading=Number.isFinite(point.head)&&point.head>=0&&point.head<360&&point.acc<=20;
+ const moving=Number.isFinite(point.speed)&&point.speed>=.7;
+ if(validHeading&&moving){
+  if(confirmed)return point.head;
+  if(previous&&Number.isFinite(previous.speed)&&previous.speed>=.7&&previous.acc<=20&&
+    Number.isFinite(previous.head)&&Math.abs(angleDifference(point.head,previous.head))<=30){
+   const dt=(point.t-previous.t)/1000,leg=distanceM(previous,point);
+   if(dt>0&&dt<=8&&leg>=Math.max(1.5,Math.min(5,(point.acc+previous.acc)*.12))&&
+      leg<=Math.max(12,(point.acc+previous.acc)*.8)+Math.max(point.speed,previous.speed)*dt*1.6&&
+      Math.abs(angleDifference(bearing(previous,point),point.head))<=65)return point.head;
+  }
+ }
+ if(confirmed&&(!Number.isFinite(point.speed)||point.speed>=.5)&&
+    distanceM(anchor,point)>=Math.max(12,point.acc,anchor.acc||0))return bearing(anchor,point);
+ return null;
+}
 function onPos(result){
  if(window.nauticMapInteracting){window.nauticDeferredPosition=result;return;}
  const c=result.coords,now=Date.now();
@@ -308,12 +329,11 @@ function onPos(result){
   movingCandidate=p;
   if(movementConfirm>=2){confirmed=true;movingCandidate=null;movementConfirm=0;}
  }else if(d<opt.threshold){movingCandidate=null;movementConfirm=0;}
+ const course=valid?gpsCourseForFix(p,prev,stableFix,confirmed):null;
+ if(course!==null)updateCourse(course,now);
+ else if(Number.isFinite(p.speed)&&p.speed<.5)headingCandidate=null;
  if(confirmed){
   speedLastMotion=now;
-  if(speed===null||speed>=2){
-   if(Number.isFinite(c.heading)&&p.acc<=20&&speed!==null)updateCourse(c.heading,now);
-   else if(d>=Math.max(12,p.acc,stableFix.acc||0))updateCourse(bearing(stableFix,p),now);
-  }
   stableFix=p;gpsFollowTarget=p;
   window.nauticTripGpsLeg?.(d);
   stationarySince=0;

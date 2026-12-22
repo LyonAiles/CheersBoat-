@@ -221,6 +221,7 @@ function mapDialog(){
  <label>Rafraîchissement du point GPS : <output id="gpsMapRefreshValue">1 s</output><input type="range" id="gpsMapRefresh" data-object-number="714" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
  <p class="muted">Cadence d’affichage de la position sur la carte, selon les relevés GPS disponibles.</p>
  <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> ${objectLabel('mapShowScale','Échelle cartographique')}</label>
+ <label><input id="mapLowerToolbar" type="checkbox" ${window.nauticLowerToolbarEnabled?.()?'checked':''}> ${objectLabel('mapLowerToolbar','Menu inférieur de la carte')}</label>
  <label><input id="mapCompassDegrees" type="checkbox" ${window.nauticCompassDegreesEnabled?.()?'checked':''}> ${objectLabel('mapCompassDegrees','Degrés sur la boussole')}</label>
  <fieldset><legend>${tr("Transparences sélectives · MapLibre","Selective transparency · MapLibre","Selectieve transparantie · MapLibre")}</legend>
  ${colorSettings.map(([id,kind,label])=>{const percent=window.nauticWaterOnly?.getTransparency(kind)??0;return '<label>'+objectLabel(id,label)+' <output>'+percent+' %</output><input id="'+id+'" type="range" min="0" max="100" step="5" value="'+percent+'"></label>';}).join('')}</fieldset>
@@ -238,6 +239,7 @@ function mapDialog(){
  gpsSlider.value=String(Math.max(0,gpsSteps.indexOf(window.nauticGpsRefresh?.()||1000)));
  labelGps(gpsSteps[Number(gpsSlider.value)]);
  gpsSlider.oninput=()=>{const ms=gpsSteps[Number(gpsSlider.value)];labelGps(ms);window.nauticSetGpsRefresh?.(ms);};
+ const lowerToolbar=get('mapLowerToolbar');lowerToolbar.onchange=()=>window.nauticSetLowerToolbar?.(lowerToolbar.checked);
  const compassDegrees=get('mapCompassDegrees');compassDegrees.onchange=()=>window.nauticSetCompassDegrees?.(compassDegrees.checked);
  const scale=get('mapShowScale');scale.onchange=()=>{localStorage.setItem('nautic-map-scale',String(scale.checked));window.nauticUpdateMapScale?.();};
  const transparency=get('mapTransparency');

@@ -42,9 +42,24 @@
  }
  wrap.insertBefore(bar,wrap.firstChild);wrap.classList.add('nautic-chart-toolbar');
  const tr=fr=>root.NauticCatalog?.uiText(fr)??fr;
- function language(){bar.setAttribute('aria-label',tr('Carte'));for(const {button,label,name,id} of labels){label.textContent=tr(id==='nauticMapDayNight'?({'auto':'Auto','liberty':'Jour','dark':'Nuit'}[root.nauticDayNightMode?.()]||name):name);if(id==='nauticMapDayNight'){button.title=tr('Jour/nuit')+' · '+label.textContent;button.setAttribute('aria-label',button.title);}if(!id||id==='nauticSonarMenu'||id==='nauticMapAIS')button.setAttribute('aria-label',tr(name));}}
+ // The lower row shares the map's grid track but occupies its own space.
+ // Reserved buttons are deliberately inert until a future function is assigned.
+ const lower=doc.createElement('nav');lower.id='nauticMapLowerToolbar';lower.hidden=true;
+ const colors=['#255b81','#247768','#74623c','#714c77','#815450','#426b3e','#49657f','#665c80'];
+ for(const [i,color] of colors.entries()){
+  const b=reserve();b.style.setProperty('--lower-slot-color',color);
+  b.textContent='+';b.setAttribute('aria-label',tr('En attente')+' '+(i+1));lower.append(b);
+ }
+ wrap.after(lower);
+ const prefKey='nautic-map-lower-toolbar';
+ let lowerEnabled=false;try{lowerEnabled=(root.NauticAndroid?.readSetting?.(prefKey)||root.localStorage.getItem(prefKey))==='true';}catch(_){}
+ function showLower(){lower.hidden=!lowerEnabled;wrap.classList.toggle('nautic-lower-toolbar-visible',lowerEnabled);}
+ root.nauticLowerToolbarEnabled=()=>lowerEnabled;
+ root.nauticSetLowerToolbar=value=>{lowerEnabled=value===true;try{root.localStorage.setItem(prefKey,String(lowerEnabled));root.NauticAndroid?.writeSetting?.(prefKey,String(lowerEnabled));}catch(_){}showLower();height();};
+ showLower();
+ function language(){lower.setAttribute('aria-label',root.NauticCatalog?.text('mapLowerToolbar','name')||'Menu inférieur de la carte');[...lower.children].forEach((b,i)=>b.setAttribute('aria-label',tr('En attente')+' '+(i+1)));bar.setAttribute('aria-label',tr('Carte'));for(const {button,label,name,id} of labels){label.textContent=tr(id==='nauticMapDayNight'?({'auto':'Auto','liberty':'Jour','dark':'Nuit'}[root.nauticDayNightMode?.()]||name):name);if(id==='nauticMapDayNight'){button.title=tr('Jour/nuit')+' · '+label.textContent;button.setAttribute('aria-label',button.title);}if(!id||id==='nauticSonarMenu'||id==='nauticMapAIS')button.setAttribute('aria-label',tr(name));}}
  function sync(){sonar.hidden=root.nauticSondeurEnabled===false;sonar.setAttribute('aria-expanded',String(root.nauticSondeurMenu?.()===true));}
- function height(){const h=bar.offsetHeight;if(h>0)wrap.style.setProperty('--sondeur-toolbar-height',h+'px');}
+ function height(){const h=bar.offsetHeight;if(h>0){wrap.style.setProperty('--sondeur-toolbar-height',h+'px');const half=Math.round(h/2)+'px';wrap.style.setProperty('--nautic-lower-toolbar-height',half);lower.style.setProperty('--nautic-lower-toolbar-height',half);}}
  root.addEventListener('nautic-sondeur-menu',sync);root.addEventListener('nautic-language-change',language);
  root.addEventListener('nautic-palette-mode',language);
  root.addEventListener('resize',height);if(typeof ResizeObserver==='function')new ResizeObserver(height).observe(bar);

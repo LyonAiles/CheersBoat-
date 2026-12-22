@@ -16,6 +16,20 @@ try {
  w.eval(fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8'));
  assert.equal(get('nauticMapToolbar').querySelectorAll('.chart-toolbar-slot').length,8);
  assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,1);
+ const lower=get('nauticMapLowerToolbar');
+ assert.equal(lower.previousElementSibling,get('mapWrap'),'lower row is outside the actual chart');
+ assert.equal(lower.children.length,8);assert.ok([...lower.children].every(b=>b.disabled));
+ assert.equal(new Set([...lower.children].map(b=>b.style.getPropertyValue('--lower-slot-color'))).size,8);
+ assert.equal(lower.hidden,true);
+ Object.defineProperty(get('nauticMapToolbar'),'offsetHeight',{value:48});
+ w.nauticSetLowerToolbar(true);assert.equal(lower.hidden,false);
+ assert.equal(get('mapWrap').style.getPropertyValue('--nautic-lower-toolbar-height'),'24px');
+ assert.equal(lower.style.getPropertyValue('--nautic-lower-toolbar-height'),'24px');
+ assert.ok(get('mapWrap').classList.contains('nautic-lower-toolbar-visible'));
+ assert.equal(w.localStorage.getItem('nautic-map-lower-toolbar'),'true');
+ w.nauticSetLowerToolbar(false);assert.equal(lower.hidden,true);
+ assert.ok(!get('mapWrap').classList.contains('nautic-lower-toolbar-visible'));
+
  assert.deepEqual([...get('nauticMapReadouts').children].map(el=>el.id),['nauticTidalStatus','aisTrafficStatus','mapGps']);
  assert.ok(get('nauticSonarMenu').querySelector('svg'),'font-independent transducer icon');
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
