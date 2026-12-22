@@ -696,11 +696,11 @@ public class MainActivity extends Activity {
     t.placeCall(Uri.fromParts("tel",number,null),extras);
    }catch(Exception e){toast("Téléphone indisponible");}
   }
-  @JavascriptInterface public void directContactCall(String number){runOnUiThread(()->{
+  @JavascriptInterface public void directContactCall(String number,boolean speaker){runOnUiThread(()->{
    JSONObject settings;
    try{settings=new JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}"));}catch(Exception e){return;}
    if("sip".equals(settings.optString("callMode")))return;
-   placeOrdinaryCall(number,false,CONTACT_CALL);
+   placeOrdinaryCall(number,speaker,CONTACT_CALL);
   });}
   @JavascriptInterface public void favoriteFeedback(){runOnUiThread(()->{
    interactionSound("hold");

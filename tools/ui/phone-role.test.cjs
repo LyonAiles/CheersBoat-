@@ -6,6 +6,8 @@ assert.match(manifest,/NauticCallScreenActivity" android:exported="false"/);
 assert.match(manifest,/NauticCallAction" android:exported="false"/);
 assert.match(manifest,/NauticDialActivity[\s\S]*?android.intent.action.DIAL[\s\S]*?android:scheme="tel"/);
 const root='app/src/main/java/fr/nautic/test/',main=fs.readFileSync(root+'MainActivity.java','utf8'),service=fs.readFileSync(root+'NauticInCallService.java','utf8'),dial=fs.readFileSync(root+'NauticDialActivity.java','utf8');
+assert.match(main,/directContactCall\(String number,boolean speaker\)/);
+assert.match(main,/placeOrdinaryCall\(number,speaker,CONTACT_CALL\)/);
 assert.match(main,/createRequestRoleIntent\(android.app.role.RoleManager.ROLE_DIALER\)/);
 assert.doesNotMatch(main,/dashboard.addView\(phonePanel,phoneLayout\)/);
 assert.match(main,/dashboardForeground\(false\)/);

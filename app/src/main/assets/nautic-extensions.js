@@ -336,6 +336,7 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
  <div id="smsFields"><label class="formLabel">Message<textarea id="emText"></textarea></label>
  <label class="settingRow"><input type="checkbox" id="emAttachPhoto"><span>Joindre la photo du bateau (partage/MMS compatible)</span></label></div>
  <div class="${mode==='contacts'?'nautic-phone-actions':''}"><button id="emAction" class="emAction">📞 CONTACTER</button>
+ ${mode==='contacts'?'<button id="emSpeakerAction" class="emAction" type="button" aria-label="Appeler avec haut-parleur" title="Appeler avec haut-parleur">🔊 Avec HP</button>':''}
  <button id="emContacts">${mode==='contacts'?'Contacts':'Choisir dans les contacts du téléphone'}</button></div></section>
  ${mode==='urgent'?' <p class="muted">Les appels ouvrent le composeur ; les messages restent à confirmer dans l\'application de messagerie. Le 114 est un service d\'urgence par écrit.</p>':''}`,true);
  if(mode==='contacts'){
@@ -364,7 +365,8 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
   get('emPhone').readOnly=mode==='urgent'&&state.testMode;
   const isSms=mode==='urgent'&&c.mode==='sms';get('smsFields').hidden=!isSms;
   get('emAction').classList.toggle('emUrgentAction',!!c.urgent);
-  get('emAction').textContent=isSms?'✉ PRÉPARER LE MESSAGE':c.urgent?'📞 APPELER LES SECOURS':'📞 APPELER';
+  get('emAction').textContent=mode==='contacts'&&state.callMode!=='sip'?'☎ Sans HP':isSms?'✉ PRÉPARER LE MESSAGE':c.urgent?'📞 APPELER LES SECOURS':'📞 APPELER';
+  if(mode==='contacts'&&state.callMode!=='sip'){get('emAction').setAttribute('aria-label','Appeler sans haut-parleur');get('emAction').title='Appeler sans haut-parleur';}
   if(isSms){autoMessage=messageFor(c,get('emText').dataset.address);get('emText').value=autoMessage;}
  }
  draw();refresh();
@@ -380,7 +382,7 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
  }
  if(mode==='contacts'){get('recentCalls').addEventListener('nautic-history-ready',()=>{selectedRecent=null;draw();refresh()});nativeCall('recentPhoneCalls');}
  resolveEmergencyAddress().then(address=>{const field=get('emText');if(!field)return;const previous=autoMessage;field.dataset.address=address;const c=contacts[selected];autoMessage=messageFor(c,address);if(field.value===previous)field.value=autoMessage});
- get('emAction').onclick=()=>{
+ const contactAction=(withSpeaker=false)=>{
   const n=mode==='urgent'&&state.testMode?testNumber:get('emPhone').value.trim();if(!n){alert((window.NauticUI?.translate||String)('Numéro manquant. Renseigne-le dans les paramètres.'));return}
   const recent=selectedRecent!==null?[...phoneHistory,...(state.recentCalls||[])].filter((c,i,arr)=>arr.findIndex(x=>x.number===c.number)===i)[selectedRecent]:null;
   const c=recent?{label:recent.label,phone:recent.number,mode:recent.mode||'call',type:recent.label}:contacts[selected];
@@ -389,12 +391,14 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
    if(/^(15|17|18|112|114|115|119|191|196|197|116000|116117)$/.test(n.replace(/[^+0-9]/g,''))){alert((window.NauticUI?.translate||String)('Pour joindre les secours, utilise le bouton SOS (31).'));return;}
    if(!ordinary){alert((window.NauticUI?.translate||String)('Numéro de téléphone invalide.'));return;}
    if(state.callMode==='sip'){callNumber(ordinary);return;}
-   if(!nativeCall('directContactCall',ordinary)){alert((window.NauticUI?.translate||String)('Appel direct indisponible. Utilise Nautic sur Android.'));return;}
+   if(!nativeCall('directContactCall',ordinary,withSpeaker)){alert((window.NauticUI?.translate||String)('Appel direct indisponible. Utilise Nautic sur Android.'));return;}
    state.recentCalls=[{label:c.label,number:ordinary,mode:'call'},...(state.recentCalls||[]).filter(x=>x.number!==ordinary)].slice(0,8);persist();dialog.close();return;
   }
   if(!state.testMode){state.recentCalls=[{label:c.label,number:n,mode:c.mode},...(state.recentCalls||[]).filter(x=>x.number!==n)].slice(0,8);persist()}
   if(c.mode==='sms'){const msg=get('emText').value;if(get('emAttachPhoto').checked)shareEmergencyPhoto(n,msg);else smsNumber(n,msg)}else callNumber(n,!!c.urgent)
  };
+ get('emAction').onclick=()=>contactAction(false);
+ if(mode==='contacts'){const speakerAction=get('emSpeakerAction');speakerAction.disabled=state.callMode==='sip';if(speakerAction.disabled)speakerAction.title='Audio géré par l’application SIP';speakerAction.onclick=()=>contactAction(true);}
  get('emContacts').disabled=mode==='urgent'&&state.testMode;
  get('emContacts').onclick=()=>{if(!nativeCall('pickContact'))alert((window.NauticUI?.translate||String)('Sélecteur de contacts indisponible'))};
 }

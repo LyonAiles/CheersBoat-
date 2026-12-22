@@ -1013,5 +1013,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #dialog.nautic-phone-dialog .dialogTop button{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;margin:0!important;flex:0 0 44px!important;display:grid;place-items:center}
 #dialog.nautic-phone-dialog .nautic-phone-role{display:grid;gap:6px}
 #dialog.nautic-phone-dialog .nautic-phone-role button{width:100%;margin:0}
-#dialog.nautic-phone-dialog .nautic-phone-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-#dialog.nautic-phone-dialog .nautic-phone-actions button{width:100%;min-height:52px;margin:0!important;padding:8px 4px;font-size:clamp(15px,3.8vw,21px)}
+#dialog.nautic-phone-dialog .nautic-phone-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+#dialog.nautic-phone-dialog .nautic-phone-actions button{width:100%;min-height:52px;margin:0!important;padding:8px 4px;font-size:clamp(13px,3.2vw,18px)}
+
+#dialog.nautic-phone-dialog .nautic-phone-actions #emSpeakerAction:disabled{opacity:.45}
