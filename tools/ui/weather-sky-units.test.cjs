@@ -9,6 +9,10 @@ assert.equal(U.format(30,'km/h',1,false),'30.0 km/h');
 assert.equal(U.text('89 × 16 m',true),'292.0 × 52.5 ft');
 assert.equal(U.text('32 min',true),'32 min');
 assert.equal(S.condition(0),'clear');assert.equal(S.condition(2),'partly');assert.equal(S.condition(61),'rain');assert.equal(S.condition(73),'snow');assert.equal(S.condition(95),'storm');assert.equal(S.condition(undefined),null);assert.equal(S.condition(1),'few');assert.equal(S.condition(51),'drizzle');assert.equal(S.condition(65),'heavy');assert.equal(S.condition(66),'freezing');assert.equal(S.condition(81),'showers');assert.equal(S.palette,undefined);
+const moonEpoch=Date.UTC(2000,0,6,18,15),moonPeriod=29.530588*86400000;
+assert.equal(S.moonPhase(moonEpoch),0);assert.ok(Math.abs(S.moonPhase(moonEpoch+moonPeriod/4)-.25)<1e-8);
+assert.equal(S.moonShape(0),'');assert.match(S.moonShape(.25),/A0.001 50 0 0 0/);
+assert.match(S.moonShape(.5),/A50.000 50 0 0 1/);assert.equal(S.moonShape(.9999),'');
 const dom=new JSDOM('<div id="mapWrap"><div id="nauticVectorMap"><canvas class="maplibregl-canvas"></canvas></div></div>',{pretendToBeVisual:true,runScripts:'outside-only',url:'https://nautic.test/'});
 try{
  const w=dom.window,d=w.document;let pitch=70,t=Date.now(),tick;w.nauticWeatherMapPitch=()=>pitch;w.Date.now=()=>t;w.nauticEvery=fn=>{tick=fn;};
@@ -16,7 +20,7 @@ try{
  assert.match(w.NauticUI.translate('Vent 20 · Raf. 40 km/h · 00:01','en','weatherTime'),/Wind 12 · Gust 24.9 mph/);assert.match(w.NauticUI.translate('8°C','en','weatherLabel'),/46 °F/);const sky=d.getElementById('nauticWeatherSky');assert.ok(sky.hidden);
  w.dispatchEvent(new w.CustomEvent('nautic-weather-updated',{detail:{code:61,day:true,at:t}}));assert.equal(sky.hidden,false);assert.equal(sky.dataset.weather,'rain');
  pitch=0;tick();assert.ok(sky.hidden);pitch=70;tick();assert.equal(sky.hidden,false);
- w.dispatchEvent(new w.CustomEvent('nautic-weather-updated',{detail:{code:0,day:false,at:t,next:61}}));assert.equal(sky.dataset.night,'true');assert.equal(sky.dataset.trend,'rain');
+ w.dispatchEvent(new w.CustomEvent('nautic-weather-updated',{detail:{code:0,day:false,at:t,next:61}}));assert.equal(sky.dataset.night,'true');assert.equal(sky.dataset.trend,'rain');assert.ok(sky.querySelector('.sky-moon path').hasAttribute('d'),'night phase is rendered in the sky');
  assert.equal(d.getElementById('nauticWeatherSkyTest'),null,'no simulation control');
  assert.equal(sky.querySelector('.sky-rain,.sky-snow'),null,'no artificial rain/snow particles');
  assert.equal(w.nauticWeatherSkyEnabled(),true,'default on');

@@ -9,12 +9,20 @@
   if(code===80||code===81)return 'showers';if(code===82)return 'heavy';if(code===85||code===86)return 'snow';
   if(code>=95&&code<=99)return 'storm';return null;
  };
- const api={condition};if(typeof module!=='undefined'){module.exports=api;return;}
+ // Approximate phase from the mean synodic period (NASA, new moon 2000-01-06
+ // 18:15 UTC). The sky illustrates illumination, not moonrise or exact position.
+ const moonPhase=time=>{const period=29.530588*86400000,epoch=Date.UTC(2000,0,6,18,15),age=((time-epoch)%period+period)%period;return age/period;};
+ const moonShape=phase=>{
+  const angle=phase*2*Math.PI,c=Math.cos(angle),rx=Math.abs(c)*50;
+  if((1-c)/2<.006)return '';
+  return 'M50 0 A50 50 0 0 1 50 100 A'+Math.max(.001,rx).toFixed(3)+' 50 0 0 '+(c<0?1:0)+' 50 0 Z';
+ };
+ const api={condition,moonPhase,moonShape};if(typeof module!=='undefined'){module.exports=api;return;}
  const doc=root.document,wrap=doc.getElementById('mapWrap');if(!wrap)return;
  const key='nautic-weather-sky-enabled';
  let enabled=true;try{enabled=root.localStorage.getItem(key)!=='false';}catch(_){}
  const sky=doc.createElement('div');sky.id='nauticWeatherSky';sky.hidden=true;sky.setAttribute('aria-hidden','true');
- sky.innerHTML='<i class="sky-picture"></i><i class="sky-next"></i><i class="sky-sun"></i><i class="sky-stars"></i>';wrap.append(sky);
+ sky.innerHTML='<i class="sky-picture"></i><i class="sky-next"></i><i class="sky-sun"></i><i class="sky-moon"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#e1e9fa"/></svg></i><i class="sky-stars"></i>';wrap.append(sky);
  let gpsReading=root.nauticWeatherSkyReading?.()||null;
  // Exploration is independent of the GPS weather instruments. Cache by geographic
  // proximity, rather than screen pixels or zoom, and query only after settling.
@@ -67,6 +75,7 @@
   const hidden=!permitted||!fresh(reading);if(sky.hidden!==hidden)sky.hidden=hidden;
   if(hidden)return;
   attr('source',reading===gpsReading?'gps':'map');attr('weather',c);attr('trend',condition(reading.next)||c);const daytime=valid(reading.location)&&root.NauticDayNight?.daylight?root.NauticDayNight.daylight(new Date(),reading.location):reading.day!==false;attr('night',daytime?'false':'true');
+  if(!daytime){const phase=moonPhase(Date.now()),path=sky.querySelector('.sky-moon path'),shape=moonShape(phase),mirrored=(phase>.5)!==(valid(reading.location)&&reading.location.lat<0);if(path.getAttribute('d')!==shape)path.setAttribute('d',shape);const transform=mirrored?'translate(100 0) scale(-1 1)':'';if(path.getAttribute('transform')!==transform)path.setAttribute('transform',transform);}
  }
  root.nauticWeatherSkyEnabled=()=>enabled;
  root.nauticSetWeatherSkyEnabled=value=>{enabled=value===true;try{root.localStorage.setItem(key,String(enabled));}catch(_){}render();};
