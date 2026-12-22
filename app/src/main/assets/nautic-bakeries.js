@@ -14,7 +14,7 @@
  function configure(){generation++;pending?.abort();pending=null;center=null;queriedAt=0;items=[];searchState='';control.setAttribute('aria-pressed',String(enabled));localStorage.setItem('nautic-shops-radius',String(radius));render();if(enabled)search();}
  control.onclick=()=>{window.modal?.('Commerces à proximité','<label><input id="shopsEnabled" type="checkbox"> Afficher les commerces</label><label class="formLabel">Rayon : <output id="shopsRadiusValue"></output><input id="shopsRadius" type="range" min="100" max="5000" step="100"></label><label><input id="shopsBakeries" type="checkbox"> 🥐 Boulangeries et pâtisseries</label><br><label><input id="shopsFood" type="checkbox"> 🛒 Alimentations et épiceries</label><p class="muted">Aucune recherche au démarrage. Rayon à vol d’oiseau autour du GPS. Toucher un commerce pour y aller à pied.</p>');const get=id=>document.getElementById(id),toggle=get('shopsEnabled'),slider=get('shopsRadius'),value=get('shopsRadiusValue');if(!toggle)return;toggle.checked=enabled;toggle.onchange=()=>{enabled=toggle.checked;configure();};slider.value=String(radius);const label=()=>value.textContent=radius>=1000?(radius/1000).toLocaleString('fr-FR')+' km':radius+' m';label();slider.oninput=()=>{radius=Number(slider.value);label();render();};slider.onchange=configure;for(const [id,type]of [['shopsBakeries','bakery'],['shopsFood','food']]){const checkbox=get(id);checkbox.checked=type==='food'?food:bakeries;checkbox.onchange=()=>{if(type==='food')food=checkbox.checked;else bakeries=checkbox.checked;configure();};}note.style.cssText='font-size:10px';get('dialogContent')?.append(note);render();};
  const markers=new Map(),esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function shown(){return enabled&&foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart');}
+ function shown(){return enabled&&window.NauticChartLayers?.enabled('shops')!==false&&foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart');}
  function render(){
   layer.hidden=!shown();if(!shown()||!C.valid(fix)){note.hidden=true;return;}
   const candidates=[],near=tileItems();for(const item of [...items,...near].filter(relevant))if(!candidates.some(p=>C.distance(p,item)<5||(p.name===item.name&&C.distance(p,item)<20)))candidates.push(item);
@@ -51,6 +51,7 @@
   }catch(error){if(token!==generation)return;const reason=String(error?.message||'');note.title=reason;searchState=/pause serveur|HTTP 429/i.test(reason)?'Commerces · serveur temporairement en pause':/délai|Abort|timeout/i.test(reason)||controller.signal.aborted?'Commerces · délai de recherche dépassé':'Commerces · recherche indisponible';}
   finally{clearTimeout(timer);if(token===generation){pending=null;render();}}
  }
+ window.addEventListener('nautic-chart-layers',e=>{if(e.detail==='shops'||e.detail==='all'){render();search();}});
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;render();search();});
  document.addEventListener('visibilitychange',()=>{render();search();});
  new MutationObserver(()=>{render();search();}).observe(wrap,{attributes:true,attributeFilter:['class']});

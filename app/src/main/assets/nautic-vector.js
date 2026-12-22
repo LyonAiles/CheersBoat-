@@ -82,7 +82,7 @@
     filter:['all',['==','$type','Point'],['has','vigilance']],
     layout:{'icon-image':['concat','nautic-',['get','vigilance']],'icon-size':0.6,
      'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport'}});
-   sync();window.dispatchEvent(new Event('nauticaisready'));
+   window.NauticChartLayers?.apply(vector);sync();window.dispatchEvent(new Event('nauticaisready'));
   });
   vector.on('error',e=>{if(!loaded)notice('Chargement vectoriel…');});
   vector.getCanvas().addEventListener('webglcontextlost',e=>{e.preventDefault();if(generation===request)fallback('Ressources graphiques insuffisantes');});
@@ -1265,7 +1265,7 @@
   if(Array.isArray(cached))signCache=cached.filter(entry=>entry?.bounds&&Array.isArray(entry.items));
  }catch(_){}
  function mapWorks(){
-  if(navigationMapEngine(options.mapEngine)==='none')return [];
+  if(navigationMapEngine(options.mapEngine)==='none'||window.NauticChartLayers?.enabled('works')===false)return [];
   return [...(options.waterwayWorks===false?[]:lastList),...(signButton.hidden?[]:signs)];
  }
  function signArea(){
@@ -1678,7 +1678,7 @@
    alertEngine = engine;
   }
   if (!engine) return;
-  const entries = navigationMapEngine(options.mapEngine)==='none'||window.nauticSondeurEnabled===false||window.nauticSondeurRunning?.()!==true||options.waterwayTypes?.sondeurAlert === false ? [] : (window.nauticSondeurAlertPoints?.() || []).filter(entry=>!entry.simulated);
+  const entries = navigationMapEngine(options.mapEngine)==='none'||window.nauticSondeurEnabled===false||window.nauticSondeurRunning?.()!==true||options.waterwayTypes?.sondeurAlert === false||window.NauticChartLayers?.enabled('alerts')===false ? [] : (window.nauticSondeurAlertPoints?.() || []).filter(entry=>!entry.simulated);
   const keys = new Set(entries.map(entry => entry.time));
   for (const [key, marker] of alertMarkers) {
    if (!keys.has(key)) { marker.remove(); alertMarkers.delete(key); }
@@ -1701,6 +1701,13 @@
   }
  }
  window.nauticEvery(syncSondeurAlerts, 1000, true);
+ window.addEventListener('nautic-chart-layers',event=>{
+  const key=event.detail;
+  if(key==='all'||key==='works'){lastRender='';renderWorks();}
+  if(key==='all'||key==='alerts')syncSondeurAlerts();
+  if((key==='all'||key==='names'||key==='shops')&&active&&vector)window.NauticChartLayers?.apply(vector);
+ });
+
  window.nauticWeatherMapPitch=()=>active&&vector?vector.getPitch():null;
  window.nauticWeatherMapLocation=()=>{
   if(!active||!vector)return null;

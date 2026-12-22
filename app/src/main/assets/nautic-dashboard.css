@@ -1025,3 +1025,21 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #nauticMapLowerToolbar>button{width:100%;height:100%;min-width:0!important;min-height:0!important;padding:0!important;border-radius:4px;border:1px solid #b1d5df80!important;background:var(--lower-slot-color)!important;color:#deeff6;font-size:12px;line-height:1;opacity:1!important;cursor:default}
 @media(orientation:portrait){#app #nauticMapLowerToolbar{grid-area:navigation!important}}
 @media(orientation:landscape){#app .center>#mapWrap,#app .center>#nauticMapLowerToolbar{grid-row:1;grid-column:1}}
+
+/* Quick layer buttons: bright selected colours, muted with a clear slash when hidden. */
+#app #nauticMapLowerToolbar>button{position:relative;display:grid;place-items:center;box-sizing:border-box;cursor:pointer;touch-action:manipulation;overflow:hidden}
+#app #nauticMapLowerToolbar>button svg{width:auto;height:82%;max-width:90%;pointer-events:none}
+#app #nauticMapLowerToolbar>button[aria-pressed="false"]{filter:saturate(.35);opacity:.54!important}
+#app #nauticMapLowerToolbar>button[aria-pressed="false"]::after{content:"";position:absolute;left:15%;right:15%;top:50%;height:2px;background:#d9edf3;transform:rotate(-30deg);pointer-events:none}
+#app #nauticMapLowerToolbar>button:disabled{cursor:default;opacity:.5!important;border-style:dashed!important}
+#mapWrap.nautic-hide-works :is(#nauticWaterwayStatus,#nauticSignButton){display:none!important}
+/* Reclaim small gaps first on a short portrait display. The extra menu stays half-height. */
+@media(orientation:portrait) and (max-height:760px){
+ #app.nautic-lower-toolbar-active .layout,#app.nautic-lower-toolbar-active .left{row-gap:2px!important}
+ #app.nautic-lower-toolbar-active .left>.card{padding-block:3px!important;border-radius:7px!important}
+ #app.nautic-lower-toolbar-active #mapWrap #nauticMapToolbar .chart-toolbar-button{width:min(calc(100% - 6px),38px)!important;border-radius:5px!important}
+}
+@media(orientation:landscape) and (max-height:460px){
+ #app.nautic-lower-toolbar-active .center{row-gap:2px!important}
+ #app.nautic-lower-toolbar-active #mapWrap #nauticMapToolbar .chart-toolbar-button{width:min(calc(100% - 6px),34px)!important;border-radius:5px!important}
+}

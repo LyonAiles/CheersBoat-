@@ -18,7 +18,44 @@ try {
  assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,1);
  const lower=get('nauticMapLowerToolbar');
  assert.equal(lower.previousElementSibling,get('mapWrap'),'lower row is outside the actual chart');
- assert.equal(lower.children.length,8);assert.ok([...lower.children].every(b=>b.disabled));
+ assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,4);
+ const buttons=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops'].map(get);
+ assert.ok(buttons.every(b=>b.querySelector('svg')&&b.getAttribute('aria-pressed')==='true'));
+ const layerChanges=[];w.addEventListener('nautic-chart-layers',e=>layerChanges.push(e.detail));
+ buttons[0].click();assert.equal(buttons[0].getAttribute('aria-pressed'),'false');assert.ok(get('mapWrap').classList.contains('nautic-hide-works'));
+ buttons[1].click();assert.equal(w.NauticChartLayers.enabled('alerts'),false);assert.equal(w.NauticChartLayers.enabled('works'),false);
+ assert.deepEqual(calls,['ready'],'switches never start or stop sonar');
+ buttons[0].click();assert.equal(w.NauticChartLayers.enabled('works'),true);
+ assert.equal(w.NauticChartLayers.enabled('alerts'),false);buttons[1].click();
+ assert.deepEqual(layerChanges,['works','alerts','works','alerts']);
+ // Each palette has its own layer IDs and original filter/layout values.
+ const place={id:'place_city',type:'symbol','source-layer':'place',layout:{'text-field':['get','name']}};
+ const rail={id:'railway',type:'line','source-layer':'transportation'};
+ const poi={id:'poi_r1',type:'symbol','source-layer':'poi',filter:['==','rank',1],layout:{'text-field':'{name}'}};
+ const own={id:'nautic-works',type:'symbol','source-layer':'poi',layout:{'text-field':'{label}'}};
+ const shop={id:'poi_shop',type:'symbol','source-layer':'poi'};
+ const nativeLayers=[place,rail,poi,own,shop],makeEngine=()=>({getStyle:()=>({layers:nativeLayers}),changes:[],setLayoutProperty(id,k,v){this.changes.push([id,k,v]);},setFilter(id,v){this.changes.push([id,'filter',v]);}});
+ const engine=makeEngine();w.NauticChartLayers.apply(engine);assert.equal(engine.changes.length,0);
+ buttons[2].click();buttons[3].click();w.NauticChartLayers.apply(engine);
+ assert.equal(JSON.stringify(engine.changes[0]),JSON.stringify(['place_city','text-field','']));
+ assert.equal(JSON.stringify(engine.changes[1].slice(0,2)),JSON.stringify(['poi_r1','filter']));
+ assert.equal(JSON.stringify(engine.changes[1][2][1]),JSON.stringify(['==',['get','rank'],1]));
+ assert.equal(engine.changes[2][0],'poi_shop');
+ assert.ok(!engine.changes.some(c=>['railway','nautic-works'].includes(c[0])));
+ const newPalette=makeEngine();w.NauticChartLayers.apply(newPalette);assert.equal(newPalette.changes.length,3);
+ buttons[2].click();buttons[3].click();w.NauticChartLayers.apply(newPalette);
+ assert.equal(JSON.stringify(newPalette.changes[3]),JSON.stringify(['place_city','text-field',['get','name']]));
+ assert.equal(JSON.stringify(newPalette.changes[4]),JSON.stringify(['poi_r1','filter',['==','rank',1]]));
+ assert.ok(Object.values(JSON.parse(w.localStorage.getItem('nautic-map-quick-layers'))).every(Boolean));
+ // Works are gated while their own detailed filters remain untouched. Extract the
+ // actual rendering selector without bootstrapping remote map libraries.
+ const vectorCode=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
+ const start=vectorCode.indexOf(' function mapWorks()'),end=vectorCode.indexOf(' function signArea()',start);
+ const vm=require('node:vm'),ctx={window:{NauticChartLayers:w.NauticChartLayers},navigationMapEngine:v=>v,options:{mapEngine:'legacy',waterwayWorks:true},lastList:[{id:'lock'}],signButton:{hidden:false},signs:[{id:'sign'}]};
+ vm.createContext(ctx);vm.runInContext(vectorCode.slice(start,end),ctx);
+ assert.equal(ctx.mapWorks().length,2);buttons[0].click();assert.equal(ctx.mapWorks().length,0);
+ assert.equal(ctx.options.waterwayWorks,true);buttons[0].click();assert.equal(ctx.mapWorks().length,2);
+
  assert.equal(new Set([...lower.children].map(b=>b.style.getPropertyValue('--lower-slot-color'))).size,8);
  assert.equal(lower.hidden,true);
  Object.defineProperty(get('nauticMapToolbar'),'offsetHeight',{value:48});
