@@ -69,7 +69,7 @@ const css=document.createElement('style');css.textContent=`
  .testBadge{background:#75420c;color:#fff;padding:5px;border-radius:5px;font-weight:bold}
  `;document.head.append(css);
 const openModal=(title,body,full=false)=>{dialog.classList.remove('nautic-settings');dialog.querySelector('.dialogTop #settingsSave')?.remove();dialog.classList.toggle('nautic-full',full);modal(title,body)};
-dialog.addEventListener('close',()=>dialog.classList.remove('nautic-full'));
+dialog.addEventListener('close',()=>{dialog.classList.remove('nautic-full','nautic-phone-dialog');dialog.querySelector('.dialogTop #favoriteCallSettings')?.remove();});
 function nativeCall(fn,...args){if(native&&typeof native[fn]==='function'){native[fn](...args);return true}return false}
 function callNumber(n,urgent=false){
  const number=n.replace(/[^+0-9]/g,'');
@@ -331,13 +331,18 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
  openModal(mode==='urgent'?'Urgences':'Derniers appels',`${mode==='urgent'?`<p class="${state.testMode?'testBadge':'muted'}">${state.testMode?'MODE TEST — aucun appel aux secours : numéro personnel uniquement':'MODE RÉEL — vérifie avant de contacter les secours'}</p>`:''}
  ${mode==='urgent'?'<h3>🚨 URGENCES</h3><div id="emUrgent" class="emChoices"></div>':''}
 
- ${mode==='contacts'?'<div class="nautic-local-settings-bar"><button type="button" id="favoriteCallSettings" aria-label="Paramètres du numéro favori" aria-expanded="false">⚙</button></div><section id="favoriteCallOptions" class="nautic-local-settings" hidden><label class="formLabel">'+objectLabel('favoriteCallNumber','Numéro favori')+'<input id="favoriteCallNumber" type="tel" inputmode="tel" value="'+esc(state.favoritePhone||'')+'"></label><label><input id="favoriteCallSpeaker" type="checkbox" '+(state.favoriteSpeaker!==false?'checked':'')+'> '+objectLabel('favoriteCallSpeaker','Haut-parleur au démarrage')+'</label><button type="button" id="favoriteCallSave">'+tr('Mémoriser le favori','Save favourite','Favoriet opslaan')+'</button><label class="formLabel">'+objectLabel('nauticPhoneRole','Téléphone intégré Android')+'<button type="button" id="nauticPhoneRole">'+tr("Choisir le composeur par défaut","Choose default dialler","Standaard kiezer kiezen")+'</button><output id="nauticPhoneRoleStatus"></output></label><p class="muted">'+tr("Android : Applications → Applis par défaut → Composeur (ou Application Téléphone) → Nautic. Pour annuler, sélectionner le composeur d’origine. Le réglage numéro de l’appelant et spam est indépendant.","Android: Apps → Default apps → Dialler (or Phone app) → Nautic. To undo, select your original dialler. Caller ID and spam settings are separate.","Android: Apps → Standaard-apps → Kiezer (of Telefoon-app) → Nautic. Kies de oorspronkelijke kiezer om dit ongedaan te maken. Beller-ID en spam staan hier los van.")+'</p><p class="muted">'+tr('Appui long : appel direct du favori. Le mode TEST des urgences ne modifie pas les numéros du téléphone.','Hold to call the favourite directly. Emergency TEST mode does not change ordinary phone numbers.','Houd ingedrukt om de favoriet direct te bellen. De TEST-modus voor noodgevallen wijzigt gewone telefoonnummers niet.')+'</p></section><section class="emPanel"><h3>Derniers numéros</h3><div id="recentCalls" class="emChoices"></div></section>':''}
+ ${mode==='contacts'?'<div class="nautic-local-settings-bar"><button type="button" id="favoriteCallSettings" aria-label="Paramètres du numéro favori" aria-expanded="false">⚙</button></div><section id="favoriteCallOptions" class="nautic-local-settings" hidden><label class="formLabel">'+objectLabel('favoriteCallNumber','Numéro favori')+'<input id="favoriteCallNumber" type="tel" inputmode="tel" value="'+esc(state.favoritePhone||'')+'"></label><label><input id="favoriteCallSpeaker" type="checkbox" '+(state.favoriteSpeaker!==false?'checked':'')+'> '+objectLabel('favoriteCallSpeaker','Haut-parleur au démarrage')+'</label><button type="button" id="favoriteCallSave">'+tr('Mémoriser le favori','Save favourite','Favoriet opslaan')+'</button><label class="formLabel nautic-phone-role">'+objectLabel('nauticPhoneRole','Téléphone intégré Android')+'<button type="button" id="nauticPhoneRole">'+tr("Choisir le composeur par défaut","Choose default dialler","Standaard kiezer kiezen")+'</button><output id="nauticPhoneRoleStatus"></output></label><p class="muted">'+tr("Android : Applications → Applis par défaut → Composeur (ou Application Téléphone) → Nautic. Pour annuler, sélectionner le composeur d’origine. Le réglage numéro de l’appelant et spam est indépendant.","Android: Apps → Default apps → Dialler (or Phone app) → Nautic. To undo, select your original dialler. Caller ID and spam settings are separate.","Android: Apps → Standaard-apps → Kiezer (of Telefoon-app) → Nautic. Kies de oorspronkelijke kiezer om dit ongedaan te maken. Beller-ID en spam staan hier los van.")+'</p><p class="muted">'+tr('Appui long : appel direct du favori.','Hold to call the favourite directly.','Houd ingedrukt om de favoriet direct te bellen.')+'</p></section><section class="emPanel"><h3>Derniers numéros</h3><div id="recentCalls" class="emChoices"></div></section>':''}
  <section class="emPanel"><h3 id="emSelected"></h3><label class="formLabel">Numéro<input id="emPhone" type="tel"></label>
  <div id="smsFields"><label class="formLabel">Message<textarea id="emText"></textarea></label>
  <label class="settingRow"><input type="checkbox" id="emAttachPhoto"><span>Joindre la photo du bateau (partage/MMS compatible)</span></label></div>
- <button id="emAction" class="emAction">📞 CONTACTER</button>
- <button id="emContacts">Choisir dans les contacts du téléphone</button></section>
- <p class="muted">${mode==='contacts'?'Appels directs aux numéros réels. Le mode TEST concerne uniquement SOS (31).':'Les appels ouvrent le composeur ; les messages restent à confirmer dans l\'application de messagerie. Le 114 est un service d\'urgence par écrit.'}</p>`,true);
+ <div class="${mode==='contacts'?'nautic-phone-actions':''}"><button id="emAction" class="emAction">📞 CONTACTER</button>
+ <button id="emContacts">${mode==='contacts'?'Contacts':'Choisir dans les contacts du téléphone'}</button></div></section>
+ ${mode==='urgent'?' <p class="muted">Les appels ouvrent le composeur ; les messages restent à confirmer dans l\'application de messagerie. Le 114 est un service d\'urgence par écrit.</p>':''}`,true);
+ if(mode==='contacts'){
+  dialog.classList.add('nautic-phone-dialog');
+  const header=dialog.querySelector('.dialogTop'),gear=get('favoriteCallSettings'),bar=gear?.parentElement,close=header?.querySelector('#dialogClose');
+  if(header&&gear&&close){header.insertBefore(gear,close);bar?.remove();}
+ }
  function draw(){
   const drawGroup=(id,items)=>{const box=get(id);box.innerHTML=items.map(([c,i])=>`<button type="button" class="emChoice ${selectedRecent===null&&selected===i?'active':''}" data-target="${i}"><span>${esc(c.icon|| (c.mode==='sms'?'✉':'☎'))}</span><strong>${esc(c.label)}</strong></button>`).join('');box.querySelectorAll('[data-target]').forEach(el=>el.onclick=()=>{selected=Number(el.dataset.target);selectedRecent=null;draw();refresh()})};
   if(mode==='urgent')drawGroup('emUrgent',contacts.map((c,i)=>[c,i]).filter(([c])=>c.urgent));
@@ -353,7 +358,8 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
   selectedLabel.textContent=c.label;
   if(recent||selected>=contactDefaults.length)selectedLabel.setAttribute('data-no-i18n','');
   else selectedLabel.setAttribute('data-i18n','');
-  get('emSelected').replaceChildren(document.createTextNode((c.icon||'☎')+' '),selectedLabel);
+  if(mode==='contacts'&&!recent)get('emSelected').replaceChildren(document.createTextNode(c.icon||'☎'));
+  else get('emSelected').replaceChildren(document.createTextNode((c.icon||'☎')+' '),selectedLabel);
   get('emPhone').value=mode==='urgent'&&state.testMode?testNumber:c.phone;
   get('emPhone').readOnly=mode==='urgent'&&state.testMode;
   const isSms=mode==='urgent'&&c.mode==='sms';get('smsFields').hidden=!isSms;

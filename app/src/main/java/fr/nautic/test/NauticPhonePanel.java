@@ -44,7 +44,8 @@ final class NauticPhonePanel extends LinearLayout {
     CallAudioState audio=service.getCallAudioState();
     button(row,audio!=null&&audio.getRoute()==CallAudioState.ROUTE_SPEAKER?tr("HP : ON","Speaker: ON","Luidspreker: AAN"):tr("Haut-parleur","Speaker","Luidspreker"),0xff215c70,service::speaker);
     button(row,audio!=null&&audio.isMuted()?tr("Micro coupé","Muted","Gedempt"):tr("Micro","Mic","Microfoon"),0xff215c70,service::mute);
-    button(row,tr("Raccrocher","Hang up","Ophangen"),0xffa82f37,()->service.command(id,"hangup"));
+    LinearLayout end=new LinearLayout(host);addView(end,new LayoutParams(-1,-2));
+    button(end,tr("Raccrocher","Hang up","Ophangen"),0xffa82f37,()->service.command(id,"hangup"));
     if(c.getState()==Call.STATE_ACTIVE||c.getState()==Call.STATE_HOLDING){
      LinearLayout extra=new LinearLayout(host);addView(extra,new LayoutParams(-1,-2));
      if(c.getDetails()!=null&&(c.getDetails().can(Call.Details.CAPABILITY_HOLD)||c.getState()==Call.STATE_HOLDING))button(extra,c.getState()==Call.STATE_HOLDING?tr("Reprendre","Resume","Hervatten"):tr("Attente","Hold","Wacht"),0xff215c70,()->service.command(id,"hold"));

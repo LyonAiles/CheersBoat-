@@ -11,7 +11,7 @@ import android.view.*;
 import android.widget.*;
 
 /** ACTION_DIAL is always a confirmation screen, never a call on launch. */
-public final class NauticDialActivity extends Activity {
+public class NauticDialActivity extends Activity {
  private EditText number;private LinearLayout dial;private NauticPhonePanel calls;
  private boolean showingCalls,observing;
  private final Runnable callObserver=()->{if(showingCalls){NauticInCallService s=NauticInCallService.instance();if(s==null||s.dashboardCall()==null)finish();}};
@@ -31,7 +31,7 @@ public final class NauticDialActivity extends Activity {
  }
  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);apply(intent);}
  private void apply(Intent i){
-  boolean forCall="fr.nautic.SHOW_CALLS".equals(i.getAction());showingCalls=forCall;dial.setVisibility(forCall?View.GONE:View.VISIBLE);
+  boolean forCall=this instanceof NauticCallScreenActivity;showingCalls=forCall;dial.setVisibility(forCall?View.GONE:View.VISIBLE);
   if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(forCall);setTurnScreenOn(forCall);}else if(forCall)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
   if(!forCall&&i.getData()!=null&&"tel".equals(i.getData().getScheme()))number.setText(i.getData().getSchemeSpecificPart());if(forCall&&observing)callObserver.run();
  }

@@ -9,7 +9,7 @@ import java.util.*;
 /** Optional Android default dialler. Telecom, not Nautic, owns the actual call. */
 public final class NauticInCallService extends InCallService {
  private static final String CHANNEL="nautic_phone_calls";
- private static final String ONGOING_CHANNEL="nautic_phone_ongoing";
+ private static final String ONGOING_CHANNEL="nautic_phone_ongoing_visible";
  private static boolean dashboardForeground;
  static void dashboardForeground(boolean visible){if(dashboardForeground==visible)return;dashboardForeground=visible;if(current!=null)current.refresh();}
  private static final int NOTICE_BASE=18200;
@@ -96,16 +96,18 @@ public final class NauticInCallService extends InCallService {
   NotificationManager nm=getSystemService(NotificationManager.class);if(nm==null)return;
   boolean incoming=ringing(call);
   String channelId=incoming?CHANNEL:ONGOING_CHANNEL;
-  if(Build.VERSION.SDK_INT>=26){NotificationChannel channel=new NotificationChannel(channelId,incoming?tr("Appels Nautic","Nautic calls","Nautic-oproepen"):tr("Communication en cours","Ongoing call","Lopend gesprek"),incoming?NotificationManager.IMPORTANCE_HIGH:NotificationManager.IMPORTANCE_LOW);channel.setSound(null,null);channel.enableVibration(false);nm.createNotificationChannel(channel);}
-  Intent show=new Intent(this,NauticDialActivity.class).setAction("fr.nautic.SHOW_CALLS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+  if(Build.VERSION.SDK_INT>=26){NotificationChannel channel=new NotificationChannel(channelId,incoming?tr("Appels Nautic","Nautic calls","Nautic-oproepen"):tr("Communication en cours","Ongoing call","Lopend gesprek"),NotificationManager.IMPORTANCE_HIGH);channel.setSound(null,null);channel.enableVibration(false);nm.createNotificationChannel(channel);}
+  Intent show=new Intent(this,NauticCallScreenActivity.class).setAction("fr.nautic.SHOW_CALLS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
   PendingIntent open=PendingIntent.getActivity(this,NOTICE_BASE+id,show,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+  Intent answerScreen=new Intent(this,NauticCallScreenActivity.class).setAction("fr.nautic.ANSWER_CALL").putExtra("callId",id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+  PendingIntent answer=PendingIntent.getActivity(this,NOTICE_BASE+id*8+1,answerScreen,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,channelId):new Notification.Builder(this);
-  b.setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle(status(this,call)).setContentText(tr("Ouvrir les commandes d’appel","Open call controls","Open belbediening")).setContentIntent(open).setOngoing(true).setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setPriority(incoming?Notification.PRIORITY_MAX:Notification.PRIORITY_LOW);
+  b.setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle(status(this,call)).setContentText(tr("Ouvrir les commandes d’appel","Open call controls","Open belbediening")).setContentIntent(open).setOngoing(true).setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setPriority(incoming?Notification.PRIORITY_MAX:Notification.PRIORITY_HIGH);
   if(incoming)b.setFullScreenIntent(open,true);
   if(Build.VERSION.SDK_INT>=31){
    String caller=number(call);Person person=new Person.Builder().setName(caller.isEmpty()?tr("Appel téléphonique","Phone call","Telefoongesprek"):caller).setImportant(true).build();
-   b.setStyle(incoming?Notification.CallStyle.forIncomingCall(person,action(id,"reject"),action(id,"answer")):Notification.CallStyle.forOngoingCall(person,action(id,"hangup")));
-  }else if(incoming){b.addAction(android.R.drawable.sym_call_incoming,tr("Décrocher","Answer","Opnemen"),action(id,"answer"));b.addAction(android.R.drawable.sym_call_missed,tr("Refuser","Decline","Weigeren"),action(id,"reject"));}
+   b.setStyle(incoming?Notification.CallStyle.forIncomingCall(person,action(id,"reject"),answer):Notification.CallStyle.forOngoingCall(person,action(id,"hangup")));
+  }else if(incoming){b.addAction(android.R.drawable.sym_call_incoming,tr("Décrocher","Answer","Opnemen"),answer);b.addAction(android.R.drawable.sym_call_missed,tr("Refuser","Decline","Weigeren"),action(id,"reject"));}
   else b.addAction(android.R.drawable.ic_menu_close_clear_cancel,tr("Raccrocher","Hang up","Ophangen"),action(id,"hangup"));
   try{nm.notify(NOTICE_BASE+id,b.build());}catch(RuntimeException ignored){}
  }

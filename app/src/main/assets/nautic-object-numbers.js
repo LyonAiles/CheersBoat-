@@ -546,6 +546,7 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_phone_contacts_short","translations":{"fr":"Contacts","en":"Contacts","nl":"Contacten"}},
   {"id":"ui_dashboard_answer","translations":{"fr":"Décrocher","en":"Answer","nl":"Opnemen"}},
   {"id":"ui_phone_real_numbers","translations":{"fr":"Appels directs aux numéros réels. Le mode TEST concerne uniquement SOS (31).","en":"Direct calls to real numbers. TEST mode applies only to SOS (31).","nl":"Direct bellen naar echte nummers. TEST-modus geldt alleen voor SOS (31)."}},
   {"id":"ui_phone_unavailable_direct","translations":{"fr":"Appel direct indisponible. Utilise Nautic sur Android.","en":"Direct calling unavailable. Use Nautic on Android.","nl":"Direct bellen niet beschikbaar. Gebruik Nautic op Android."}},
@@ -560,7 +561,7 @@
   {"id":"ui_phone_role_status_off","translations":{"fr":"Application système active","en":"System phone app active","nl":"Systeemtelefoonapp actief"}},
   {"id":"ui_phone_role_status_on","translations":{"fr":"Nautic est le téléphone par défaut","en":"Nautic is the default phone app","nl":"Nautic is de standaard telefoonapp"}},
   {"id":"ui_favorite_invalid","translations":{"fr":"Numéro favori invalide","en":"Invalid favourite number","nl":"Ongeldig favoriet nummer"}},
-  {"id":"ui_favorite_help","translations":{"fr":"Appui long : appel direct du favori. Le mode TEST des urgences ne modifie pas les numéros du téléphone.","en":"Hold to call the favourite directly. Emergency TEST mode does not change ordinary phone numbers.","nl":"Houd ingedrukt om de favoriet direct te bellen. De TEST-modus voor noodgevallen wijzigt gewone telefoonnummers niet."}},
+  {"id":"ui_favorite_help","translations":{"fr":"Appui long : appel direct du favori.","en":"Hold to call the favourite directly.","nl":"Houd ingedrukt om de favoriet direct te bellen."}},
   {"id":"ui_compass_map","translations":{"fr":"Orientation de la carte","en":"Chart orientation","nl":"Kaartoriëntatie"}},
   {"id":"ui_compass_low","translations":{"fr":"Cap magnétique · précision faible","en":"Magnetic heading · low accuracy","nl":"Magnetische koers · lage nauwkeurigheid"}},
   {"id":"ui_compass_magnetic","translations":{"fr":"Cap magnétique","en":"Magnetic heading","nl":"Magnetische koers"}},

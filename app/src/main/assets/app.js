@@ -31,7 +31,7 @@ clockButton.addEventListener('click',()=>{
 });
 clock();window.nauticEvery(clock,1000,true);window.addEventListener('nautic-language-change',clock);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)clock();});
-function modal(title,body){$('dialogTitle').textContent=title;$('dialogContent').innerHTML=body;$('dialog').showModal()}$('dialogClose').onclick=()=>$('dialog').close();
+function modal(title,body){$('dialog').classList.remove('nautic-phone-dialog');$('dialog').querySelector('.dialogTop #favoriteCallSettings')?.remove();$('dialogTitle').textContent=title;$('dialogContent').innerHTML=body;$('dialog').showModal()}$('dialogClose').onclick=()=>$('dialog').close();
 function field(label,id,value,type='text'){return `<label class="formLabel">${label}<input id="${id}" type="${type}" value="${String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')}"></label>`}
 function saveCfg(){
  const value=JSON.stringify(cfg),bridge=window.NauticAndroid;
