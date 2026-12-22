@@ -4,7 +4,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i></div
 (async()=>{
  const w=dom.window,d=w.document,get=id=>d.getElementById(id);
  const modal=(heading,body)=>{get('heading').textContent=heading;get('dialogContent').innerHTML=body;get('dialog').setAttribute('open','');};
- Object.assign(w,{get,$:get,dialog:get('dialog'),openModal:modal,modal,esc:s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),state:{testMode:true,contacts:[],recentCalls:[]},phoneHistory:[{label:'Secours 112',number:'0100000000'}],resolveEmergencyAddress:()=>Promise.resolve(''),messageFor:()=>'',nativeCall:()=>false,callNumber:()=>assert.fail('never place calls in translation tests'),smsNumber:()=>assert.fail('never send SMS'),points:[{},{}],travel:1250,recording:false,updateLog(){},startGps(){},exportCsv(){},persist(){}});
+ Object.assign(w,{native:null,tr:fr=>fr,objectLabel:(id,fallback)=>w.NauticCatalog?.text(id,'name','fr')||fallback,get,$:get,dialog:get('dialog'),openModal:modal,modal,esc:s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),state:{testMode:true,contacts:[],recentCalls:[]},phoneHistory:[{label:'Secours 112',number:'0100000000'}],resolveEmergencyAddress:()=>Promise.resolve(''),messageFor:()=>'',nativeCall:()=>false,callNumber:()=>assert.fail('never place calls in translation tests'),smsNumber:()=>assert.fail('never send SMS'),points:[{},{}],travel:1250,recording:false,updateLog(){},startGps(){},exportCsv(){},persist(){}});
  const load=name=>w.eval(fs.readFileSync(assets+name,'utf8'));
  load('nautic-units.js');load('nautic-object-numbers.js');load('nautic-ui-language.js');
  const extensions=fs.readFileSync(assets+'nautic-extensions.js','utf8');
@@ -20,7 +20,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i></div
   w.NauticCatalog.setLanguage(lang);w.openEmergency('urgent');await wait();
   assert.ok(get('emSelected').textContent.includes(expected[0]));assert.equal(get('emAction').textContent,expected[1]);
   d.querySelector('[data-target="4"]').click();await wait();assert.equal(get('emAction').textContent,expected[2]);
-  w.openEmergency('contacts');await wait();assert.ok(get('emSelected').textContent.includes(expected[3]));assert.equal(get('emAction').textContent,expected[4]);
+  w.openEmergency('contacts');await wait();get('favoriteCallSettings').click();await wait();assert.equal(get('nauticPhoneRole').textContent,w.NauticCatalog.uiText('Choisir le composeur par défaut',lang));assert.ok(get('favoriteCallOptions').textContent.includes(w.NauticCatalog.uiText('Android : Applications → Applis par défaut → Composeur (ou Application Téléphone) → Nautic. Pour annuler, sélectionner le composeur d’origine. Le réglage numéro de l’appelant et spam est indépendant.',lang)));assert.ok(get('emSelected').textContent.includes(expected[3]));assert.equal(get('emAction').textContent,expected[4]);
   d.querySelector('[data-recent="0"]').click();await wait();assert.equal(get('emSelected').textContent,'☎ Secours 112','real contact name must not be translated');
   w.openLog();await wait();assert.ok(get('dialogContent').textContent.includes(expected[5]));assert.ok(get('dialogContent').textContent.includes(expected[6]));assert.equal(get('recordBtn').textContent,expected[7]);
   get('recordBtn').click();await wait();assert.equal(get('recordBtn').textContent,expected[8]);get('recordBtn').click();await wait();
