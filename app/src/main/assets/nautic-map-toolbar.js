@@ -44,9 +44,10 @@
  const tr=fr=>root.NauticCatalog?.uiText(fr)??fr;
  // The quick switches are display gates, not changes to the detailed navigation
  // preferences. In particular, hiding a sounder alert never stops the sounder.
- const layersKey='nautic-map-quick-layers',layerKeys=['works','alerts','names','shops','transports'];
+ const layersKey='nautic-map-quick-layers',layerKeys=['works','alerts','names','shops','transports','other'];
  let saved={};try{saved=JSON.parse(root.NauticAndroid?.readSetting?.(layersKey)||root.localStorage.getItem(layersKey)||'{}')||{};}catch(_){}
- const enabled=Object.fromEntries(layerKeys.map(key=>[key,saved[key]!==false]));
+ // A new miscellaneous POI group must start hidden, including upgrades from 0.4.468.
+ const enabled=Object.fromEntries(layerKeys.map(key=>[key,key==='other'?saved[key]===true:saved[key]!==false]));
  const originalStyles=new WeakMap();
  const commercial=['shop','shops','retail','shopping','commercial','marketplace','supermarket','convenience','grocery','greengrocer','deli','bakery','pastry','butcher','seafood','cheese','department_store','mall','clothes','clothing','shoes','fashion','beauty','hairdresser','florist','gift','books','electronics','hardware','furniture','alcohol_shop','wine','beverages','kiosk','restaurant','fast_food','food_court','cafe','bar','pub','ice_cream'];
  const membership=(keys,values)=>['any',...keys.map(key=>['in',['coalesce',['get',key],''],['literal',values]])];
@@ -73,7 +74,7 @@
   for(const layer of engine.getStyle()?.layers||[]){
    if(/^nautic[-_]/i.test(layer.id))continue;
    const source=String(layer['source-layer']||''),id=layer.id,symbol=layer.type==='symbol';
-   const poi=token(source,'poi|shop|retail|commerce')||token(id,'poi|shop|shops|retail|commerce');
+   const poi=token(source,'poi|shop|retail|commerce')||token(id,'poi|shop|shops|retail|commerce')||((symbol||layer.type==='circle')&&(token(source,'point[-_]of[-_]interest|amenity|tourism')||token(id,'point[-_]of[-_]interest|amenity|tourism')));
    const dedicatedShop=token(source,'shop|retail|commerce')||token(id,'shop|shops|shopping|retail|commerce|bakery|supermarket|restaurant|grocery');
    const dedicatedParking=token(source,'parking')||token(id,'parking|parking_entrance|parking_space|parking_aisle|park_and_ride');
    const parkingScope=poi||dedicatedParking||(['fill','fill-extrusion'].includes(layer.type)&&['landuse','landcover','building','transportation'].includes(source));
@@ -88,7 +89,14 @@
    if(parkingScope)blocks.push(dedicatedParking?['literal',false]:['!',parking]);
    if(!enabled.shops&&(poi||dedicatedShop))blocks.push(dedicatedShop?['literal',false]:['!',merchant]);
    if(!enabled.transports&&transportScope)blocks.push(dedicatedTransit?['literal',false]:['!',transport]);
-   if(!enabled.names&&streetLabels)blocks.push(['literal',false]);
+   // Shared POI layers contain arbitrary categories (bins, hotels, banks,
+   // churches, schools, etc.). When miscellaneous POIs are off, admit ONLY
+   // members of groups the user has left on, even if a future tag is unknown.
+   if(poi&&!dedicatedShop&&!dedicatedTransit&&!enabled.other){
+    const visible=[...(enabled.shops?[merchant]:[]),...(enabled.transports?[transport]:[])];
+    blocks.push(visible.length?['any',...visible]:['literal',false]);
+   }
+   if(!enabled.names&&(streetLabels||symbol&&source==='place'))blocks.push(['literal',false]);
    const signature=JSON.stringify(blocks);
    if(signature!==record.signature){
     const filters=[...(record.filter?[expression(record.filter)]:[]),...blocks];
@@ -112,7 +120,7 @@
   ['names','mapQuickNames','Noms et lieux',glyph('<path d="M14 4h16v13H19l-5 5v-5M18 8h8M18 12h5M10 6a6 6 0 0 0-7 6c0 5 7 11 7 11s7-6 7-11"/><circle cx="10" cy="12" r="2"/>')],
   ['shops','mapQuickShops','Commerces',glyph('<path d="M2 5h5l4 15h15l4-11H8M10 24h17"/><circle cx="13" cy="27" r="2"/><circle cx="25" cy="27" r="2"/>')],
   ['transports','mapQuickTransports','Trains et transports',glyph('<rect x="7" y="3" width="18" height="22" rx="4"/><path d="M7 16h18M16 3v13M10 25l-4 5m16-5 4 5M10 29h12"/><circle cx="11" cy="21" r="1"/><circle cx="21" cy="21" r="1"/>')],
-  null,
+  ['other','mapQuickOtherPOI','Autres points d’intérêt',glyph('<path d="M25 11c0 6-9 16-9 16S7 17 7 11a9 9 0 0 1 18 0Z"/><circle cx="16" cy="11" r="2"/><path d="M4 28h24"/>')],
   [null,'mapQuickPitchUp','Augmenter l’inclinaison',glyph('<path d="M3 25 29 18M6 17 26 11M20 3v10M15 8h10"/>'),5],
   [null,'mapQuickPitchDown','Diminuer l’inclinaison',glyph('<path d="M3 25 29 18M6 17 26 11M15 8h10"/>'),-5]
  ];

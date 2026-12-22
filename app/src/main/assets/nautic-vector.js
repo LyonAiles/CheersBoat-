@@ -1705,7 +1705,7 @@
   const key=event.detail;
   if(key==='all'||key==='works'){lastRender='';renderWorks();}
   if(key==='all'||key==='alerts')syncSondeurAlerts();
-  if((key==='all'||key==='names'||key==='shops'||key==='transports')&&active&&vector)window.NauticChartLayers?.apply(vector);
+  if((key==='all'||key==='names'||key==='shops'||key==='transports'||key==='other')&&active&&vector)window.NauticChartLayers?.apply(vector);
  });
 
  window.nauticWeatherMapPitch=()=>active&&vector?vector.getPitch():null;

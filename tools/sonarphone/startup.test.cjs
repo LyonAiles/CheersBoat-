@@ -18,8 +18,8 @@ try {
  assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,1);
  const lower=get('nauticMapLowerToolbar');
  assert.equal(lower.previousElementSibling,get('mapWrap'),'lower row is outside the actual chart');
- assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,1);assert.equal(lower.children[5].disabled,true);
- const buttons=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops','mapQuickTransports'].map(get);
+ assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,0);assert.equal(lower.children[5].id,'mapQuickOtherPOI');assert.equal(lower.children[5].getAttribute('aria-pressed'),'false');
+ const buttons=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops','mapQuickTransports'].map(get);const other=get('mapQuickOtherPOI');
  assert.ok(buttons.every(b=>b.querySelector('svg')&&b.getAttribute('aria-pressed')==='true'));
  const layerChanges=[];w.addEventListener('nautic-chart-layers',e=>layerChanges.push(e.detail));
  buttons[0].click();assert.equal(buttons[0].getAttribute('aria-pressed'),'false');assert.ok(get('mapWrap').classList.contains('nautic-hide-works'));
@@ -35,16 +35,17 @@ try {
  assert.equal(lower.children[6].hasAttribute('aria-pressed'),false);
  // Each palette has its own original filter/layout values. Model typical
  // OpenFreeMap layers (including transportation_name road shields).
- const place={id:'place_city',type:'symbol','source-layer':'place',layout:{'text-field':['get','name']}};
+ const place={id:'place_city',type:'symbol','source-layer':'place',layout:{'text-field':['get','name'],'icon-image':'city-dot'}};
  const rail={id:'road_major_rail',type:'line','source-layer':'transportation',filter:['==',['get','class'],'rail']};
  const road={id:'road_minor',type:'line','source-layer':'transportation',filter:['==',['get','class'],'minor']};
  const street={id:'highway-shield-non-us',type:'symbol','source-layer':'transportation_name',layout:{'text-field':['get','ref'],'icon-image':'shield'},paint:{'text-opacity':.8}};
  const poi={id:'poi_r1',type:'symbol','source-layer':'poi',filter:['==','rank',1],layout:{'text-field':'{name}'}};
+ const genericAmenity={id:'amenity_icons',type:'symbol','source-layer':'amenity'};
  const own={id:'nautic-works',type:'symbol','source-layer':'poi',layout:{'text-field':'{label}'}};
  const shop={id:'poi_shop',type:'symbol','source-layer':'poi'};
  const parkingArea={id:'landuse_parking',type:'fill','source-layer':'landuse'};
  const park={id:'landuse_park',type:'fill','source-layer':'landuse',filter:['==',['get','class'],'park']};
- const nativeLayers=[place,rail,road,street,poi,own,shop,parkingArea,park];
+ const nativeLayers=[place,rail,road,street,poi,genericAmenity,own,shop,parkingArea,park];
  const makeEngine=()=>({getStyle:()=>({layers:nativeLayers}),changes:[],filters:new Map(),setLayoutProperty(id,k,v){this.changes.push([id,k,v]);},setPaintProperty(id,k,v){this.changes.push([id,k,v]);},setFilter(id,v){this.changes.push([id,'filter',v]);this.filters.set(id,v);}});
  const equal=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
  function evaluate(expr,feature){
@@ -67,7 +68,7 @@ try {
  assert.equal(allowed(engine,'poi_r1',{rank:1,class:'parking'}),false,'parking points removed by default');
  assert.equal(allowed(engine,'landuse_parking',{}),false,'parking polygons removed by default');
  assert.equal(allowed(engine,'landuse_park',{class:'park'}),true,'green parks unaffected');
- assert.equal(allowed(engine,'poi_r1',{rank:1,class:'hospital'}),true);
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'hospital'}),false,'miscellaneous category default is hidden');
  assert.equal(allowed(engine,'poi_r1',{rank:1,class:'rail'}),true,'transport initially visible');
  buttons[2].click();buttons[3].click();buttons[4].click();w.NauticChartLayers.apply(engine);
  assert.ok(engine.changes.some(c=>c[0]==='place_city'&&c[1]==='text-field'&&c[2]===''));
@@ -77,7 +78,19 @@ try {
  assert.equal(allowed(engine,'road_minor',{class:'minor'}),true,'ordinary roads remain visible');
  assert.equal(allowed(engine,'poi_r1',{rank:1,class:'rail'}),false);
  assert.equal(allowed(engine,'poi_r1',{rank:1,class:'shop'}),false);
- assert.equal(allowed(engine,'poi_r1',{rank:1,class:'hospital'}),true);
+ assert.equal(allowed(engine,'place_city',{}),false,'place label icons also gone when names off');
+ const miscellaneous=['hotel','bank','waste_basket','school','library','theatre','place_of_worship','unknown_future_tag',undefined];
+ for(const c of miscellaneous)assert.equal(allowed(engine,'poi_r1',{rank:1,class:c}),false,'all residual icons absent including unknown category');
+ assert.equal(allowed(engine,'amenity_icons',{class:'library'}),false);
+ other.click();w.NauticChartLayers.apply(engine);
+ assert.equal(other.getAttribute('aria-pressed'),'true');
+ for(const c of miscellaneous)assert.equal(allowed(engine,'poi_r1',{rank:1,class:c}),true,'miscellaneous switch restores residual categories');
+ assert.equal(allowed(engine,'amenity_icons',{class:'library'}),true);
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'shop'}),false,'miscellaneous toggle cannot restore shops');
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'rail'}),false,'miscellaneous toggle cannot restore transport');
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'parking'}),false,'miscellaneous toggle cannot restore parking');
+ other.click();w.NauticChartLayers.apply(engine);
+ assert.equal(allowed(engine,'poi_r1',{rank:1,class:'hotel'}),false);
  assert.ok(!engine.changes.some(c=>c[0]==='nautic-works'));
  const newPalette=makeEngine();w.NauticChartLayers.apply(newPalette);
  assert.equal(allowed(newPalette,'poi_r1',{rank:1,class:'parking'}),false);
@@ -90,7 +103,19 @@ try {
  assert.equal(allowed(newPalette,'poi_r1',{rank:2,class:'shop'}),false,'original filter preserved');
  assert.equal(allowed(newPalette,'poi_r1',{rank:1,class:'parking'}),false,'parking never returns after toggle or palette');
  assert.equal(allowed(newPalette,'road_major_rail',{class:'rail'}),true);
- assert.ok(Object.values(JSON.parse(w.localStorage.getItem('nautic-map-quick-layers'))).every(Boolean));
+ const prefs=JSON.parse(w.localStorage.getItem('nautic-map-quick-layers'));
+ assert.equal(prefs.other,false);assert.ok(Object.entries(prefs).filter(([key])=>key!=='other').every(([,v])=>v));
+ assert.equal(allowed(newPalette,'poi_r1',{rank:1,class:'hotel'}),false,'miscellaneous preference survives palette replacement');
+ // Old preferences do not contain the new switch; it must default to off on upgrade.
+ const migrated=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',url:'https://nautic.test/'});
+ try{const mw=migrated.window;mw.localStorage.setItem('nautic-map-quick-layers',JSON.stringify({names:false,shops:false,transports:false,works:false,alerts:false}));mw.eval(fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8'));
+  assert.equal(mw.NauticChartLayers.enabled('other'),false);
+  assert.equal(mw.document.getElementById('mapQuickOtherPOI').getAttribute('aria-pressed'),'false');
+  const upgradeEngine=makeEngine();mw.NauticChartLayers.apply(upgradeEngine);
+  for(const c of [...miscellaneous,'shop','rail','parking'])assert.equal(allowed(upgradeEngine,'poi_r1',{rank:1,class:c}),false);
+  assert.equal(mw.NauticChartLayers.enabled('works'),false);
+ }finally{migrated.window.close();}
+
  // Works are gated while their own detailed filters remain untouched. Extract the
  // actual rendering selector without bootstrapping remote map libraries.
  const vectorCode=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
