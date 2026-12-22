@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');
+const src=ext.slice(ext.indexOf('const normalizeFavorite='),ext.indexOf('function emergencyDialog('));
+const calls=[],state={testMode:true},ctx={state,window:{},testNumber:'TEST_ONLY',emergencyDialog:(...a)=>calls.push(['settings',...a]),callNumber:n=>calls.push(['dial',n]),nativeCall:(...a)=>{calls.push(['native',...a]);return true;}};
+vm.runInNewContext(src,ctx);
+ctx.window.nauticFavoriteCall();assert.equal(calls.pop()[0],'settings');
+state.favoritePhone='112';ctx.window.nauticFavoriteCall();assert.equal(calls.pop()[0],'settings');
+state.favoritePhone='+33 6 12 34 56 78';ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(),['dial','TEST_ONLY']);
+state.testMode=false;ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(),['native','favoriteCall','+33612345678',true]);
+state.favoriteSpeaker=false;ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(),['native','favoriteCall','+33612345678',false]);
+state.callMode='sip';ctx.window.nauticFavoriteCall();assert.deepEqual(calls.pop(),['dial','+33612345678']);
+const java=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
+assert.match(java,/settings\.optBoolean\("testMode",true\)/);assert.match(java,/EXTRA_START_CALL_WITH_SPEAKERPHONE/);assert.match(java,/requestPermissions\(new String\[\]\{Manifest.permission.CALL_PHONE\},FAVORITE_CALL\);return;/);
+const {JSDOM}=require('jsdom'),dom=new JSDOM('<div id="nauticCallsSlot"></div><button id="nauticContactsButton"></button>',{runScripts:'outside-only'});
+const w=dom.window,d=w.document;let dial=0,short=0,holdTimer;w.nauticFavoriteCall=()=>dial++;w.setTimeout=(fn,ms)=>{if(ms===650)holdTimer=fn;return 1;};w.clearTimeout=()=>{holdTimer=null;};
+const dash=fs.readFileSync('app/src/main/assets/nautic-dashboard.js','utf8');
+w.eval("const $=id=>document.getElementById(id),contacts=$('nauticContactsButton'),bridge=null,call=()=>{};contacts.onclick=()=>window.shortClick();"+dash.slice(dash.indexOf("const slot=$('nauticCallsSlot');"),dash.indexOf(' for(const [id,symbol,label]')));
+w.shortClick=()=>short++;const phone=d.getElementById('dashboardPhone');
+function pointer(type,x=0){const e=new w.Event(type,{bubbles:true});Object.assign(e,{button:0,isPrimary:true,pointerId:1,clientX:x,clientY:0});phone.dispatchEvent(e);}
+pointer('pointerdown');pointer('pointerup');phone.click();assert.equal(short,1);assert.equal(dial,0);
+pointer('pointerdown');assert.ok(holdTimer);holdTimer();pointer('pointerup');phone.click();assert.equal(dial,1);assert.equal(short,1,'hold never opens normal dialog on release');
+pointer('pointerdown');pointer('pointermove',30);assert.equal(holdTimer,null);assert.equal(dial,1);
+dom.window.close();
+console.log('PASS favorite validation, test-mode isolation, speaker option, SIP fallback and permission guard');

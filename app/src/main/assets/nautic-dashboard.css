@@ -995,3 +995,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 .nautic-local-settings-bar button[aria-expanded="true"],#weatherLocalSettings[aria-expanded="true"]{background:#216579;border-color:#a1e2ed}
 #aisJournalActions{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0}
 .nautic-local-settings{min-width:0}
+
+#app #dashboardPhone svg{width:clamp(34px,8vw,54px);height:clamp(34px,8vw,54px);max-width:70%;max-height:70%;vertical-align:middle;pointer-events:none}
+#app #dashboardPhone.favorite-call-active{background:#187b65!important;color:#fff!important;box-shadow:inset 0 0 0 2px #84ecd1!important}
+#app #dashboardPhone{touch-action:manipulation;user-select:none;-webkit-user-select:none}

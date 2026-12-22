@@ -42,7 +42,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
 public class MainActivity extends Activity {
- private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, GPS=100, CAMERA=101, CALLS=103;
+ private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, GPS=100, CAMERA=101, CALLS=103, FAVORITE_CALL=104;
  private String captureToMove;
  private WebView web;
  private DeviceCompass deviceCompass;
@@ -653,6 +653,26 @@ public class MainActivity extends Activity {
    catch(Exception e){return "?";}
   }
   @JavascriptInterface public void minimizeApp(){runOnUiThread(()->reducedWithButton=moveTaskToBack(true));}
+  @JavascriptInterface public void favoriteFeedback(){runOnUiThread(()->{
+   interactionSound("hold");
+   try{android.os.Vibrator vibrator=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(vibrator!=null&&vibrator.hasVibrator()){if(android.os.Build.VERSION.SDK_INT>=26)vibrator.vibrate(android.os.VibrationEffect.createOneShot(85,android.os.VibrationEffect.DEFAULT_AMPLITUDE));else vibrator.vibrate(85);}}catch(Exception ignored){}
+  });}
+  @JavascriptInterface public void favoriteCall(String number,boolean speaker){runOnUiThread(()->{
+   // Only the saved ordinary favourite can start a direct call; test mode,
+   // short numbers, emergency controls and SIP retain their existing path.
+   JSONObject settings;
+   try{settings=new JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}"));}catch(Exception invalid){return;}
+   if(number==null||!number.matches("[+]?[0-9]{7,15}")||!number.equals(settings.optString("favoritePhone"))||settings.optBoolean("testMode",true)||"sip".equals(settings.optString("callMode")))return;
+   try{
+    if(checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
+     requestPermissions(new String[]{Manifest.permission.CALL_PHONE},FAVORITE_CALL);return;
+    }
+    android.telecom.TelecomManager telecom=(android.telecom.TelecomManager)getSystemService(TELECOM_SERVICE);
+    if(telecom==null){call(number);return;}
+    Bundle extras=new Bundle();extras.putBoolean(android.telecom.TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE,speaker&&settings.optBoolean("favoriteSpeaker",true));
+    telecom.placeCall(Uri.fromParts("tel",number,null),extras);
+   }catch(Exception e){call(number);}
+  });}
   @JavascriptInterface public void call(String number){runOnUiThread(()->{
    try{startActivity(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(number))));}
    catch(Exception e){toast("Téléphone indisponible");}
@@ -877,6 +897,10 @@ public class MainActivity extends Activity {
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
   super.onRequestPermissionsResult(code,permissions,results);
   if(code==GPS&&web!=null)web.reload();
+  if(code==FAVORITE_CALL){
+   if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)Toast.makeText(this,NauticLanguage.text(this,"Appui long à nouveau pour appeler le favori","Hold again to call the favourite","Houd opnieuw ingedrukt om de favoriet te bellen"),Toast.LENGTH_LONG).show();
+   else Toast.makeText(this,NauticLanguage.text(this,"Autorisation d’appel refusée","Call permission denied","Beltoestemming geweigerd"),Toast.LENGTH_LONG).show();
+  }
   if(code==CALLS){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)sendRecentCalls();else js("nauticPhoneCallHistory","[]");}
   if(code==CAMERA&&pendingCamera!=null){PermissionRequest r=pendingCamera;pendingCamera=null;
    if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)

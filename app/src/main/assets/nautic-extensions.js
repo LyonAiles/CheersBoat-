@@ -317,13 +317,21 @@ async function resolveEmergencyAddress(){
 window.nauticSelectedContact=number=>{let input=get('emPhone');if(input)input.value=number};
 let phoneHistory=[];
 window.nauticPhoneCallHistory=json=>{try{phoneHistory=JSON.parse(json).filter(c=>c.number);const box=get('recentCalls');if(box&&dialog.open)box.dispatchEvent(new Event('nautic-history-ready'))}catch(e){phoneHistory=[]}};
-function emergencyDialog(mode='urgent',locateSms=false){
+const normalizeFavorite=value=>{const n=String(value||'').trim().replace(/[ .()\-]/g,'');return /^[+]?[0-9]{7,15}$/.test(n)?n:'';};
+window.nauticFavoriteCall=()=>{
+ const favorite=normalizeFavorite(state.favoritePhone);
+ if(!favorite){emergencyDialog('contacts',false,true);return;}
+ // Test mode must never dial the real favorite; no automatic call in test.
+ if(state.testMode!==false){callNumber(testNumber);return;}
+ if(state.callMode==='sip'||!nativeCall('favoriteCall',favorite,state.favoriteSpeaker!==false))callNumber(favorite);
+};
+function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
  const contacts=[...contactDefaults,...state.contacts.map(c=>({...c,mode:'call'}))];
  let selected=locateSms?Math.max(0,contacts.findIndex(c=>c.urgent&&c.mode==='sms')):mode==='urgent'?0:Math.max(0,contacts.findIndex(c=>!c.urgent)),selectedRecent=null,autoMessage='';
  openModal(mode==='urgent'?'Urgences':'Derniers appels',`${mode==='urgent'?`<p class="${state.testMode?'testBadge':'muted'}">${state.testMode?'MODE TEST — aucun appel aux secours : numéro personnel uniquement':'MODE RÉEL — vérifie avant de contacter les secours'}</p>`:''}
  ${mode==='urgent'?'<h3>🚨 URGENCES</h3><div id="emUrgent" class="emChoices"></div>':''}
 
- ${mode==='contacts'?'<section class="emPanel"><h3>Derniers numéros</h3><div id="recentCalls" class="emChoices"></div></section>':''}
+ ${mode==='contacts'?'<div class="nautic-local-settings-bar"><button type="button" id="favoriteCallSettings" aria-label="Paramètres du numéro favori" aria-expanded="false">⚙</button></div><section id="favoriteCallOptions" class="nautic-local-settings" hidden><label class="formLabel">'+objectLabel('favoriteCallNumber','Numéro favori')+'<input id="favoriteCallNumber" type="tel" inputmode="tel" value="'+esc(state.favoritePhone||'')+'"></label><label><input id="favoriteCallSpeaker" type="checkbox" '+(state.favoriteSpeaker!==false?'checked':'')+'> '+objectLabel('favoriteCallSpeaker','Haut-parleur au démarrage')+'</label><button type="button" id="favoriteCallSave">'+tr('Mémoriser le favori','Save favourite','Favoriet opslaan')+'</button><p class="muted">'+tr('Appui long sur le téléphone pour appeler le favori. En mode TEST, seul le composeur est ouvert avec le numéro de test.','Hold the phone button to call the favourite. In TEST mode only the dialler opens with the test number.','Houd de telefoonknop ingedrukt om de favoriet te bellen. In TEST-modus opent alleen de kiezer met het testnummer.')+'</p></section><section class="emPanel"><h3>Derniers numéros</h3><div id="recentCalls" class="emChoices"></div></section>':''}
  <section class="emPanel"><h3 id="emSelected"></h3><label class="formLabel">Numéro<input id="emPhone" type="tel"></label>
  <div id="smsFields"><label class="formLabel">Message<textarea id="emText"></textarea></label>
  <label class="settingRow"><input type="checkbox" id="emAttachPhoto"><span>Joindre la photo du bateau (partage/MMS compatible)</span></label></div>
@@ -353,6 +361,13 @@ function emergencyDialog(mode='urgent',locateSms=false){
   if(isSms){autoMessage=messageFor(c,get('emText').dataset.address);get('emText').value=autoMessage;}
  }
  draw();refresh();
+ if(mode==='contacts'){
+  const gear=get('favoriteCallSettings'),panel=get('favoriteCallOptions'),field=get('favoriteCallNumber'),speaker=get('favoriteCallSpeaker');
+  const show=()=>{panel.hidden=false;gear.setAttribute('aria-expanded','true');window.nauticNumberObjects?.();};
+  gear.onclick=()=>{if(panel.hidden)show();else{panel.hidden=true;gear.setAttribute('aria-expanded','false');}};
+  get('favoriteCallSave').onclick=()=>{const value=field.value.trim(),number=normalizeFavorite(value);if(value&&!number){alert(tr('Numéro favori invalide','Invalid favourite number','Ongeldig favoriet nummer'));return;}const before=state.favoritePhone,oldSpeaker=state.favoriteSpeaker;state.favoritePhone=number;state.favoriteSpeaker=speaker.checked;if(!persist()){state.favoritePhone=before;state.favoriteSpeaker=oldSpeaker;return;}panel.hidden=true;gear.setAttribute('aria-expanded','false');};
+  if(openFavorite)show();
+ }
  if(mode==='contacts'){get('recentCalls').addEventListener('nautic-history-ready',()=>{selectedRecent=null;draw();refresh()});nativeCall('recentPhoneCalls');}
  resolveEmergencyAddress().then(address=>{const field=get('emText');if(!field)return;const previous=autoMessage;field.dataset.address=address;const c=contacts[selected];autoMessage=messageFor(c,address);if(field.value===previous)field.value=autoMessage});
  get('emAction').onclick=()=>{

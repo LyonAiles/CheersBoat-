@@ -9,7 +9,18 @@
  const compass=$('compass');if(compass){compass.innerHTML='<svg viewBox="0 0 24 40" width="20" height="32" aria-hidden="true"><path d="M12 1L23 22L12 18Z" fill="#ff6370" stroke="#fff" stroke-width="1"/><path d="M12 1L1 22L12 18Z" fill="#ffe4e7" stroke="#fff" stroke-width="1"/><path d="M1 22L12 39L23 22L12 18Z" fill="#9dd9e7" stroke="#fff" stroke-width="1"/></svg>';compass.title='52 · Nord';compass.setAttribute('aria-label','Nord');}
  const headerControls=$('nauticHeaderControls'),contacts=$('nauticContactsButton');
  if(contacts)contacts.remove();
- const slot=$('nauticCallsSlot');if(slot){slot.innerHTML='<button type="button" id="dashboardPhone" aria-label="Téléphone" title="Téléphone">☎</button>';$('dashboardPhone').onclick=()=>contacts?.click();}
+ const slot=$('nauticCallsSlot');if(slot){
+  slot.innerHTML='<button type="button" id="dashboardPhone" aria-label="Téléphone" title="Téléphone"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 25v-6a16 16 0 0 1 32 0v9m0 5c0 7-6 10-13 10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><rect x="5" y="21" width="9" height="15" rx="4" fill="currentColor"/><rect x="34" y="21" width="9" height="15" rx="4" fill="currentColor"/><rect x="20" y="39" width="10" height="6" rx="3" fill="currentColor"/></svg></button>';
+  const phone=$('dashboardPhone');let timer=null,held=false,origin=null,pointer=null;
+  const cancel=()=>{clearTimeout(timer);timer=null;origin=null;pointer=null;};
+  const favorite=()=>{if(held)return;held=true;cancel();phone.classList.add('favorite-call-active');setTimeout(()=>phone.classList.remove('favorite-call-active'),1400);if(bridge?.favoriteFeedback)bridge.favoriteFeedback();else{call('gestureSound','hold');try{navigator.vibrate?.(80);}catch(_){}}window.nauticFavoriteCall?.();};
+  phone.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;cancel();held=false;origin={x:e.clientX,y:e.clientY};pointer=e.pointerId;timer=setTimeout(favorite,650);});
+  phone.addEventListener('pointermove',e=>{if(origin&&e.pointerId===pointer&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>12)cancel();});
+  for(const name of ['pointerup','pointercancel','pointerleave','lostpointercapture'])phone.addEventListener(name,cancel);
+  phone.addEventListener('contextmenu',e=>{e.preventDefault();if(origin&&!held)favorite();});
+  phone.onclick=e=>{if(held){held=false;e.preventDefault();return;}contacts?.click();};
+  phone.addEventListener('keydown',e=>{if(e.key==='F2'){e.preventDefault();held=false;favorite();}});
+ }
  for(const [id,symbol,label] of [['gpsCard','🆘','Urgences'],['boatCard','⚓','Mon bateau'],['logCard','▤','Journal']]){
   const e=$(id);if(!e)continue;e.classList.add('dashboard-symbol');e.setAttribute('aria-label',label);e.title=label;
   const h=e.querySelector('h3');if(h)h.innerHTML='<span class="dashboard-symbol-icon" aria-hidden="true">'+symbol+'</span>';
