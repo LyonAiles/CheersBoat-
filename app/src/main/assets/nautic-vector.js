@@ -754,8 +754,8 @@
    map.fitBounds(points.map(p=>[p.lat,p.lon]),{padding:[24,24],maxZoom:16,animate:false});
   }
  }
- // Fit a geographic square containing the complete 5 km GPS search circle.
- window.nauticFitShopsArea=(origin,radius=5000)=>{
+ // Start at a useful local scale (roughly 200 m on a phone), not a 10 km view.
+ window.nauticFitShopsArea=(origin,radius=650)=>{
   const engine=navigationMapEngine(options.mapEngine);
   if(!validPoint(origin)||Math.abs(origin.lat)>=85||engine==='none'||(engine==='vector'?(!active||!vector):!map))return false;
   const dy=radius/111195,dx=dy/Math.max(.01,Math.cos(origin.lat*Math.PI/180));
@@ -763,6 +763,19 @@
   window.nauticShopsAreaView?.(true);
   fitPoints([{lat:origin.lat-dy,lon:origin.lon-dx},{lat:origin.lat+dy,lon:origin.lon+dx}]);
   return true;
+ };
+ // Cover the actual visible corners, including the long diagonal in portrait.
+ window.nauticShopViewportRadius=origin=>{
+  if(!validPoint(origin)||!wrap.clientWidth||!wrap.clientHeight)return null;
+  try{
+   const unproject=active&&vector?p=>vector.unproject(p):map?p=>map.containerPointToLatLng(p):null;
+   if(!unproject)return null;
+   const width=wrap.clientWidth,height=wrap.clientHeight;
+   const distances=[[0,0],[width,0],[0,height],[width,height]].map(p=>{
+    const point=unproject(p);return W.distance(origin,{lat:point.lat,lon:point.lng});
+   });
+   return distances.every(Number.isFinite)?Math.max(...distances):null;
+  }catch(_){return null;}
  };
  function saveToArchive(){
   const item=routeState;
@@ -1584,9 +1597,11 @@
  window.addEventListener('nauticaisready',()=>paintWalkRoute(true));
  // Read actual bakery POIs from already loaded vector tiles; no extra network request.
  let bakeryTileEngine=null,bakeryTileTime=0,bakeryTileItems=[];
+ const bakeryTileMemory=new Map();
  window.nauticMapBakeries=()=>{
-  if(!active||!vector)return [];
+  if(!active||!vector){bakeryTileMemory.clear();bakeryTileEngine=null;bakeryTileItems=[];return bakeryTileItems;}
   if(bakeryTileEngine===vector&&Date.now()-bakeryTileTime<2000)return bakeryTileItems;
+  if(bakeryTileEngine!==vector)bakeryTileMemory.clear();
   bakeryTileEngine=vector;bakeryTileTime=Date.now();const found=new Map();
   try{
    const style=vector.getStyle(),sources=new Set((style.layers||[]).filter(layer=>layer['source-layer']==='poi').map(layer=>layer.source));
@@ -1601,7 +1616,11 @@
    }
    }
   }catch(_){/* A style/engine change may interrupt a tile query. */}
-  bakeryTileItems=[...found.values()];return bakeryTileItems;
+  // POI source layers can vanish at low zoom. Retain recently loaded real POIs
+  // on this engine so zooming out does not erase the known shops.
+  for(const [key,item] of found){bakeryTileMemory.delete(key);bakeryTileMemory.set(key,item);}
+  while(bakeryTileMemory.size>800)bakeryTileMemory.delete(bakeryTileMemory.keys().next().value);
+  bakeryTileItems=[...bakeryTileMemory.values()];return bakeryTileItems;
  };
  let tidalTileEngine=null,tidalTileTime=0,tidalTileEdges=[];
  window.nauticMapTidalEdges=()=>{
