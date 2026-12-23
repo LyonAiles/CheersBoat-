@@ -18,7 +18,7 @@ w.eval("const $=id=>document.getElementById(id),contacts=$('nauticContactsButton
 w.shortClick=()=>short++;const phone=d.getElementById('dashboardPhone');
 function pointer(type,x=0){const e=new w.Event(type,{bubbles:true});Object.assign(e,{button:0,isPrimary:true,pointerId:1,clientX:x,clientY:0});phone.dispatchEvent(e);}
 pointer('pointerdown');pointer('pointerup');phone.click();assert.equal(short,1);assert.equal(dial,0);
-pointer('pointerdown');assert.ok(holdTimer);holdTimer();pointer('pointerup');phone.click();assert.equal(dial,1);assert.equal(short,1,'hold never opens normal dialog on release');
+pointer('pointerdown');assert.ok(holdTimer);holdTimer();pointer('pointerup');phone.click();assert.equal(dial,1);assert.equal(short,1,'hold never opens normal dialog on release');assert.equal(phone.querySelector('.dashboard-mousse-label').textContent,'Appel au mousse');
 pointer('pointerdown');pointer('pointermove',30);assert.equal(holdTimer,null);assert.equal(dial,1);
 w.nauticDashboardPhoneState(JSON.stringify({id:42,connected:Date.now()-62000}));assert.ok(phone.classList.contains('dashboard-on-call'));assert.equal(phone.querySelector('small').hidden,false);assert.equal(phone.querySelector('small').textContent,'01:02');
 pointer('pointerdown');pointer('pointerup');phone.click();assert.deepEqual(Array.from(actions.pop()),['dashboardPhoneAction',42,'hangup']);assert.equal(short,1);
