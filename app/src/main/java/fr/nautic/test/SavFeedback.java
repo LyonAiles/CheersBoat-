@@ -80,24 +80,24 @@ final class SavFeedback {
   void refresh(){for(int i=0;i<stars.length;i++){boolean filled=i<value;TextView star=stars[i];star.setText(filled?"★":"☆");star.setTextColor(filled?0xffffde52:0xffb2c8d6);star.setSelected(filled);star.setContentDescription(name+" : "+(i+1)+" étoile"+(i==0?"":"s")+" sur 5"+(i+1==value?", sélectionnée":""));}}
   String encoded(){return value==0?"Non renseignée":value+"/5";}
  }
- /** One preference for every SAV function; expanding the form never cancels a slowly starting voice. */
+ /** Preferences are per SAV number; note help is a single explicit reading, never the note itself. */
  private static final class HelpReading {
-  private static final String READ_KEY="sav-help-read-aloud";
+  private static final String READ_KEY="sav-help-read-aloud-";
   private static final long MANUAL_DELAY=3000,VOICE_START_TIMEOUT=20000;
-  final Activity activity;final SharedPreferences prefs;final Button button;final TextView status;final String help;final Runnable expand;
+  final Activity activity;final SharedPreferences prefs;final Button button;final TextView status;final String help,preferenceKey;final Runnable expand;final boolean oneShot;
   final Handler handler=new Handler(Looper.getMainLooper());
   TextToSpeech speech;boolean enabled,closed;int generation;
-  HelpReading(Activity activity,Button button,TextView status,String help,Runnable expand){
-   this.activity=activity;this.button=button;this.status=status;this.help=help;this.expand=expand;
+  HelpReading(Activity activity,Button button,TextView status,String help,Runnable expand,int number,boolean oneShot){
+   this.activity=activity;this.button=button;this.status=status;this.help=help;this.expand=expand;this.oneShot=oneShot;preferenceKey=READ_KEY+number;
    prefs=activity.getSharedPreferences("nautic_settings",Context.MODE_PRIVATE);
-   enabled=prefs.getBoolean(READ_KEY,true);updateButton();
+   enabled=!oneShot&&prefs.getBoolean(preferenceKey,true);updateButton();
    button.setOnClickListener(v->{
-    enabled=!enabled;prefs.edit().putBoolean(READ_KEY,enabled).apply();updateButton();
+    enabled=!enabled;if(!oneShot)prefs.edit().putBoolean(preferenceKey,enabled).apply();updateButton();
     if(enabled)start();else{stop();clearMessage();expand.run();}
    });
   }
-  void updateButton(){button.setText(NauticLanguage.text(activity,enabled?"Lire":"Ne pas lire"));button.setSelected(enabled);}
-  void begin(){if(enabled)start();else handler.postDelayed(expand,MANUAL_DELAY);}
+  void updateButton(){button.setText(NauticLanguage.text(activity,enabled?"Ne plus lire":"Lire"));button.setSelected(enabled);}
+  void begin(){if(oneShot)expand.run();else if(enabled)start();else handler.postDelayed(expand,MANUAL_DELAY);}
   private void message(String text){status.setText(NauticLanguage.text(activity,text));status.setVisibility(View.VISIBLE);}
   private void clearMessage(){status.setVisibility(View.GONE);}
   private void stop(){
@@ -105,10 +105,11 @@ final class SavFeedback {
    if(speech!=null){TextToSpeech old=speech;speech=null;try{old.stop();}catch(Exception ignored){}try{old.shutdown();}catch(Exception ignored){}}
   }
   private boolean current(int token){return !closed&&enabled&&token==generation;}
-  private void finish(int token){if(current(token)){stop();expand.run();}}
+  private void resetOneShot(){if(oneShot){enabled=false;updateButton();}}
+  private void finish(int token){if(current(token)){stop();resetOneShot();expand.run();}}
   private void fail(int token,String reason){
    if(!current(token))return;
-   stop();message(reason);expand.run();
+   stop();resetOneShot();message(reason);expand.run();
   }
   void start(){
    stop();if(closed)return;clearMessage();
@@ -172,7 +173,7 @@ final class SavFeedback {
  }
  static void show(Activity activity,int number,String key,String description,String note,Bitmap capture,int mailRequest){
   if(activity.isFinishing()||activity.isDestroyed()){SavScreenshot.discard(capture);return;}
-  // Notes are private and the notes SAV must always open immediately, without voice.
+  // Notes are private. Their fixed help is available on request; never speak the note.
   final boolean notesFeedback=number==39||number==391||"notesCard".equals(key)||"nativeNotesCarry".equals(key)||note!=null;
 
   LinearLayout panel=new LinearLayout(activity);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(activity,16),0,dp(activity,16),dp(activity,4));
@@ -183,9 +184,7 @@ final class SavFeedback {
   // Number in the title for orientation; recipient remains only in the mail metadata.
   String help=functionHelp(key,description);
   TextView helpView=label(activity,page,help,15,true);helpView.setTextColor(0xffffdf54);helpView.setGravity(Gravity.START);
-  Button readButton=new Button(activity);readButton.setAllCaps(false);readButton.setTextSize(13);
-  LinearLayout.LayoutParams readLayout=new LinearLayout.LayoutParams(-2,-2);readLayout.gravity=Gravity.END;
-  page.addView(readButton,readLayout);if(notesFeedback)readButton.setVisibility(View.GONE);
+  Button readButton=new Button(activity);readButton.setAllCaps(false);readButton.setTextSize(11);readButton.setMinHeight(dp(activity,34));readButton.setMinimumHeight(0);readButton.setMinWidth(0);readButton.setMinimumWidth(0);readButton.setPadding(dp(activity,6),0,dp(activity,6),0);
   TextView readingStatus=new TextView(activity);readingStatus.setTextSize(12);readingStatus.setTextColor(0xffffdf54);readingStatus.setVisibility(View.GONE);
   page.addView(readingStatus,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout feedback=new LinearLayout(activity);feedback.setOrientation(LinearLayout.VERTICAL);feedback.setVisibility(View.GONE);
@@ -215,16 +214,17 @@ final class SavFeedback {
     new AlertDialog.Builder(activity).setTitle("Capture SAV · "+number).setView(image).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show();
    });
   }
-  // After expansion, both optional ratings remain visible independently of the comment scroll.
+  // One scrolling body keeps every control reachable when Android shows the keyboard.
   LinearLayout ratings=new LinearLayout(activity);ratings.setOrientation(LinearLayout.VERTICAL);
   android.view.View separator=new android.view.View(activity);separator.setBackgroundColor(0xff53636e);
   ratings.addView(separator,new LinearLayout.LayoutParams(-1,dp(activity,1)));
   label(activity,ratings,"Satisfaction (facultatif)",13,true);
   StarRating functionRating=new StarRating(activity,ratings,"Fonction");StarRating generalRating=new StarRating(activity,ratings,"Générale");
   ratings.setVisibility(View.GONE);
-  panel.addView(ratings,new LinearLayout.LayoutParams(-1,-2));
+  page.addView(ratings,new LinearLayout.LayoutParams(-1,-2));
   TextView title=new TextView(activity);title.setText("SAV Nautic · "+number);title.setTextSize(20);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);title.setPadding(dp(activity,16),dp(activity,12),dp(activity,16),dp(activity,6));
-  AlertDialog dialog=new AlertDialog.Builder(activity).setCustomTitle(title).setView(panel).setNegativeButton(NauticLanguage.text(activity,"Fermer"),null).setPositiveButton(NauticLanguage.text(activity,"Préparer le mail"),null).create();
+  LinearLayout titleRow=new LinearLayout(activity);titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.CENTER_VERTICAL);titleRow.setPadding(0,0,dp(activity,10),0);titleRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));titleRow.addView(readButton,new LinearLayout.LayoutParams(-2,dp(activity,38)));
+  AlertDialog dialog=new AlertDialog.Builder(activity).setCustomTitle(titleRow).setView(panel).setNegativeButton(NauticLanguage.text(activity,"Fermer"),null).setPositiveButton(NauticLanguage.text(activity,"Préparer le mail"),null).create();
   Runnable expand=()->{
    if(!dialog.isShowing()||feedback.getVisibility()==View.VISIBLE)return;
    feedback.setVisibility(View.VISIBLE);ratings.setVisibility(View.VISIBLE);
@@ -236,8 +236,8 @@ final class SavFeedback {
     window.setLayout(window.getAttributes().width,Math.min(dp(activity,520),Math.max(dp(activity,200),available)));
    }
   };
-  HelpReading reading=notesFeedback?null:new HelpReading(activity,readButton,readingStatus,helpView.getText().toString(),expand);
-  dialog.setOnDismissListener(d->{if(reading!=null)reading.close();SavScreenshot.discard(capture);});
+  HelpReading reading=new HelpReading(activity,readButton,readingStatus,helpView.getText().toString(),expand,number,notesFeedback);
+  dialog.setOnDismissListener(d->{reading.close();SavScreenshot.discard(capture);});
   dialog.setOnShowListener(d->{
    Window window=dialog.getWindow();
    if(window!=null){
@@ -247,11 +247,8 @@ final class SavFeedback {
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
    }
    panel.requestFocus();
-   if(notesFeedback)expand.run();
-   else{
-    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
-    reading.begin();
-   }
+   if(!notesFeedback)dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
+   reading.begin();
    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
     String recipient=SAV_EMAIL;String version="inconnue";try{version=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception ignored){}
     String message=comment.getText().toString();
