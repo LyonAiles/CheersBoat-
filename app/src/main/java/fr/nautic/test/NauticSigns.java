@@ -25,7 +25,7 @@ final class NauticSigns {
     &&north-south<=1.41&&east-west<=2.11))throw new IOException("zone hors limites");
   String area="("+south+","+west+","+north+","+east+")";
   String query="[out:json][timeout:18];(nwr[\"seamark:type\"=\"notice\"]"+area
-    +";nwr[\"seamark:notice:category\"]"+area+";);out center;";
+    +";nwr[~\"^seamark:notice:([0-9]+:)?category$\"~\".+\"]"+area+";);out center;";
   return lookupQuery(query);
  }
 
