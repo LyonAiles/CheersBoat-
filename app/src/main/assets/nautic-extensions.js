@@ -169,7 +169,7 @@ window.nauticResumeNavigation=()=>{
  const fluvial=window.nauticCancelChartExploration?.();
  const terrestrial=window.nauticLandRoute?.resumeNavigation?.();
  // The two commerce systems stay independent, except for this explicit navigation reset.
- window.nauticShops?.setEnabled?.(false);
+ window.nauticShops?.setEnabled?.(false,{recenter:false});
  if(window.NauticChartLayers?.enabled('shops')===true)window.NauticChartLayers.set('shops',false);
  // Close images and exploration, not navigation data or safety monitoring.
  window.nauticCloseNavigationCameras?.(fluvial===true||terrestrial===true);
@@ -236,7 +236,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dayNight.
 
 // Both chart settings and the two lower quick buttons share one pitch setter.
 function chartPitchLimit(){return state.mapEngine==='legacy'?MAX_CLASSIC_PITCH:MAX_VECTOR_PITCH;}
-let landRoutePitchBackup=null;
+let navigationPitchBackup=null;const flatViewOwners=new Set();
 function setChartPitch(value,save=false){
  mapPitch=clampMapPitch(value,chartPitchLimit());
  const input=get('mapPitch'),output=get('mapPitchValue');
@@ -244,19 +244,24 @@ function setChartPitch(value,save=false){
  if(output)output.textContent=mapPitch+'°';
  rotateMap();
  window.nauticApplyMapPitch?.();
- if(save&&landRoutePitchBackup===null){state.mapPitch=mapPitch;persist();}
+ if(save&&navigationPitchBackup===null){state.mapPitch=mapPitch;persist();}
  return mapPitch;
 }
 window.nauticAdjustMapPitch=delta=>setChartPitch(mapPitch+(delta===5?5:delta===-5?-5:0),true);
-// A terrestrial journey uses a temporary top-down view, not a new nautical preference.
-window.nauticLandRouteView=active=>{
+// The land itinerary and the 5 km shop overview share a temporary flat view.
+function temporaryFlatView(owner,active){
  if(active){
-  if(landRoutePitchBackup===null)landRoutePitchBackup=mapPitch;
-  return setChartPitch(0);
+  if(navigationPitchBackup===null)navigationPitchBackup=mapPitch;
+  flatViewOwners.add(owner);return setChartPitch(0);
  }
- if(landRoutePitchBackup!==null){const previous=landRoutePitchBackup;landRoutePitchBackup=null;return setChartPitch(previous);}
+ if(!flatViewOwners.delete(owner))return mapPitch;
+ if(flatViewOwners.size)return setChartPitch(0);
+ if(navigationPitchBackup!==null){const previous=navigationPitchBackup;navigationPitchBackup=null;return setChartPitch(previous);}
  return mapPitch;
-};
+}
+window.nauticLandRouteView=active=>temporaryFlatView('land',active);
+window.nauticShopsAreaView=active=>temporaryFlatView('shops',active);
+window.nauticReturnShopGps=()=>{window.nauticEndMapInteraction?.();return resumeNavigationAtGps();};
 
 function mapDialog(){
  const pitchLimit=chartPitchLimit;
@@ -306,7 +311,7 @@ function mapDialog(){
   dialog.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
  });
  pitchInput.oninput=()=>setChartPitch(pitchInput.value);
- pitchInput.onchange=()=>{if(landRoutePitchBackup===null){state.mapPitch=mapPitch;persist();}};
+ pitchInput.onchange=()=>{if(navigationPitchBackup===null){state.mapPitch=mapPitch;persist();}};
 }
 layers.onclick=mapDialog;
 const photoFallback='bateau.jpg';
