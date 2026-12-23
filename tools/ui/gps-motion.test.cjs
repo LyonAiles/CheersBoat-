@@ -35,3 +35,26 @@ ctx.updateCourse(112,3000);assert.equal(ctx.targetHeading,108,'smaller turns lig
 ctx.targetHeading=350;ctx.updateCourse(10,4000);assert.equal(ctx.targetHeading,6,'short path across north');
 assert.match(app,/Math.max\(28,Math.min\(72,Math.abs\(difference\)\*2\)\)\*dt/);
 console.log('PASS early reliable GPS course, stop/jump/accuracy guards and confirmed rapid turns');
+
+// Direction is inferred only from validated displacement legs; no stationary jitter or distant saved fix.
+const rows=[];
+Object.assign(ctx,{localStorage:{setItem:(k,v)=>rows.push(JSON.parse(v))}});
+const now=Date.now(),a=north(0,now-30000,2),b=north(20,now-20000,2),c=north(40,now-10000,2);
+ctx.rememberNavigationLeg(a,b);ctx.rememberNavigationLeg(b,c);
+assert.ok(Math.abs(ctx.navigationEstimatedCourse(c,now))<1e-6,'northward trajectory maintained when stopped');
+const before=rows.length;ctx.rememberNavigationLeg(c,north(50,now,0));assert.equal(rows.length,before,'stationary position must not alter history');
+assert.equal(ctx.navigationEstimatedCourse({...c,lat:c.lat+.01},now),null,'no remote stale course');
+assert.equal(ctx.navigationEstimatedCourse(c,now+86400001),null,'expired course not assumed');
+const east={...c,lon:c.lon+.0003,t:now,speed:2};ctx.rememberNavigationLeg(c,east);assert.ok(Math.abs(ctx.navigationEstimatedCourse(east,now)-90)<2,'latest turn is not averaged with former course');
+console.log('PASS remembered displacement course, stationary rejection, recent turn and stale/location guards');
+
+const mapMoves=[],events=[];const actual=east;
+Object.assign(ctx,{latest:{...actual,t:Date.now(),speed:0},stableFix:actual,targetHeading:180,speed:0,userMapRotation:47,manualRotationUntil:99,rotationGesture:{},headingCandidate:{},mapPositioned:false,gpsFollowTarget:null,smoothCenter:null,
+ window:{nauticResumeMapFollow:()=>events.push('follow'),nauticResetVectorView:(p,z)=>events.push(['vector',p.lat,z]),nauticRecenterZoom:z=>events.push(z)},map:{stop(){events.push('stop');},setView:(p,z)=>mapMoves.push([p,z])},rotateMap:()=>events.push('rotate'),refreshDisplayGps:()=>events.push('display'),$:()=>({}),weatherReadout:(id,s)=>events.push(s)});
+ assert.equal(ctx.resumeNavigationAtGps(),true);assert.equal(ctx.userMapRotation,0);assert.equal(mapMoves[0][1],16);assert.ok(Math.abs(ctx.targetHeading-90)<2);assert.ok(Math.abs(ctx.heading-90)<2);assert.equal(ctx.window.nauticMapFreePan,false);assert.ok(events.includes('follow'));
+ ctx.stableFix=null;ctx.latest=null;assert.equal(ctx.resumeNavigationAtGps(),false);assert.equal(mapMoves.length,1,'no invented GPS position');assert.ok(events.includes('En attente du GPS'));
+const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8'),actions=[],state={mapEngine:'none',lastMapEngine:'legacy',map:'osm',mapPitch:65},switches={works:false,alerts:false};
+const env={state,navigationMapEngine:x=>x,layerDefs:{osm:{}},chosenLayer:null,persist:()=>actions.push('persist'),resumeNavigationAtGps:()=>actions.push('gps'),window:{nauticEndMapInteraction:()=>actions.push('end'),nauticCancelChartExploration:()=>actions.push('cancel'),nauticSondeurMenu:x=>actions.push(['menu',x]),nauticChartSelection:x=>actions.push(x),nauticApplyNavigation:s=>actions.push(['chart',s.mapEngine]),NauticChartLayers:{enabled:k=>switches[k],set:(k,v)=>switches[k]=v}}};
+vm.createContext(env);vm.runInContext(ext.slice(ext.indexOf('window.nauticResumeNavigation='),ext.indexOf('function mapTransparency(')),env);
+env.window.nauticResumeNavigation();assert.equal(state.mapEngine,'legacy');assert.equal(state.mapPitch,65);assert.ok(actions.some(x=>Array.isArray(x)&&x[0]==='chart'&&x[1]==='legacy'));assert.ok(actions.includes('gps'));assert.equal(switches.works,true);assert.equal(switches.alerts,true);
+console.log('PASS navigation resume after manual exploration, fixed zoom, hidden chart, safety display gates and no GPS guard');
