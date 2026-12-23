@@ -16,6 +16,7 @@
  <uses-feature android:name="android.hardware.telephony" android:required="false"/>
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <queries>
+  <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
   <package android:name="com.tplink.iot"/>
   <package android:name="com.tuya.smart"/>
   <package android:name="fr.scssentinel.iscssentinel"/>
