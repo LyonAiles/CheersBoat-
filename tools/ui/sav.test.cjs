@@ -168,7 +168,7 @@ try{
  assert.ok(captureFlow.indexOf('SavScreenshot.capture(this,getWindow()')<captureFlow.indexOf('clearSavMode();'));assert.ok(captureFlow.indexOf('clearSavMode();')<captureFlow.indexOf('SavFeedback.show('));
  assert.ok(notes.indexOf('SavScreenshot.capture(activity,current.getWindow()')<notes.indexOf('hideNumbers.run();current.dismiss();SavFeedback.show(activity,391'));
  assert.ok(java.includes('attachCapture.setChecked(false)'),'attachment requires opt-in');assert.ok(java.includes('preview.setOnClickListener'));assert.ok(java.includes('&&attachCapture.isChecked()'));
- assert.ok(java.includes('if(withCapture){\n      SavScreenshot.prepareMail'));assert.ok(java.includes('dialog.setOnDismissListener(d->SavScreenshot.discard(capture))'));
+ assert.ok(java.includes('if(withCapture){\n      SavScreenshot.prepareMail'));assert.ok(java.includes('dialog.setOnDismissListener(d->{reading.close();SavScreenshot.discard(capture);})'));
  assert.ok(screenshot.includes('PixelCopy.request(window,image'));assert.ok(screenshot.includes('handler.postDelayed(timeout,700)'));assert.ok(screenshot.includes('if(finished[0]){discard(image);return;}'));
  assert.ok(screenshot.includes('File.createTempFile("Nautic-SAV-"'));assert.ok(screenshot.includes('Intent.EXTRA_STREAM,uri'));assert.ok(screenshot.includes('Intent.FLAG_GRANT_READ_URI_PERMISSION'));assert.ok(screenshot.includes('queryIntentActivities(mailto,PackageManager.MATCH_DEFAULT_ONLY)'));assert.ok(screenshot.includes('if(!handedOff)file.delete()'));
  assert.ok(provider.includes('name="sav-captures" path="sav-captures/"'),'only dedicated cache path is shared');assert.ok(!provider.includes('path="."'));
