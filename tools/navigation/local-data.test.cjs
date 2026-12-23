@@ -1,5 +1,9 @@
 const assert=require('assert'),D=require('../../app/src/main/assets/nautic-local-data.js');
 (async()=>{
+ const a={south:48.851,north:48.852,west:2.341,east:2.342},b={south:48.852,north:48.853,west:2.342,east:2.343};
+ assert.equal(D.signTiles(a)[0].id,D.signTiles(b)[0].id,'different nearby viewports reuse a fixed cell');
+ assert.equal(D.signTiles({south:40,north:60,west:0,east:20}).length,0,'no broad network crawl');
+ assert.ok(D.signTiles(a)[0].workId.startsWith('fr-'),'reuse existing navigation lot');
  const plan=D.tiles({lat:48.4,lon:2.7},100000);assert.equal(plan.length,9);assert.equal(new Set(plan.map(t=>t.id)).size,9);assert(plan.every(t=>t.radius===6000));
  const disk=new Map(),completed=[];let fetched=0;
  const run=()=>D.sync({plan:plan.slice(0,3),read:key=>disk.get(key),fetch:async tile=>{
