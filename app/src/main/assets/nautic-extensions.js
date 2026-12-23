@@ -166,8 +166,15 @@ window.nauticRestoreLegacy=()=>setLayer(state.map);
 // Explicit navigation restart: restore the chart without overwriting its appearance or route.
 window.nauticResumeNavigation=()=>{
  window.nauticEndMapInteraction?.();
- window.nauticCancelChartExploration?.();
- window.nauticSondeurMenu?.(false);
+ const fluvial=window.nauticCancelChartExploration?.();
+ const terrestrial=window.nauticLandRoute?.resumeNavigation?.();
+ // Close images and exploration, not navigation data or safety monitoring.
+ window.nauticCloseNavigationCameras?.(fluvial===true||terrestrial===true);
+ if(window.nauticSondeurResumeNavigation)window.nauticSondeurResumeNavigation();
+ else window.nauticSondeurMenu?.(false);
+ window.nauticHideSavNumbers?.();
+ window.nauticCancelLocatedObject?.();
+ if(typeof editingLayout!=='undefined'&&editingLayout){dragging?.el?.classList.remove('nautic-dragging');stopLayoutEdit();}
  const current=navigationMapEngine(state.mapEngine);
  if(current==='none'){
   state.mapEngine=state.lastMapEngine==='legacy'&&layerDefs[state.map]?'legacy':'vector';
