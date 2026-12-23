@@ -44,7 +44,7 @@ try{
  const oldView={center:{lat:47.2,lng:-1.5},zoom:11,bearing:43,pitch:55};let startedView=null,detached=false,removed=false;
  const oldVector={getCenter:()=>oldView.center,getZoom:()=>oldView.zoom,getBearing:()=>oldView.bearing,getPitch:()=>oldView.pitch,remove:()=>{removed=true},getLayer:()=>null};
  const styleTest={options:{},vector:oldVector,vectorPalette:'liberty',palette:v=>['liberty','bright','positron','dark','fiord'].includes(v)?v:'liberty',lastQuery:0,signButton:{},signs:[],navigationMapEngine:v=>v,request:0,failed:false,active:true,host:{style:{}},$:()=>({style:{}}),window:{nauticWaterOnly:{detach:m=>{assert.equal(m,oldVector);detached=true}}},start:view=>{startedView=view},lastCamera:null,lastRender:'',renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){}};
- vm.createContext(styleTest);vm.runInContext(s.slice(s.indexOf(' function settings(next)'),s.indexOf(' window.nauticApplyNavigation=settings;')),styleTest);
+ vm.createContext(styleTest);vm.runInContext(s.slice(s.indexOf(' function signsEnabled()'),s.indexOf(' function mapWorks()')),styleTest);vm.runInContext(s.slice(s.indexOf(' function settings(next)'),s.indexOf(' window.nauticApplyNavigation=settings;')),styleTest);
  styleTest.settings({mapEngine:'vector',mapPalette:'liberty'});assert.equal(startedView,null,'unchanged palette does not reload the map');
  styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.ok(detached&&removed);assert.equal(startedView.center,oldView.center);assert.equal(startedView.zoom,11);assert.equal(startedView.bearing,43);assert.equal(startedView.pitch,55);
  assert.ok(s.includes("style:'https://tiles.openfreemap.org/styles/'+vectorPalette"));
