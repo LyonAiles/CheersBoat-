@@ -10,6 +10,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
@@ -77,58 +80,77 @@ final class SavFeedback {
   void refresh(){for(int i=0;i<stars.length;i++){boolean filled=i<value;TextView star=stars[i];star.setText(filled?"★":"☆");star.setTextColor(filled?0xffffde52:0xffb2c8d6);star.setSelected(filled);star.setContentDescription(name+" : "+(i+1)+" étoile"+(i==0?"":"s")+" sur 5"+(i+1==value?", sélectionnée":""));}}
   String encoded(){return value==0?"Non renseignée":value+"/5";}
  }
- /** One preference for every SAV function, with a bounded wait if Android has no voice. */
+ /** One preference for every SAV function; expanding the form never cancels a slowly starting voice. */
  private static final class HelpReading {
   private static final String READ_KEY="sav-help-read-aloud";
-  private static final long MANUAL_DELAY=3000;
-  final Activity activity;final SharedPreferences prefs;final Button button;final String help;final Runnable expand;
+  private static final long MANUAL_DELAY=3000,VOICE_START_TIMEOUT=20000;
+  final Activity activity;final SharedPreferences prefs;final Button button;final TextView status;final String help;final Runnable expand;
   final Handler handler=new Handler(Looper.getMainLooper());
   TextToSpeech speech;boolean enabled,closed;int generation;
-  HelpReading(Activity activity,Button button,String help,Runnable expand){
-   this.activity=activity;this.button=button;this.help=help;this.expand=expand;
+  HelpReading(Activity activity,Button button,TextView status,String help,Runnable expand){
+   this.activity=activity;this.button=button;this.status=status;this.help=help;this.expand=expand;
    prefs=activity.getSharedPreferences("nautic_settings",Context.MODE_PRIVATE);
    enabled=prefs.getBoolean(READ_KEY,true);updateButton();
    button.setOnClickListener(v->{
     enabled=!enabled;prefs.edit().putBoolean(READ_KEY,enabled).apply();updateButton();
-    if(enabled)start();else{stop();expand.run();}
+    if(enabled)start();else{stop();clearMessage();expand.run();}
    });
   }
-  void updateButton(){button.setText(NauticLanguage.text(activity,enabled?"Lire":"Ne pas lire"));}
+  void updateButton(){button.setText(NauticLanguage.text(activity,enabled?"Lire":"Ne pas lire"));button.setSelected(enabled);}
   void begin(){if(enabled)start();else handler.postDelayed(expand,MANUAL_DELAY);}
+  private void message(String text){status.setText(NauticLanguage.text(activity,text));status.setVisibility(View.VISIBLE);}
+  private void clearMessage(){status.setVisibility(View.GONE);}
   private void stop(){
    generation++;handler.removeCallbacksAndMessages(null);
    if(speech!=null){TextToSpeech old=speech;speech=null;try{old.stop();}catch(Exception ignored){}try{old.shutdown();}catch(Exception ignored){}}
   }
   private boolean current(int token){return !closed&&enabled&&token==generation;}
   private void finish(int token){if(current(token)){stop();expand.run();}}
+  private void fail(int token,String reason){
+   if(!current(token))return;
+   stop();message(reason);expand.run();
+  }
   void start(){
-   stop();if(closed)return;
+   stop();if(closed)return;clearMessage();
    final int token=generation;
-   final Runnable unavailable=()->finish(token);
-   handler.postDelayed(unavailable,MANUAL_DELAY);
+   final String unavailable="Synthèse vocale indisponible. Vérifie les paramètres vocaux Android.";
+   // A cold Android engine may need many seconds. After three seconds the
+   // report is available, but we keep the pending reading alive independently.
+   final Runnable reveal=()->{if(current(token)){message("Initialisation de la voix…");expand.run();}};
+   final Runnable voiceTimeout=()->fail(token,unavailable);
+   handler.postDelayed(reveal,MANUAL_DELAY);
+   handler.postDelayed(voiceTimeout,VOICE_START_TIMEOUT);
    try{
-    speech=new TextToSpeech(activity.getApplicationContext(),status->handler.post(()->{
-     if(!current(token)||speech==null||status!=TextToSpeech.SUCCESS)return;
+    speech=new TextToSpeech(activity.getApplicationContext(),initStatus->handler.post(()->{
+     if(!current(token)||speech==null)return;
+     if(initStatus!=TextToSpeech.SUCCESS){fail(token,unavailable);return;}
      String lang=prefs.getString("nautic-language","fr");
      Locale locale="en".equals(lang)?Locale.ENGLISH:"nl".equals(lang)?new Locale("nl"):Locale.FRENCH;
      try{
-      if(speech.setLanguage(locale)<TextToSpeech.LANG_AVAILABLE)return;
+      if(speech.setLanguage(locale)<TextToSpeech.LANG_AVAILABLE){
+       fail(token,"Voix non disponible dans cette langue. Vérifie les données vocales Android.");return;
+      }
+      speech.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+      speech.setSpeechRate(1f);
       final String utterance="nautic-sav-help-"+token;
       speech.setOnUtteranceProgressListener(new UtteranceProgressListener(){
        @Override public void onStart(String id){handler.post(()->{
         if(!current(token)||!utterance.equals(id))return;
-        handler.removeCallbacks(unavailable);
-        // Long descriptions stay visible until spoken; a missing completion
-        // callback must never trap the user in the collapsed popup.
-        handler.postDelayed(unavailable,Math.min(90000L,Math.max(15000L,help.length()*150L)));
+        handler.removeCallbacks(reveal);handler.removeCallbacks(voiceTimeout);
+        clearMessage();
+        AudioManager audio=(AudioManager)activity.getSystemService(Context.AUDIO_SERVICE);
+        if(audio!=null&&audio.getStreamVolume(AudioManager.STREAM_MUSIC)==0)message("Le volume multimédia est à zéro.");
+        // Missing completion callback must not trap the popup or leave speech running.
+        handler.postDelayed(voiceTimeout,Math.min(120000L,Math.max(15000L,help.length()*180L)));
        });}
        @Override public void onDone(String id){if(utterance.equals(id))handler.post(()->finish(token));}
-       @Override public void onError(String id){if(utterance.equals(id))handler.post(()->finish(token));}
+       @Override public void onError(String id){if(utterance.equals(id))handler.post(()->fail(token,unavailable));}
       });
-      if(speech.speak(help,TextToSpeech.QUEUE_FLUSH,null,utterance)==TextToSpeech.ERROR)return;
-     }catch(Exception ignored){/* The manual-delay fallback remains scheduled. */}
+      Bundle params=new Bundle();params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,1f);
+      if(speech.speak(help,TextToSpeech.QUEUE_FLUSH,params,utterance)==TextToSpeech.ERROR)fail(token,unavailable);
+     }catch(Exception ignored){fail(token,unavailable);}
     }));
-   }catch(Exception ignored){/* Missing engine: continue with the visible help. */}
+   }catch(Exception ignored){fail(token,unavailable);}
   }
   void close(){closed=true;stop();}
  }
@@ -162,6 +184,8 @@ final class SavFeedback {
   Button readButton=new Button(activity);readButton.setAllCaps(false);readButton.setTextSize(13);
   LinearLayout.LayoutParams readLayout=new LinearLayout.LayoutParams(-2,-2);readLayout.gravity=Gravity.END;
   page.addView(readButton,readLayout);
+  TextView readingStatus=new TextView(activity);readingStatus.setTextSize(12);readingStatus.setTextColor(0xffffdf54);readingStatus.setVisibility(View.GONE);
+  page.addView(readingStatus,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout feedback=new LinearLayout(activity);feedback.setOrientation(LinearLayout.VERTICAL);feedback.setVisibility(View.GONE);
   page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
   label(activity,feedback,"Ton retour",13,true);
@@ -210,7 +234,7 @@ final class SavFeedback {
     window.setLayout(window.getAttributes().width,Math.min(dp(activity,520),Math.max(dp(activity,200),available)));
    }
   };
-  HelpReading reading=new HelpReading(activity,readButton,helpView.getText().toString(),expand);
+  HelpReading reading=new HelpReading(activity,readButton,readingStatus,helpView.getText().toString(),expand);
   dialog.setOnDismissListener(d->{reading.close();SavScreenshot.discard(capture);});
   dialog.setOnShowListener(d->{
    Window window=dialog.getWindow();
