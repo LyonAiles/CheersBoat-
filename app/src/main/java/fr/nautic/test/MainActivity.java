@@ -585,6 +585,29 @@ public class MainActivity extends Activity {
     }catch(org.json.JSONException ignored){}
    },"nautic-map-signs").start();
   }
+  // Permanent, static sign cells share the navigation SQLite store, not WebView storage.
+  @JavascriptInterface public void searchMapSignTile(int request,String key,double south,double west,double north,double east,boolean force){
+   new Thread(()->{
+    try{
+     org.json.JSONObject result=new org.json.JSONObject().put("request",request);
+     try{
+      if(!key.matches("sign-[0-9]+-[0-9]+")||north-south>.051||east-west>.076)throw new java.io.IOException("zone invalide");
+      android.content.SharedPreferences syncPrefs=getSharedPreferences("nautic_settings",MODE_PRIVATE);
+      NauticSigns.retryAt=Math.max(NauticSigns.retryAt,syncPrefs.getLong("nautic-data-retry-at",0));
+      NavigationStore store=NavigationStore.get(MainActivity.this);
+      org.json.JSONObject entry=store.read(key);
+      if(force||entry==null||!entry.optBoolean("complete",false)){
+       org.json.JSONArray elements=NauticSigns.lookup(south,west,north,east);
+       entry=new org.json.JSONObject().put("id",key).put("updated",System.currentTimeMillis()).put("complete",true).put("elements",elements);
+       store.save(key,entry);
+      }
+      result.put("elements",entry.getJSONArray("elements")).put("updated",entry.getLong("updated"));
+     }catch(Exception error){result.put("error",error.getMessage()==null?"enregistrement local impossible":error.getMessage());}
+     getSharedPreferences("nautic_settings",MODE_PRIVATE).edit().putLong("nautic-data-retry-at",NauticSigns.retryAt).apply();
+     if(!isDestroyed())js("nauticMapSignsResult",result.toString());
+    }catch(org.json.JSONException ignored){}
+   },"nautic-sign-tile").start();
+  }
   @JavascriptInterface public void checkRouteImpacts(String routes){
    new Thread(()->{
     try{if(!isDestroyed())js("nauticRouteImpacts",NauticNotices.lookupImpacts(routes));}
