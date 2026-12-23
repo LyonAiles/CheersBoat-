@@ -15,9 +15,9 @@ try {
  vm.runInContext(source.slice(source.indexOf(' window.nauticCameraVideoState='),source.indexOf(' const birthNumbers=')),c);
  w.nauticCameraVideoState(JSON.stringify({id:'cam1Body',unavailable:true}));assert($('cam1Card').classList.contains('nautic-camera-unavailable'));
  w.nauticCameraVideoState(JSON.stringify({id:'cam1Body',unavailable:false}));assert(!$('cam1Card').classList.contains('nautic-camera-unavailable'));
- const extensions=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');c.mapWrap=$('mapWrap');c.navigationMapEngine=v=>v||'none';
+ const extensions=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');c.mapWrap=$('mapWrap');c.navigationMapEngine=v=>v||'none';c.state={lastMapEngine:'legacy'};
  vm.runInContext(extensions.slice(extensions.indexOf('window.nauticChartSelection='),extensions.indexOf('window.nauticChartSelection(state.mapEngine);')),c);
- w.nauticChartSelection('none');assert($('mapWrap').classList.contains('nautic-no-chart'));
+ w.nauticChartSelection('none');assert($('mapWrap').classList.contains('nautic-no-chart'));assert.equal(c.state.lastMapEngine,'legacy','hiding the chart retains the last engine');
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
  const noChart=css.match(/#mapWrap\.nautic-no-chart :is\(([^)]+)\)/)[1];
  assert(noChart.split(',').includes('#compass'),'52 hidden without a chart');
@@ -25,6 +25,6 @@ try {
  assert(css.includes('#mapWrap.nautic-no-chart #compass {display:none!important}'),'compass remains hidden without a chart');
  assert(css.includes('#mapWrap.nautic-no-chart #mapLayers{display:grid!important'),'53 remains available to restore a chart');
 
- w.nauticChartSelection('vector');assert(!$('mapWrap').classList.contains('nautic-no-chart'));
+ w.nauticChartSelection('vector');assert(!$('mapWrap').classList.contains('nautic-no-chart'));assert.equal(c.state.lastMapEngine,'vector','selecting a chart remembers the engine for navigation resume');
  console.log('PASS: permanent object numbers, unnumbered temporary works, camera failure/recovery and explicit chart visibility');
 } finally {dom.window.close();}
