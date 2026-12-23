@@ -6,6 +6,14 @@
  let vectorPalette=null;
  let options={...read(),mapPalette:window.nauticActivePalette?.()||'liberty'},vector=null,loading=null,failed=false,active=false,request=0,cache=null,data=null,lastQuery=0,busy=false,lastList=[],lastRender='',lastCamera=null,lastWorksCompute=0;
  let selectedMapPoint=null,selectedWorkPoint=null,localTileEntries=new Map(),workRegions=[],workMoveTimer=null;
+ // Hide the current overlay before either map camera starts moving, including
+ // zoom buttons, GPS recentering, inertia and programmatic fitBounds.
+ let legacyTidalMoving=false;
+ const tidalMotion=started=>window.dispatchEvent(new Event(started?'nautictidalmapstart':'nautictidalmapend'));
+ window.nauticTidalCameraMoving=()=>active&&vector?!!vector.isMoving?.():legacyTidalMoving;
+ if(typeof map!=='undefined')map?.on?.('movestart',()=>{legacyTidalMoving=true;if(!active)tidalMotion(true);});
+ if(typeof map!=='undefined')map?.on?.('moveend',()=>{legacyTidalMoving=false;if(!active)tidalMotion(false);});
+
  function viewportWorks(){
   if(!window.nauticMapFreePan)return;
   clearTimeout(workMoveTimer);workMoveTimer=setTimeout(()=>{
@@ -102,6 +110,7 @@
   });
   vector.on('error',e=>{if(!loaded)notice('Chargement vectoriel…');});
   vector.getCanvas().addEventListener('webglcontextlost',e=>{e.preventDefault();if(generation===request)fallback('Ressources graphiques insuffisantes');});
+  vector.on('movestart',()=>{if(active)tidalMotion(true);});vector.on('moveend',()=>{if(active)tidalMotion(false);});
   vector.on('moveend',viewportWorks);vector.on('moveend',()=>window.dispatchEvent(new Event('nautic-weather-map-settled')));
   vector.on('dragstart',e=>{if((e.originalEvent?.touches?.length||window.nauticMapPointerCount||0)<2)window.nauticMapFreePan=true;});vector.on('move',()=>{window.nauticNorthBearing?.(vector.getBearing());if(window.nauticMapFreePan)positionBoat();});
   vector.on('rotate',()=>{if(window.nauticMapInteracting){userMapRotation=(heading??0)-vector.getBearing();manualRotationUntil=Date.now()+8000;}});
@@ -1488,7 +1497,12 @@
  function renderWorks(){const key=JSON.stringify([active,options.waterwayWorks,options.waterwayIconSize,!active&&map?map.getBounds().toBBoxString():'',mapWorks().map(x=>x.id).sort()]);if(key===lastRender)return;lastRender=key;vector?.getSource('nautic-works')?.setData(worksData());vector?.getSource('nautic-signs')?.setData(worksData(true));if(legacyLayer&&map){map.removeLayer(legacyLayer);legacyLayer=null;}if(!active&&window.L&&map&&mapWorks().length)legacyLayer=L.layerGroup(classicMarkers()).addTo(map);}
 
  const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
- function info(p){return `<b>${esc(p.name)}</b> · ${esc(p.type)}<br>${(p.distance/1000).toFixed(2)} km · ${p.mode==='réseau'?'par le réseau d’eau (branche à confirmer)':'à vol d’oiseau'}${p.clearance?'<br>Hauteur déclarée OSM : '+esc(p.clearance):''}${p.width?'<br>Largeur déclarée : '+esc(p.width):''}${p.length?'<br>Longueur déclarée : '+esc(p.length):''}${p.opening?'<br>Horaires déclarés : '+esc(p.opening):''}`;}
+ function info(p){
+  const field=(label,value)=>value?'<div><span>'+label+'</span> '+esc(value)+'</div>':'';
+  return '<p><b data-no-i18n>'+esc(p.name)+'</b> · <span>'+esc(p.type)+'</span></p>'+
+   (Number.isFinite(p.distance)?'<div>'+esc((p.distance/1000).toFixed(2))+' km · <span>'+(p.mode==='réseau'?'par le réseau d’eau (branche à confirmer)':'à vol d’oiseau')+'</span></div>':'')+
+   field('Hauteur déclarée OSM :',p.clearance)+field('Largeur déclarée :',p.width)+field('Longueur déclarée :',p.length)+field('Horaires déclarés :',p.opening);
+ }
  function signImage(code){
   const image=code&&Object.hasOwn(window.NauticSignImages||{},code)&&window.NauticSignImages[code];
   return image?'<img class="nautic-sign-pictogram" src="'+esc(image)+
@@ -1498,9 +1512,8 @@
   const code=item.notice[0];
   return item.name!=='Panneau'?item.name:W.noticeDefinitions[code]||code||item.name;
  }
- function workMemoryTools(p){return '<p class="muted">Données mémorisées · dernière collecte : '+
-  (p.updated?new Date(p.updated).toLocaleString('fr-FR'):'date non renseignée')+
-  '. Tarifs, horaires et accès à confirmer.</p><button type="button" id="tripWorkPoint">Itinéraire jusqu’ici</button> <button type="button" id="nauticRefreshWork">↻ Rafraîchir cette fiche</button>';}
+ function workMemoryTools(p){return '<div class="nautic-work-actions"><button type="button" id="tripWorkPoint">Itinéraire jusqu’ici</button><button type="button" id="nauticRefreshWork">↻ Rafraîchir cette fiche</button></div><small class="muted nautic-work-meta"><span>Collecte :</span> '+
+  (p.updated?esc(new Date(p.updated).toLocaleString('fr-FR')):'<span>date non renseignée</span>')+'</small>';}
  function bindWorkRefresh(p){
   const content=$('dialogContent');content.dataset.workMemory=p.id;
   if($('tripWorkPoint'))$('tripWorkPoint').onclick=()=>{$('dialog').close();routeToPoint({lat:p.lat,lon:p.lon});};
@@ -1537,20 +1550,20 @@
   const number=String(p.phone||'').split(';')[0].trim();
   const safePhone=/^[+0-9(). \-]{3,40}$/.test(number)?number:'';
   const website=/^https?:\/\//i.test(p.website||'')?p.website:'';
+  const rateRows=[['Nuitée','night'],['Semaine','week'],['Mois','month']].filter(([,key])=>p.tariffs?.[key]);
   const rates=['port','halt'].includes(p.category)?
-   '<h4>Tarifs de séjour</h4><p>Bateau : 13,40 × 4,30 m. Application du tarif à ce gabarit à confirmer auprès du gestionnaire.</p>'+
-   '<table><tbody>'+[['Nuitée','night'],['Semaine','week'],['Mois','month']].map(([label,key])=>
-    '<tr><td>'+label+'</td><td>'+esc(p.tariffs?.[key]||'Non renseigné')+'</td></tr>').join('')+'</tbody></table>'+
-   (p.charge?'<p>Tarification déclarée : '+esc(p.charge)+'</p>':'')+
-   (p.fee?'<p>Accès payant déclaré : '+esc(p.fee)+'</p>':'')+
-   '<p class="muted">Données OSM déclaratives ; période, services, électricité et eau à vérifier. Aucun prix estimé sans grille du gestionnaire.</p>':'';
-  modal('Ouvrage fluvial',workMemoryTools(p)+info(p)+
-   '<p>GPS (WGS84) : '+Number(p.lat).toFixed(6)+', '+Number(p.lon).toFixed(6)+'</p>'+
-   (p.address?'<p>'+esc(p.address)+'</p>':'')+
-   (p.category==='lock'?'<p><strong>VHF : '+esc(p.vhf?'canal '+p.vhf:'canal non renseigné')+'</strong></p>':p.vhf?'<p>VHF : canal '+esc(p.vhf)+'</p>':'')+
-   (safePhone?'<button type="button" id="waterwayCall" data-object-number="584">☎ Appeler '+esc(safePhone)+'</button>':'<p>Téléphone non renseigné.</p>')+
+   '<h4>Tarifs de séjour</h4>'+
+   (rateRows.length?'<table><tbody>'+rateRows.map(([label,key])=>'<tr><td data-i18n>'+label+'</td><td>'+esc(p.tariffs[key])+'</td></tr>').join('')+'</tbody></table>':'')+
+   (p.charge?'<div><span>Tarification déclarée :</span> '+esc(p.charge)+'</div>':'')+
+   (p.fee?'<div><span>Accès payant déclaré :</span> '+esc(p.fee)+'</div>':'')+
+   (!rateRows.length&&!p.charge&&!p.fee?'<small>Tarifs non renseignés.</small>':''):'';
+  modal('Ouvrage fluvial', info(p)+workMemoryTools(p)+
+   (p.category==='lock'||p.vhf?'<p><strong>VHF : '+(p.vhf?'<span>canal</span> '+esc(p.vhf):'<span>canal non renseigné</span>')+'</strong></p>':'')+
+   (safePhone?'<button type="button" id="waterwayCall" data-object-number="584"><span>☎ Appeler</span> '+esc(safePhone)+'</button>':'')+
    (website?'<p><a id="waterwayWebsite" data-object-number="585" href="'+esc(website)+'">Site du gestionnaire / tarifs</a></p>':'')+rates+
-   '<p class="muted">Source : © contributeurs OpenStreetMap. Couverture et caractéristiques à vérifier auprès du gestionnaire. Les hauteurs ne tiennent pas compte du niveau d’eau du jour.</p>');
+   '<details class="nautic-work-details"><summary>Localisation</summary><div><span>GPS (WGS84) :</span> '+Number(p.lat).toFixed(6)+', '+Number(p.lon).toFixed(6)+'</div>'+
+   (p.address?'<div data-no-i18n>'+esc(p.address)+'</div>':'')+'</details>'+
+   '<small class="muted nautic-work-meta"><span>Source : © contributeurs OpenStreetMap</span> · <span>Caractéristiques, tarifs et accès à confirmer.</span>'+(p.clearance?'<br><span>Hauteurs sans correction du niveau d’eau.</span>':'')+'</small>');
   bindWorkRefresh(p);
   const call=$('waterwayCall');if(call)call.onclick=()=>{if(window.NauticAndroid?.call)window.NauticAndroid.call(safePhone);else location.href='tel:'+encodeURIComponent(safePhone);};
  }
