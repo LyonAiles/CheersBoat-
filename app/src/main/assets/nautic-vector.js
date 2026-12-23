@@ -65,13 +65,13 @@
    vector.on('click','nautic-signs',e=>{
     if(e.defaultPrevented||window.nauticAISPointSelection)return;
     const ids=new Set((e.features||[]).map(f=>f.properties.id)),items=mapWorks().filter(p=>ids.has(p.id));
-    if(items.length===1)showItem(items[0].id);else if(items.length)showList(items);
+    if(items.length===1)showItem(items[0].id);else if(items.length)showSignList(items);
    });
    vector.on('click','nautic-sign-clusters',async e=>{
     if(e.defaultPrevented||window.nauticAISPointSelection)return;
     try{const leaves=await vector.getSource('nautic-signs').getClusterLeaves(e.features[0].properties.cluster_id,200,0);
-     const ids=new Set(leaves.map(f=>f.properties.id));showList(mapWorks().filter(p=>ids.has(p.id)));
-    }catch(_){showList(mapWorks().filter(p=>p.category==='notice'));}
+     const ids=new Set(leaves.map(f=>f.properties.id));showSignList(mapWorks().filter(p=>ids.has(p.id)));
+    }catch(_){showSignList(mapWorks().filter(p=>p.category==='notice'));}
    });
    vector.on('click','nautic-work-backings',e=>{if(window.nauticAISPointSelection)return;if(!e.defaultPrevented&&!vector.queryRenderedFeatures(e.point,{layers:['nautic-signs','nautic-sign-clusters']}).length)showItem(e.features?.[0]?.properties?.id);});
    vector.on('click','nautic-work-clusters',async e=>{
@@ -989,7 +989,7 @@
  function worksData(signOnly=false){
   return {type:'FeatureCollection',features:mapWorks().filter(p=>(p.category==='notice')===signOnly).map(p=>{
    const category=p.category||W.categoryOf(p.type),code=signIconCode(p);
-   let icon='nautic-'+category;
+   let icon='nautic-'+(p.officialApproach?'noticeApprox':category);
    if(code){
     const id='nautic-cevni-'+code;
     if(vector?.hasImage(id))icon=id;
@@ -1264,6 +1264,14 @@
  }
  const signCacheKey='nautic-sign-cache-v2';
  let signCache=[],signs=[],signRequest=null,signStatus='idle',signError='';
+ // RPP de l’Erdre, article 21 : un panneau à messages variables à chaque entrée.
+ // Repères d'approche tirés des lieux de prises de vue géoréférencées Wikimedia,
+ // et non coordonnées relevées des panneaux. Ne pas en faire des points de navigation.
+ const nantesSignSource='https://www.edenn.fr/wp-content/uploads/2024/12/Reglement-Particulier-de-Police-de-lErdre.pdf';
+ const nantesSigns=[
+  {id:'rpp-erdre/saint-felix-nord',lat:47.22155,lon:-1.55201,name:'Signalisation du tunnel Saint-Félix — nord (repère indicatif)',positionSource:'https://commons.wikimedia.org/wiki/File:Tunnel_Saint_F%C3%A9lix_Nantes.jpg'},
+  {id:'rpp-erdre/saint-felix-sud',lat:47.21734,lon:-1.54833,name:'Signalisation du tunnel Saint-Félix — sud (repère indicatif)',positionSource:'https://commons.wikimedia.org/wiki/File:960_-_Canal_Saint-F%C3%A9lix_RdV_de_l%27Erdre_-_Nantes.jpg'}
+ ].map(p=>({...p,type:'Panneau',category:'notice',notice:[],officialApproach:true,source:nantesSignSource,noticeText:'Signalisation à messages variables et feux signalés par le règlement. Position du panneau non relevée ; repère de secteur seulement. État des feux et messages non disponibles dans Nautic.'}));
  const regionalSigns=window.NauticSignsIdf;
  const regionEntry=regionalSigns?{items:W.parse(regionalSigns.elements).items.map(p=>({...p,updated:Date.parse(regionalSigns.date)||0}))}:null;
  function isIdfView(area){
@@ -1303,7 +1311,8 @@
    const work=localTileEntries.get(tile.workId)||JSON.parse(native?.readNavigationTile?.(tile.workId)||'null');
    if(work&&Array.isArray(work.elements)){
     const items=W.parse(work.elements).items.filter(p=>p.category==='notice').map(p=>({...p,updated:work.updated}));
-    return rememberSignCell(tile,{complete:work.complete!==false,updated:work.updated,items,dedicated:false});
+    // A work lot is a radius query, not complete coverage of the rectangular sign cell.
+    return rememberSignCell(tile,{complete:false,updated:work.updated,items,dedicated:false});
    }
   }catch(_){}
   return rememberSignCell(tile,{complete:false,items:[],dedicated:false});
@@ -1315,10 +1324,18 @@
   return [...new Map([...(options.waterwayWorks===false?[]:lastList),...(signsEnabled()?signs:[])].map(item=>[item.id,item])).values()];
  }
  function signArea(){
-  const bounds=(active&&vector?vector:map)?.getBounds();
+  const chart=active&&vector?vector:map,bounds=chart?.getBounds(),center=chart?.getCenter();
   if(!bounds)return null;
   const area={south:bounds.getSouth(),west:bounds.getWest(),north:bounds.getNorth(),east:bounds.getEast()};
-  return Object.values(area).every(Number.isFinite)?area:null;
+  if(!Object.values(area).every(Number.isFinite))return null;
+  // At extreme zoom/pitch the visible footprint may be tiny or extend to the horizon.
+  // Keep a useful nearby search/list even when the map displays only a few metres.
+  const lat=center?.lat,lon=center?.lng??center?.lon,zoom=chart?.getZoom?.();
+  if(Number.isFinite(lat)&&Number.isFinite(lon)&&zoom>=14){
+   const dy=.009,dx=dy/Math.max(.25,Math.cos(lat*Math.PI/180));
+   return {south:Math.max(-90,Math.max(lat-.035,Math.min(area.south,lat-dy))),north:Math.min(90,Math.min(lat+.035,Math.max(area.north,lat+dy))),west:Math.max(-180,Math.max(lon-.055,Math.min(area.west,lon-dx))),east:Math.min(180,Math.min(lon+.055,Math.max(area.east,lon+dx)))};
+  }
+  return area;
  }
  function containsSignArea(outer,inner){
   return outer.south<=inner.south&&outer.west<=inner.west&&outer.north>=inner.north&&outer.east>=inner.east;
@@ -1381,9 +1398,12 @@
   const legacy=signCache.filter(row=>overlaps(row.bounds)).slice().reverse().flatMap(row=>row.items);
   const saved=[...signMemory.values()].filter(row=>overlaps(row.tile)).sort((a,b)=>(a.updated||0)-(b.updated||0)).flatMap(row=>row.items);
   // Bundle and previously collected signs are usable immediately, irrespective of network or GPS.
-  displaySigns({items:[...(regionEntry?.items||[]),...legacy,...saved]},area);
+  displaySigns({items:[...(regionEntry?.items||[]),...nantesSigns,...legacy,...saved]},area);
   signStatus=idf?'idf':tiles.length?'ready':'zoom';
-  signButton.textContent=(idf?'Panneaux IDF · ':'Panneaux locaux · ')+signs.length;
+  const approximateCount=signs.filter(p=>p.officialApproach).length;
+  signButton.textContent=(idf?'Panneaux IDF · ':'Panneaux locaux · ')+(signs.length-approximateCount)+(approximateCount?' + ≈'+approximateCount:'');
+  // Keep the list available at local scale, including zero and network errors.
+  if(tiles.length)signButton.hidden=false;
   if(!tiles.length){if(!idf)signButton.textContent='Panneaux · zoomer';return;}
   if(force)for(const tile of tiles){signRefresh.add(tile.id);signRetry.delete(tile.id);}
   if(localOnly)return;
@@ -1413,11 +1433,15 @@
   });
   return signRequest;
  }
- signButton.onclick=async()=>{
+ signButton.onclick=()=>{
   if(!signArea())return;
-  await updateSigns(signStatus==='error');
+  const retry=signStatus==='error';
+  updateSigns(retry);
   if($('dialog').open)return;
-  const locations=signs.slice(0,100).map(item=>'<button type="button" data-sign="'+esc(item.id)+'">'+
+  showSignList(signs);
+ };
+ function showSignList(list){
+  const locations=list.slice(0,100).map(item=>'<button type="button" data-sign="'+esc(item.id)+'">'+
    signImage(item.notice.find(code=>window.NauticSignImages?.[code]))+
    esc(signDescription(item))+' · '+km(item.distance/1000)+' du centre</button>').join(' ');
   const message=signStatus==='idf'?'Aucun panneau recensé dans cette zone dans l’extrait Île-de-France.':signStatus==='zoom'?'Zoome sur le secteur à consulter.':signStatus==='loading'?
@@ -1427,16 +1451,16 @@
   const attribution=signStatus==='idf'?
    '<p class="muted">Île-de-France · extrait Geofabrik '+esc(regionalSigns.date)+
    ' · <a href="https://www.openstreetmap.org/copyright">© contributeurs OpenStreetMap (ODbL)</a></p>':'';
-  const grouped=signs.length>100?'<p>100 panneaux les plus proches du centre sur '+signs.length+'. Zoome pour affiner.</p>':'';
-  modal('Panneaux de navigation',attribution+grouped+(locations||'<p>'+esc(message)+'</p>'));
+  const grouped=list.length>100?'<p>100 panneaux les plus proches du centre sur '+list.length+'. Zoome pour affiner.</p>':'';
+  modal('Panneaux de navigation',attribution+grouped+(list.some(p=>p.officialApproach)?'<p class="muted">≈ Repères indicatifs du règlement de l’Erdre : position exacte et état des feux non connus.</p>':'')+(locations||'<p>'+esc(message)+'</p>'));
   $('dialogContent').querySelectorAll('[data-sign]').forEach(button=>button.onclick=()=>{
    $('dialog').close();
-   const item=signs.find(p=>String(p.id)===button.dataset.sign);if(item)window.nauticFocusMapPoint(item);
+   const item=list.find(p=>String(p.id)===button.dataset.sign);if(item?.officialApproach){showItem(item.id,item);return;}if(item)window.nauticFocusMapPoint(item);
   });
- };
+ }
  let legacyLayer=null;
  function classicMarkers(){const groups=new Map(),bounds=map.getBounds();for(const p of mapWorks()){if(!bounds.contains([p.lat,p.lon]))continue;const pixel=map.project([p.lat,p.lon],map.getZoom()),key=Math.floor(pixel.x/45)+','+Math.floor(pixel.y/45);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);}
-  return [...groups.values()].map(group=>{const lat=group.reduce((s,p)=>s+p.lat,0)/group.length,lon=group.reduce((s,p)=>s+p.lon,0)/group.length,size=I.size(map.getZoom(),Number(options.waterwayIconSize)||120),type=group.length>1?'group':group[0].category||W.categoryOf(group[0].type);const code=group.length===1&&signIconCode(group[0]);const illustration=code?'<img class="nautic-work-sign" src="'+esc(window.NauticSignImages[code])+'" alt="" referrerpolicy="no-referrer" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">':'';const icon=L.divIcon({className:'nautic-work-marker',html:I.svg(type)+illustration+(group.length>1?'<span>'+group.length+'</span>':''),iconSize:[size,size],iconAnchor:[size/2,size/2]});return L.marker([lat,lon],{icon}).on('click',()=>{if(group.length===1)showItem(group[0].id);else showList(group);});});
+  return [...groups.values()].map(group=>{const lat=group.reduce((s,p)=>s+p.lat,0)/group.length,lon=group.reduce((s,p)=>s+p.lon,0)/group.length,size=I.size(map.getZoom(),Number(options.waterwayIconSize)||120),type=group.length>1?'group':group[0].officialApproach?'noticeApprox':group[0].category||W.categoryOf(group[0].type);const code=group.length===1&&signIconCode(group[0]);const illustration=code?'<img class="nautic-work-sign" src="'+esc(window.NauticSignImages[code])+'" alt="" referrerpolicy="no-referrer" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">':'';const icon=L.divIcon({className:'nautic-work-marker',html:I.svg(type)+illustration+(group.length>1?'<span>'+group.length+'</span>':''),iconSize:[size,size],iconAnchor:[size/2,size/2]});return L.marker([lat,lon],{icon}).on('click',()=>{if(group.length===1)showItem(group[0].id);else showList(group);});});
  }
  function renderWorks(){const key=JSON.stringify([active,options.waterwayWorks,options.waterwayIconSize,!active&&map?map.getBounds().toBBoxString():'',mapWorks().map(x=>x.id).sort()]);if(key===lastRender)return;lastRender=key;vector?.getSource('nautic-works')?.setData(worksData());vector?.getSource('nautic-signs')?.setData(worksData(true));if(legacyLayer&&map){map.removeLayer(legacyLayer);legacyLayer=null;}if(!active&&window.L&&map&&mapWorks().length)legacyLayer=L.layerGroup(classicMarkers()).addTo(map);}
 
@@ -1474,6 +1498,10 @@
  }
  function showItem(id,override){const p=override||mapWorks().find(x=>x.id===id);if(!p)return;
   if(p.category==='notice'){
+   if(p.officialApproach){
+    modal('Signalisation fluviale', '<p><strong>'+esc(p.name)+'</strong></p><p>'+esc(p.noticeText)+'</p><p><a href="'+esc(p.source)+'">Règlement de police de l’Erdre · article 21</a> · <a href="'+esc(p.positionSource)+'">Repère photographique géolocalisé</a></p><button type="button" id="nauticFocusSignApproach">Voir le secteur sur la carte</button>');
+    $('nauticFocusSignApproach').onclick=()=>{$('dialog').close();window.nauticFocusMapPoint(p);};return;
+   }
    const details=p.notice.map(mark=>'<li>'+signImage(mark)+esc(W.noticeDefinitions[mark]||('Code OSM : '+mark))+'</li>').join('');
    modal('Panneau de navigation',workMemoryTools(p)+'<p><strong>'+esc(p.name)+'</strong></p>'+
     (details?'<ul>'+details+'</ul>':'<p>Signification non renseignée dans OpenStreetMap.</p>')+
