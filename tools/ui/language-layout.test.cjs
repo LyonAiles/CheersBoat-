@@ -120,5 +120,15 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>Nautic</i><smal
  }
  assert.match(css,/#mapWrap\.nautic-no-chart #mapLayers\{display:grid!important/);
  assert.match(fs.readFileSync(assets+'nautic-extensions.js','utf8'),/layers\.onclick=mapDialog/);
+ // Execute the actual compact work popup, not a copied set of labels.
+ const workPanel=d.createElement('section');workPanel.id='workFixture';get('dialog').append(workPanel);
+ const vector=fs.readFileSync(assets+'nautic-vector.js','utf8');
+ w.eval('(()=>{const $=id=>document.getElementById(id);function modal(t,b){$("workFixture").innerHTML=b;}function bindWorkRefresh(){}'+vector.slice(vector.indexOf(' const esc=s=>String(s??'),vector.indexOf(' function signImage('))+vector.slice(vector.indexOf(' function workMemoryTools('),vector.indexOf(' function bindWorkRefresh('))+vector.slice(vector.indexOf(' function showItem('),vector.indexOf(' function showList('))+'window.showTestWork=showItem;})()');
+ w.showTestWork('test',{id:'test',type:'Port',category:'port',name:'Port du test',lat:47.2,lon:-1.55,distance:700,mode:'réseau',clearance:'4.5 m',tariffs:{week:'50 EUR'},updated:Date.now(),phone:'123456789'});
+ assert.ok(get('tripWorkPoint'));assert.ok(get('waterwayCall'));assert.match(workPanel.textContent,/Hauteurs sans correction/);assert.doesNotMatch(workPanel.textContent,/Bateau : 13,40|Nuitée|Mois/);
+ get('nauticLanguageEnglish').click();assert.match(workPanel.textContent,/Collected:.*Week.*Clearances exclude water level changes/s);
+ get('nauticLanguageDutch').click();assert.match(workPanel.textContent,/Verzameld:.*Week.*Doorvaarthoogten/s);
+ get('nauticLanguageFrench').click();assert.match(workPanel.textContent,/Collecte :.*Semaine.*Hauteurs sans correction/s);assert.match(workPanel.textContent,/Port du test/);
+ console.log('PASS compact actual work fiche, trilingual labels, preserved source, safety and action IDs.');
  console.log('PASS language flags, visible text, reversible updates, user data retained, gaps-first height adjustment.');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>dom.window.close());
