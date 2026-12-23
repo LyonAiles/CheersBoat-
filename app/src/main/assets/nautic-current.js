@@ -108,7 +108,7 @@
   }
   return {visibleRiver,drawn:false};
  }
- function paint(){if(!foreground||document.hidden||wrap.classList.contains('nautic-no-chart')||window.nauticMapInteracting){hide();return;}detect();if(!lastReference){hide();return;}loadWaterways();if(!context){hide();return;}load();const t=now(),state=context.kind==='nantes'&&(lastReference.viewport||freshFix())&&received&&t-received<=2*3600000&&t-obs.at(-1)?.t<=2*3600000?C.forecast(events,t):null;
+ function paint(){if(!foreground||document.hidden||wrap.classList.contains('nautic-no-chart')||window.nauticMapInteracting||window.nauticTidalCameraMoving?.()){hide();return;}detect();if(!lastReference){hide();return;}loadWaterways();if(!context){hide();return;}load();const t=now(),state=context.kind==='nantes'&&(lastReference.viewport||freshFix())&&received&&t-received<=2*3600000&&t-obs.at(-1)?.t<=2*3600000?C.forecast(events,t):null;
   const published=nantesReference()?C.nextPublishedTide(tides,t):null,phase=nantesReference()?C.tidalPhase(tides,t):null;
   // A mapped tidal river alone is not tide information. Until real hours or
   // a valid current estimate exist, display neither the label nor the arrow.
@@ -138,7 +138,7 @@
   if(textFor(actual)!==textFor(predicted)){setLabel(actual);placeChip(b,placement.drawn?[...used,rect(marker)]:used);}
 
  }
- window.addEventListener('nauticgpsfix',e=>{fix=e.detail;if(now()-lastCtx>=5000){detect();paint();}});window.addEventListener('nauticmapbusy',hide);window.addEventListener('nauticmapidle',()=>{lastCtx=0;paint();});window.addEventListener('nautictidalviewport',()=>{lastCtx=0;paint();});window.addEventListener('nauticmapfollow',()=>{lastCtx=0;paint();});window.addEventListener('resize',paint);window.addEventListener('nautic-language-change',paint);document.addEventListener('visibilitychange',paint);window.addEventListener('nauticvisibility',paint);
+ window.addEventListener('nauticgpsfix',e=>{fix=e.detail;if(now()-lastCtx>=5000){detect();paint();}});window.addEventListener('nauticmapbusy',hide);window.addEventListener('nautictidalmapstart',hide);window.addEventListener('nautictidalmapend',()=>{lastCtx=0;paint();});window.addEventListener('nauticmapidle',()=>{lastCtx=0;paint();});window.addEventListener('nautictidalviewport',()=>{lastCtx=0;paint();});window.addEventListener('nauticmapfollow',()=>{lastCtx=0;paint();});window.addEventListener('resize',paint);window.addEventListener('nautic-language-change',paint);document.addEventListener('visibilitychange',paint);window.addEventListener('nauticvisibility',paint);
  // Native activity explicitly marks the dashboard foreground state, even in a paused WebView.
  window.nauticTidalForeground=v=>{foreground=v===true||v==='true';if(foreground)paint();else hide();};
  (window.nauticEvery||setInterval)(paint,5000,true);
