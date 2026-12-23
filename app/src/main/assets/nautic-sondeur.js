@@ -1193,6 +1193,13 @@
     window.NauticAndroid?.sonarPhoneConnect?.(false,Number(sonarBeam.value));
     refreshView();
   }
+  window.nauticSondeurResumeNavigation=()=>{
+    window.nauticSondeurMenu(false);
+    clearTimeout(holdTimer);
+    if(quietDemo){stopSondeCompletely();return;}
+    endReplay();replayBar.hidden=true;manualPlot=false;autoSuppressed=true;
+    refreshView();
+  };
   toggle.onclick = () => {
     if (suppressSondeClick) {suppressSondeClick = false;return;}
     window.nauticSondeurMenu(false);

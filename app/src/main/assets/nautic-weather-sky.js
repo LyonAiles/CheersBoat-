@@ -17,12 +17,58 @@
   if((1-c)/2<.006)return '';
   return 'M50 0 A50 50 0 0 1 50 100 A'+Math.max(.001,rx).toFixed(3)+' 50 0 0 '+(c<0?1:0)+' 50 0 Z';
  };
- const api={condition,moonPhase,moonShape};if(typeof module!=='undefined'){module.exports=api;return;}
+ // Paint transparency into the bitmap itself. Some Android WebViews show a
+ // rectangular boundary when a CSS mask is composited over a WebGL map.
+ const fadeStops=[[0,1],[.08,.94],[.17,.76],[.27,.48],[.37,.23],[.47,.065],[.57,0],[1,0]];
+ function paintCloud(canvas,image,mode,verticalPosition=.43){
+  const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');
+  if(!w||!h||!ctx||!image?.naturalWidth||!image.naturalHeight)return false;
+  const skyH=h*.64,scale=Math.max(w/image.naturalWidth,skyH/image.naturalHeight),iw=image.naturalWidth*scale,ih=image.naturalHeight*scale;
+  ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation='source-over';
+  const x=mode==='few'||mode==='partly'||mode==='next'?w-iw:(w-iw)/2;
+  ctx.drawImage(image,x,(skyH-ih)*verticalPosition,iw,ih);
+  ctx.globalCompositeOperation='destination-in';
+  const fade=ctx.createLinearGradient(0,0,0,h);
+  for(const [offset,alpha] of fadeStops)fade.addColorStop(offset,`rgba(0,0,0,${alpha})`);
+  ctx.fillStyle=fade;ctx.fillRect(0,0,w,h);
+  if(mode==='few'||mode==='partly'||mode==='next'){
+   ctx.save();ctx.scale(w,h);const cx=mode==='partly'?.83:.94,cy=.03,r=mode==='partly'?.98:mode==='few'?.78:.65;
+   const falloff=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+   for(const [offset,alpha] of [[0,1],[.25,.95],[.52,.62],[.77,.17],[1,0]])falloff.addColorStop(offset,`rgba(0,0,0,${alpha})`);
+   ctx.fillStyle=falloff;ctx.fillRect(0,0,1,1);ctx.restore();
+  }
+  ctx.globalCompositeOperation='source-over';return true;
+ }
+ const api={condition,moonPhase,moonShape,paintCloud,fadeStops};if(typeof module!=='undefined'){module.exports=api;return;}
  const doc=root.document,wrap=doc.getElementById('mapWrap');if(!wrap)return;
  const key='nautic-weather-sky-enabled';
  let enabled=true;try{enabled=root.localStorage.getItem(key)!=='false';}catch(_){}
  const sky=doc.createElement('div');sky.id='nauticWeatherSky';sky.hidden=true;sky.setAttribute('aria-hidden','true');
- sky.innerHTML='<i class="sky-picture"></i><i class="sky-next"></i><i class="sky-sun"></i><i class="sky-moon"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#e1e9fa"/></svg></i><i class="sky-stars"></i>';wrap.append(sky);
+ sky.innerHTML='<canvas class="sky-picture"></canvas><canvas class="sky-next"></canvas><i class="sky-sun"></i><i class="sky-moon"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#e1e9fa"/></svg></i><i class="sky-stars"></i>';wrap.append(sky);
+ const cloudImages=new Map(),painted=new WeakMap();
+ function imageFor(file){
+  if(!cloudImages.has(file)){
+   const img=new root.Image();cloudImages.set(file,img);img.onload=()=>render(false);img.src='weather/'+file+'.webp';
+  }
+  return cloudImages.get(file);
+ }
+ function paintWeatherClouds(c,trend){
+  const width=sky.clientWidth,height=sky.clientHeight;
+  if(!width||!height)return; // Also allows non-visual DOM tests.
+  const density=Math.min(1.5,root.devicePixelRatio||1),w=Math.ceil(width*density),h=Math.ceil(height*density);
+  const stormy=value=>['drizzle','rain','heavy','freezing','showers','storm'].includes(value);
+  function draw(selector,file,mode,position){
+   const canvas=sky.querySelector(selector);if(!file)return;
+   const img=imageFor(file),key=[w,h,file,mode,position].join(':');
+   if(painted.get(canvas)===key||!img.complete||!img.naturalWidth)return;
+   canvas.width=w;canvas.height=h;
+   if(paintCloud(canvas,img,mode,position))painted.set(canvas,key);
+  }
+  const file=stormy(c)?'storm':['cloudy','fog','snow'].includes(c)?'overcast':'cumulus';
+  if(c!=='clear')draw('.sky-picture',file,c,stormy(c)?.40:file==='overcast'?.62:['few','partly'].includes(c)?.35:.43);
+  const next=stormy(trend)?'storm':'cumulus';
+  if((['clear','few'].includes(c)&&['few','partly','cloudy','snow'].includes(trend))||(['clear','few','partly'].includes(c)&&stormy(trend)))draw('.sky-next',next,'next',.34);
+ }
  let gpsReading=root.nauticWeatherSkyReading?.()||null;
  // Exploration is independent of the GPS weather instruments. Cache by geographic
  // proximity, rather than screen pixels or zoom, and query only after settling.
@@ -74,7 +120,7 @@
   const c=condition(reading?.code);
   const hidden=!permitted||!fresh(reading);if(sky.hidden!==hidden)sky.hidden=hidden;
   if(hidden)return;
-  attr('source',reading===gpsReading?'gps':'map');attr('weather',c);attr('trend',condition(reading.next)||c);const daytime=valid(reading.location)&&root.NauticDayNight?.daylight?root.NauticDayNight.daylight(new Date(),reading.location):reading.day!==false;attr('night',daytime?'false':'true');
+  attr('source',reading===gpsReading?'gps':'map');attr('weather',c);attr('trend',condition(reading.next)||c);const daytime=valid(reading.location)&&root.NauticDayNight?.daylight?root.NauticDayNight.daylight(new Date(),reading.location):reading.day!==false;attr('night',daytime?'false':'true');paintWeatherClouds(c,condition(reading.next)||c);
   if(!daytime){const phase=moonPhase(Date.now()),path=sky.querySelector('.sky-moon path'),shape=moonShape(phase),mirrored=(phase>.5)!==(valid(reading.location)&&reading.location.lat<0);if(path.getAttribute('d')!==shape)path.setAttribute('d',shape);const transform=mirrored?'translate(100 0) scale(-1 1)':'';if(path.getAttribute('transform')!==transform)path.setAttribute('transform',transform);}
  }
  root.nauticWeatherSkyEnabled=()=>enabled;

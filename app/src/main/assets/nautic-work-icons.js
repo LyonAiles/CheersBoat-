@@ -10,6 +10,7 @@
  tunnel:['#5361d8','<path d="M8 32V19a12 12 0 0 1 24 0v13M13 32V20a7 7 0 0 1 14 0v12M17 32l2-8M23 32l-2-8"/>'],
  slipway:['#d53783','<path d="M7 13l25 16M10 12h15l-3 7H14zM7 32q4-4 8 0t8 0 10 0"/>'],
  notice:['#2554a1','<rect x="11" y="9" width="18" height="22" rx="2"/><path d="M16 16h8M16 21h8M16 26h8"/>'],
+ noticeApprox:['#665b8b','<rect x="10" y="9" width="20" height="22" rx="2" stroke-dasharray="3 2"/><path d="M14 18q3-4 6 0t6 0M14 23q3-4 6 0t6 0"/>'],
  group:['#285b7b','<rect x="9" y="9" width="15" height="15" rx="2"/><rect x="16" y="16" width="15" height="15" rx="2"/>']};
  const vigilanceShapes={vigilanceStart:'',vigilanceEnd:'<path d="M8 9l25 24" stroke="#172536" stroke-width="4" stroke-linecap="round"/>'};
  function svg(type){

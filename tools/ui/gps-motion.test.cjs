@@ -58,3 +58,27 @@ const env={state,navigationMapEngine:x=>x,layerDefs:{osm:{}},chosenLayer:null,pe
 vm.createContext(env);vm.runInContext(ext.slice(ext.indexOf('window.nauticResumeNavigation='),ext.indexOf('function mapTransparency(')),env);
 env.window.nauticResumeNavigation();assert.equal(state.mapEngine,'legacy');assert.equal(state.mapPitch,65);assert.ok(actions.some(x=>Array.isArray(x)&&x[0]==='chart'&&x[1]==='legacy'));assert.ok(actions.includes('gps'));assert.equal(switches.works,true);assert.equal(switches.alerts,true);
 console.log('PASS navigation resume after manual exploration, fixed zoom, hidden chart, safety display gates and no GPS guard');
+
+// Reprise closes non-navigation displays and retains a current or pending journey.
+env.window.nauticCloseNavigationCameras=active=>actions.push(['cameras',active]);
+env.window.nauticSondeurResumeNavigation=()=>actions.push('sonar-map');
+env.window.nauticHideSavNumbers=()=>actions.push('hide-numbers');
+env.window.nauticCancelLocatedObject=()=>actions.push('cancel-location');
+env.window.nauticCancelChartExploration=()=>true;
+env.window.nauticResumeNavigation();
+assert.ok(actions.some(x=>Array.isArray(x)&&x[0]==='cameras'&&x[1]===true));
+assert.ok(actions.includes('sonar-map')&&actions.includes('hide-numbers')&&actions.includes('cancel-location'));
+env.window.nauticCancelChartExploration=()=>false;
+env.window.nauticResumeNavigation();assert.deepEqual(actions.filter(x=>Array.isArray(x)&&x[0]==='cameras').at(-1),['cameras',false]);
+env.window.nauticLandRoute={resumeNavigation:()=>true};
+env.window.nauticResumeNavigation();assert.deepEqual(actions.filter(x=>Array.isArray(x)&&x[0]==='cameras').at(-1),['cameras',true]);
+const vectorSource=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
+const activeTrip={trip:{total:6000},covered:1700},archive={selected:['saved'],trips:[{id:'saved'}]},request={};
+const routeCtx={window:{},vector:null,map:null,clearTimeout:()=>{},workMoveTimer:null,selectedWorkPoint:{},selectedMapPoint:{},lastWorksCompute:1,lastCamera:{},selection:{},displayed:[{trip:{}}],routeState:activeTrip,tripRequest:request,destinationInfoDismissed:true,archive,renderTrip:()=>actions.push('render-trip')};
+vm.createContext(routeCtx);vm.runInContext(vectorSource.slice(vectorSource.indexOf('window.nauticCancelChartExploration='),vectorSource.indexOf('window.nauticResetVectorView=')),routeCtx);
+assert.equal(routeCtx.window.nauticCancelChartExploration(),true);
+assert.equal(routeCtx.routeState,activeTrip);assert.equal(activeTrip.covered,1700);assert.equal(routeCtx.archive,archive);
+assert.equal(routeCtx.displayed.length,0);assert.equal(routeCtx.selection,null);assert.equal(routeCtx.destinationInfoDismissed,false);
+assert.equal(request.keepNavigationView,true);assert.ok(actions.includes('render-trip'));
+assert.match(vectorSource,/if\(exactEnd&&routeState\.trip&&!request\.keepNavigationView\)fitTrip\(\)/);
+console.log('PASS 1045 restores active or pending routing, preserves distance and history and closes optional displays');

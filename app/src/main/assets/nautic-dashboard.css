@@ -884,40 +884,35 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
 #mapPaletteColorRows input[type=range]{grid-column:1 / -1;width:100%;margin:0}
 #mapPaletteColorRows output{text-align:right;font-variant-numeric:tabular-nums}
 
-/* Actual cloud photographs. Opacity falls continuously toward the ground;
-   nothing in the lower two thirds obscures the chart. */
-#mapWrap #nauticWeatherSky{position:absolute;z-index:3;top:var(--sondeur-toolbar-height,36px);left:0;right:0;height:40%;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000d 10%,#0007 26%,#0003 42%,#0001 56%,transparent 74%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000d 10%,#0007 26%,#0003 42%,#0001 56%,transparent 74%,transparent 100%);background:linear-gradient(180deg,#386b96a0,#9ec6e433 44%,transparent)}
+/* Full-height transparent weather layer. Photographs contain a baked alpha fade
+   (canvas destination-in), so a WebView CSS mask or GPU clipping is not needed. */
+#mapWrap #nauticWeatherSky{position:absolute;z-index:3;top:var(--sondeur-toolbar-height,36px);bottom:0;left:0;right:0;pointer-events:none;overflow:hidden;background:linear-gradient(to bottom,#386b96a0 0%,#9ec6e433 17%,#9ec6e411 32%,#9ec6e404 45%,transparent 58%,transparent 100%)}
 #mapWrap #nauticWeatherSky[hidden],#mapWrap.nautic-no-chart #nauticWeatherSky{display:none!important}
 #nauticWeatherSky i{position:absolute;display:block;pointer-events:none}
-#nauticWeatherSky .sky-picture,#nauticWeatherSky .sky-next{inset:0;background-image:url('weather/cumulus.webp');background-repeat:no-repeat;background-size:cover;background-position:center 43%;opacity:.94;-webkit-mask-image:linear-gradient(#000 0%,#000e 15%,#0008 32%,#0003 51%,transparent 75%,transparent 100%);mask-image:linear-gradient(#000 0%,#000e 15%,#0008 32%,#0003 51%,transparent 75%,transparent 100%)}
+#nauticWeatherSky canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+#nauticWeatherSky .sky-picture,#nauticWeatherSky .sky-next{opacity:.94}
 #nauticWeatherSky[data-weather="clear"] .sky-picture{display:none}
-/* Partial cloud and trend layers must extend across the entire sky; moving
-   their bounding boxes inward creates a visible straight photographic edge.
-   Explicit elliptical radii blend both sides and the lower cloud edge. */
-#nauticWeatherSky[data-weather="few"] .sky-picture{inset:0;background-position:right 35%;opacity:.94;-webkit-mask-image:radial-gradient(ellipse 76% 100% at 92% 10%,#000 0%,#000e 20%,#0008 53%,#0003 80%,transparent 100%);mask-image:radial-gradient(ellipse 76% 100% at 92% 10%,#000 0%,#000e 20%,#0008 53%,#0003 80%,transparent 100%)}
-#nauticWeatherSky[data-weather="partly"] .sky-picture{inset:0;background-position:right 35%;-webkit-mask-image:radial-gradient(ellipse 90% 115% at 84% 10%,#000 0%,#000e 25%,#0009 52%,#0003 77%,transparent 100%);mask-image:radial-gradient(ellipse 90% 115% at 84% 10%,#000 0%,#000e 25%,#0009 52%,#0003 77%,transparent 100%)}
-#nauticWeatherSky:is([data-weather="cloudy"],[data-weather="fog"],[data-weather="drizzle"],[data-weather="snow"]) .sky-picture{background-image:url('weather/overcast.webp');background-position:center 62%}
-#nauticWeatherSky[data-weather="cloudy"]{background:linear-gradient(#8a9aaeb0,#a8bcc344,transparent)}
+#nauticWeatherSky[data-weather="cloudy"]{background:linear-gradient(#8a9aaeb0 0%,#a8bcc344 20%,#a8bcc31a 34%,#a8bcc306 47%,transparent 60%,transparent 100%)}
 #nauticWeatherSky[data-weather="fog"] .sky-picture{opacity:.42;filter:contrast(.5) brightness(1.48)}
-#nauticWeatherSky[data-weather="fog"]{background:linear-gradient(#c9d5dbe0,#c9d5db90 42%,transparent)}
-#nauticWeatherSky:is([data-weather="drizzle"],[data-weather="rain"],[data-weather="heavy"],[data-weather="freezing"],[data-weather="showers"],[data-weather="storm"]) .sky-picture{background-image:url('weather/storm.webp');background-position:center 40%;filter:brightness(.72) contrast(1.16)}
+#nauticWeatherSky[data-weather="fog"]{background:linear-gradient(#c9d5dbe0 0%,#c9d5db90 20%,#c9d5db30 36%,#c9d5db08 49%,transparent 62%,transparent 100%)}
+#nauticWeatherSky:is([data-weather="drizzle"],[data-weather="rain"],[data-weather="heavy"],[data-weather="freezing"],[data-weather="showers"],[data-weather="storm"]) .sky-picture{filter:brightness(.72) contrast(1.16)}
 #nauticWeatherSky:is([data-weather="heavy"],[data-weather="storm"]) .sky-picture{filter:brightness(.52) contrast(1.22)}
-#nauticWeatherSky:is([data-weather="rain"],[data-weather="heavy"],[data-weather="freezing"],[data-weather="showers"],[data-weather="storm"]){background:linear-gradient(#29333ed0,#78828b50,transparent)}
-#nauticWeatherSky .sky-sun{left:8%;top:7%;width:clamp(24px,6.7vw,50px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fffbe4 0%,#ffecaa 43%,#ffdc7f83 62%,transparent 74%);box-shadow:0 0 25px 6px #ffda7c55;opacity:.94}
+#nauticWeatherSky:is([data-weather="rain"],[data-weather="heavy"],[data-weather="freezing"],[data-weather="showers"],[data-weather="storm"]){background:linear-gradient(#29333ed0 0%,#78828b50 20%,#78828b1c 35%,#78828b05 48%,transparent 60%,transparent 100%)}
+#nauticWeatherSky .sky-sun{left:8%;top:3%;width:clamp(24px,6.7vw,50px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fffbe4 0%,#ffecaa 43%,#ffdc7f83 62%,transparent 74%);box-shadow:0 0 25px 6px #ffda7c55;opacity:.94}
 #nauticWeatherSky:not([data-weather="clear"],[data-weather="few"],[data-weather="partly"]) .sky-sun{display:none}
 #nauticWeatherSky[data-weather="snow"] .sky-picture{filter:brightness(1.2) contrast(.78)}
-#nauticWeatherSky[data-night="true"]{background:linear-gradient(#0b1737e0,#1f395390 48%,transparent)}
+#nauticWeatherSky[data-night="true"]{background:linear-gradient(#0b1737e0 0%,#1f395390 20%,#1f395328 35%,#1f395306 48%,transparent 60%,transparent 100%)}
 #nauticWeatherSky[data-night="true"] .sky-picture{filter:brightness(.43) saturate(.55)}
 #nauticWeatherSky[data-night="true"]:is([data-weather="rain"],[data-weather="storm"],[data-weather="heavy"]) .sky-picture{filter:brightness(.37) contrast(1.15)}
 #nauticWeatherSky[data-night="true"] .sky-sun{display:none}
-#nauticWeatherSky .sky-moon{display:none;left:8%;top:7%;width:clamp(24px,6.7vw,50px);aspect-ratio:1;opacity:.94;filter:drop-shadow(0 0 4px #dce5f277)}
+#nauticWeatherSky .sky-moon{display:none;left:8%;top:3%;width:clamp(24px,6.7vw,50px);aspect-ratio:1;opacity:.94;filter:drop-shadow(0 0 4px #dce5f277)}
 #nauticWeatherSky .sky-moon svg{display:block;width:100%;height:100%}
 #nauticWeatherSky[data-night="true"]:is([data-weather="clear"],[data-weather="few"],[data-weather="partly"]) .sky-moon{display:block}
-#nauticWeatherSky .sky-stars{display:none;inset:0;background:radial-gradient(circle at 24% 19%,#fdfdff 0 1px,transparent 1.8px),radial-gradient(circle at 53% 7%,#fdfdff 0 .7px,transparent 1.5px),radial-gradient(circle at 84% 21%,#fdfdff 0 1px,transparent 1.6px),radial-gradient(circle at 39% 29%,#fdfdff 0 .6px,transparent 1.4px)}
+#nauticWeatherSky .sky-stars{display:none;inset:0;background:radial-gradient(circle at 24% 8%,#fdfdff 0 1px,transparent 1.8px),radial-gradient(circle at 53% 3%,#fdfdff 0 .7px,transparent 1.5px),radial-gradient(circle at 84% 9%,#fdfdff 0 1px,transparent 1.6px),radial-gradient(circle at 39% 12%,#fdfdff 0 .6px,transparent 1.4px)}
 #nauticWeatherSky[data-night="true"]:is([data-weather="clear"],[data-weather="few"]) .sky-stars{display:block}
-#nauticWeatherSky .sky-next{display:none;inset:0;background-position:right 34%;-webkit-mask-image:radial-gradient(ellipse 62% 80% at 94% 7%,#000 0%,#000c 25%,#0006 56%,#0002 80%,transparent 100%);mask-image:radial-gradient(ellipse 62% 80% at 94% 7%,#000 0%,#000c 25%,#0006 56%,#0002 80%,transparent 100%)}
+#nauticWeatherSky .sky-next{display:none;inset:0}
 #nauticWeatherSky:is([data-weather="clear"],[data-weather="few"]):is([data-trend="few"],[data-trend="partly"],[data-trend="cloudy"],[data-trend="snow"]) .sky-next{display:block}
-#nauticWeatherSky:is([data-weather="clear"],[data-weather="few"],[data-weather="partly"]):is([data-trend="rain"],[data-trend="heavy"],[data-trend="drizzle"],[data-trend="storm"],[data-trend="showers"]) .sky-next{display:block;background-image:url('weather/storm.webp');filter:brightness(.72)}
+#nauticWeatherSky:is([data-weather="clear"],[data-weather="few"],[data-weather="partly"]):is([data-trend="rain"],[data-trend="heavy"],[data-trend="drizzle"],[data-trend="storm"],[data-trend="showers"]) .sky-next{display:block;filter:brightness(.72)}
 #app .nautic-camera-unavailable{opacity:.24!important}
 @media (orientation:landscape){#app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable{opacity:.72!important}}
 
