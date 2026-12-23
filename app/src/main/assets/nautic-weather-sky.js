@@ -19,11 +19,11 @@
  };
  // Paint transparency into the bitmap itself. Some Android WebViews show a
  // rectangular boundary when a CSS mask is composited over a WebGL map.
- const fadeStops=[[0,1],[.08,.94],[.17,.76],[.27,.48],[.37,.23],[.47,.065],[.57,0],[1,0]];
+ const fadeStops=[[0,1],[.05,.94],[.10,.76],[.16,.48],[.22,.23],[.28,.065],[.34,0],[1,0]];
  function paintCloud(canvas,image,mode,verticalPosition=.43){
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');
   if(!w||!h||!ctx||!image?.naturalWidth||!image.naturalHeight)return false;
-  const skyH=h*.64,scale=Math.max(w/image.naturalWidth,skyH/image.naturalHeight),iw=image.naturalWidth*scale,ih=image.naturalHeight*scale;
+  const skyH=h*.40,scale=Math.max(w/image.naturalWidth,skyH/image.naturalHeight),iw=image.naturalWidth*scale,ih=image.naturalHeight*scale;
   ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation='source-over';
   const x=mode==='few'||mode==='partly'||mode==='next'?w-iw:(w-iw)/2;
   ctx.drawImage(image,x,(skyH-ih)*verticalPosition,iw,ih);
