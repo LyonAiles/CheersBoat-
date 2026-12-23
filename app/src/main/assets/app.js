@@ -240,7 +240,7 @@ function animateFollow(){
   const difference=angleDifference(targetHeading,heading??targetHeading);
   const step=Math.sign(difference)*Math.min(Math.abs(difference),Math.max(28,Math.min(72,Math.abs(difference)*2))*dt);
   heading=((heading??targetHeading)+step+360)%360;
-  $('headingValue').textContent=Math.round(heading)+'°';
+  renderNavigationHeading();
  }
  if(now>manualRotationUntil&&userMapRotation&&(!window.nauticMapFreePan||mapViewAtGps())){
   userMapRotation=angleDifference(userMapRotation,0)*Math.exp(-dt*3);
@@ -302,6 +302,67 @@ function gpsCourseForFix(point,previous,anchor,confirmed){
     distanceM(anchor,point)>=Math.max(12,point.acc,anchor.acc||0))return bearing(anchor,point);
  return null;
 }
+// A handful of validated movement legs, independent of the optional route journal.
+// They stay on the device and are never interpreted as the boat's true heading at rest.
+const navigationLegsKey='nautic-last-navigation-legs';
+let navigationLegs=[],navigationLastCourse=null,navigationHeadingEstimated=false;
+try{const rows=JSON.parse(localStorage.getItem(navigationLegsKey)||'[]');if(Array.isArray(rows))navigationLegs=rows.slice(-6);}catch(_){}
+function navigationFixValid(p){return !!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;}
+function rememberNavigationLeg(from,to){
+ if(!navigationFixValid(from)||!navigationFixValid(to)||!Number.isFinite(from.acc)||!Number.isFinite(to.acc)||from.acc<0||to.acc<0||from.acc>25||to.acc>25)return;
+ const dt=(to.t-from.t)/1000,d=distanceM(from,to),accuracy=Math.max(from.acc,to.acc);
+ if(!Number.isFinite(dt)||dt<=0||d<Math.max(12,accuracy*1.25)||Number.isFinite(to.speed)&&to.speed<.5)return;
+ if(!Number.isFinite(to.speed)&&d<Math.max(25,2*accuracy))return;
+ const maxSpeed=Math.max(.5,Number.isFinite(to.speed)?to.speed:d/dt,Number.isFinite(from.speed)?from.speed:0);
+ if(d>Math.max(40,2*accuracy)+maxSpeed*dt*2||d/dt>100)return;
+ navigationLegs=[...navigationLegs.filter(r=>Number.isFinite(r?.t)&&to.t-r.t<=86400000),{lat:to.lat,lon:to.lon,t:to.t,d,course:bearing(from,to)}].slice(-6);
+ try{localStorage.setItem(navigationLegsKey,JSON.stringify(navigationLegs));}catch(_){}
+}
+function navigationEstimatedCourse(fix,now,rows=navigationLegs,fallback=navigationLastCourse){
+ if(!navigationFixValid(fix))return null;
+ const valid=rows.filter(r=>navigationFixValid(r)&&Number.isFinite(r.course)&&Number.isFinite(r.d)&&r.d>0&&Number.isFinite(r.t)&&now>=r.t&&now-r.t<=86400000);
+ const last=valid.at(-1);
+ // A saved course only concerns the same locality, not a boat/phone moved elsewhere.
+ if(last&&distanceM(last,fix)<=100){
+  let x=0,y=0;
+  for(let i=valid.length-1;i>=0;i--){
+   const r=valid[i];if(last.t-r.t>300000||Math.abs(angleDifference(r.course,last.course))>35)break;
+   const weight=Math.min(100,r.d);x+=Math.cos(rad(r.course))*weight;y+=Math.sin(rad(r.course))*weight;
+  }
+  if(Math.hypot(x,y)>.01)return (Math.atan2(y,x)*180/Math.PI+360)%360;
+ }
+ if(navigationFixValid(fallback)&&Number.isFinite(fallback.course)&&now>=fallback.t&&now-fallback.t<=86400000&&distanceM(fallback,fix)<=100)return fallback.course;
+ return null;
+}
+function renderNavigationHeading(){
+ const value=$('headingValue');if(!value)return;
+ value.textContent=heading==null?'—°':(navigationHeadingEstimated?'≈':'')+Math.round(heading)%360+'°';
+}
+function resumeNavigationAtGps(){
+ const now=Date.now();
+ userMapRotation=0;manualRotationUntil=0;rotationGesture=null;headingCandidate=null;
+ const fresh=navigationFixValid(latest)&&Number.isFinite(latest.t)&&now-latest.t>=0&&now-latest.t<=30000&&Number.isFinite(latest.acc)&&latest.acc>=0&&latest.acc<=35;
+ const p=navigationFixValid(stableFix)&&Number.isFinite(stableFix.acc)&&stableFix.acc>=0&&stableFix.acc<=35?stableFix:fresh?latest:null;
+ if(!p){
+  window.nauticResumeMapFollow?.();
+  weatherReadout('mapGps','En attente du GPS');return false;
+ }
+ const moving=fresh&&Number.isFinite(speed)&&speed>0&&Number.isFinite(targetHeading);
+ const course=moving?targetHeading:navigationEstimatedCourse(p,now);
+ heading=targetHeading=course;navigationHeadingEstimated=course!==null&&!moving;renderNavigationHeading();
+ gpsFollowTarget={...p};smoothCenter={lat:p.lat,lon:p.lon};lastGpsMapRefresh=null;refreshDisplayGps(now);
+ window.nauticMapFreePan=false;
+ const zoom=16;
+ if(map){
+  map.stop?.();map.setView([p.lat,p.lon],Math.max(map.getMinZoom?.()??0,Math.min(map.getMaxZoom?.()??22,zoom)),{animate:false});
+  mapPositioned=true;rotateMap();
+ }
+ window.nauticResetVectorView?.(p,zoom);
+ window.nauticResumeMapFollow?.();
+ window.nauticRecenterZoom?.(zoom);
+ if(!fresh)weatherReadout('mapGps','Dernière position GPS');
+ return true;
+}
 function onPos(result){
  if(window.nauticMapInteracting){window.nauticDeferredPosition=result;return;}
  const c=result.coords,now=Date.now();
@@ -330,9 +391,10 @@ function onPos(result){
   if(movementConfirm>=2){confirmed=true;movingCandidate=null;movementConfirm=0;}
  }else if(d<opt.threshold){movingCandidate=null;movementConfirm=0;}
  const course=valid?gpsCourseForFix(p,prev,stableFix,confirmed):null;
- if(course!==null)updateCourse(course,now);
+ if(course!==null){updateCourse(course,now);if(!headingCandidate){navigationLastCourse={lat:p.lat,lon:p.lon,t:now,course:targetHeading};navigationHeadingEstimated=false;}}
  else if(Number.isFinite(p.speed)&&p.speed<.5)headingCandidate=null;
  if(confirmed){
+  rememberNavigationLeg(stableFix,p);
   speedLastMotion=now;
   stableFix=p;gpsFollowTarget=p;
   window.nauticTripGpsLeg?.(d);
@@ -353,7 +415,7 @@ function onPos(result){
  window.nauticSpeedGauge?.(speed);
  if(!confirmed&&stationarySince===0)stationarySince=now;
  if(!confirmed&&now-stationarySince>=opt.stopMs)fuelPending=0;
- $('headingValue').textContent=heading==null?'—°':Math.round(heading)+'°';
+ renderNavigationHeading();
  if(map){let ll=[stableFix.lat,stableFix.lon];
   if(!mapPositioned){map.setView(ll,16);mapPositioned=true;}
   rotateMap();
