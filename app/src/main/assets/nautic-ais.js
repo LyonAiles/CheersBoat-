@@ -118,7 +118,7 @@
  }
  let remoteRows=[],remoteCenter=null,remoteAt=0,remoteLimited=false,remoteRequest=null,remoteToken=0;
  const remotePrompt=document.createElement('button');remotePrompt.type='button';remotePrompt.hidden=true;remotePrompt.textContent='AIS distant : touche un point · Annuler';remotePrompt.style.cssText='position:absolute;left:8px;top:82px;z-index:850;background:#16475c;color:white;border-radius:8px;padding:8px;font-size:11px';wrap.append(remotePrompt);
- const cancelRemote=()=>{window.nauticAISPointSelection=false;remotePrompt.hidden=true;};remotePrompt.onclick=cancelRemote;
+ const cancelRemote=()=>{window.nauticAISPointSelection=false;remotePrompt.hidden=true;};remotePrompt.onclick=cancelRemote;window.nauticCancelAISPointSelection=cancelRemote;
  function chooseRemote(){if(wrap.classList.contains('nautic-no-chart'))return;window.nauticAISPointSelection=true;remotePrompt.hidden=false;document.getElementById('dialog')?.close?.();}
  window.nauticSelectAISPoint=p=>{if(!window.nauticAISPointSelection||!C.valid(p))return false;cancelRemote();remoteSnapshot(p);return true;};
  function renderRemote(results,p,at,limited){
