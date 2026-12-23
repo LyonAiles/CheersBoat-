@@ -15,7 +15,8 @@ try {
  const originalCompass=get('compass'),originalLayers=get('mapLayers');let journals=0;get('aisTrafficStatus').onclick=()=>journals++;
  w.eval(fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8'));
  assert.equal(get('nauticMapToolbar').querySelectorAll('.chart-toolbar-slot').length,8);
- assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,1);
+ assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,0);
+ let resumes=0;w.nauticResumeNavigation=()=>resumes++;const resume=get('nauticNavigationResume');assert.ok(resume);resume.click();assert.equal(resumes,1);assert.deepEqual(calls,['ready'],'resume button must not start sonar');
  const lower=get('nauticMapLowerToolbar');
  assert.equal(lower.previousElementSibling,get('mapWrap'),'lower row is outside the actual chart');
  assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,0);assert.equal(lower.children[5].id,'mapQuickOtherPOI');assert.equal(lower.children[5].getAttribute('aria-pressed'),'false');
