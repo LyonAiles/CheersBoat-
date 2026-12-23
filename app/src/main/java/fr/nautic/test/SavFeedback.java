@@ -3,13 +3,20 @@ package fr.nautic.test;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.*;
@@ -70,6 +77,61 @@ final class SavFeedback {
   void refresh(){for(int i=0;i<stars.length;i++){boolean filled=i<value;TextView star=stars[i];star.setText(filled?"★":"☆");star.setTextColor(filled?0xffffde52:0xffb2c8d6);star.setSelected(filled);star.setContentDescription(name+" : "+(i+1)+" étoile"+(i==0?"":"s")+" sur 5"+(i+1==value?", sélectionnée":""));}}
   String encoded(){return value==0?"Non renseignée":value+"/5";}
  }
+ /** One preference for every SAV function, with a bounded wait if Android has no voice. */
+ private static final class HelpReading {
+  private static final String READ_KEY="sav-help-read-aloud";
+  private static final long MANUAL_DELAY=3000;
+  final Activity activity;final SharedPreferences prefs;final Button button;final String help;final Runnable expand;
+  final Handler handler=new Handler(Looper.getMainLooper());
+  TextToSpeech speech;boolean enabled,closed;int generation;
+  HelpReading(Activity activity,Button button,String help,Runnable expand){
+   this.activity=activity;this.button=button;this.help=help;this.expand=expand;
+   prefs=activity.getSharedPreferences("nautic_settings",Context.MODE_PRIVATE);
+   enabled=prefs.getBoolean(READ_KEY,true);updateButton();
+   button.setOnClickListener(v->{
+    enabled=!enabled;prefs.edit().putBoolean(READ_KEY,enabled).apply();updateButton();
+    if(enabled)start();else{stop();expand.run();}
+   });
+  }
+  void updateButton(){button.setText(NauticLanguage.text(activity,enabled?"Ne pas lire":"Lire"));}
+  void begin(){if(enabled)start();else handler.postDelayed(expand,MANUAL_DELAY);}
+  private void stop(){
+   generation++;handler.removeCallbacksAndMessages(null);
+   if(speech!=null){TextToSpeech old=speech;speech=null;try{old.stop();}catch(Exception ignored){}try{old.shutdown();}catch(Exception ignored){}}
+  }
+  private boolean current(int token){return !closed&&enabled&&token==generation;}
+  private void finish(int token){if(current(token)){stop();expand.run();}}
+  void start(){
+   stop();if(closed)return;
+   final int token=generation;
+   final Runnable unavailable=()->finish(token);
+   handler.postDelayed(unavailable,MANUAL_DELAY);
+   try{
+    speech=new TextToSpeech(activity.getApplicationContext(),status->handler.post(()->{
+     if(!current(token)||speech==null||status!=TextToSpeech.SUCCESS)return;
+     String lang=prefs.getString("nautic-language","fr");
+     Locale locale="en".equals(lang)?Locale.ENGLISH:"nl".equals(lang)?new Locale("nl"):Locale.FRENCH;
+     try{
+      if(speech.setLanguage(locale)<TextToSpeech.LANG_AVAILABLE)return;
+      final String utterance="nautic-sav-help-"+token;
+      speech.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+       @Override public void onStart(String id){handler.post(()->{
+        if(!current(token)||!utterance.equals(id))return;
+        handler.removeCallbacks(unavailable);
+        // Long descriptions stay visible until spoken; a missing completion
+        // callback must never trap the user in the collapsed popup.
+        handler.postDelayed(unavailable,Math.min(90000L,Math.max(15000L,help.length()*150L)));
+       });}
+       @Override public void onDone(String id){if(utterance.equals(id))handler.post(()->finish(token));}
+       @Override public void onError(String id){if(utterance.equals(id))handler.post(()->finish(token));}
+      });
+      if(speech.speak(help,TextToSpeech.QUEUE_FLUSH,null,utterance)==TextToSpeech.ERROR)return;
+     }catch(Exception ignored){/* The manual-delay fallback remains scheduled. */}
+    }));
+   }catch(Exception ignored){/* Missing engine: continue with the visible help. */}
+  }
+  void close(){closed=true;stop();}
+ }
  private static String functionHelp(String key,String description){
   switch(key){
    case "gpsCard": return "Contact rapide des services d’urgence. Choisis le service à joindre et prépare, si nécessaire, un message avec ta localisation.";
@@ -93,19 +155,24 @@ final class SavFeedback {
   panel.setFocusableInTouchMode(true);
   LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(0,dp(activity,2),0,dp(activity,2));
   ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(true);scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
-  panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
   // Number in the title for orientation; recipient remains only in the mail metadata.
   String help=functionHelp(key,description);
   TextView helpView=label(activity,page,help,15,true);helpView.setTextColor(0xffffdf54);helpView.setGravity(Gravity.START);
-  label(activity,page,"Ton retour",13,true);
-  CategoryChoice category=new CategoryChoice(activity,page);
+  Button readButton=new Button(activity);readButton.setAllCaps(false);readButton.setTextSize(13);
+  LinearLayout.LayoutParams readLayout=new LinearLayout.LayoutParams(-2,-2);readLayout.gravity=Gravity.END;
+  page.addView(readButton,readLayout);
+  LinearLayout feedback=new LinearLayout(activity);feedback.setOrientation(LinearLayout.VERTICAL);feedback.setVisibility(View.GONE);
+  page.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
+  label(activity,feedback,"Ton retour",13,true);
+  CategoryChoice category=new CategoryChoice(activity,feedback);
   EditText comment=new EditText(activity);
   comment.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
   comment.setGravity(Gravity.TOP|Gravity.START);comment.setTextSize(14);comment.setTextColor(0xff15202a);comment.setHintTextColor(0xff657783);
   comment.setBackground(background(activity,Color.WHITE,0xffb5c6cf));comment.setPadding(dp(activity,10),dp(activity,8),dp(activity,10),dp(activity,8));
   comment.setHint(NauticLanguage.text(activity,"Commentaire (facultatif)"));comment.setVerticalScrollBarEnabled(true);comment.setHorizontallyScrolling(false);
   if(note!=null)comment.setText(note);
-  LinearLayout.LayoutParams commentLayout=new LinearLayout.LayoutParams(-1,dp(activity,88));commentLayout.setMargins(0,dp(activity,4),0,dp(activity,2));page.addView(comment,commentLayout);
+  LinearLayout.LayoutParams commentLayout=new LinearLayout.LayoutParams(-1,dp(activity,88));commentLayout.setMargins(0,dp(activity,4),0,dp(activity,2));feedback.addView(comment,commentLayout);
   // The snapshot is local and only in memory until the user expressly asks to attach it.
   final Switch attachCapture=new Switch(activity);
   attachCapture.setText(NauticLanguage.text(activity,"Joindre la capture d’écran"));attachCapture.setTextSize(13);attachCapture.setChecked(false);
@@ -113,7 +180,7 @@ final class SavFeedback {
    LinearLayout attachmentRow=new LinearLayout(activity);attachmentRow.setOrientation(LinearLayout.HORIZONTAL);attachmentRow.setGravity(Gravity.CENTER_VERTICAL);
    attachmentRow.addView(attachCapture,new LinearLayout.LayoutParams(0,dp(activity,38),1));
    Button preview=new Button(activity);preview.setText(NauticLanguage.text(activity,"Voir"));preview.setTextSize(12);preview.setAllCaps(false);preview.setMinHeight(0);preview.setMinimumHeight(0);preview.setPadding(dp(activity,8),0,dp(activity,8),0);preview.setContentDescription(NauticLanguage.text(activity,"Vérifier la capture d’écran avant l’envoi"));
-   attachmentRow.addView(preview,new LinearLayout.LayoutParams(dp(activity,66),dp(activity,36)));page.addView(attachmentRow,new LinearLayout.LayoutParams(-1,-2));
+   attachmentRow.addView(preview,new LinearLayout.LayoutParams(dp(activity,66),dp(activity,36)));feedback.addView(attachmentRow,new LinearLayout.LayoutParams(-1,-2));
    preview.setOnClickListener(v->{
     if(capture.isRecycled())return;
     ImageView image=new ImageView(activity);image.setImageBitmap(capture);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -122,27 +189,40 @@ final class SavFeedback {
     new AlertDialog.Builder(activity).setTitle("Capture SAV · "+number).setView(image).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show();
    });
   }
-  // Keep BOTH optional ratings permanently visible, independent of scrolling the comment.
+  // After expansion, both optional ratings remain visible independently of the comment scroll.
   LinearLayout ratings=new LinearLayout(activity);ratings.setOrientation(LinearLayout.VERTICAL);
   android.view.View separator=new android.view.View(activity);separator.setBackgroundColor(0xff53636e);
   ratings.addView(separator,new LinearLayout.LayoutParams(-1,dp(activity,1)));
   label(activity,ratings,"Satisfaction (facultatif)",13,true);
   StarRating functionRating=new StarRating(activity,ratings,"Fonction");StarRating generalRating=new StarRating(activity,ratings,"Générale");
+  ratings.setVisibility(View.GONE);
   panel.addView(ratings,new LinearLayout.LayoutParams(-1,-2));
   TextView title=new TextView(activity);title.setText("SAV Nautic · "+number);title.setTextSize(20);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);title.setPadding(dp(activity,16),dp(activity,12),dp(activity,16),dp(activity,6));
   AlertDialog dialog=new AlertDialog.Builder(activity).setCustomTitle(title).setView(panel).setNegativeButton(NauticLanguage.text(activity,"Fermer"),null).setPositiveButton(NauticLanguage.text(activity,"Préparer le mail"),null).create();
-  dialog.setOnDismissListener(d->SavScreenshot.discard(capture));
+  Runnable expand=()->{
+   if(!dialog.isShowing()||feedback.getVisibility()==View.VISIBLE)return;
+   feedback.setVisibility(View.VISIBLE);ratings.setVisibility(View.VISIBLE);
+   scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1));
+   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.VISIBLE);
+   Window window=dialog.getWindow();
+   if(window!=null){
+    int available=activity.getResources().getDisplayMetrics().heightPixels-dp(activity,16);
+    window.setLayout(window.getAttributes().width,Math.min(dp(activity,520),Math.max(dp(activity,200),available)));
+   }
+  };
+  HelpReading reading=new HelpReading(activity,readButton,helpView.getText().toString(),expand);
+  dialog.setOnDismissListener(d->{reading.close();SavScreenshot.discard(capture);});
   dialog.setOnShowListener(d->{
    Window window=dialog.getWindow();
    if(window!=null){
     window.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-    // Stable height independent of category, comment length or number of stars.
-    // The content remains scrollable and the system may shrink it above the keyboard.
-    int available=activity.getResources().getDisplayMetrics().heightPixels-dp(activity,16);
-    window.setLayout(window.getAttributes().width,Math.min(dp(activity,520),Math.max(dp(activity,200),available)));
+    // Initially fit only the help. Expansion restores the existing fixed form size.
+    window.setLayout(window.getAttributes().width,WindowManager.LayoutParams.WRAP_CONTENT);
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
    }
    panel.requestFocus();
+   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
+   reading.begin();
    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
     String recipient=SAV_EMAIL;String version="inconnue";try{version=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception ignored){}
     String message=comment.getText().toString();
