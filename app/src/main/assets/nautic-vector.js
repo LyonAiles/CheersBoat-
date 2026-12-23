@@ -945,7 +945,7 @@
    else if(!routeState.trip)routeState.note=exactEnd?'Aucun trajet fluvial connu vers ce point. Choisis un point sur une voie d’eau cartographiée.':'Aucune liaison trouvée dans le réseau fluvial embarqué';
    tripRequest=null;
    saveTrip();renderTrip();
-   if(exactEnd&&routeState.trip)fitTrip();
+   if(exactEnd&&routeState.trip&&!request.keepNavigationView)fitTrip();
   },0);
  }
 
@@ -1669,8 +1669,14 @@
   // Stop a pending panorama/gesture and cancel uncommitted selections; keep all computed trips.
   vector?.stop?.();map?.stop?.();clearTimeout(workMoveTimer);
   selectedWorkPoint=null;selectedMapPoint=null;lastWorksCompute=0;lastCamera=null;
-  if(selection){selection=null;showDestination(tripSummary());}
+  const restore=!!(selection||displayed.length||routeState||tripRequest);
+  selection=null;displayed=[];
+  if(tripRequest)tripRequest.keepNavigationView=true;
+  if(routeState||tripRequest)destinationInfoDismissed=false;
   window.nauticCancelAISPointSelection?.();window.nauticCloseAISPopups?.();
+  map?.closePopup?.();
+  if(restore)renderTrip();
+  return !!(routeState?.trip||tripRequest);
  };
  window.nauticResetVectorView=(p,z)=>{
   if(!active||!vector)return false;
