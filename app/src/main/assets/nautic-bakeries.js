@@ -1,8 +1,9 @@
 /* Nearby real OSM bakeries. Temporary map objects deliberately have no object ID. */
 (()=>{
  const wrap=document.getElementById('mapWrap'),C=window.NauticAISCore;if(!wrap||!C)return;
- let fix=null,center=null,queriedAt=0,loadedAt=0,pending=null,items=[],foreground=true,enabled=false,generation=0;
- const radius=5000,bakeries=true,food=true;let overviewPending=false;
+ let fix=null,center=null,queriedAt=0,loadedAt=0,loadedRadius=0,pending=null,items=[],foreground=true,enabled=false,generation=0;
+ const overviewRadius=650,defaultRadius=1200,maxLookupRadius=2000,queryMargin=300,bakeries=true,food=true;
+ let overviewPending=false,radius=defaultRadius;
  const foodTypes=['supermarket','convenience','grocery','greengrocer','deli','marketplace'];
  const kind=e=>foodTypes.includes(e.tags?.shop)||e.tags?.amenity==='marketplace'?'food':'bakery';
  const layer=document.createElement('div');layer.className='nautic-bakeries';layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;z-index:500';wrap.append(layer);
@@ -13,7 +14,7 @@
  window.nauticShops={setEnabled(value,{recenter=true}={}){
   const next=value===true;if(next===enabled)return;
   enabled=next;overviewPending=next;
-  generation++;pending?.abort();pending=null;center=null;queriedAt=0;items=[];searchState='';note.title='';
+  generation++;if(pending){pending.abort();pending=null;searchState='Commerces · attente de nouvelle recherche';}
   control.setAttribute('aria-pressed',String(enabled));
   if(enabled){tryOverview();render();search();}
   else{for(const marker of markers.values())marker.remove();markers.clear();render();window.nauticShopsAreaView?.(false);if(recenter)window.nauticReturnShopGps?.();}
@@ -21,7 +22,7 @@
  control.onclick=()=>window.nauticShops.setEnabled(!enabled);
  function tryOverview(){
   if(!overviewPending||!shown()||!C.valid(fix))return;
-  if(window.nauticFitShopsArea?.(fix,radius)===true)overviewPending=false;
+  if(window.nauticFitShopsArea?.(fix,overviewRadius)===true)overviewPending=false;
  }
  const markers=new Map(),esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  // 976 alone controls Nautic's nearby commerce markers; 1040 only filters the base style.
@@ -30,6 +31,8 @@
  function render(){
   layer.hidden=!shown();if(!shown()){note.hidden=true;return;}
   if(!C.valid(fix)){note.hidden=false;note.textContent='En attente du GPS';return;}
+  const visibleRadius=window.nauticShopViewportRadius?.(fix);
+  radius=Number.isFinite(visibleRadius)&&visibleRadius>0?Math.max(100,Math.min(5000,Math.ceil(visibleRadius))):defaultRadius;
   const near=tileItems();
   if(candidateItems!==items||candidateTiles!==near){
    candidateItems=items;candidateTiles=near;candidates=[];
@@ -46,9 +49,9 @@
  }
  let nativeRequest=null,requestSequence=0;
  window.nauticBakeriesResult=raw=>{let data;try{data=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){return;}if(!nativeRequest||data.request!==nativeRequest.id)return;const waiting=nativeRequest;nativeRequest=null;data.error?waiting.reject(Error(data.error)):waiting.resolve({elements:data.elements});};
- async function lookup(origin,signal){
-  if(window.NauticAndroid?.searchMapShops||window.NauticAndroid?.searchMapBakeries)return new Promise((resolve,reject)=>{const id=++requestSequence;nativeRequest={id,resolve,reject};signal.addEventListener('abort',()=>{if(nativeRequest?.id===id){nativeRequest=null;reject(Error('Délai de recherche dépassé'));}},{once:true});try{if(window.NauticAndroid.searchMapShops)window.NauticAndroid.searchMapShops(id,origin.lat,origin.lon,Math.round(radius+500),bakeries,food);else window.NauticAndroid.searchMapBakeries(id,origin.lat,origin.lon);}catch(error){nativeRequest=null;reject(error);}});
-  const area='(around:'+Math.round(radius+500)+','+origin.lat+','+origin.lon+')',parts=[];
+ async function lookup(origin,signal,requestRadius){
+  if(window.NauticAndroid?.searchMapShops||window.NauticAndroid?.searchMapBakeries)return new Promise((resolve,reject)=>{const id=++requestSequence;nativeRequest={id,resolve,reject};signal.addEventListener('abort',()=>{if(nativeRequest?.id===id){nativeRequest=null;reject(Error('Délai de recherche dépassé'));}},{once:true});try{if(window.NauticAndroid.searchMapShops)window.NauticAndroid.searchMapShops(id,origin.lat,origin.lon,requestRadius,bakeries,food);else window.NauticAndroid.searchMapBakeries(id,origin.lat,origin.lon);}catch(error){nativeRequest=null;reject(error);}});
+  const area='(around:'+requestRadius+','+origin.lat+','+origin.lon+')',parts=[];
   if(bakeries)parts.push('nwr["shop"~"^(bakery|pastry)$"]'+area+';nwr["cuisine"~"(^|;)(bakery|patisserie)(;|$)"]'+area+';');
   if(food)parts.push('nwr["shop"~"^(supermarket|convenience|grocery|greengrocer|deli)$"]'+area+';nwr["amenity"="marketplace"]'+area+';');
   const query='[out:json][timeout:12];('+parts.join('')+');out center tags;';
@@ -57,13 +60,14 @@
  }
  async function search(){
   if(!shown()||!C.valid(fix)||pending||(!bakeries&&!food))return;
-  const now=Date.now();if(now-queriedAt<30000||center&&C.distance(center,fix)<200&&now-loadedAt<600000)return;
+  const now=Date.now(),targetRadius=Math.min(radius,maxLookupRadius),requestRadius=Math.ceil(targetRadius+queryMargin);
+  if(now-queriedAt<30000||center&&C.distance(center,fix)+targetRadius<=loadedRadius&&now-loadedAt<600000)return;
   const token=++generation;searchState='Commerces · recherche…';render();queriedAt=now;const origin={...fix},controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),(window.NauticAndroid?.searchMapShops||window.NauticAndroid?.searchMapBakeries)?70000:20000);
   try{
-   const data=await lookup(origin,controller.signal);if(token!==generation||!enabled)return;if(!Array.isArray(data.elements))throw Error('Réponse incomplète');
+   const data=await lookup(origin,controller.signal,requestRadius);if(token!==generation||!enabled)return;if(!Array.isArray(data.elements))throw Error('Réponse incomplète');
    const unique=new Map();for(const e of data.elements){const p=e.center||e;if(!C.valid(p))continue;const item={key:e.type+'/'+e.id,lat:p.lat,lon:p.lon,kind:kind(e),name:e.tags?.name||(kind(e)==='food'?'Alimentation':'Boulangerie'),hours:e.tags?.opening_hours||''};if([...unique.values()].some(q=>q.name===item.name&&C.distance(q,item)<20))continue;unique.set(item.key,item);}
-   if(C.distance(origin,fix)>500){items=[];center=null;searchState='Commerces · actualisation de la zone';return;}
-   items=[...unique.values()];center=origin;loadedAt=Date.now();note.title='';searchState=items.some(p=>C.distance(fix,p)<=radius)?'':'Aucun commerce dans les données reçues (5 km)';
+   if(C.distance(origin,fix)>500){searchState='Commerces · actualisation de la zone';return;}
+   items=[...unique.values()];center=origin;loadedAt=Date.now();loadedRadius=requestRadius;note.title='';searchState=items.some(p=>C.distance(fix,p)<=radius)?'':'Aucun commerce dans les données reçues';
   }catch(error){if(token!==generation)return;const reason=String(error?.message||'');note.title=reason;searchState=/pause serveur|HTTP 429/i.test(reason)?'Commerces · serveur temporairement en pause':/délai|Abort|timeout/i.test(reason)||controller.signal.aborted?'Commerces · délai de recherche dépassé':'Commerces · recherche indisponible';}
   finally{clearTimeout(timer);if(token===generation){pending=null;render();}}
  }
