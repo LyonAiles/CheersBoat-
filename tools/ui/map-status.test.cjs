@@ -18,29 +18,29 @@ try{
  console.log('PASS contextual route and sign statuses, point selection with and without GPS, recovery after empty data');
 }finally{dom.window.close()}
 
-// Very high zoom: search around the viewport but only display known signs, and keep
-// overlapping cache results until the new query finishes. Signs cannot be clustered with bridges.
+// Sign positions and successful empty cells survive an app restart, even if old.
 (async()=>{
- const source=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
- const area={south:47.2200,north:47.2201,west:-1.55,east:-1.5499};
- const bounds={south:47.2199,north:47.22005,west:-1.5501,east:-1.54995};
+ const fs=require('node:fs'),source=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8'),D=require('../../app/src/main/assets/nautic-local-data.js');
+ const area={south:47.2200,north:47.2201,west:-1.55,east:-1.5499},tile=D.signTiles(area)[0];
  const sign={id:'remote',category:'notice',lat:47.22002,lon:-1.54998,notice:[]},bridge={id:'bridge',category:'bridge',lat:47.22002,lon:-1.54998};
- let requested,drawn;
- const c={window:{},signArea:()=>area,signsEnabled:()=>true,isIdfView:()=>false,signCache:[{bounds,time:Date.now(),items:[sign]}],signs:[],signButton:{},signStatus:'idle',signRequest:null,lastSignAttempt:null,signError:'',signCacheKey:'x',localStorage:{setItem(){}},
-  displaySigns:entry=>{drawn=entry?.items;},fetchSigns:b=>{requested=b;return Promise.resolve([sign]);},mapWorks:()=>[sign,bridge],signIconCode:()=>false,W:{},vector:null};
- vm.createContext(c);
- for(const name of ['containsSignArea','updateSigns','worksData']){
-  const start=source.indexOf(' function '+name+'('),end=source.indexOf('\n }',start)+3;
-  vm.runInContext(source.slice(start,end),c);
- }
- const pending=c.updateSigns();assert.equal(drawn[0].id,'remote','overlapping cache remains visible');
- assert.ok(requested.south<area.south-.004&&requested.east>area.east+.004,'very high zoom fetches nearby approaches');
- await pending;
- assert.equal(c.signCache[0].schema,3,'old cache refreshed once');
- assert.equal(c.worksData().features.length,1);assert.equal(c.worksData().features[0].properties.id,'bridge');assert.equal(c.worksData(true).features.length,1);assert.equal(c.worksData(true).features[0].properties.id,'remote');
- assert.match(source,/addSource\('nautic-signs',[^\n]*worksData\(true\)/);
- assert.match(source,/id:'nautic-signs',type:'symbol'[^\n]*'icon-allow-overlap':true/);
- const native=fs.readFileSync('app/src/main/java/fr/nautic/test/NauticSigns.java','utf8');
- for(const code of [source,native])assert.ok(code.includes('^seamark:notice:([0-9]+:)?category$'),'numbered and unnumbered categories requested');
- console.log('PASS dedicated sign source, overlapping cache, zoom padding and numbered categories');
+ const old=Date.now()-365*86400000,disk=new Map(),storage={getItem:k=>disk.get(k)||null,setItem:(k,value)=>disk.set(k,value)};
+ let calls=0,drawn;
+ const build=(idf=false)=>{const c={window:{NauticLocalData:D},signArea:()=>area,signsEnabled:()=>true,isIdfView:()=>idf,signCache:[{bounds:area,time:old,items:[sign]}],regionEntry:idf?{items:[sign]}:null,signs:[],signButton:{},signStatus:'idle',signRequest:null,signError:'',signMemory:new Map(),signRefresh:new Set(),signRetry:new Map(),nextSignLookupAt:0,localTileEntries:new Map(),localStorage:storage,native:null,
+  displaySigns:entry=>{drawn=entry?.items;},fetchSigns:()=>{calls++;return Promise.resolve([sign]);},mapWorks:()=>[sign,bridge],signIconCode:()=>false,W:{},vector:null};
+  vm.createContext(c);
+  for(const name of ['rememberSignCell','readSignCell','containsSignArea','updateSigns','worksData']){
+   const start=source.indexOf(' function '+name+'('),end=source.indexOf('\n }',start)+3;vm.runInContext(source.slice(start,end),c);
+  }return c;
+ };
+ const c=build();await c.updateSigns();assert.equal(calls,1);assert.ok(disk.has('nautic-'+tile.id));c.nextSignLookupAt=0;await c.updateSigns();assert.equal(calls,1);
+ let row=JSON.parse(disk.get('nautic-'+tile.id));row.updated=old;disk.set('nautic-'+tile.id,JSON.stringify(row));let restart=build();await restart.updateSigns();assert.equal(calls,1,'an old saved cell has no expiry');assert.ok(drawn.some(x=>x.id==='remote'));
+ row.items=[];disk.set('nautic-'+tile.id,JSON.stringify(row));restart=build();await restart.updateSigns();assert.equal(calls,1,'empty successful cells are not repeatedly downloaded');
+ restart.nextSignLookupAt=0;await restart.updateSigns(true);assert.equal(calls,2,'only explicit refresh re-queries a known cell');
+ const android=build();android.native={readNavigationTile:id=>id===tile.id?JSON.stringify({id,updated:old,complete:true,elements:[{type:'node',id:123,lat:sign.lat,lon:sign.lon,tags:{'seamark:type':'notice'}}]}):''};android.W=require('../../app/src/main/assets/nautic-waterways.js');await android.updateSigns();assert.equal(calls,2,'native SQLite cell is loaded without a network request');assert.ok(drawn.some(x=>x.id==='node/123'));
+ const paris=build(true);paris.window.nauticDataUpdating=true;paris.updateSigns(false,true);assert.ok(drawn.some(x=>x.id==='remote'),'local work loading does not erase the regional source');assert.equal(calls,2);
+ assert.equal(c.worksData().features[0].properties.id,'bridge');assert.equal(c.worksData(true).features[0].properties.id,'remote');
+ assert.match(source,/addSource\('nautic-signs',[^\n]*worksData\(true\)/);assert.match(source,/id:'nautic-signs',type:'symbol'[^\n]*'icon-allow-overlap':true/);
+ const nativeSource=fs.readFileSync('app/src/main/java/fr/nautic/test/NauticSigns.java','utf8');for(const code of [source,nativeSource])assert.ok(code.includes('^seamark:notice:([0-9]+:)?category$'));
+ const main=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');assert.match(main,/void searchMapSignTile\(/);assert.match(main,/store\.save\(key,entry\)/);
+ console.log('PASS dedicated sign source, permanent cell memory, restart, empty cells, explicit refresh and regional fusion');
 })().catch(err=>{console.error(err);process.exitCode=1;});
