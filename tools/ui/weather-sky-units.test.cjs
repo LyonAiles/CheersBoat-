@@ -33,6 +33,10 @@ try{
  const app=fs.readFileSync('app/src/main/assets/app.js','utf8');w.eval(app.slice(app.indexOf('function weatherDialog()'),app.indexOf('function renderWeatherForecast()'))+';window.openWeather=weatherDialog;');
  w.openWeather();assert.ok(d.getElementById('weatherLocalOptions').hidden);d.getElementById('weatherLocalSettings').click();assert.ok(!d.getElementById('weatherLocalOptions').hidden);const option=d.getElementById('nauticWeatherSkyOption');assert.equal(option.checked,true);assert.equal(option.getAttribute('role'),'switch');option.click();assert.ok(sky.hidden);assert.equal(w.localStorage.getItem('nautic-weather-sky-enabled'),'false');w.openWeather();w.openWeather();assert.equal(option.checked,false);d.getElementById('weatherLocalSettings').click();option.click();assert.ok(!sky.hidden);
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
+ const skyRule=css.split('#mapWrap #nauticWeatherSky{')[1].split('}')[0];
+ assert.match(skyRule,/height:40%/);
+ assert.match(skyRule,/-webkit-mask-image:linear-gradient\(/,'older Android WebView supports the same fade');
+ assert.match(skyRule,/transparent 74%,transparent 100%/,'fully transparent before physical image boundary');
  // Photo overlays must never start inside the sky with a straight rectangular edge.
  for(const selector of ['#nauticWeatherSky[data-weather="few"] .sky-picture','#nauticWeatherSky[data-weather="partly"] .sky-picture','#nauticWeatherSky .sky-next']){
   const rule=css.split(selector+'{').pop().split('}')[0];
