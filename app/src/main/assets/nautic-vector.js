@@ -57,20 +57,36 @@
    vector.addLayer({id:'nautic-works',type:'symbol',source:'nautic-works',filter:['!', ['has','point_count']],layout:{'icon-image':['get','icon'],'icon-size':iconScale,'icon-allow-overlap':false,'icon-ignore-placement':false,'icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport'}});
    vector.addLayer({id:'nautic-work-clusters',type:'circle',source:'nautic-works',filter:['has','point_count'],paint:{'circle-radius':12,'circle-color':'#285b7b','circle-stroke-color':'white','circle-stroke-width':2}});
    vector.addLayer({id:'nautic-work-counts',type:'symbol',source:'nautic-works',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-size':11,'text-allow-overlap':true,'text-rotation-alignment':'viewport'},paint:{'text-color':'white','text-halo-color':'#285b7b','text-halo-width':1}});
-   vector.on('click','nautic-work-backings',e=>{if(window.nauticAISPointSelection)return;if(!e.defaultPrevented)showItem(e.features?.[0]?.properties?.id);});
-   vector.on('click','nautic-work-clusters',async e=>{
+   // Signs have their own source, so buildings, POIs and other works cannot swallow them.
+   vector.addSource('nautic-signs',{type:'geojson',data:worksData(true),cluster:true,clusterRadius:30,clusterMaxZoom:22,maxzoom:24});
+   vector.addLayer({id:'nautic-signs',type:'symbol',source:'nautic-signs',filter:['!', ['has','point_count']],layout:{'icon-image':['get','icon'],'icon-size':iconScale,'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport'}});
+   vector.addLayer({id:'nautic-sign-clusters',type:'circle',source:'nautic-signs',filter:['has','point_count'],paint:{'circle-radius':13,'circle-color':'#2554a1','circle-stroke-color':'white','circle-stroke-width':2}});
+   vector.addLayer({id:'nautic-sign-counts',type:'symbol',source:'nautic-signs',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-size':11,'text-allow-overlap':true,'text-ignore-placement':true,'text-rotation-alignment':'viewport'},paint:{'text-color':'white','text-halo-color':'#2554a1','text-halo-width':1}});
+   vector.on('click','nautic-signs',e=>{
     if(e.defaultPrevented||window.nauticAISPointSelection)return;
+    const ids=new Set((e.features||[]).map(f=>f.properties.id)),items=mapWorks().filter(p=>ids.has(p.id));
+    if(items.length===1)showItem(items[0].id);else if(items.length)showList(items);
+   });
+   vector.on('click','nautic-sign-clusters',async e=>{
+    if(e.defaultPrevented||window.nauticAISPointSelection)return;
+    try{const leaves=await vector.getSource('nautic-signs').getClusterLeaves(e.features[0].properties.cluster_id,200,0);
+     const ids=new Set(leaves.map(f=>f.properties.id));showList(mapWorks().filter(p=>ids.has(p.id)));
+    }catch(_){showList(mapWorks().filter(p=>p.category==='notice'));}
+   });
+   vector.on('click','nautic-work-backings',e=>{if(window.nauticAISPointSelection)return;if(!e.defaultPrevented&&!vector.queryRenderedFeatures(e.point,{layers:['nautic-signs','nautic-sign-clusters']}).length)showItem(e.features?.[0]?.properties?.id);});
+   vector.on('click','nautic-work-clusters',async e=>{
+    if(e.defaultPrevented||window.nauticAISPointSelection||vector.queryRenderedFeatures(e.point,{layers:['nautic-signs','nautic-sign-clusters']}).length)return;
     try{const leaves=await vector.getSource('nautic-works').getClusterLeaves(e.features[0].properties.cluster_id,200,0);
      const ids=new Set(leaves.map(f=>f.properties.id));showList(mapWorks().filter(p=>ids.has(p.id)));
     }catch(_){showList(mapWorks());}
    });
-   vector.on('click','nautic-works',e=>{if(window.nauticAISPointSelection)return;if(!e.defaultPrevented)showItem(e.features?.[0]?.properties?.id);});
+   vector.on('click','nautic-works',e=>{if(window.nauticAISPointSelection)return;if(!e.defaultPrevented&&!vector.queryRenderedFeatures(e.point,{layers:['nautic-signs','nautic-sign-clusters']}).length)showItem(e.features?.[0]?.properties?.id);});
    vector.on('click',e=>{
     if(e.originalEvent?.target?.closest('.nautic-ais-map-marker'))return;
     if(e.defaultPrevented||e.originalEvent?.target?.closest('.maplibregl-marker,.maplibregl-ctrl'))return;
     const marker=vector.queryRenderedFeatures(e.point,{layers:['nautic-trip-vigilance']})[0];
     if(marker&&showVigilance(marker.properties))return;
-    const layers=['nautic-works','nautic-work-backings','nautic-work-clusters'];
+    const layers=['nautic-works','nautic-work-backings','nautic-work-clusters','nautic-signs','nautic-sign-clusters'];
     if(vector.queryRenderedFeatures(e.point,{layers}).length)return;
     const {x,y}=e.point;
     const red=vector.queryRenderedFeatures([[x-7,y-7],[x+7,y+7]],{layers:['nautic-accessible']})
@@ -957,7 +973,7 @@
   const image=new Image();
   image.crossOrigin='anonymous';
   image.onload=()=>{
-   if(vector!==engine||!engine.getSource('nautic-works'))return;
+   if(vector!==engine||!engine.getSource('nautic-signs'))return;
    try{
     const canvas=document.createElement('canvas');canvas.width=canvas.height=80;
     const context=canvas.getContext('2d');
@@ -965,13 +981,13 @@
     const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
     context.drawImage(image,(80-w)/2,(80-h)/2,w,h);
     engine.addImage(id,context.getImageData(0,0,80,80),{pixelRatio:2});
-    engine.getSource('nautic-works').setData(worksData());
+    engine.getSource('nautic-signs').setData(worksData(true));
    }catch(_){/* Keep the generic marker if the image cannot be read. */}
   };
   image.src=window.NauticSignImages[code];
  }
- function worksData(){
-  return {type:'FeatureCollection',features:mapWorks().map(p=>{
+ function worksData(signOnly=false){
+  return {type:'FeatureCollection',features:mapWorks().filter(p=>(p.category==='notice')===signOnly).map(p=>{
    const category=p.category||W.categoryOf(p.type),code=signIconCode(p);
    let icon='nautic-'+category;
    if(code){
@@ -1069,7 +1085,7 @@
  };
  function positionBoat(){const boat=$('mapBoat'),p=window.nauticMapDisplayFix||stableFix||latest;if(!boat||!p)return;if(!window.nauticMapFreePan){boat.style.setProperty('left','50%','important');boat.style.setProperty('top','66.666667%','important');return;}let q;if(active&&vector)q=vector.project([p.lon,p.lat]);else if(map){q=window.nauticClassicProject?.(p)||map.latLngToContainerPoint([p.lat,p.lon]);const r=$('map').getBoundingClientRect(),w=wrap.getBoundingClientRect();q={x:q.x+r.left-w.left,y:q.y+r.top-w.top};}if(q){const angle=active&&vector?(heading??0)-vector.getBearing():(heading??0)-(window.nauticClassicMapBearing?.()||0);boat.style.transform=`translate(-50%,-50%) rotate(${angle}deg)`;boat.style.setProperty('left',q.x+'px','important');boat.style.setProperty('top',q.y+'px','important');}}
  window.nauticPositionBoat=positionBoat;window.addEventListener('nauticmapfollow',()=>{selectedWorkPoint=null;lastWorksCompute=0;lastCamera=null;sync();updateWorks();});
- window.nauticPreviewWorkSize=percent=>{options={...options,waterwayIconSize:percent};if(active&&vector?.getLayer('nautic-works'))vector.setLayoutProperty('nautic-works','icon-size',I.expression(percent));lastRender='';renderWorks();};
+ window.nauticPreviewWorkSize=percent=>{options={...options,waterwayIconSize:percent};if(active)for(const layer of ['nautic-works','nautic-signs'])if(vector?.getLayer(layer))vector.setLayoutProperty(layer,'icon-size',I.expression(percent));lastRender='';renderWorks();};
  window.nauticVectorAtGps=()=>{const p=window.nauticMapDisplayFix||stableFix||latest;if(!active||!vector||!p)return false;try{const c=vector.getCenter(),a=vector.project([p.lon,p.lat]),b=vector.project([c.lng,c.lat]);return W.distance(p,{lat:c.lat,lon:c.lng})<=50&&Math.hypot(a.x-b.x,a.y-b.y)<=28;}catch(_){return false;}};
  let lastLegacyZoom=null;function sync(){return window.nauticResources?window.nauticResources.measure('Carte',syncMap):syncMap();}function syncMap(){positionBoat();if(window.nauticMapInteracting||!active||!vector||vector.isMoving?.())return;if(window.nauticMapFreePan){const wanted=(heading??0)-userMapRotation;if(window.nauticVectorAtGps()&&Math.abs(((wanted-vector.getBearing()+540)%360)-180)>.5)vector.jumpTo({bearing:wanted});window.nauticNorthBearing?.(vector.getBearing());return;}const c=smoothCenter||stableFix||latest;if(!c)return;const z=map?.getZoom(),bearing=(heading??0)-userMapRotation,h=wrap.clientHeight,zoomChanged=z!==lastLegacyZoom;const changed=!lastCamera||W.distance(c,lastCamera)>.8||Math.abs(((bearing-lastCamera.bearing+540)%360)-180)>.5||Math.abs(mapPitch-lastCamera.pitch)>.1||h!==lastCamera.h||zoomChanged;
  if(!changed)return;lastLegacyZoom=z;lastCamera={lat:c.lat,lon:c.lon,bearing,pitch:mapPitch,h};vector.jumpTo({...(zoomChanged&&z!=null?{zoom:z}:{}),center:[c.lon,c.lat],bearing,pitch:mapPitch,padding:{top:h/3,bottom:0,left:0,right:0}});window.nauticNorthBearing?.(vector.getBearing());
@@ -1077,7 +1093,7 @@
 
  function settings(next){options=next||{...read(),mapPalette:window.nauticActivePalette?.()||'liberty'};window.nauticChartSelection?.(options.mapEngine);lastQuery=0;signButton.hidden=!signsEnabled()||!signs.length;const engine=navigationMapEngine(options.mapEngine);if(engine!=='vector'){request++;failed=false;active=false;host.style.display='none';$('map').style.visibility='visible';if(vector){window.nauticWaterOnly?.detach(vector);vector.remove();vector=null;}if(engine==='legacy')window.nauticRestoreLegacy?.();else window.nauticClearChart?.();}else if(vector&&vectorPalette!==palette(options.mapPalette)){
   const view={center:vector.getCenter(),zoom:vector.getZoom(),bearing:vector.getBearing(),pitch:vector.getPitch()};request++;active=false;failed=false;window.nauticWaterOnly?.detach(vector);window.nauticCloseVectorAISPopups?.();vector.remove();vector=null;lastCamera=null;lastRender='';start(view);
- }else if(!vector){failed=false;start();}if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);vector.setLayoutProperty('nautic-works','icon-size',sizes);}lastRender='';renderWorks();paintWalkRoute(true);paintFerryRoutes();}
+ }else if(!vector){failed=false;start();}if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);for(const layer of ['nautic-works','nautic-signs'])if(vector.getLayer(layer))vector.setLayoutProperty(layer,'icon-size',sizes);}lastRender='';renderWorks();paintWalkRoute(true);paintFerryRoutes();}
  window.nauticApplyNavigation=settings;
  window.nauticApplyMapPitch=()=>{
   if(!vector)return;
@@ -1125,7 +1141,7 @@
  }
  function query(p,r,all=false){
   const area=`(around:${r},${p.lat},${p.lon})`,local=`(around:${Math.min(r,11500)},${p.lat},${p.lon})`,chosen=new Set(all?W.categories.map(([key])=>key):selectedSignature().split(',')),parts=[];
-  if(all)parts.push(`nwr[\"seamark:type\"=notice]${area};nwr[\"seamark:notice:category\"]${area};`);
+  if(all)parts.push(`nwr[\"seamark:type\"=notice]${area};nwr[~\"^seamark:notice:([0-9]+:)?category$\"~\".+\"]${area};`);
   if(chosen.has('lock'))parts.push(`nwr[waterway=lock_gate]${area};way[waterway][lock=yes]${area};`);
   if(chosen.has('port'))parts.push(`nwr[leisure=marina]${area};nwr[harbour~"^(yes|marina)$"]${area};nwr[industrial=port]${area};nwr["seamark:type"=harbour]${area};`);
   if(chosen.has('halt'))parts.push(`nwr[mooring][mooring!~"^(no|private)$"]${area};`);
@@ -1312,7 +1328,7 @@
   }
 
   const area=`(${bounds.south},${bounds.west},${bounds.north},${bounds.east})`;
-  const query=`[out:json][timeout:15];(nwr["seamark:type"="notice"]${area};nwr["seamark:notice:category"]${area};);out center;`;
+  const query=`[out:json][timeout:15];(nwr["seamark:type"="notice"]${area};nwr[~"^seamark:notice:([0-9]+:)?category$"~".+"]${area};);out center;`;
   const errors=[];
   for(const service of ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter']){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
@@ -1341,9 +1357,11 @@
   if(area.north-area.south>1||area.east-area.west>1.5){
    displaySigns(null,area);signStatus='zoom';signButton.textContent='Panneaux · zoomer';return;
   }
-  displaySigns(entry,area);
+  // Reuse signs from adjacent downloaded areas when the viewport straddles them.
+  const overlapping=signCache.filter(row=>row.bounds.south<=area.north&&row.bounds.north>=area.south&&row.bounds.west<=area.east&&row.bounds.east>=area.west);
+  displaySigns(entry||{items:overlapping.slice().reverse().flatMap(row=>row.items)},area);
   const now=Date.now();
-  if(entry&&now-entry.time<86400000&&!force){
+  if(entry&&entry.schema===3&&now-entry.time<86400000&&!force){
    signStatus='ready';signButton.textContent='Panneaux · '+signs.length;return;
   }
   if(signRequest){
@@ -1352,12 +1370,14 @@
   if(!force&&lastSignAttempt&&now-lastSignAttempt.time<60000&&containsSignArea(lastSignAttempt.bounds,area)){
    signStatus='error';signButton.textContent=entry?'Panneaux · cache':'Panneaux · indisponibles';return;
   }
-  const latPad=(area.north-area.south)*.2,lonPad=(area.east-area.west)*.2;
+  // At extreme zoom, search the approaches too (at least ~500 m padding).
+  const centerLat=(area.south+area.north)/2;
+  const latPad=Math.max((area.north-area.south)*.2,.0045),lonPad=Math.max((area.east-area.west)*.2,Math.min(.2,.0045/Math.max(.05,Math.cos(centerLat*Math.PI/180))));
   const bounds={south:Math.max(-90,area.south-latPad),north:Math.min(90,area.north+latPad),
    west:Math.max(-180,area.west-lonPad),east:Math.min(180,area.east+lonPad)};
   signStatus='loading';signButton.textContent='Panneaux · recherche…';
   signRequest=fetchSigns(bounds).then(items=>{
-   signCache=[{bounds,time:Date.now(),items},...signCache.filter(row=>!containsSignArea(bounds,row.bounds))].slice(0,12);
+   signCache=[{bounds,time:Date.now(),schema:3,items},...signCache.filter(row=>!containsSignArea(bounds,row.bounds))].slice(0,12);
    try{localStorage.setItem(signCacheKey,JSON.stringify(signCache));}catch(_){}
    lastSignAttempt=null;
   },error=>{
@@ -1395,7 +1415,7 @@
  function classicMarkers(){const groups=new Map(),bounds=map.getBounds();for(const p of mapWorks()){if(!bounds.contains([p.lat,p.lon]))continue;const pixel=map.project([p.lat,p.lon],map.getZoom()),key=Math.floor(pixel.x/45)+','+Math.floor(pixel.y/45);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);}
   return [...groups.values()].map(group=>{const lat=group.reduce((s,p)=>s+p.lat,0)/group.length,lon=group.reduce((s,p)=>s+p.lon,0)/group.length,size=I.size(map.getZoom(),Number(options.waterwayIconSize)||120),type=group.length>1?'group':group[0].category||W.categoryOf(group[0].type);const code=group.length===1&&signIconCode(group[0]);const illustration=code?'<img class="nautic-work-sign" src="'+esc(window.NauticSignImages[code])+'" alt="" referrerpolicy="no-referrer" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">':'';const icon=L.divIcon({className:'nautic-work-marker',html:I.svg(type)+illustration+(group.length>1?'<span>'+group.length+'</span>':''),iconSize:[size,size],iconAnchor:[size/2,size/2]});return L.marker([lat,lon],{icon}).on('click',()=>{if(group.length===1)showItem(group[0].id);else showList(group);});});
  }
- function renderWorks(){const key=JSON.stringify([active,options.waterwayWorks,options.waterwayIconSize,!active&&map?map.getBounds().toBBoxString():'',mapWorks().map(x=>x.id).sort()]);if(key===lastRender)return;lastRender=key;vector?.getSource('nautic-works')?.setData(worksData());if(legacyLayer&&map){map.removeLayer(legacyLayer);legacyLayer=null;}if(!active&&window.L&&map&&mapWorks().length)legacyLayer=L.layerGroup(classicMarkers()).addTo(map);}
+ function renderWorks(){const key=JSON.stringify([active,options.waterwayWorks,options.waterwayIconSize,!active&&map?map.getBounds().toBBoxString():'',mapWorks().map(x=>x.id).sort()]);if(key===lastRender)return;lastRender=key;vector?.getSource('nautic-works')?.setData(worksData());vector?.getSource('nautic-signs')?.setData(worksData(true));if(legacyLayer&&map){map.removeLayer(legacyLayer);legacyLayer=null;}if(!active&&window.L&&map&&mapWorks().length)legacyLayer=L.layerGroup(classicMarkers()).addTo(map);}
 
  const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
  function info(p){return `<b>${esc(p.name)}</b> · ${esc(p.type)}<br>${(p.distance/1000).toFixed(2)} km · ${p.mode==='réseau'?'par le réseau d’eau (branche à confirmer)':'à vol d’oiseau'}${p.clearance?'<br>Hauteur déclarée OSM : '+esc(p.clearance):''}${p.width?'<br>Largeur déclarée : '+esc(p.width):''}${p.length?'<br>Longueur déclarée : '+esc(p.length):''}${p.opening?'<br>Horaires déclarés : '+esc(p.opening):''}`;}
