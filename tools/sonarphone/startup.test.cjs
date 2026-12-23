@@ -3,9 +3,9 @@ const {JSDOM}=require('jsdom');
 // A real DOM catches queries accidentally scoped to the wrong subtree.
 const dom=new JSDOM('<!doctype html><html><body><div id="weatherCard"></div><div id="mapWrap"><button id="compass"></button><button id="nauticDestination"></button><button id="mapLayers"></button><button id="mapShops"></button><button id="aisTrafficStatus"></button><div id="mapGps"></div><button id="nauticTidalStatus"></button></div></body></html>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
 try {
- const w=dom.window,calls=[];
+ const w=dom.window,calls=[],sonarSounds=[];
  w.HTMLCanvasElement.prototype.getContext=()=>null;
- w.HTMLMediaElement.prototype.play=()=>Promise.resolve();w.HTMLMediaElement.prototype.pause=()=>{};
+ w.HTMLMediaElement.prototype.play=function(){sonarSounds.push(this.src);return Promise.resolve();};w.HTMLMediaElement.prototype.pause=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
  w.NauticAndroid={sonarPhoneReady(){calls.push('ready');},sonarPhoneConnect(enabled,beam){calls.push({enabled,beam});},sonarPhoneOptions(value){calls.push(JSON.parse(value));}};
  const errors=[];w.addEventListener('error',event=>errors.push(event.error));
@@ -189,7 +189,9 @@ try {
  assert.deepEqual(calls.at(-1),{enabled:false,beam:8},'297 stops the physical link');
  assert.equal(w.nauticSondeur.addReading(1),false,'disabled sonar cannot trigger readings or alarms');
  w.nauticSondeurSetEnabled(true);assert.equal(get('nauticSondeur').hidden,false);
- get('sondeurDemoStart').click();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');get('sondeurDemoStart').click();assert.equal(get('sondeurTitle').textContent,'Sonde');
+ const caution=get('sondeurCaution');caution.value='3';caution.dispatchEvent(new w.Event('input'));const alert=get('sondeurAlert');alert.value='2.5';alert.dispatchEvent(new w.Event('input'));
+ const soundsBeforeDemo=sonarSounds.length,alertsBeforeDemo=JSON.stringify(w.nauticSondeurAlertPoints());
+ get('sondeurDemoStart').click();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');get('sondeurDemoStart').click();assert.equal(get('sondeurTitle').textContent,'Sonde');
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');
  console.log('PASS: full sonar DOM startup, native ready/connect, external dialog, apply and sample rendering');
 } finally {dom.window.close();}
