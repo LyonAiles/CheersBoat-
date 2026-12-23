@@ -182,6 +182,14 @@ try {
  assert([...bars.children].reduce((sum,node)=>sum+parseFloat(node.style.width),0)>=300,'direct frames fill the history to the screen edge');
  const count=bars.children.length;w.nauticSondeur.addReading(2);
  assert.equal(bars.children.length,count,'equal depths still advance a full history');
+ const connectionsBeforeResume=calls.filter(c=>c?.enabled!==undefined).length;
+ w.nauticSondeurResumeNavigation();
+ assert.equal(calls.filter(c=>c?.enabled!==undefined).length,connectionsBeforeResume,'1045 never disconnects the real sonar');
+ assert.ok(w.document.querySelector('.sondeur-plot').hidden,'1045 hides the plot');
+ assert.ok(!get('sondeurDepth').hidden,'real depth remains visible');
+ w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:2.1,beam:8,packets:2,delivered:2,temperature:18}));
+ assert.match(w.document.querySelector('.sondeur-reading').textContent,/2,10/,'real depth updates behind the chart');
+
 
  assert.equal(get('sondeurPlay').hidden,true,'demo start is hidden');
  assert.equal(get('sondeurSimulationRate').closest('label').hidden,true,'demo speed is hidden');
