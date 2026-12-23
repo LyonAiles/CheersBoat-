@@ -197,7 +197,7 @@
   if(!mapCamera.hidden&&!mapCamera.classList.contains('nautic-hidden'))
    call('openCameraOrientations',feeds[centerView].camera);
  }
- let mapCameraAlpha=1;
+ let mapCameraAlpha=1,navigationQuietViews=false;
  function cameraConfig(){
   try{return JSON.parse(call('readSetting','nautic-v04')||localStorage.getItem('nautic-v04')||'{}');}
   catch(_){return {};}
@@ -323,6 +323,7 @@
  function toggleMapCamera(){
   if(mapCamera.classList.contains('nautic-hidden'))return;
   mapCamera.hidden=!mapCamera.hidden;
+  if(!mapCamera.hidden)navigationQuietViews=false;
   refreshMapViews();
   speedCard.setAttribute('aria-pressed',String(!mapCamera.hidden));
   previews();
@@ -415,6 +416,22 @@
    }catch(_){}
   }
  }
+ window.nauticCloseNavigationCameras=(journey=false)=>{
+  // Suppress stale automatic image requests; a new alert may still open its camera.
+  lastPresentedAlert=Math.max(lastPresentedAlert,Date.now());
+  alertTrace=null;alertViewPending=false;alertWaitReason='';
+  cancelAxisHold();drag=null;dragged=false;axisPressed=false;restoreMedallion();
+  mapCamera.hidden=true;speedCard.setAttribute('aria-pressed','false');
+  navigationQuietViews=journey===true;
+  // HTTP images have their own network stream, independent of the native preview tiles.
+  for(const id of previewViews){
+   if(!navigationQuietViews&&!mapViews.includes(id))continue;
+   const view=$(id);if(!view)continue;
+   const img=view.querySelector('img');if(img){img.removeAttribute('src');img.remove();}
+   clearHttpStill(view);retryHttp.delete(id);delete view.dataset.previewUrl;
+  }
+  refreshMapViews();previews(true);
+ };
  function updateHttpPreview(view,url,index){
   const changed=view.dataset.previewUrl!==url;
   const retry=retryHttp.delete(view.id);
@@ -454,6 +471,7 @@
   const config=cameraConfig();
   if(!hidden)for(const id of ['trematagePreview',...previewViews]){
    const feed=feeds[id],inMap=!!feed;
+   if(navigationQuietViews&&!inMap)continue;
    const e=$(id);
    if(!e||e.closest('[hidden],.nautic-hidden')||getComputedStyle(e).display==='none')continue;
    const mobile=id==='trematagePreview';
