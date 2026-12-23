@@ -119,11 +119,12 @@ try {
  // Works are gated while their own detailed filters remain untouched. Extract the
  // actual rendering selector without bootstrapping remote map libraries.
  const vectorCode=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
- const start=vectorCode.indexOf(' function mapWorks()'),end=vectorCode.indexOf(' function signArea()',start);
+ const start=vectorCode.indexOf(' function signsEnabled()'),end=vectorCode.indexOf(' function signArea()',start);
  const vm=require('node:vm'),ctx={window:{NauticChartLayers:w.NauticChartLayers},navigationMapEngine:v=>v,options:{mapEngine:'legacy',waterwayWorks:true},lastList:[{id:'lock'}],signButton:{hidden:false},signs:[{id:'sign'}]};
  vm.createContext(ctx);vm.runInContext(vectorCode.slice(start,end),ctx);
  assert.equal(ctx.mapWorks().length,2);buttons[0].click();assert.equal(ctx.mapWorks().length,0);
  assert.equal(ctx.options.waterwayWorks,true);buttons[0].click();assert.equal(ctx.mapWorks().length,2);
+ ctx.signButton.hidden=true;assert.equal(ctx.mapWorks().length,2,'sign data does not depend on list button visibility');ctx.options.waterwayTypes={notice:false};assert.equal(ctx.mapWorks().length,1);ctx.options.waterwayTypes={notice:true};assert.equal(ctx.mapWorks().length,2);
  const extension=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8'),app=fs.readFileSync('app/src/main/assets/app.js','utf8');
  const pitchContext={window:{nauticApplyMapPitch(){pitchContext.applied++;}},state:{mapEngine:'vector',mapPitch:75},mapPitch:75,MAX_VECTOR_PITCH:80,MAX_CLASSIC_PITCH:45,get:()=>null,rotateMap(){pitchContext.rotated++;},persist(){pitchContext.saved++;},applied:0,rotated:0,saved:0};
  vm.createContext(pitchContext);
