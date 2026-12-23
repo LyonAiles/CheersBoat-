@@ -1,10 +1,9 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const app=fs.readFileSync('app/src/main/assets/app.js','utf8'),vec=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
-const north={style:{},setAttribute(){}};const memory=new Map();
-const c={window:{},$:()=>north,localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)},gpsFollowTarget:{lat:1,lon:2}};
+const memory=new Map();let north=0,nearGps=false;
+const c={window:{nauticNorthBearing:value=>{north=value},nauticVectorAtGps:()=>nearGps},localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)},gpsFollowTarget:{lat:1,lon:2}};
 vm.createContext(c);
-vm.runInContext(app.slice(app.indexOf('window.nauticNorthBearing='),app.indexOf('function rotateMap(){')),c);
-c.window.nauticNorthBearing(90);assert.equal(north.style.transform,'rotate(-90deg)');
+// Compass drawing is covered by the DOM weather/compass tests; this fixture tests GPS/map cadence.
 vm.runInContext(app.slice(app.indexOf('const gpsRefreshSteps='),app.indexOf('function animateFollow(){')),c);
 assert.equal(c.window.nauticGpsRefresh(),1000);
 c.refreshDisplayGps(0);assert.equal(c.window.nauticMapDisplayFix.lat,1);
@@ -20,5 +19,5 @@ c.window.nauticMapFreePan=false;c.window.nauticMapInteracting=false;
 vm.runInContext(vec.slice(vec.indexOf(' let lastLegacyZoom=null;function sync('),vec.indexOf('\n function settings(next)')),c);
 c.sync();assert.equal(moves.at(-1).bearing,120);assert.equal(moves.at(-1).zoom,16);
 zoom=5;c.heading=200;c.sync();assert.equal(moves.at(-1).bearing,200);assert.equal(moves.at(-1).zoom,5);
-c.window.nauticMapFreePan=true;c.heading=270;c.sync();assert.equal(moves.at(-1).bearing,270);assert(!('center' in moves.at(-1)),'exploration does not force recentring');
+c.window.nauticMapFreePan=true;c.heading=270;const before=moves.length;c.sync();assert.equal(moves.length,before,'distant exploration freezes bearing');nearGps=true;c.sync();assert.equal(moves.at(-1).bearing,270);assert.equal(north,270);assert(!('center' in moves.at(-1)),'exploration does not force recentring');
 console.log('PASS: north sign, persisted GPS display cadence and course following near/far without recentering exploration');
