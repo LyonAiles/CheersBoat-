@@ -1075,7 +1075,7 @@
  if(!changed)return;lastLegacyZoom=z;lastCamera={lat:c.lat,lon:c.lon,bearing,pitch:mapPitch,h};vector.jumpTo({...(zoomChanged&&z!=null?{zoom:z}:{}),center:[c.lon,c.lat],bearing,pitch:mapPitch,padding:{top:h/3,bottom:0,left:0,right:0}});window.nauticNorthBearing?.(vector.getBearing());
  }
 
- function settings(next){options=next||{...read(),mapPalette:window.nauticActivePalette?.()||'liberty'};window.nauticChartSelection?.(options.mapEngine);lastQuery=0;signButton.hidden=options.waterwayTypes?.notice===false||!signs.length;const engine=navigationMapEngine(options.mapEngine);if(engine!=='vector'){request++;failed=false;active=false;host.style.display='none';$('map').style.visibility='visible';if(vector){window.nauticWaterOnly?.detach(vector);vector.remove();vector=null;}if(engine==='legacy')window.nauticRestoreLegacy?.();else window.nauticClearChart?.();}else if(vector&&vectorPalette!==palette(options.mapPalette)){
+ function settings(next){options=next||{...read(),mapPalette:window.nauticActivePalette?.()||'liberty'};window.nauticChartSelection?.(options.mapEngine);lastQuery=0;signButton.hidden=!signsEnabled();const engine=navigationMapEngine(options.mapEngine);if(engine!=='vector'){request++;failed=false;active=false;host.style.display='none';$('map').style.visibility='visible';if(vector){window.nauticWaterOnly?.detach(vector);vector.remove();vector=null;}if(engine==='legacy')window.nauticRestoreLegacy?.();else window.nauticClearChart?.();}else if(vector&&vectorPalette!==palette(options.mapPalette)){
   const view={center:vector.getCenter(),zoom:vector.getZoom(),bearing:vector.getBearing(),pitch:vector.getPitch()};request++;active=false;failed=false;window.nauticWaterOnly?.detach(vector);window.nauticCloseVectorAISPopups?.();vector.remove();vector=null;lastCamera=null;lastRender='';start(view);
  }else if(!vector){failed=false;start();}if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);vector.setLayoutProperty('nautic-works','icon-size',sizes);}lastRender='';renderWorks();paintWalkRoute(true);paintFerryRoutes();}
  window.nauticApplyNavigation=settings;
@@ -1264,9 +1264,11 @@
   const cached=JSON.parse(localStorage.getItem(signCacheKey)||'null');
   if(Array.isArray(cached))signCache=cached.filter(entry=>entry?.bounds&&Array.isArray(entry.items));
  }catch(_){}
+ function signsEnabled(){return navigationMapEngine(options.mapEngine)!=='none'&&window.NauticChartLayers?.enabled('works')!==false&&options.waterwayTypes?.notice!==false;}
  function mapWorks(){
   if(navigationMapEngine(options.mapEngine)==='none'||window.NauticChartLayers?.enabled('works')===false)return [];
-  return [...(options.waterwayWorks===false?[]:lastList),...(signButton.hidden?[]:signs)];
+  // Data visibility must not depend on whether the status/list button is hidden.
+  return [...new Map([...(options.waterwayWorks===false?[]:lastList),...(signsEnabled()?signs:[])].map(item=>[item.id,item])).values()];
  }
  function signArea(){
   const bounds=(active&&vector?vector:map)?.getBounds();
@@ -1279,10 +1281,13 @@
  }
  function displaySigns(entry,area){
   const center={lat:(area.south+area.north)/2,lon:(area.west+area.east)/2};
-  signs=(entry?.items||[]).filter(item=>containsSignArea(area,{
+  // A missing remote cache must never erase the locally cached waterway signs.
+  const local=(data?.items||[]).filter(item=>item.category==='notice');
+  const combined=[...new Map([...local,...(entry?.items||[])].map(item=>[item.id,item])).values()];
+  signs=combined.filter(item=>containsSignArea(area,{
    south:item.lat,north:item.lat,west:item.lon,east:item.lon
   })).map(item=>({...item,distance:W.distance(center,item)})).sort((a,b)=>a.distance-b.distance);
-  signButton.hidden=options.waterwayTypes?.notice===false||!signs.length;
+  signButton.hidden=!signsEnabled();
   renderWorks();
  }
  let nativeSigns=null,nativeSignSequence=0;
@@ -1326,7 +1331,8 @@
  function updateSigns(force=false){
   if(window.nauticDataUpdating)return;
   const area=signArea();
-  if(options.waterwayTypes?.notice===false||!area)return;
+  if(!signsEnabled()||!area){signButton.hidden=true;return;}
+  signButton.hidden=false;
   if(isIdfView(area)){
    displaySigns(regionEntry,area);
    signStatus='idf';signButton.textContent='Panneaux IDF · '+signs.length;return;
@@ -1703,7 +1709,7 @@
  window.nauticEvery(syncSondeurAlerts, 1000, true);
  window.addEventListener('nautic-chart-layers',event=>{
   const key=event.detail;
-  if(key==='all'||key==='works'){lastRender='';renderWorks();}
+  if(key==='all'||key==='works'){signButton.hidden=!signsEnabled();lastRender='';renderWorks();if(signsEnabled())updateSigns();}
   if(key==='all'||key==='alerts')syncSondeurAlerts();
   if((key==='all'||key==='names'||key==='shops'||key==='transports'||key==='other')&&active&&vector)window.NauticChartLayers?.apply(vector);
  });
