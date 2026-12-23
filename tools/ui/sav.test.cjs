@@ -100,6 +100,10 @@ try{
  assert.equal(center(markerRect(chip(297)))[0],center(sonarMenu.getBoundingClientRect())[0],'297 directly below Sonde');
  assert.ok(!batches.at(-1).markers.some(m=>m.number===1021),'no native duplicate');
  assert.ok(markerRect(chip(40)).top>=320,'40 lies below the toolbar and submenu');
+ const lower=entry('nauticMapLowerToolbar',null,rect(3,680,387,25));const quickIds=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops','mapQuickTransports','mapQuickOtherPOI','mapQuickPitchUp','mapQuickPitchDown'];
+ for(let i=0;i<8;i++)entry(quickIds[i],1037+i,rect(4+i*48,681,46,22),lower,'button');w.NauticSAV.render(portrait);
+ for(let i=0;i<8;i++){const n=1037+i;assert.ok(chip(n));assert.deepEqual(center(markerRect(chip(n))),center(portrait.find(e=>e.number===n).r),'lower menu badge is centered');}
+ portrait.splice(portrait.findIndex(e=>e.number===1037),8);lower.remove();
  map.classList.add('sondeur-deployed');w.NauticSAV.render(portrait);assert.equal(chip(54),null,'no recenter badge behind sonar graph');map.classList.remove('sondeur-deployed');
  const flags=entry('nauticLanguageFlags',null,rect(8,2,70,20));
  entry('nauticLanguageFrench',1005,rect(8,2,20,20),flags,'button');
@@ -139,24 +143,24 @@ try{
  assert.ok(java.includes('SAV_EMAIL="nauticrescue@gmail.com"'));assert.ok(java.includes('Intent.ACTION_SENDTO'));assert.ok(java.includes('Satisfaction générale :'));
  assert.ok(java.includes('title.setText("SAV Nautic · "+number)'));assert.ok(java.includes('helpView.setTextColor(0xffffdf54)'));assert.ok(java.includes('comment.setBackground(background(activity,Color.WHITE'));assert.ok(java.includes('new LinearLayout.LayoutParams(-1,dp(activity,88))'));assert.ok(java.includes('dp(a,36),dp(a,32)'));assert.ok(java.includes('window.setLayout(window.getAttributes().width,Math.min(dp(activity,520)'));
  assert.ok(java.includes('panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2))'));assert.ok(java.includes('scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1))'));
- assert.ok(java.includes('panel.addView(ratings,new LinearLayout.LayoutParams(-1,-2))'));
+ assert.ok(java.includes('page.addView(ratings,new LinearLayout.LayoutParams(-1,-2))'));
  // SAV opens in help-only mode; the shared preference defaults to spoken help,
  // completion or bounded fallback reveals the existing form, and dismissal cancels speech.
- assert.ok(java.includes('prefs.getBoolean(READ_KEY,true)'));
- assert.ok(java.includes('putBoolean(READ_KEY,enabled)'));
+ assert.ok(java.includes('prefs.getBoolean(preferenceKey,true)'));
+ assert.ok(java.includes('putBoolean(preferenceKey,enabled)'));
  assert.ok(java.includes('feedback.setVisibility(View.GONE)'));
  assert.ok(java.includes('ratings.setVisibility(View.GONE)'));
  assert.ok(java.includes('dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE)'));
  assert.ok(java.includes('feedback.setVisibility(View.VISIBLE);ratings.setVisibility(View.VISIBLE)'));
  assert.ok(java.includes('handler.postDelayed(expand,MANUAL_DELAY)'));
  assert.ok(java.includes('onDone(String id)')&&java.includes('handler.post(()->finish(token))'));
- assert.ok(java.includes('if(reading!=null)reading.close();SavScreenshot.discard(capture)'));
+ assert.ok(java.includes('reading.close();SavScreenshot.discard(capture)'));
  assert.ok(java.includes('notesFeedback=number==39||number==391||"notesCard".equals(key)||"nativeNotesCarry".equals(key)||note!=null'));
- assert.ok(java.includes('if(notesFeedback)readButton.setVisibility(View.GONE)'));
- assert.ok(java.includes('HelpReading reading=notesFeedback?null:new HelpReading'),'notepad never creates a voice engine');
- assert.ok(java.includes('if(notesFeedback)expand.run();'),'notepad opens the full SAV immediately');
+ assert.ok(java.includes('titleRow.addView(readButton,new LinearLayout.LayoutParams(-2,dp(activity,38))'));
+ assert.ok(java.includes('enabled=!oneShot&&prefs.getBoolean(preferenceKey,true)'),'notepad starts silent');assert.ok(java.includes('helpView.getText().toString(),expand,number,notesFeedback'),'only fixed help, never the note');
+ assert.ok(java.includes('if(oneShot)expand.run();'),'notepad opens the full SAV immediately');assert.ok(java.includes('resetOneShot();expand.run()'),'single reading resets');
  assert.ok(java.includes('old.stop()')&&java.includes('old.shutdown()'));
- assert.ok(java.includes('enabled?"Lire":"Ne pas lire"'));
+ assert.ok(java.includes('enabled?"Ne plus lire":"Lire"'));
  assert.ok(java.includes('VOICE_START_TIMEOUT=20000'));
  assert.ok(java.includes('handler.postDelayed(reveal,MANUAL_DELAY)'));
  assert.ok(java.includes('handler.postDelayed(voiceTimeout,VOICE_START_TIMEOUT)'));
@@ -165,7 +169,7 @@ try{
  assert.ok(java.includes('AudioAttributes.USAGE_MEDIA')&&java.includes('KEY_PARAM_VOLUME'));
  assert.ok(java.includes('fail(token,unavailable)')&&java.includes('readingStatus.setVisibility(View.GONE)'));
  assert.ok(fs.readFileSync('app/src/main/AndroidManifest.xml','utf8').includes('android.intent.action.TTS_SERVICE'));
- assert.ok(java.includes('void begin(){if(enabled)start();else handler.postDelayed(expand,MANUAL_DELAY);}'),'Lire means automatic reading on popup open');
+ assert.ok(java.includes('void begin(){if(oneShot)expand.run();else if(enabled)start();else handler.postDelayed(expand,MANUAL_DELAY);}'),'Lire means automatic reading on popup open');
 
  assert.ok(java.includes('new StarRating(activity,ratings,"Générale")'));
  assert.ok(java.includes('title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL)'));
@@ -181,7 +185,7 @@ try{
  assert.ok(captureFlow.indexOf('SavScreenshot.capture(this,getWindow()')<captureFlow.indexOf('clearSavMode();'));assert.ok(captureFlow.indexOf('clearSavMode();')<captureFlow.indexOf('SavFeedback.show('));
  assert.ok(notes.indexOf('SavScreenshot.capture(activity,current.getWindow()')<notes.indexOf('hideNumbers.run();current.dismiss();SavFeedback.show(activity,391'));
  assert.ok(java.includes('attachCapture.setChecked(false)'),'attachment requires opt-in');assert.ok(java.includes('preview.setOnClickListener'));assert.ok(java.includes('&&attachCapture.isChecked()'));
- assert.ok(java.includes('if(withCapture){\n      SavScreenshot.prepareMail'));assert.ok(java.includes('dialog.setOnDismissListener(d->{if(reading!=null)reading.close();SavScreenshot.discard(capture);})'));
+ assert.ok(java.includes('if(withCapture){\n      SavScreenshot.prepareMail'));assert.ok(java.includes('dialog.setOnDismissListener(d->{reading.close();SavScreenshot.discard(capture);})'));
  assert.ok(screenshot.includes('PixelCopy.request(window,image'));assert.ok(screenshot.includes('handler.postDelayed(timeout,700)'));assert.ok(screenshot.includes('if(finished[0]){discard(image);return;}'));
  assert.ok(screenshot.includes('File.createTempFile("Nautic-SAV-"'));assert.ok(screenshot.includes('Intent.EXTRA_STREAM,uri'));assert.ok(screenshot.includes('Intent.FLAG_GRANT_READ_URI_PERMISSION'));assert.ok(screenshot.includes('queryIntentActivities(mailto,PackageManager.MATCH_DEFAULT_ONLY)'));assert.ok(screenshot.includes('if(!handedOff)file.delete()'));
  assert.ok(provider.includes('name="sav-captures" path="sav-captures/"'),'only dedicated cache path is shared');assert.ok(!provider.includes('path="."'));
