@@ -428,7 +428,7 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
  #app .layout{
   grid-template-columns:minmax(0,1fr)!important;
   grid-template-areas:"upper" "navigation" "instruments" "cameras"!important;
-  grid-template-rows:minmax(0,1fr) minmax(0,3fr) minmax(0,.5fr) minmax(0,.5fr)!important;
+  grid-template-rows:minmax(0,.90fr) minmax(0,3.10fr) minmax(0,.5fr) minmax(0,.5fr)!important;
   align-content:stretch!important;min-height:0!important;
  }
  #app .center{display:contents!important}
@@ -620,7 +620,7 @@ dialog .nautic-sav-dialog-help[hidden]{display:none!important}
 }
 @media (orientation:portrait){
  #app.nautic-central-expanded .layout{
-  grid-template-rows:max(min(56px,var(--nautic-central-single-base)),var(--nautic-central-single))
+  grid-template-rows:max(min(56px,var(--nautic-central-single-base)),calc(var(--nautic-central-single) * .92))
    minmax(0,1fr)
    max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))
    max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))!important;
@@ -628,7 +628,7 @@ dialog .nautic-sav-dialog-help[hidden]{display:none!important}
 }
 @media (orientation:portrait) and (max-width:480px){
  #app.nautic-central-expanded .layout{
-  grid-template-rows:max(min(calc(100px + var(--nautic-central-gap,0px)),var(--nautic-central-double-base)),var(--nautic-central-double))
+  grid-template-rows:max(min(calc(100px + var(--nautic-central-gap,0px)),var(--nautic-central-double-base)),calc(var(--nautic-central-double) * .92))
    minmax(0,1fr)
    max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))
    max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))!important;
@@ -886,13 +886,13 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
 
 /* Full-height transparent weather layer. Photographs contain a baked alpha fade
    (canvas destination-in), so a WebView CSS mask or GPU clipping is not needed. */
-#mapWrap #nauticWeatherSky{position:absolute;z-index:3;top:var(--sondeur-toolbar-height,36px);bottom:0;left:0;right:0;pointer-events:none;overflow:hidden;background:linear-gradient(to bottom,#386b96a0 0%,#9ec6e433 17%,#9ec6e411 32%,#9ec6e404 45%,transparent 58%,transparent 100%)}
+#mapWrap #nauticWeatherSky{position:absolute;z-index:3;top:var(--sondeur-toolbar-height,36px);bottom:0;left:0;right:0;pointer-events:none;overflow:hidden;background:linear-gradient(to bottom,#386b96a0 0%,#9ec6e433 9%,#9ec6e411 17%,#9ec6e404 25%,transparent 34%,transparent 100%)}
 #mapWrap #nauticWeatherSky[hidden],#mapWrap.nautic-no-chart #nauticWeatherSky{display:none!important}
 #nauticWeatherSky i{position:absolute;display:block;pointer-events:none}
 #nauticWeatherSky canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
 #nauticWeatherSky .sky-picture,#nauticWeatherSky .sky-next{opacity:.94}
 #nauticWeatherSky[data-weather="clear"] .sky-picture{display:none}
-#nauticWeatherSky[data-weather="cloudy"]{background:linear-gradient(#8a9aaeb0 0%,#a8bcc344 20%,#a8bcc31a 34%,#a8bcc306 47%,transparent 60%,transparent 100%)}
+#nauticWeatherSky[data-weather="cloudy"]{background:linear-gradient(#8a9aaeb0 0%,#a8bcc344 10%,#a8bcc31a 19%,#a8bcc306 28%,transparent 35%,transparent 100%)}
 #nauticWeatherSky[data-weather="fog"] .sky-picture{opacity:.42;filter:contrast(.5) brightness(1.48)}
 #nauticWeatherSky[data-weather="fog"]{background:linear-gradient(#c9d5dbe0 0%,#c9d5db90 20%,#c9d5db30 36%,#c9d5db08 49%,transparent 62%,transparent 100%)}
 #nauticWeatherSky:is([data-weather="drizzle"],[data-weather="rain"],[data-weather="heavy"],[data-weather="freezing"],[data-weather="showers"],[data-weather="storm"]) .sky-picture{filter:brightness(.72) contrast(1.16)}
@@ -1040,3 +1040,27 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
  #app.nautic-lower-toolbar-active .center{row-gap:2px!important}
  #app.nautic-lower-toolbar-active #mapWrap #nauticMapToolbar .chart-toolbar-button{width:min(calc(100% - 6px),34px)!important;border-radius:5px!important}
 }
+
+/* More separation of the two zoom actions without reducing the hit targets. */
+#app .center #mapWrap :is(.leaflet-control-zoom,.maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in)){
+ gap:max(10px,var(--nautic-button-gap,6px))!important
+}
+/* The top menu occupies less of the portrait dashboard; preserve safe insets
+   and the user's central-display setting. */
+@media(orientation:portrait){
+ #app .left{row-gap:min(3px,var(--nautic-button-gap,6px))!important}
+ #app .layout{row-gap:min(3px,var(--nautic-button-gap,6px))!important}
+ #app #mapWrap #nauticMapToolbar{padding-block:1px 0}
+ #app #mapWrap #nauticMapToolbar .chart-toolbar-slot{gap:0}
+ #app #mapWrap #nauticMapToolbar .chart-toolbar-button{aspect-ratio:1.10;min-height:36px!important}
+}
+/* Compact content, not smaller touch targets or text. Keep safety warnings. */
+#dialog:not(.nautic-settings) #dialogContent :is(p,ul,ol,dl){margin-block:5px}
+#dialog:not(.nautic-settings) #dialogContent :is(h3,h4){margin-block:8px 4px}
+#dialogContent .nautic-work-actions{display:flex;flex-wrap:wrap;gap:6px;margin-block:5px}
+#dialogContent .nautic-work-meta{display:block;margin-block:4px;line-height:1.35}
+#dialogContent .nautic-work-details{margin-block:5px}
+#dialogContent .nautic-work-details summary{cursor:pointer;padding-block:6px}
+#aisJournalView thead th{padding:0 2px;text-align:left;white-space:nowrap}
+#aisJournalView thead th:nth-child(n+3){text-align:right}
+#aisJournalView tbody td{padding-inline:2px}
