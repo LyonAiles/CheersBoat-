@@ -36,14 +36,14 @@ try{
  const skyRule=css.split('#mapWrap #nauticWeatherSky{')[1].split('}')[0];
  assert.match(skyRule,/bottom:0/,'weather overlay covers the entire chart, without a low rectangle');
  assert.doesNotMatch(skyRule,/mask-image|height:40%/);
- assert.match(skyRule,/transparent 58%,transparent 100%/,'background naturally fades before the bottom');
+ assert.match(skyRule,/transparent 34%,transparent 100%/,'background naturally fades before the bottom');
  assert.ok(sky.querySelector('canvas.sky-picture'));assert.ok(sky.querySelector('canvas.sky-next'));
  assert.equal(S.fadeStops.at(-1)[1],0);assert.ok(S.fadeStops.every((stop,i,all)=>i===0||stop[1]<=all[i-1][1]));
- assert.ok(S.fadeStops.some(([offset,alpha])=>offset<.6&&alpha===0));
+ assert.ok(S.fadeStops.some(([offset,alpha])=>offset<=.35&&alpha===0));
  const masks=[],drawCalls=[];const gradient=()=>({addColorStop:(offset,rgba)=>masks.push([offset,rgba])});
  const ctx={clearRect(){},drawImage:(...args)=>drawCalls.push(args),createLinearGradient:gradient,createRadialGradient:gradient,fillRect(){},save(){},restore(){},scale(){}};
  const canvas={width:400,height:800,getContext:()=>ctx};const cloud={naturalWidth:900,naturalHeight:500};
- assert.ok(S.paintCloud(canvas,cloud,'partly',.35));assert.equal(ctx.globalCompositeOperation,'source-over');assert.ok(masks.some(([offset,color])=>offset===.57&&color.endsWith(',0)')));assert.ok(drawCalls.length);
+ assert.ok(S.paintCloud(canvas,cloud,'partly',.35));assert.equal(ctx.globalCompositeOperation,'source-over');assert.ok(masks.some(([offset,color])=>offset===.34&&color.endsWith(',0)')));assert.ok(drawCalls.length);
 assert.ok(css.includes('input[type="checkbox"]:checked'));assert.ok(!css.includes('.sky-rain'));assert.ok(!css.includes('.sky-snow'));
  d.getElementById('mapWrap').classList.add('nautic-no-chart');tick();assert.ok(sky.hidden);d.getElementById('mapWrap').classList.remove('nautic-no-chart');t+=1800001;tick();assert.ok(sky.hidden);
 }finally{dom.window.close();}
