@@ -72,5 +72,6 @@ w.nauticMapTidalView=()=>nantes;w.dispatchEvent(new w.Event('nautictidalviewport
 w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.86,lon:2.35,t:time+12000,acc:8}}));
 w.dispatchEvent(new w.Event('nautictidalviewport'));assert.equal(arrows.hidden,false,'free pan does not depend on the boat position');
 
+let cameraMoving=true;w.nauticTidalCameraMoving=()=>cameraMoving;w.dispatchEvent(new w.Event('nautictidalmapstart'));assert.equal(arrows.hidden,true,'hide before programmatic map movement');w.dispatchEvent(new w.Event('nautictidalviewport'));assert.equal(arrows.hidden,true,'do not redraw during inertia or zoom');cameraMoving=false;w.dispatchEvent(new w.Event('nautictidalmapend'));assert.equal(arrows.hidden,false,'reappear only after camera settles');
 w.nauticTidalForeground('false');assert.equal(chip.hidden,true);assert.equal(w.document.querySelector('#nauticTidalArrows').hidden,true);ui.window.close();dom.window.close();
 console.log('PASS tidal source parsing, local time and midnight, flow delay, range checks, uncertain inversion, estuary inference, passive display');
