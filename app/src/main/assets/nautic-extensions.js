@@ -153,7 +153,8 @@ const layerDefs={osm:{label:'OpenStreetMap',url:'https://{s}.tile.openstreetmap.
 let chosenLayer=null;
 function setLayer(id){if(!map||!window.L)return;layoutNavigationMap();map.invalidateSize();map.eachLayer(l=>{if(l instanceof L.TileLayer)map.removeLayer(l)});let d=layerDefs[id];if(!d){chosenLayer=null;return;}chosenLayer=L.tileLayer(d.url,{maxZoom:d.maxZoom,attribution:d.attr}).addTo(map);if(id==='sea')L.tileLayer('https://t1.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSeaMap',zIndex:5}).addTo(map);state.map=id;persist();let foot=document.querySelector('.mapFoot');if(foot)foot.textContent='Carte '+d.label+' · suivi GPS';rotateMap()}
 window.nauticChartSelection=engine=>{
- mapWrap.classList.toggle('nautic-no-chart',navigationMapEngine(engine)==='none');
+ const selected=navigationMapEngine(engine);if(selected!=='none')state.lastMapEngine=selected;
+ mapWrap.classList.toggle('nautic-no-chart',selected==='none');
 };
 window.nauticChartSelection(state.mapEngine);
 window.nauticClearChart=()=>{
@@ -162,6 +163,21 @@ window.nauticClearChart=()=>{
  const foot=document.querySelector('.mapFoot');if(foot)foot.textContent='Aucun fond de carte · suivi GPS';
 };
 window.nauticRestoreLegacy=()=>setLayer(state.map);
+// Explicit navigation restart: restore the chart without overwriting its appearance or route.
+window.nauticResumeNavigation=()=>{
+ window.nauticEndMapInteraction?.();
+ window.nauticCancelChartExploration?.();
+ window.nauticSondeurMenu?.(false);
+ const current=navigationMapEngine(state.mapEngine);
+ if(current==='none'){
+  state.mapEngine=state.lastMapEngine==='legacy'&&layerDefs[state.map]?'legacy':'vector';
+  window.nauticChartSelection(state.mapEngine);persist();
+ }
+ resumeNavigationAtGps();
+ if(current==='none'||window.nauticVectorStatus?.().failed||current==='legacy'&&!chosenLayer){if(state.mapEngine==='legacy'&&!layerDefs[state.map])state.map='osm';window.nauticApplyNavigation?.(state);}
+ // Recover the two navigation-essential display gates, not the detailed safety settings.
+ for(const key of ['works','alerts'])if(window.NauticChartLayers?.enabled(key)===false)window.NauticChartLayers.set(key,true);
+};
 function mapTransparency(value){
  const percent=Number.isFinite(value)?Math.min(80,Math.max(0,value)):50;
  document.documentElement.style.setProperty('--nautic-ui-opacity',String(1-percent/100));
