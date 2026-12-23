@@ -557,6 +557,8 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_sav_help_read","translations":{"fr":"Lire","en":"Read aloud","nl":"Voorlezen"},"source":"SavFeedback.java"},
+  {"id":"ui_sav_help_do_not_read","translations":{"fr":"Ne pas lire","en":"Do not read aloud","nl":"Niet voorlezen"},"source":"SavFeedback.java"},
   {"id":"ui_outgoing_calls","translations":{"fr":"Derniers appels sortants","en":"Recent outgoing calls","nl":"Recente uitgaande oproepen"}},
   {"id":"ui_no_outgoing_calls","translations":{"fr":"Aucun appel sortant récent","en":"No recent outgoing calls","nl":"Geen recente uitgaande oproepen"}},
   {"id":"ui_phone_without_speaker","translations":{"fr":"☎ Sans HP","en":"☎ Earpiece","nl":"☎ Zonder LS"}},
