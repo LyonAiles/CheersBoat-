@@ -558,6 +558,14 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_nantes_signalisation_title","translations":{"fr":"Signalisation fluviale","en":"Waterway signalling","nl":"Vaarwegsignalering"}},
+  {"id":"ui_nantes_signalisation_nord","translations":{"fr":"Signalisation du tunnel Saint-Félix — nord (repère indicatif)","en":"Saint-Félix tunnel signalling — north (approximate reference)","nl":"Signalering Saint-Félix-tunnel — noord (indicatieve locatie)"}},
+  {"id":"ui_nantes_signalisation_sud","translations":{"fr":"Signalisation du tunnel Saint-Félix — sud (repère indicatif)","en":"Saint-Félix tunnel signalling — south (approximate reference)","nl":"Signalering Saint-Félix-tunnel — zuid (indicatieve locatie)"}},
+  {"id":"ui_nantes_signalisation_precision","translations":{"fr":"Signalisation à messages variables et feux signalés par le règlement. Position du panneau non relevée ; repère de secteur seulement. État des feux et messages non disponibles dans Nautic.","en":"Variable-message signs and traffic lights documented in the regulations. Sign position not surveyed; approximate area only. Live lights and messages are unavailable in Nautic.","nl":"Matrixborden en verkeerslichten zijn in het reglement vermeld. Exacte bordlocatie niet ingemeten; alleen gebiedsaanduiding. Actuele lichten en berichten zijn niet beschikbaar in Nautic."}},
+  {"id":"ui_nantes_signalisation_rpp","translations":{"fr":"Règlement de police de l’Erdre · article 21","en":"Erdre navigation regulations · Article 21","nl":"Vaarreglement Erdre · artikel 21"}},
+  {"id":"ui_nantes_signalisation_photo","translations":{"fr":"Repère photographique géolocalisé","en":"Geolocated photographic reference","nl":"Geografische fotoreferentie"}},
+  {"id":"ui_nantes_signalisation_focus","translations":{"fr":"Voir le secteur sur la carte","en":"View the area on the chart","nl":"Bekijk het gebied op de kaart"}},
+  {"id":"ui_nantes_signalisation_approx","translations":{"fr":"≈ Repères indicatifs du règlement de l’Erdre : position exacte et état des feux non connus.","en":"≈ Approximate references from the Erdre regulations: exact position and live signal status unknown.","nl":"≈ Indicatieve locaties uit het Erdre-reglement: exacte locatie en actuele lichtstatus onbekend."}},
   {"id":"ui_navigation_resume","translations":{"fr":"Reprise","en":"Resume","nl":"Hervat"},"source":"nautic-map-toolbar.js"},
   {"id":"ui_navigation_last_fix","translations":{"fr":"Dernière position GPS","en":"Last GPS position","nl":"Laatste GPS-positie"},"source":"app.js"},
   {"id":"ui_sav_help_stop_reading","translations":{"fr":"Ne plus lire","en":"Stop reading","nl":"Niet meer voorlezen"},"source":"SavFeedback.java"},
@@ -1904,6 +1912,8 @@
  const uiText=(fr,lang=language)=>uiByFrench.get(fr)?.translations[lang]??fr;
  // Dynamic labels: one row per template, scoped to its UI object.
  const uiPatterns=Object.freeze([
+  {"id":"ui_sign_count_local","context":"nauticSignButton","pattern":"^Panneaux locaux · (.+)$","flags":"","translations":{"fr":"Panneaux locaux · $1","en":"Local signs · $1","nl":"Lokale tekens · $1"}},
+  {"id":"ui_sign_count_idf","context":"nauticSignButton","pattern":"^Panneaux IDF · (.+)$","flags":"","translations":{"fr":"Panneaux IDF · $1","en":"IDF signs · $1","nl":"IDF-tekens · $1"}},
   {"id":"ui_sondeur_replay_missing","context":"sondeurReplayTime","pattern":"^(.*) · sans écho$","flags":"","translations":{"fr":"$1 · sans écho","en":"$1 · no echo","nl":"$1 · geen echo"}},
   {"id":"ui_fuel_navigation","context":"fuelLegend","pattern":"^🟠 Navigation suivie : (.+) L$","flags":"","translations":{"fr":"🟠 Navigation suivie : {0} L","en":"🟠 Tracked navigation: $1 L","nl":"🟠 Bijgehouden vaarverbruik: $1 L"}},
   {"id":"ui_fuel_heating","context":"fuelLegend","pattern":"^🔴 Chauffage suivi : (.+) L$","flags":"","translations":{"fr":"🔴 Chauffage suivi : {0} L","en":"🔴 Tracked heating: $1 L","nl":"🔴 Bijgehouden verwarmingsverbruik: $1 L"}},
