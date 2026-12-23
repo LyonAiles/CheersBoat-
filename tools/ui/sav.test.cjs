@@ -153,6 +153,14 @@ try{
  assert.ok(java.includes('reading.close();SavScreenshot.discard(capture)'));
  assert.ok(java.includes('old.stop()')&&java.includes('old.shutdown()'));
  assert.ok(java.includes('enabled?"Lire":"Ne pas lire"'));
+ assert.ok(java.includes('VOICE_START_TIMEOUT=20000'));
+ assert.ok(java.includes('handler.postDelayed(reveal,MANUAL_DELAY)'));
+ assert.ok(java.includes('handler.postDelayed(voiceTimeout,VOICE_START_TIMEOUT)'));
+ assert.ok(java.includes('final Runnable reveal=()->{if(current(token)){message("Initialisation de la voix…");expand.run();}};'),'early expansion must not stop pending speech');
+ assert.ok(java.includes('handler.removeCallbacks(reveal);handler.removeCallbacks(voiceTimeout)'));
+ assert.ok(java.includes('AudioAttributes.USAGE_MEDIA')&&java.includes('KEY_PARAM_VOLUME'));
+ assert.ok(java.includes('fail(token,unavailable)')&&java.includes('readingStatus.setVisibility(View.GONE)'));
+ assert.ok(fs.readFileSync('app/src/main/AndroidManifest.xml','utf8').includes('android.intent.action.TTS_SERVICE'));
  assert.ok(java.includes('void begin(){if(enabled)start();else handler.postDelayed(expand,MANUAL_DELAY);}'),'Lire means automatic reading on popup open');
 
  assert.ok(java.includes('new StarRating(activity,ratings,"Générale")'));
