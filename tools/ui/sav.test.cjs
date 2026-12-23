@@ -138,8 +138,22 @@ try{
  const java=fs.readFileSync('app/src/main/java/fr/nautic/test/SavFeedback.java','utf8'),notes=fs.readFileSync('app/src/main/java/fr/nautic/test/NotesPad.java','utf8'),main=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
  assert.ok(java.includes('SAV_EMAIL="nauticrescue@gmail.com"'));assert.ok(java.includes('Intent.ACTION_SENDTO'));assert.ok(java.includes('Satisfaction générale :'));
  assert.ok(java.includes('title.setText("SAV Nautic · "+number)'));assert.ok(java.includes('helpView.setTextColor(0xffffdf54)'));assert.ok(java.includes('comment.setBackground(background(activity,Color.WHITE'));assert.ok(java.includes('new LinearLayout.LayoutParams(-1,dp(activity,88))'));assert.ok(java.includes('dp(a,36),dp(a,32)'));assert.ok(java.includes('window.setLayout(window.getAttributes().width,Math.min(dp(activity,520)'));
- assert.ok(java.includes('panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1))'));
+ assert.ok(java.includes('panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2))'));assert.ok(java.includes('scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1))'));
  assert.ok(java.includes('panel.addView(ratings,new LinearLayout.LayoutParams(-1,-2))'));
+ // SAV opens in help-only mode; the shared preference defaults to spoken help,
+ // completion or bounded fallback reveals the existing form, and dismissal cancels speech.
+ assert.ok(java.includes('prefs.getBoolean(READ_KEY,true)'));
+ assert.ok(java.includes('putBoolean(READ_KEY,enabled)'));
+ assert.ok(java.includes('feedback.setVisibility(View.GONE)'));
+ assert.ok(java.includes('ratings.setVisibility(View.GONE)'));
+ assert.ok(java.includes('dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE)'));
+ assert.ok(java.includes('feedback.setVisibility(View.VISIBLE);ratings.setVisibility(View.VISIBLE)'));
+ assert.ok(java.includes('handler.postDelayed(expand,MANUAL_DELAY)'));
+ assert.ok(java.includes('onDone(String id)')&&java.includes('handler.post(()->finish(token))'));
+ assert.ok(java.includes('reading.close();SavScreenshot.discard(capture)'));
+ assert.ok(java.includes('old.stop()')&&java.includes('old.shutdown()'));
+ assert.ok(java.includes('enabled?"Ne pas lire":"Lire"'));
+
  assert.ok(java.includes('new StarRating(activity,ratings,"Générale")'));
  assert.ok(java.includes('title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL)'));
  assert.ok(main.includes('Math.round(14*density),Gravity.TOP|Gravity.RIGHT'));
@@ -147,7 +161,7 @@ try{
  assert.ok(!java.includes('Destinataire :'));assert.ok(!java.includes('Ton commentaire, les notes éventuellement incluses'));
  assert.ok(java.includes('SOFT_INPUT_ADJUST_RESIZE'));assert.ok(java.includes('Gravity.TOP|Gravity.CENTER_HORIZONTAL'));
  assert.ok(java.includes('filled?"★":"☆"'));assert.ok(java.includes('value=value==score?0:score'));assert.ok(java.includes('value==0?"Non renseignée":value+"/5"'));
- assert.ok(java.indexOf('label(activity,page,help,15,true)')<java.indexOf('new CategoryChoice(activity,page)'));assert.ok(java.indexOf('new CategoryChoice(activity,page)')<java.indexOf('new StarRating(activity,ratings,"Fonction")'));
+ assert.ok(java.indexOf('label(activity,page,help,15,true)')<java.indexOf('new CategoryChoice(activity,feedback)'));assert.ok(java.indexOf('new CategoryChoice(activity,feedback)')<java.indexOf('new StarRating(activity,ratings,"Fonction")'));
  for(const id of Object.keys(w.NauticObjectNumbers))assert.ok(w.NauticCatalog.text(id,'help'),'contextual help: '+id);assert.ok(notes.includes('SavFeedback.show(activity,39'));assert.ok(notes.includes('SavFeedback.show(activity,391'));assert.ok(notes.includes('save();dialog.dismiss();showNumbers.run();'));assert.ok(main.includes('js("nauticShowSavIndex","")'));assert.ok(main.includes('openSavIndex(String json)'));assert.ok(notes.includes('Liste des fonctions SAV'));assert.ok(!notes.includes('Copier dans un fichier et fermer'));assert.ok(notes.includes('SAV_MAIL'));assert.ok(notes.includes('Mail envoyé ?'));assert.ok(!main.includes('batteryNumber'));assert.ok(!main.includes('updateBatteryNumber'));assert.ok(main.includes('bg.setColor(0x99ffe24b)'),'native badges are 40% transparent');assert.ok(main.includes('savMarkerLayer.bringToFront()'));assert.ok(main.includes('setSavMarkers(String json)'));
  const screenshot=fs.readFileSync('app/src/main/java/fr/nautic/test/SavScreenshot.java','utf8'),provider=fs.readFileSync('app/src/main/res/xml/sondeur_attachment_paths.xml','utf8');
  const captureFlow=main.slice(main.indexOf(' private void beginSavFeedback('),main.indexOf(' private long lastTouchSignal'));
