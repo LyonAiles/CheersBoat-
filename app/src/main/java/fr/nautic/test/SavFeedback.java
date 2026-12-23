@@ -172,6 +172,8 @@ final class SavFeedback {
  }
  static void show(Activity activity,int number,String key,String description,String note,Bitmap capture,int mailRequest){
   if(activity.isFinishing()||activity.isDestroyed()){SavScreenshot.discard(capture);return;}
+  // Notes are private and the notes SAV must always open immediately, without voice.
+  final boolean notesFeedback=number==39||number==391||"notesCard".equals(key)||"nativeNotesCarry".equals(key)||note!=null;
 
   LinearLayout panel=new LinearLayout(activity);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(activity,16),0,dp(activity,16),dp(activity,4));
   panel.setFocusableInTouchMode(true);
@@ -183,7 +185,7 @@ final class SavFeedback {
   TextView helpView=label(activity,page,help,15,true);helpView.setTextColor(0xffffdf54);helpView.setGravity(Gravity.START);
   Button readButton=new Button(activity);readButton.setAllCaps(false);readButton.setTextSize(13);
   LinearLayout.LayoutParams readLayout=new LinearLayout.LayoutParams(-2,-2);readLayout.gravity=Gravity.END;
-  page.addView(readButton,readLayout);
+  page.addView(readButton,readLayout);if(notesFeedback)readButton.setVisibility(View.GONE);
   TextView readingStatus=new TextView(activity);readingStatus.setTextSize(12);readingStatus.setTextColor(0xffffdf54);readingStatus.setVisibility(View.GONE);
   page.addView(readingStatus,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout feedback=new LinearLayout(activity);feedback.setOrientation(LinearLayout.VERTICAL);feedback.setVisibility(View.GONE);
@@ -234,8 +236,8 @@ final class SavFeedback {
     window.setLayout(window.getAttributes().width,Math.min(dp(activity,520),Math.max(dp(activity,200),available)));
    }
   };
-  HelpReading reading=new HelpReading(activity,readButton,readingStatus,helpView.getText().toString(),expand);
-  dialog.setOnDismissListener(d->{reading.close();SavScreenshot.discard(capture);});
+  HelpReading reading=notesFeedback?null:new HelpReading(activity,readButton,readingStatus,helpView.getText().toString(),expand);
+  dialog.setOnDismissListener(d->{if(reading!=null)reading.close();SavScreenshot.discard(capture);});
   dialog.setOnShowListener(d->{
    Window window=dialog.getWindow();
    if(window!=null){
@@ -245,8 +247,11 @@ final class SavFeedback {
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
    }
    panel.requestFocus();
-   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
-   reading.begin();
+   if(notesFeedback)expand.run();
+   else{
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
+    reading.begin();
+   }
    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
     String recipient=SAV_EMAIL;String version="inconnue";try{version=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception ignored){}
     String message=comment.getText().toString();
