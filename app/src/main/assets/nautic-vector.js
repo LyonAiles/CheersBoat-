@@ -754,6 +754,16 @@
    map.fitBounds(points.map(p=>[p.lat,p.lon]),{padding:[24,24],maxZoom:16,animate:false});
   }
  }
+ // Fit a geographic square containing the complete 5 km GPS search circle.
+ window.nauticFitShopsArea=(origin,radius=5000)=>{
+  const engine=navigationMapEngine(options.mapEngine);
+  if(!validPoint(origin)||Math.abs(origin.lat)>=85||engine==='none'||(engine==='vector'?(!active||!vector):!map))return false;
+  const dy=radius/111195,dx=dy/Math.max(.01,Math.cos(origin.lat*Math.PI/180));
+  window.nauticEndMapInteraction?.();vector?.stop?.();map?.stop?.();
+  window.nauticShopsAreaView?.(true);
+  fitPoints([{lat:origin.lat-dy,lon:origin.lon-dx},{lat:origin.lat+dy,lon:origin.lon+dx}]);
+  return true;
+ };
  function saveToArchive(){
   const item=routeState;
   if(!item?.trip||item.trip.coordinates.length<2)return;
