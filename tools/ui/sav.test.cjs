@@ -152,7 +152,8 @@ try{
  assert.ok(java.includes('onDone(String id)')&&java.includes('handler.post(()->finish(token))'));
  assert.ok(java.includes('reading.close();SavScreenshot.discard(capture)'));
  assert.ok(java.includes('old.stop()')&&java.includes('old.shutdown()'));
- assert.ok(java.includes('enabled?"Ne pas lire":"Lire"'));
+ assert.ok(java.includes('enabled?"Lire":"Ne pas lire"'));
+ assert.ok(java.includes('void begin(){if(enabled)start();else handler.postDelayed(expand,MANUAL_DELAY);}'),'Lire means automatic reading on popup open');
 
  assert.ok(java.includes('new StarRating(activity,ratings,"Générale")'));
  assert.ok(java.includes('title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL)'));
