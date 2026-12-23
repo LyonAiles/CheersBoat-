@@ -557,6 +557,10 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_sav_help_voice_start","translations":{"fr":"Initialisation de la voix…","en":"Starting the voice…","nl":"Spraak wordt gestart…"},"source":"SavFeedback.java"},
+  {"id":"ui_sav_help_voice_unavailable","translations":{"fr":"Synthèse vocale indisponible. Vérifie les paramètres vocaux Android.","en":"Text-to-speech unavailable. Check Android speech settings.","nl":"Spraaksynthese niet beschikbaar. Controleer de Android-spraakinstellingen."},"source":"SavFeedback.java"},
+  {"id":"ui_sav_help_voice_language","translations":{"fr":"Voix non disponible dans cette langue. Vérifie les données vocales Android.","en":"Voice unavailable for this language. Check Android speech data.","nl":"Geen stem beschikbaar voor deze taal. Controleer de Android-spraakgegevens."},"source":"SavFeedback.java"},
+  {"id":"ui_sav_help_voice_silent","translations":{"fr":"Le volume multimédia est à zéro.","en":"Media volume is muted.","nl":"Het mediavolume staat op nul."},"source":"SavFeedback.java"},
   {"id":"ui_sav_help_read","translations":{"fr":"Lire","en":"Read aloud","nl":"Voorlezen"},"source":"SavFeedback.java"},
   {"id":"ui_sav_help_do_not_read","translations":{"fr":"Ne pas lire","en":"Do not read aloud","nl":"Niet voorlezen"},"source":"SavFeedback.java"},
   {"id":"ui_outgoing_calls","translations":{"fr":"Derniers appels sortants","en":"Recent outgoing calls","nl":"Recente uitgaande oproepen"}},
