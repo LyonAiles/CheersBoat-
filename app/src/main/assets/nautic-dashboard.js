@@ -12,7 +12,7 @@
  const slot=$('nauticCallsSlot');if(slot){
   const handset='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6l8 9-5 5c3 6 7 10 13 13l5-5 9 8-4 7C22 45 3 26 5 10z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>';
   const headset='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 25v-6a16 16 0 0 1 32 0v9m0 5c0 7-6 10-13 10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><rect x="5" y="21" width="9" height="15" rx="4" fill="currentColor"/><rect x="34" y="21" width="9" height="15" rx="4" fill="currentColor"/><rect x="20" y="39" width="10" height="6" rx="3" fill="currentColor"/></svg>';
-  slot.innerHTML='<button type="button" id="dashboardPhone" aria-label="Téléphone" title="Téléphone">'+handset+'<small data-no-i18n class="dashboard-phone-time" hidden></small></button>';
+  slot.innerHTML='<button type="button" id="dashboardPhone" aria-label="Téléphone" title="Téléphone">'+handset+'<small data-no-i18n class="dashboard-phone-time" hidden></small><span class="dashboard-mousse-label" data-no-i18n></span></button>';
   const phone=$('dashboardPhone'),badge=phone.querySelector('small');let timer=null,held=false,origin=null,pointer=null,activeCall=null,clock=null;
   const cancel=()=>{clearTimeout(timer);timer=null;origin=null;pointer=null;};
   const tick=()=>{if(!activeCall)return;if(activeCall.ringing){badge.textContent=activeCall.number||'☎';return;}const n=activeCall.connected?Math.max(0,Math.floor((Date.now()-activeCall.connected)/1000)):0;badge.textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');};
@@ -25,7 +25,7 @@
    const label=activeCall?(activeCall.ringing?'Décrocher':'Raccrocher'):'Téléphone';phone.title=label;phone.setAttribute('aria-label',label);
    badge.hidden=!activeCall;clearInterval(clock);clock=null;if(activeCall){tick();if(!activeCall.ringing)clock=setInterval(tick,1000);}
   };
-  const favorite=()=>{if(held)return;held=true;cancel();if(activeCall){call('dashboardPhoneAction',activeCall.id,activeCall.ringing?'reject':'speaker');return;}phone.classList.add('favorite-call-active');setTimeout(()=>phone.classList.remove('favorite-call-active'),1400);if(bridge?.favoriteFeedback)bridge.favoriteFeedback();else{call('gestureSound','hold');try{navigator.vibrate?.(80);}catch(_){}}window.nauticFavoriteCall?.();};
+  const favorite=()=>{if(held)return;held=true;cancel();if(activeCall){call('dashboardPhoneAction',activeCall.id,activeCall.ringing?'reject':'speaker');return;}phone.querySelector('.dashboard-mousse-label').textContent=window.NauticCatalog?.uiText('Appel au mousse')||'Appel au mousse';phone.classList.add('favorite-call-active');setTimeout(()=>phone.classList.remove('favorite-call-active'),1400);if(bridge?.favoriteFeedback)bridge.favoriteFeedback();else{call('gestureSound','hold');try{navigator.vibrate?.(80);}catch(_){}}window.nauticFavoriteCall?.();};
   phone.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;cancel();held=false;origin={x:e.clientX,y:e.clientY};pointer=e.pointerId;timer=setTimeout(favorite,650);});
   phone.addEventListener('pointermove',e=>{if(origin&&e.pointerId===pointer&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>12)cancel();});
   for(const name of ['pointerup','pointercancel','pointerleave','lostpointercapture'])phone.addEventListener(name,cancel);
