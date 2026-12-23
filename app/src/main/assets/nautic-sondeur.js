@@ -541,7 +541,9 @@
   }
 
   function updateSound(depth) {
-    if (document.hidden || depth === undefined || quietDemo) {
+    // The explicitly launched fictitious demonstration may audition threshold sounds.
+    // quietDemo still excludes every simulated reading from saved/navigation alerts.
+    if (document.hidden || depth === undefined) {
       for (const sound of [cautionSound, alertSound]) { sound.pause(); sound.currentTime = 0; }
       activeThresholdSound = null;
       return;
