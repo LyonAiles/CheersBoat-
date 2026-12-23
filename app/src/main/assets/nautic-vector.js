@@ -155,7 +155,7 @@
   selectedWorkPoint={lat:c.lat,lon:c.lng};lastQuery=0;lastWorksCompute=0;
   if(cache)cache={...cache,time:0};
   refreshWorks.disabled=true;refreshWorks.textContent='…';
-  try{await updateWorks(true);if(!native?.syncNavigationTile)await updateSigns(true);}
+  try{await updateWorks(true);await updateSigns(true);}
   finally{refreshWorks.disabled=false;refreshWorks.textContent='↻';}
  };
 
@@ -1205,12 +1205,14 @@
   function install(entry){
    if(!entry||!Array.isArray(entry.elements))return;
    collected.delete(entry.id);collected.set(entry.id,entry);
+   for(const [key,row] of signMemory)if(row.tile.workId===entry.id&&!row.dedicated)signMemory.delete(key);
    while(collected.size>32)collected.delete(collected.keys().next().value);
    data=W.parse([...collected.values()].flatMap(row=>row.elements));
    const dates=new Map();for(const saved of collected.values())for(const e of saved.elements){const key=e.type+'/'+e.id;dates.set(key,Math.max(dates.get(key)||0,saved.updated||0));}
    for(const item of data.items)item.updated=dates.get(item.id)||0;
    lastList=visibleWorks(workArea());lastRender='';renderWorks();
-   const bounds=signArea();if(bounds&&options.waterwayTypes?.notice!==false){displaySigns({items:data.items.filter(p=>p.category==='notice')},bounds);signButton.textContent='Panneaux locaux · '+signs.length;}
+   // Recompose all remembered sources, never replace the regional signs while a work lot arrives.
+   updateSigns(false,true);
   }
   for(const tile of plan)install(read(tile.id));
   window.nauticSetDataUpdating?.(true);
@@ -1261,9 +1263,9 @@
   return worksTask;
  }
  const signCacheKey='nautic-sign-cache-v2';
- let signCache=[],signs=[],signRequest=null,lastSignAttempt=null,signStatus='idle',signError='';
+ let signCache=[],signs=[],signRequest=null,signStatus='idle',signError='';
  const regionalSigns=window.NauticSignsIdf;
- const regionEntry=regionalSigns?{items:W.parse(regionalSigns.elements).items}:null;
+ const regionEntry=regionalSigns?{items:W.parse(regionalSigns.elements).items.map(p=>({...p,updated:Date.parse(regionalSigns.date)||0}))}:null;
  function isIdfView(area){
   if(!regionalSigns)return false;
   const x=(area.west+area.east)/2,y=(area.south+area.north)/2;
@@ -1280,6 +1282,32 @@
   const cached=JSON.parse(localStorage.getItem(signCacheKey)||'null');
   if(Array.isArray(cached))signCache=cached.filter(entry=>entry?.bounds&&Array.isArray(entry.items));
  }catch(_){}
+ // The old viewport cache is retained as a fallback; new sign cells are permanent.
+ const signMemory=new Map(),signRefresh=new Set(),signRetry=new Map();
+ let nextSignLookupAt=0;
+ function rememberSignCell(tile,entry){
+  signMemory.delete(tile.id);signMemory.set(tile.id,{tile,...entry});
+  while(signMemory.size>128)signMemory.delete(signMemory.keys().next().value); // RAM only, never disk
+  return signMemory.get(tile.id);
+ }
+ function readSignCell(tile){
+  if(signMemory.has(tile.id))return signMemory.get(tile.id);
+  let entry=null;
+  try{entry=JSON.parse(native?.readNavigationTile?.(tile.id)||localStorage.getItem('nautic-'+tile.id)||'null');}catch(_){}
+  if(entry?.id===tile.id&&entry.complete===true&&(Array.isArray(entry.elements)||Array.isArray(entry.items))){
+   const items=entry.items||W.parse(entry.elements).items.filter(p=>p.category==='notice');
+   return rememberSignCell(tile,{complete:true,updated:entry.updated,items:items.map(p=>({...p,updated:entry.updated})),dedicated:true});
+  }
+  // Existing work lots already contain signs; even a partial lot is useful offline.
+  try{
+   const work=localTileEntries.get(tile.workId)||JSON.parse(native?.readNavigationTile?.(tile.workId)||'null');
+   if(work&&Array.isArray(work.elements)){
+    const items=W.parse(work.elements).items.filter(p=>p.category==='notice').map(p=>({...p,updated:work.updated}));
+    return rememberSignCell(tile,{complete:work.complete!==false,updated:work.updated,items,dedicated:false});
+   }
+  }catch(_){}
+  return rememberSignCell(tile,{complete:false,items:[],dedicated:false});
+ }
  function signsEnabled(){return navigationMapEngine(options.mapEngine)!=='none'&&window.NauticChartLayers?.enabled('works')!==false&&options.waterwayTypes?.notice!==false;}
  function mapWorks(){
   if(navigationMapEngine(options.mapEngine)==='none'||window.NauticChartLayers?.enabled('works')===false)return [];
@@ -1316,12 +1344,12 @@
   if(result.error)pending.reject(Error(result.error));
   else pending.resolve(result.elements);
  };
- async function fetchSigns(bounds){
+ async function fetchSigns(bounds,force=false){
   if(native?.searchMapSigns){
    const elements=await new Promise((resolve,reject)=>{
     const request=++nativeSignSequence;
     nativeSigns={request,resolve,reject};
-    try{native.searchMapSigns(request,bounds.south,bounds.west,bounds.north,bounds.east);}
+    try{if(native.searchMapSignTile&&bounds.id)native.searchMapSignTile(request,bounds.id,bounds.south,bounds.west,bounds.north,bounds.east,force);else native.searchMapSigns(request,bounds.south,bounds.west,bounds.north,bounds.east);}
     catch(error){nativeSigns=null;reject(error);}
    });
    return W.parse(elements).items.filter(item=>item.category==='notice');
@@ -1344,49 +1372,44 @@
   }
   throw Error([...new Set(errors)].join(' / '));
  }
- function updateSigns(force=false){
-  if(window.nauticDataUpdating)return;
+ function updateSigns(force=false,localOnly=false){
   const area=signArea();
   if(!signsEnabled()||!area){signButton.hidden=true;return;}
-  signButton.hidden=!signs.length;
-  if(isIdfView(area)){
-   displaySigns(regionEntry,area);
-   signStatus='idf';signButton.textContent='Panneaux IDF · '+signs.length;return;
-  }
-  const entry=signCache.find(row=>containsSignArea(row.bounds,area));
-  if(area.north-area.south>1||area.east-area.west>1.5){
-   displaySigns(null,area);signStatus='zoom';signButton.textContent='Panneaux · zoomer';return;
-  }
-  // Reuse signs from adjacent downloaded areas when the viewport straddles them.
-  const overlapping=signCache.filter(row=>row.bounds.south<=area.north&&row.bounds.north>=area.south&&row.bounds.west<=area.east&&row.bounds.east>=area.west);
-  displaySigns(entry||{items:overlapping.slice().reverse().flatMap(row=>row.items)},area);
+  const tiles=window.NauticLocalData?.signTiles(area)||[],idf=isIdfView(area);
+  const known=tiles.map(readSignCell);
+  const overlaps=row=>row.south<=area.north&&row.north>=area.south&&row.west<=area.east&&row.east>=area.west;
+  const legacy=signCache.filter(row=>overlaps(row.bounds)).slice().reverse().flatMap(row=>row.items);
+  const saved=[...signMemory.values()].filter(row=>overlaps(row.tile)).sort((a,b)=>(a.updated||0)-(b.updated||0)).flatMap(row=>row.items);
+  // Bundle and previously collected signs are usable immediately, irrespective of network or GPS.
+  displaySigns({items:[...(regionEntry?.items||[]),...legacy,...saved]},area);
+  signStatus=idf?'idf':tiles.length?'ready':'zoom';
+  signButton.textContent=(idf?'Panneaux IDF · ':'Panneaux locaux · ')+signs.length;
+  if(!tiles.length){if(!idf)signButton.textContent='Panneaux · zoomer';return;}
+  if(force)for(const tile of tiles){signRefresh.add(tile.id);signRetry.delete(tile.id);}
+  if(localOnly)return;
+  if(window.nauticDataUpdating){nextSignLookupAt=Math.max(nextSignLookupAt,Date.now()+6000);return;}
+  if(signRequest)return signRequest;
   const now=Date.now();
-  if(entry&&entry.schema===3&&now-entry.time<86400000&&!force){
-   signStatus='ready';signButton.textContent='Panneaux · '+signs.length;return;
-  }
-  if(signRequest){
-   signStatus='loading';signButton.textContent='Panneaux · recherche…';return signRequest;
-  }
-  if(!force&&lastSignAttempt&&now-lastSignAttempt.time<60000&&containsSignArea(lastSignAttempt.bounds,area)){
-   signStatus='error';signButton.textContent=entry?'Panneaux · cache':'Panneaux · indisponibles';return;
-  }
-  // At extreme zoom, search the approaches too (at least ~500 m padding).
-  const centerLat=(area.south+area.north)/2;
-  const latPad=Math.max((area.north-area.south)*.2,.0045),lonPad=Math.max((area.east-area.west)*.2,Math.min(.2,.0045/Math.max(.05,Math.cos(centerLat*Math.PI/180))));
-  const bounds={south:Math.max(-90,area.south-latPad),north:Math.min(90,area.north+latPad),
-   west:Math.max(-180,area.west-lonPad),east:Math.min(180,area.east+lonPad)};
-  signStatus='loading';signButton.textContent='Panneaux · recherche…';
-  signRequest=fetchSigns(bounds).then(items=>{
-   signCache=[{bounds,time:Date.now(),schema:3,items},...signCache.filter(row=>!containsSignArea(bounds,row.bounds))].slice(0,12);
-   try{localStorage.setItem(signCacheKey,JSON.stringify(signCache));}catch(_){}
-   lastSignAttempt=null;
+  // Never expire successful cells automatically, including known-empty cells.
+  // Refresh only on explicit request, or download a new cell outside the bundled IDF area.
+  const tile=tiles.find((t,i)=>(signRefresh.has(t.id)||!idf&&!known[i].complete)&&(signRetry.get(t.id)||0)<=now);
+  if(!tile){if(!idf&&tiles.some((t,i)=>!known[i].complete&&(signRetry.get(t.id)||0)>now)){signStatus='error';signButton.textContent=signs.length?'Panneaux · cache':'Panneaux · indisponibles';}return;}
+  if(now<nextSignLookupAt)return;
+  const forced=signRefresh.has(tile.id);
+  signStatus='loading';if(!signs.length)signButton.textContent='Panneaux · recherche…';
+  signRequest=fetchSigns(tile,forced).then(items=>{
+   const updated=Date.now(),entry={id:tile.id,updated,complete:true,items};
+   // Android writes atomically to SQLite in searchMapSignTile. Browser fallback stores each cell separately.
+   if(!native?.searchMapSignTile)try{localStorage.setItem('nautic-'+tile.id,JSON.stringify(entry));}catch(_){}
+   rememberSignCell(tile,{complete:true,updated,items:items.map(p=>({...p,updated})),dedicated:true});
+   signRetry.delete(tile.id);
+   window.nauticNavigationStats&&updateDataCounter();
   },error=>{
-   lastSignAttempt={bounds,time:Date.now()};
-   signError=error.message;
+   signRetry.set(tile.id,Date.now()+300000);signError=error.message;
+   signStatus='error';
   }).finally(()=>{
-   signRequest=null;
-   const current=signArea();
-   if(current&&(containsSignArea(bounds,current)||!lastSignAttempt))updateSigns();
+   signRefresh.delete(tile.id);signRequest=null;nextSignLookupAt=Date.now()+6000;
+   updateSigns();
   });
   return signRequest;
  }
