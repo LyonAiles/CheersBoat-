@@ -93,7 +93,7 @@ final class SavFeedback {
     if(enabled)start();else{stop();expand.run();}
    });
   }
-  void updateButton(){button.setText(NauticLanguage.text(activity,enabled?"Ne pas lire":"Lire"));}
+  void updateButton(){button.setText(NauticLanguage.text(activity,enabled?"Lire":"Ne pas lire"));}
   void begin(){if(enabled)start();else handler.postDelayed(expand,MANUAL_DELAY);}
   private void stop(){
    generation++;handler.removeCallbacksAndMessages(null);
