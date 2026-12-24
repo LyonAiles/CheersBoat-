@@ -61,6 +61,8 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   const result=code=>({ok:true,json:async()=>({current:{weather_code:code,is_day:0},hourly:{time:[Math.floor(t/1000)+1800],weather_code:[63]}})});
   assert.equal(sky.dataset.weather,'clear');advance(10000);assert.equal(calls.length,0);
+  const wrap=w.document.getElementById('mapWrap'),plot=w.document.createElement('div');plot.className='sondeur-plot';plot.innerHTML='<div class="sondeur-picture"></div><div class="sondeur-bars"></div>';wrap.append(plot);const beforePitch=w.nauticWeatherMapPitch;w.nauticWeatherMapPitch=()=>0;wrap.classList.add('sondeur-deployed');w.dispatchEvent(new w.Event('nautic-sondeur-menu'));assert.equal(sky.parentElement,plot);assert.equal(sky.previousElementSibling.className,'sondeur-picture');assert.equal(sky.nextElementSibling.className,'sondeur-bars');assert.equal(sky.hidden,false);wrap.classList.remove('sondeur-deployed');w.dispatchEvent(new w.Event('nautic-sondeur-menu'));assert.equal(sky.parentElement,wrap);assert.equal(sky.hidden,true,'flat map hides normal sky again');w.nauticWeatherMapPitch=beforePitch;tick();
+
   position={...position,manual:true,lon:-1.56};tick();assert.equal(sky.dataset.source,'gps');assert.equal(calls.length,0);
   position={...position,lon:2.35,moving:true};advance(10000);assert.equal(calls.length,0);assert.ok(sky.hidden);
   position.moving=false;tick();advance(2400);assert.equal(calls.length,0);advance(200);assert.equal(calls.length,1);assert.match(calls[0].url,/longitude=2.350/);
