@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
     android.widget.FrameLayout hit=new android.widget.FrameLayout(this);
     hit.setClickable(true);hit.setFocusable(true);hit.setContentDescription("SAV "+number+" : "+description);
     TextView label=new TextView(this);label.setText(Integer.toString(number));label.setTextSize(10);label.setGravity(Gravity.CENTER);label.setTextColor(0xff15202a);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setIncludeFontPadding(false);label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-    android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0x99ffe24b);bg.setStroke(Math.max(1,(int)density),0x616a5400);bg.setCornerRadius(4*density);label.setBackground(bg);
+    android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xf2ffe24b);bg.setStroke(Math.max(1,(int)density),0xbf6a5400);bg.setCornerRadius(4*density);label.setBackground(bg);
     int labelW=Math.min(w,Math.round((number>=100?26:24)*density)),labelH=Math.min(h,Math.round(22*density));
     hit.addView(label,new android.widget.FrameLayout.LayoutParams(labelW,labelH,Gravity.CENTER));
     hit.setOnClickListener(v->{if(savSelectionActive&&savDashboard)beginSavFeedback(number,id,description);});

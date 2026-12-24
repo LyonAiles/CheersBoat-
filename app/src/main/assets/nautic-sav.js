@@ -124,7 +124,7 @@
   const distinct=p=>!overlap(p,r,1)&&!own.some(b=>overlap(p,b.r,1));
   const anchor=(w,h)=>rect(clamp(r.right-w-1,bounds.left,bounds.right-w),clamp(r.top+1,bounds.top,bounds.bottom-h),clamp(r.right-1,bounds.left+w,bounds.right),clamp(r.top+1+h,bounds.top+h,bounds.bottom));
   const near=(p,a)=>Math.hypot(p.left-a.left,p.top-a.top);
-  const sizes=[[36,34],[34,32],[30,30],[26,26],[22,22],[18,18]];
+  const sizes=[[42,40],[38,36],[34,34],[30,30],[26,26],[22,22],[18,18]];
   if(target.id===languageId){
    for(const [w,h] of [[30,24],[26,22],[22,20]]){
     const x=r.right+5,y=Math.round((r.top+r.bottom-h)/2),p=rect(x,y,x+w,y+h);
@@ -135,7 +135,7 @@
   // The new compact toolbar owns its buttons: place numbers ON their squares.
   // Never send a number to a neighbouring button just to preserve a free gap.
   if(chartToolbarTarget(target.node)){
-   for(const size of [26,24,22,20,18]){
+   for(const size of [36,32,28,26,24,22,20,18]){
     const w=Math.min(size,r.width-2),h=Math.min(size-2,r.height-2);
     if(w<14||h<14)continue;
     const x=(r.left+r.right-w)/2,y=(r.top+r.bottom-h)/2,p=rect(x,y,x+w,y+h);
@@ -146,7 +146,7 @@
   // Align compact header controls and the chart rail on their true centreline.
   // Reserve the help button, clock and battery strip before placing any markers.
   if(headerAnchors.has(target.id)||mapAnchors.has(target.id)&&target.node?.closest('#mapWrap')){
-   for(const [w,h] of headerAnchors.has(target.id)?[[34,24],[30,22],[26,22]]:sizes.slice(0,4)){
+   for(const [w,h] of headerAnchors.has(target.id)?[[38,30],[34,26],[30,24],[26,22]]:sizes.slice(0,5)){
     const x=Math.round((r.left+r.right-w)/2),y=Math.round((r.top+r.bottom-h)/2),p=rect(x,y,x+w,y+h);
     if(clear(p)&&!own.some(b=>b.node?.id==='nauticSavHelp'&&overlap(p,b.r,1)))return p;
    }
