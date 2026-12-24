@@ -34,7 +34,7 @@
       <label>Tirant d’eau <input id="sondeurDraft" type="number" min="0.1" max="30" step="0.01"> m</label>
       <label>Seuil d’alerte <input id="sondeurAlert" type="number" min="0.1" max="2" step="0.01"> m</label>
       <label hidden><input id="sondeurAuto" type="checkbox"> Fond automatique au seuil de prudence</label>
-      <h3>Affichage</h3>
+      <h3>Profil graphique Nautic</h3>
       <label class="sondeur-slider">Transparence <output id="sondeurAlphaValue"></output><input id="sondeurAlpha" type="range" min="0" max="90"></label>
       <label class="sondeur-slider">Position du relevé <output id="sondeurAxisValue"></output><input id="sondeurAxis" type="range" min="10" max="95" step="1"></label>
       <label class="sondeur-slider">Largeur <output id="sondeurWidthValue"></output><input id="sondeurWidth" type="range" min="2" max="24"></label>
@@ -105,6 +105,7 @@
   replayButton.type = 'button';
   replayButton.textContent = '↶';
   replayButton.setAttribute('aria-label', 'Relire la dernière heure');
+  replayButton.textContent = "Relire la dernière heure";
   panel.querySelector('.sondeur-title').append(replayButton);
   panel.querySelector('.sondeur-actions').prepend(toggle);
   const mapVeil = document.createElement('div');
@@ -113,14 +114,29 @@
   mapVeil.setAttribute('aria-hidden', 'true');
   map.append(mapVeil, panel);
   const toolbar = panel.querySelector('.sondeur-tools');
-  if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(() => {
-      // The independent chart toolbar owns the map inset.
-      positionSettings();
-    }).observe(toolbar);
-  }
-
-  const get = id => panel.querySelector('#' + id) || (id==='sondeurTemperature'?document.getElementById(id):null);
+  const settingsPanel = panel.querySelector('#sondeurSettings');
+  const settingsButton = panel.querySelector('#sondeurOptions');
+  const settingsArea = document.createElement('div');
+  settingsArea.className = 'sondeur-general-settings';
+  settingsArea.hidden = true;
+  settingsArea.innerHTML = '<label>Au clic sur Sonde <select id="sondeurSourceMode" class="nautic-select"><option value="live">Sonde réelle</option><option value="demo">Démonstration sans sonde</option></select></label>';
+  settingsButton.textContent = 'Réglages détaillés';
+  const playControl = panel.querySelector('#sondeurPlay');
+  settingsPanel.append(replayButton,playControl);
+  settingsArea.append(settingsButton,settingsPanel);
+  panel.append(settingsArea);
+  const get = id => panel.querySelector('#' + id) || settingsArea.querySelector('#' + id) || document.getElementById(id);
+  const collapseSettings = () => { settingsPanel.hidden = true;settingsButton.setAttribute('aria-expanded','false'); };
+  const closeGeneralSettings = () => {
+    const owner=settingsArea.closest('dialog');
+    if(owner?.open)owner.close();
+  };
+  window.nauticMountSondeurSettings = host => {
+    if(!host)return;
+    collapseSettings();host.replaceChildren(settingsArea);settingsArea.hidden=false;
+    const owner=host.closest('dialog');
+    owner?.addEventListener('close',()=>{collapseSettings();settingsArea.hidden=true;panel.append(settingsArea);},{once:true});
+  };
   const waterTemperature=get('sondeurTemperature'),weatherCard=document.getElementById('weatherCard');
   if(weatherCard)weatherCard.append(waterTemperature);
   waterTemperature.hidden=true;
@@ -134,10 +150,8 @@
   const depthOutput=get('sondeurDepth');depthOutput.hidden=true;
   // Keep the depth in its own overlay, not in the collapsible menu.
   panel.append(depthOutput);
-  let submenuOpen=false;
-  window.nauticSondeurMenu=(value)=>{if(value===undefined)return submenuOpen;submenuOpen=value===true&&sonarEnabled;toolbar.hidden=!submenuOpen;
-    if(!submenuOpen){get('sondeurSettings').hidden=true;get('sondeurOptions').setAttribute('aria-expanded','false');}
-    window.dispatchEvent(new Event('nautic-sondeur-menu'));};
+  // Legacy callers may close the settings, but there is no chart submenu anymore.
+  window.nauticSondeurMenu=value=>{if(value===false)collapseSettings();return false;};
   toolbar.hidden=true;
   const extension = panel.querySelector('.sondeur-extension');
   const bars = panel.querySelector('.sondeur-bars');
@@ -170,23 +184,39 @@
     period: get('sondeurPeriod'),
     width: get('sondeurWidth')
   };
+  // The graph is a Nautic presentation, not an individual preference.
+  // Ignore previous visual customisations while preserving nautical thresholds,
+  // source choice and physical SP200A configuration.
+  const visualProfile=Object.freeze({
+    alpha:64,max:3,axis:88,width:2,barColor:'black',hullOutline:false,
+    bottomDetail:true,scene:'none',mapWaves:'none',sunRays:false,shimmer:false,
+    demo:'bars',wideMarks:true,waterSpace:190,waveColor:'graphite',waveThickness:185
+  });
   const caution = clamp(saved.caution, 0.1, 30, 2);
   const settings = {
-    alpha: clamp(saved.alpha, 0, 90, 25),
-    max: clamp(saved.max, 0.5, 30, 3),
-    alert: clamp(saved.critical ?? saved.alert ?? 1.50, 0.1, caution, Math.min(1.50, caution)),
+    alpha: visualProfile.alpha,
+    max: visualProfile.max,
+    alert: clamp(saved.critical ?? saved.alert ?? 1.80, 0.1, caution, Math.min(1.80, caution)),
     caution,
-    axis: clamp(saved.axis, 10, 95, 50),
+    axis: visualProfile.axis,
     period: clamp(saved.period, 0.1, 60, 0.5),
     tempoMode: saved.tempoMode === 'manual' ? 'manual' : 'auto',
     draft: clamp(saved.draft === 1.35 && !saved.draftUpdated ? 1.50 : saved.draft, 0.1, 30, 1.50),
     draftUpdated: true,
-    width: clamp(saved.width, 2, 24, 5),
+    width: visualProfile.width,
+    sourceMode: saved.sourceMode === 'demo' ? 'demo' : 'live',
     auto: saved.auto === true
   };
   for (const [key, input] of Object.entries(inputs)) input.value = settings[key];
 
   auto.checked = settings.auto;
+  const sourceMode=get('sondeurSourceMode');
+  sourceMode.value=settings.sourceMode;
+  window.nauticSondeurSourceMode=()=>settings.sourceMode;
+  sourceMode.addEventListener('change',()=>{
+    settings.sourceMode=sourceMode.value==='demo'?'demo':'live';
+    saveSettings();refreshView();window.dispatchEvent(new Event('nautic-sondeur-menu'));
+  });
   let sonarEnabled = !document.getElementById('app')?.classList.contains('hide-sondeurToggle');
   let manualPlot = false;
   let sonarRequested = false, currentReading = null;
@@ -481,7 +511,7 @@
   }
 
   replayButton.onclick = () => {
-    window.nauticSondeurMenu(false);
+    closeGeneralSettings();
     window.nauticSondeurMenu(false);
     if (quietDemo) stopSondeCompletely();
     if (replay) { endReplay(); return; }
@@ -942,17 +972,17 @@
     const depth = 5 - 3.4 * progress + variation;
     return Math.round(depth * 100) / 100;
   });
-  settings.demo = saved.demo === 'relief' ? 'relief' : 'bars';
-  demo.value = settings.demo;
+  settings.demo = visualProfile.demo;
+  demo.value = settings.demo;demo.disabled=true;
   const waveColor = get('sondeurWaveColor');
   const waveThickness = get('sondeurWaveThickness');
   const wideMarks = get('sondeurWideMarks');
   const waterSpace = get('sondeurWaterSpace');
-  wideMarks.checked = saved.wideMarks === true;
-  waterSpace.value = clamp(saved.waterSpace, 100, 200, 150);
+  wideMarks.checked = visualProfile.wideMarks;
+  waterSpace.value = visualProfile.waterSpace;
   const waveThicknessValue = get('sondeurWaveThicknessValue');
-  waveColor.value = Object.hasOwn(waveColors, saved.waveColor) ? saved.waveColor : 'graphite';
-  waveThickness.value = clamp(saved.waveThickness, 50, 250, 100);
+  waveColor.value = visualProfile.waveColor;
+  waveThickness.value = visualProfile.waveThickness;
   function updateWaveSettings() {
     settings.waveColor = waveColor.value;
     settings.waveThickness = Number(waveThickness.value);
@@ -962,25 +992,7 @@
     waveThicknessValue.textContent = settings.waveThickness + ' %';
   }
   updateWaveSettings();
-  for (const control of [waveColor, waveThickness, wideMarks, waterSpace]) {
-    control.addEventListener('input', () => {
-      updateWaveSettings();
-      saveSettings();
-      refreshView();
-    });
-  }
-  demo.addEventListener('change', () => {
-    const resumeDemo = quietDemo && timer !== null;
-    if (!get('sondeurTitle').dataset.live && !replay) {
-      stop();
-      history.length = 0;
-      next = 0;
-    }
-    settings.demo = demo.value;
-    if (quietDemo) {currentReading = null;lastDisplayedDepth = null;if (resumeDemo) play();manualPlot = true;}
-    saveSettings();
-    refreshView();
-  });
+  for (const control of [waveColor, waveThickness, wideMarks, waterSpace]) control.disabled=true;
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
       if (!plot.hidden && plot.classList.contains('sondeur-relief-demo')) drawRelief();
@@ -1028,6 +1040,7 @@
   }
 
   for (const [key, input] of Object.entries(inputs)) {
+    if(Object.hasOwn(visualProfile,key)){input.disabled=true;continue;}
     input.addEventListener('input', () => {
       if (!input.value || !input.validity.valid) return;
       settings[key] = Number(input.value);
@@ -1048,18 +1061,13 @@
     bottomDetail: 'sondeurBottomDetail'
   })) {
     const input = get(id);
-    settings[key] = input.checked = saved[key] === true;
+    settings[key] = input.checked = visualProfile[key];
+    input.disabled=true;
     plot.classList.toggle(id, input.checked);
-    input.addEventListener('change', () => {
-      settings[key] = input.checked;
-      plot.classList.toggle(id, input.checked);
-      saveSettings();
-    });
   }
 
   const barColor = get('sondeurBarColor');
-  const savedColor = saved.barColor ?? (saved.blackBars ? 'black' : 'auto');
-  barColor.value = Array.from(barColor.options).some(option => option.value === savedColor) ? savedColor : 'auto';
+  barColor.value = visualProfile.barColor;barColor.disabled=true;
   const darkBarColors = {black: '#000000', white: '#202020', navy: '#03091b', darkgreen: '#03130b'};
   function applyBarColor() {
     settings.barColor = barColor.value;
@@ -1067,75 +1075,15 @@
     else plot.style.setProperty('--sondeur-uniform-bar-color', darkBarColors[barColor.value]);
   }
   applyBarColor();
-  barColor.addEventListener('change', () => {
-    applyBarColor();
-    saveSettings();
-  });
-
   const scene = get('sondeurScene');
-  settings.scene = Array.from(scene.options).some(option => option.value === saved.scene) ? saved.scene : 'photo';
-  scene.value = plot.dataset.scene = settings.scene;
-  scene.addEventListener('change', () => {
-    settings.scene = plot.dataset.scene = scene.value;
-    saveSettings();
-  });
+  settings.scene = visualProfile.scene;
+  scene.value = plot.dataset.scene = settings.scene;scene.disabled=true;
 
   const waveBackground = get('sondeurWaveBackground');
-  const savedWaves = saved.mapWaves ?? saved.waveBackground;
-  settings.mapWaves = Array.from(waveBackground.options).some(option => option.value === savedWaves) ? savedWaves : 'none';
-  waveBackground.value = mapVeil.dataset.waves = settings.mapWaves;
-  waveBackground.addEventListener('change', () => {
-    settings.mapWaves = mapVeil.dataset.waves = waveBackground.value;
-    mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
-    saveSettings();
-  });
+  settings.mapWaves = visualProfile.mapWaves;
+  waveBackground.value = mapVeil.dataset.waves = settings.mapWaves;waveBackground.disabled=true;
 
-  let gesture = null;
-  let lastTap = null;
-  function cycleBackground(select) {
-    select.selectedIndex = (select.selectedIndex + 1) % select.options.length;
-    select.dispatchEvent(new Event('change'));
-  }
-  plot.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    const rect = plot.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width;
-    gesture = {id: event.pointerId, x, startX: event.clientX, startY: event.clientY, alpha: settings.alpha, moved: false};
-    plot.setPointerCapture(event.pointerId);
-  });
-  plot.addEventListener('pointermove', event => {
-    if (gesture?.id !== event.pointerId) return;
-    const dy = event.clientY - gesture.startY;
-    if (Math.abs(dy) > 6 || Math.abs(event.clientX - gesture.startX) > 6) gesture.moved = true;
-    if (!gesture.moved || gesture.x < 1 / 3 || gesture.x > 2 / 3) return;
-    settings.alpha = Math.round(clamp(gesture.alpha + dy * 90 / Math.max(1, plot.clientHeight), 0, 90, gesture.alpha));
-    inputs.alpha.value = settings.alpha;
-    plot.style.opacity = String(1 - settings.alpha / 100);
-    get('sondeurAlphaValue').textContent = settings.alpha + ' %';
-  });
-  function finishGesture(event) {
-    if (gesture?.id !== event.pointerId) return;
-    const {x, moved} = gesture;
-    gesture = null;
-    if (moved) saveSettings();
-    const side = x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : null;
-    if (moved || !side || event.type !== 'pointerup') {
-      lastTap = null;
-      return;
-    }
-    const now = performance.now();
-    if (lastTap?.side === side && now - lastTap.time <= 350 &&
-        Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= 32) {
-      lastTap = null;
-      cycleBackground(side === 'left' ? waveBackground : scene);
-    } else {
-      lastTap = {side, time: now, x: event.clientX, y: event.clientY};
-    }
-  }
-  plot.addEventListener('pointerup', finishGesture);
-  plot.addEventListener('pointercancel', finishGesture);
-  plot.addEventListener('lostpointercapture', finishGesture);
-
+  // No swipe, tap or double tap can alter the imposed graphical profile.
   function refreshView() {
     inputs.alert.max = settings.caution;
     inputs.caution.min = settings.alert;
@@ -1152,10 +1100,10 @@
     const shownDepth = Number.isFinite(latest) ? latest : lastDisplayedDepth;
     plot.hidden = !sonarEnabled || !manualPlot;
     mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
-    if (plot.hidden) lastTap = null;
     const deployed=!plot.hidden,changed=map.classList.contains('sondeur-deployed')!==deployed;
     map.classList.toggle('sondeur-deployed',deployed);if(changed)window.dispatchEvent(new Event('nautic-sondeur-menu'));
     toggle.setAttribute('aria-expanded', String(!plot.hidden));
+    toggle.dataset.source=quietDemo?'demo':settings.sourceMode;
     const measurementsVisible=sonarEnabled&&(sonarRequested||quietDemo);
     depthOutput.hidden=!measurementsVisible;
     waterTemperature.hidden=!measurementsVisible;
@@ -1202,8 +1150,10 @@
   };
   toggle.onclick = () => {
     if (suppressSondeClick) {suppressSondeClick = false;return;}
+    if (!sonarEnabled) return;
     window.nauticSondeurMenu(false);
     if(quietDemo){stopSondeCompletely();return;}
+    if(settings.sourceMode==='demo'){startQuietDemo();return;}
     if (!sonarRequested) {
       manualPlot = true;connectSonar(true);
     } else manualPlot = !manualPlot;
@@ -1231,24 +1181,22 @@
     play();manualPlot=true;refreshView();
   }
   playButton.onclick = () => {
+    closeGeneralSettings();
+    if (!sonarEnabled) return;
     if (!quietDemo) startQuietDemo();
     else {play();manualPlot=true;refreshView();}
   };
   get('sondeurDemoStart').onclick = () => {
+    closeGeneralSettings();
+    if (!sonarEnabled) return;
     if (quietDemo) stopSondeCompletely(); else startQuietDemo();
   };
   window.addEventListener('nautic-language-change',refreshView);
-  function positionSettings() {
-    panel.style.setProperty('--sondeur-settings-top', Math.round(toolbar.hidden?panel.getBoundingClientRect().top+(replayBar.hidden?0:replayBar.offsetHeight):toolbar.getBoundingClientRect().bottom) + 'px');
-  }
-  window.addEventListener('resize', positionSettings);
-  get('sondeurOptions').onclick = () => {
-    const options = get('sondeurSettings');
-    const opening=options.hidden;
-    window.nauticSondeurMenu(false);
-    positionSettings();
-    options.hidden = !opening;
-    get('sondeurOptions').setAttribute('aria-expanded', String(!options.hidden));
+  settingsButton.onclick = () => {
+    if(!settingsArea.closest('dialog')?.open)return;
+    settingsPanel.hidden=!settingsPanel.hidden;
+    settingsButton.setAttribute('aria-expanded',String(!settingsPanel.hidden));
+    window.nauticNumberDashboard?.();
   };
   // Sensor adapter entry point. Distance is expressed in metres below the transducer.
   window.nauticSondeur = {
@@ -1381,6 +1329,7 @@
     }
   };
   const connectSonar = enabled => {
+    if(enabled&&!sonarEnabled)return;
     if(quietDemo)stopSondeCompletely();
     sonarRequested = enabled;
     if (!enabled) {stopSondeCompletely();return;}

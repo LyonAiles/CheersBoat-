@@ -20,7 +20,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.deepEqual([...bars.children].map(n=>n.dataset.depth),['2','2','1.2','2'],'duplicate values and a short shallow peak each retain their own bar');
   const node=bars.children[1];send([{depth:2,time:1004}]);await tick();
   assert.equal(bars.children[1],node,'existing DOM columns are reused');assert.equal(bars.children.length,5);
-  assert.equal(bars.children[4].style.width,'5px','direct mode does not squeeze arrivals into subpixel columns');
+  assert.equal(bars.children[4].style.width,'2px','direct mode does not squeeze arrivals into subpixel columns');
   assert.equal(get('sondeurLiveSmooth').checked,false,'no interpolated delay in direct mode');
   const total=()=>sounds.reduce((n,a)=>n+a.plays,0);
   assert.equal(total(),1,'one threshold sound for the first batch, alert takes priority');

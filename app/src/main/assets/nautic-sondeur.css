@@ -129,23 +129,26 @@
 .sondeur-plot[data-scene="deep-rays"] .sondeur-picture {background:#061a27 url('sondeur-rayons-profonds.jpg') center/cover no-repeat}
 
 #mapWrap.sondeur-deployed #compass,#mapWrap.sondeur-deployed #mapRecenter,#mapWrap.sondeur-deployed #mapLayers {z-index:851!important}
-#mapWrap:has(#sondeurSettings:not([hidden])) #nauticSondeur {z-index:852}
 
 .sondeur-tools {gap:8px;padding:2px 6px}
 .sondeur-title,.sondeur-actions {gap:clamp(10px,4vw,22px)}
 .sondeur-tools button {min-width:34px;min-height:32px;padding:2px 5px}
-.sondeur-settings:not([hidden]) {
- position:fixed;
- inset:auto 4px 4px;
- top:var(--sondeur-settings-top, 20dvh);
- z-index:853;
- align-content:start;
- padding:10px;
- gap:8px 10px;
- border:1px solid #4184a4;
- border-radius:10px;
- background:#123b4d;
+.sondeur-general-settings[hidden],.sondeur-tools[hidden] {display:none!important}
+#dialog .sondeur-general-settings {min-width:0}
+#dialog .sondeur-settings [hidden] {display:none!important}
+#dialog .sondeur-general-settings > #sondeurOptions {width:100%;margin:4px 0}
+#dialog .sondeur-settings:not([hidden]) {
+ position:static;align-content:start;overflow:visible;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ padding:8px;gap:6px;border:1px solid #4184a4;border-radius:8px;background:#123b4d;
 }
+#dialog.nautic-settings #dialogContent .sondeur-settings label {display:flex;margin:4px 0;font-size:12px}
+#dialog.nautic-settings #dialogContent .sondeur-settings label.sondeur-slider {display:grid}
+#dialog.nautic-settings #dialogContent .sondeur-settings label > :is(input[type="number"],select) {max-width:100%;width:auto}
+#dialog.nautic-settings #dialogContent .sondeur-settings label > input[type="checkbox"] {width:14px;min-width:14px;margin:0}
+#dialog .sondeur-settings :is(p,h3,#sonarPhoneStatus,#sondeurTempoStatus) {grid-column:1/-1}
+#dialog .sondeur-settings button {min-height:36px;white-space:normal}
+@media (max-width:380px){#dialog .sondeur-settings:not([hidden]){grid-template-columns:1fr}}
 .sondeur-settings h3 {
  grid-column:1/-1;
  font-size:14px;
@@ -249,3 +252,5 @@
 #app #mapWrap.nautic-chart-toolbar .sondeur-replay time{font-size:10px;line-height:1.15}
 #app #mapWrap.nautic-chart-toolbar #mapRecenter{top:calc(var(--sondeur-toolbar-height,36px) + var(--sondeur-menu-stack-height,0px) + 8px)!important}
 #app #mapWrap.nautic-chart-toolbar.sondeur-deployed #mapRecenter{left:8px!important;right:auto!important}
+/* Values shown in advanced settings for reference; Nautic owns the graph. */
+#dialog .sondeur-settings :is(input,select):disabled{cursor:default;opacity:.72}

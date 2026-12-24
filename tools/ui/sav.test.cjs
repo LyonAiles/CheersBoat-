@@ -80,26 +80,22 @@ try{
  for(const n of [297,299]){const r=markerRect(chip(n));assert.ok(r.left>=284&&r.right<=348,'sonar number between controls '+n);assert.ok(!overlap(r,toggle.getBoundingClientRect())&&!overlap(r,gear.getBoundingClientRect()));}
  assert.ok(!overlap(markerRect(chip(297)),markerRect(chip(299))));help.click();
  portrait.splice(portrait.findIndex(e=>e.number===297),2);bar.remove();
- // v0.4.449 feedback: in the NEW chart toolbar, the badges must be ON the
- // actual squares, and the menu wrapper 1021 must not receive a SAV badge.
+ // The direct 297 switch owns its square in the main toolbar; the old
+ // 1021 stays a catalogue alias and 299 only appears in general settings.
  map.classList.add('nautic-chart-toolbar');
  const toolbar=entry('nauticMapToolbar',null,rect(3,240,387,40),map);
  const sonarSlot=entry('testSonarSlot',null,rect(51,240,48,40),toolbar);sonarSlot.className='chart-toolbar-slot';
  const compassSlot=entry('testCompassSlot',null,rect(3,240,48,40),toolbar);compassSlot.className='chart-toolbar-slot';
- const sonarMenu=entry('nauticSonarMenu',1021,rect(56,242,38,34),sonarSlot,'button');
+ const switchNode=entry('sondeurToggle',297,rect(56,242,38,34),sonarSlot,'button');
  const compass=entry('compass',52,rect(8,242,38,34),compassSlot,'button');
- const mini=entry('testSonarMini',null,rect(55,280,160,40),ref('nauticSondeur'));mini.className='sondeur-tools';
- const switchNode=entry('sondeurToggle',297,rect(60,284,30,30),mini,'button');
- const optionsNode=entry('sondeurOptions',299,rect(180,284,30,30),mini,'button');
- w.NauticSAV.render(portrait);help.click();assert.equal(chip(1021),null,'opening wrapper has no badge');
- for(const n of [52,297,299]){
+ w.NauticSAV.render(portrait);help.click();assert.equal(chip(1021),null,'historical alias has no duplicate badge');assert.equal(chip(299),null,'advanced settings not on chart');
+ for(const n of [52,297]){
   const r=portrait.find(e=>e.number===n).r,p=markerRect(chip(n));
   assert.ok(p.left>=r.left&&p.right<=r.right&&p.top>=r.top&&p.bottom<=r.bottom,'number stays on own square '+n);
   assert.deepEqual(center(p),center(r));
  }
- assert.equal(center(markerRect(chip(297)))[0],center(sonarMenu.getBoundingClientRect())[0],'297 directly below Sonde');
  assert.ok(!batches.at(-1).markers.some(m=>m.number===1021),'no native duplicate');
- assert.ok(markerRect(chip(40)).top>=320,'40 lies below the toolbar and submenu');
+ assert.ok(markerRect(chip(40)).top>=280,'40 lies below the toolbar');
  const lower=entry('nauticMapLowerToolbar',null,rect(3,680,387,25));const quickIds=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops','mapQuickTransports','mapQuickOtherPOI','mapQuickPitchUp','mapQuickPitchDown'];
  for(let i=0;i<8;i++)entry(quickIds[i],1037+i,rect(4+i*48,681,46,22),lower,'button');w.NauticSAV.render(portrait);
  for(let i=0;i<8;i++){const n=1037+i;assert.ok(chip(n));assert.deepEqual(center(markerRect(chip(n))),center(portrait.find(e=>e.number===n).r),'lower menu badge is centered');}
@@ -112,8 +108,8 @@ try{
  w.NauticSAV.render(portrait);assert.equal(chip(1005),null);assert.equal(chip(1006),null);assert.ok(markerRect(chip(1008)).left>=78,'single badge right of the flags');
  for(const n of [1005,1006,1008])portrait.splice(portrait.findIndex(e=>e.number===n),1);flags.remove();
 
- help.click();for(const n of [52,1021,297,299])portrait.splice(portrait.findIndex(e=>e.number===n),1);
- toolbar.remove();mini.remove();map.classList.remove('nautic-chart-toolbar');
+ help.click();for(const n of [52,297])portrait.splice(portrait.findIndex(e=>e.number===n),1);
+ toolbar.remove();map.classList.remove('nautic-chart-toolbar');
 
  // Modern Android captures the current frame before hiding the UI and blocks a second choice.
  const captures=[];

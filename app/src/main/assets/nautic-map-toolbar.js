@@ -3,11 +3,9 @@
  const root=window,doc=document,wrap=doc.getElementById('mapWrap');if(!wrap)return;
  const bar=doc.createElement('nav');bar.id='nauticMapToolbar';bar.setAttribute('aria-label','Carte');
  const create=(id,action)=>{const b=doc.createElement('button');b.type='button';b.id=id;b.onclick=action;return b;};
- const sonar=create('nauticSonarMenu',()=>root.nauticSondeurMenu?.(!root.nauticSondeurMenu?.()));
+ const sonar=doc.getElementById('sondeurToggle')||create('sondeurToggle',()=>{});
  // Draw the transducer and its expanding acoustic beam, independent of fonts.
  sonar.innerHTML='<svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h24l-4 5H8L4 5Z" fill="currentColor" fill-opacity=".26"/><path d="M13 10h6v4h-6zM13 14 5 28M19 14l8 14M10 19q6 4 12 0M8 23q8 6 16 0M6 27q10 8 20 0"/></svg>';
- const realSonde=doc.getElementById('sondeurToggle');
- if(realSonde)realSonde.style.setProperty('--sonde-icon','url("data:image/svg+xml,'+encodeURIComponent(sonar.innerHTML.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replaceAll('currentColor','#e3f7fd'))+'")');
  sonar.setAttribute('aria-controls','nauticSondeur');sonar.setAttribute('aria-expanded','false');
  const ais=create('nauticMapAIS',()=>doc.getElementById('aisTrafficStatus')?.click());
  const north=doc.getElementById('compass');
@@ -22,7 +20,7 @@
  const dayNight=create('nauticMapDayNight',()=>root.nauticToggleDayNight?.());
  const controls=[
   ['compass','Boussole','',north],
-  ['nauticSonarMenu','Sonde','',sonar],
+  ['sondeurToggle','Sonde','',sonar],
   ['nauticDestination','Destination',glyph('<path d="M25 12c0 6-9 15-9 15S7 18 7 12a9 9 0 1 1 18 0Z"/><circle cx="16" cy="12" r="3"/>'),doc.getElementById('nauticDestination')],
   ['mapLayers','Cartes',glyph('<path d="m3 8 8-4 10 4 8-4v20l-8 4-10-4-8 4ZM11 4v20M21 8v20"/>'),doc.getElementById('mapLayers')],
   ['nauticMapAIS','AIS',glyph('<path d="M5 22h22l-5 5H10ZM12 22v-6h8v6M16 16v-4M11 8a7 7 0 0 1 10 0M7 4a13 13 0 0 1 18 0"/><circle cx="16" cy="10" r="1" fill="#e3f7fd"/>'),ais],
@@ -147,8 +145,8 @@
  root.nauticSetLowerToolbar=value=>{lowerEnabled=value===true;try{root.localStorage.setItem(prefKey,String(lowerEnabled));root.NauticAndroid?.writeSetting?.(prefKey,String(lowerEnabled));}catch(_){}showLower();height();};
  showLower();syncQuick();
  root.dispatchEvent(new CustomEvent('nautic-chart-layers',{detail:'all'}));
- function language(){lower.setAttribute('aria-label',root.NauticCatalog?.text('mapLowerToolbar','name')||'Menu inférieur de la carte');[...lower.children].forEach((b,i)=>{const entry=quick[i];const name=entry?(root.NauticCatalog?.text(entry[1],'name')||entry[2]):tr('En attente')+' '+(i+1);b.title=name;b.setAttribute('aria-label',name);});bar.setAttribute('aria-label',tr('Carte'));for(const {button,label,name,id} of labels){label.textContent=tr(id==='nauticMapDayNight'?({'auto':'Auto','liberty':'Jour','dark':'Nuit'}[root.nauticDayNightMode?.()]||name):name);if(id==='nauticMapDayNight'){button.title=tr('Jour/nuit')+' · '+label.textContent;button.setAttribute('aria-label',button.title);}if(id==='nauticNavigationResume'){button.title=root.NauticCatalog?.text(id,'name')||tr('Reprise');button.setAttribute('aria-label',button.title);}else if(!id||id==='nauticSonarMenu'||id==='nauticMapAIS')button.setAttribute('aria-label',tr(name));}}
- function sync(){sonar.hidden=root.nauticSondeurEnabled===false;sonar.setAttribute('aria-expanded',String(root.nauticSondeurMenu?.()===true));}
+ function language(){lower.setAttribute('aria-label',root.NauticCatalog?.text('mapLowerToolbar','name')||'Menu inférieur de la carte');[...lower.children].forEach((b,i)=>{const entry=quick[i];const name=entry?(root.NauticCatalog?.text(entry[1],'name')||entry[2]):tr('En attente')+' '+(i+1);b.title=name;b.setAttribute('aria-label',name);});bar.setAttribute('aria-label',tr('Carte'));for(const {button,label,name,id} of labels){label.textContent=tr(id==='nauticMapDayNight'?({'auto':'Auto','liberty':'Jour','dark':'Nuit'}[root.nauticDayNightMode?.()]||name):id==='sondeurToggle'&&root.nauticSondeurSourceMode?.()==='demo'?'Démo':name);if(id==='nauticMapDayNight'){button.title=tr('Jour/nuit')+' · '+label.textContent;button.setAttribute('aria-label',button.title);}if(id==='nauticNavigationResume'){button.title=root.NauticCatalog?.text(id,'name')||tr('Reprise');button.setAttribute('aria-label',button.title);}else if(id==='sondeurToggle'){button.setAttribute('aria-label',root.nauticSondeurSourceMode?.()==='demo'?tr('Démonstration sans sonde'):tr('Sonde'));}else if(!id||id==='nauticMapAIS')button.setAttribute('aria-label',tr(name));}}
+ function sync(){sonar.hidden=root.nauticSondeurEnabled===false;sonar.setAttribute('aria-expanded',String(wrap.classList.contains('sondeur-deployed')));language();}
  function height(){const h=bar.offsetHeight;if(h>0){wrap.style.setProperty('--sondeur-toolbar-height',h+'px');const half=Math.round(h/2)+'px';wrap.style.setProperty('--nautic-lower-toolbar-height',half);lower.style.setProperty('--nautic-lower-toolbar-height',half);}}
  root.addEventListener('nautic-sondeur-menu',sync);root.addEventListener('nautic-language-change',language);
  root.addEventListener('nautic-palette-mode',language);

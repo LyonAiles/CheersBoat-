@@ -324,7 +324,8 @@
  const get=id=>doc.getElementById(id);
  const wait=ms=>new Promise(resolve=>root.setTimeout(resolve,ms));
  const safeOpeners={
-  '@sonarSettings':()=>{window.nauticSondeurMenu?.(true);if(get('sondeurSettings')?.hidden)get('sondeurOptions')?.click();},
+  '@sonarSection':()=>root.nauticLocatorOpeners?.sonarSection?.(),
+  '@sonarSettings':()=>{root.nauticLocatorOpeners?.sonarSection?.();if(get('sondeurSettings')?.hidden)get('sondeurOptions')?.click();},
   '@equipment':()=>root.nauticLocatorOpeners?.equipment?.(),
   '@sms':()=>root.nauticLocatorOpeners?.sms?.(),
   '@tripNotices':()=>{(get('tripNotices')||get('tripGroupNotices'))?.click();}
@@ -358,7 +359,7 @@
   note.style.cssText='position:fixed;bottom:12px;left:8px;right:8px;padding:8px;color:white;background:#12384c;border-radius:7px;z-index:2147483647;pointer-events:none;text-align:center';
   (currentDialog()||doc.body).append(note);root.setTimeout(()=>note.remove(),3500);
  }
- function targetNode(id){return id==='nauticCallsSlot'?(get('dashboardPhone')||get(id)):get(id);}
+ function targetNode(id){return id==='nauticCallsSlot'?(get('dashboardPhone')||get(id)):id==='nauticSonarMenu'?(get('sondeurToggle')||get(id)):get(id);}
  function available(n){
   if(!n?.isConnected||n.closest('[hidden],.nautic-control-hidden,.nautic-hidden'))return false;
   const dialog=currentDialog(),owner=n.closest('dialog');
