@@ -72,7 +72,7 @@ final class NavigationStore extends SQLiteOpenHelper {
   }
  }
  synchronized void save(String key,JSONObject entry)throws JSONException{
-  if(!key.matches("(?:fr|sign)-[0-9]+-[0-9]+")||!entry.has("updated")||!(entry.opt("elements") instanceof JSONArray))throw new JSONException("lot invalide");
+  if(!key.matches("(?:fr|sign|pk)-[0-9]+-[0-9]+")||!entry.has("updated")||!(entry.opt("elements") instanceof JSONArray))throw new JSONException("lot invalide");
   JSONObject stable=new JSONObject(entry.toString());
   ContentValues values=new ContentValues();values.put("id",key);values.put("payload",stable.toString());
   cachedStats=null;

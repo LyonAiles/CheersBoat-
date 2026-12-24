@@ -533,7 +533,7 @@ public class MainActivity extends Activity {
     try{
      org.json.JSONObject result=new org.json.JSONObject().put("request",request);
      try{
-      if(!key.matches("fr-[0-9]+-[0-9]+"))throw new java.io.IOException("zone invalide");
+      if(!key.matches("(?:fr|pk)-[0-9]+-[0-9]+"))throw new java.io.IOException("zone invalide");
       android.content.SharedPreferences syncPrefs=getSharedPreferences("nautic_settings",MODE_PRIVATE);
       NauticSigns.retryAt=Math.max(NauticSigns.retryAt,syncPrefs.getLong("nautic-data-retry-at",0));
       NavigationStore store=NavigationStore.get(MainActivity.this);

@@ -135,6 +135,9 @@
  signButton.type='button';signButton.id='nauticSignButton';signButton.textContent='Panneaux';
  signButton.hidden=true;
  wrap.append(destinationButton,tripProgress,destinationStatus,signButton);
+ const pkReadout=document.createElement('output');pkReadout.id='nauticPkStatus';pkReadout.hidden=true;
+ pkReadout.setAttribute('data-no-i18n','');wrap.append(pkReadout);
+
  const refreshWorks=document.createElement('button');refreshWorks.type='button';refreshWorks.id='nauticRefreshWorks';
  refreshWorks.textContent='↻';refreshWorks.title='586 · Actualiser les ouvrages et panneaux de la zone affichée';
  refreshWorks.style.cssText='position:absolute;z-index:800;left:8px;bottom:48px;min-width:32px;min-height:32px;padding:3px 7px';
@@ -1104,6 +1107,41 @@
  function paintAISCamera(){paintAISTrails();paintAISMarkers();}
  window.nauticAISWaterContext=p=>{if(!active||!vector)return null;try{const layers=(vector.getStyle().layers||[]).filter(l=>l.type==='fill'&&(l['source-layer']==='water'||/^water(?:$|[_-])/.test(l.id))).map(l=>l.id);if(!layers.length)return null;const geometries=vector.queryRenderedFeatures(vector.project([p.lon,p.lat]),{layers});let clearance=null;for(const f of geometries){const d=window.NauticAISMotion.shoreDistance(p,f.geometry);if(d!==null)clearance=clearance===null?d:Math.max(clearance,d);}return clearance;}catch(_){return null;}};
  window.nauticAISNetwork=()=>({elements:fairways,local:data});
+ // Continental/world-scale observations use the provider's own lightweight
+ // vector tiles, not thousands of HTTP area queries or the local AIS watch.
+ // Only chart symbols: never imported into the alert, movement or log feeds.
+ const aisOverviewId='nautic-ais-overview',aisOverviewTiles='https://ais.openwaters.io/v1/vessels/tiles.json?kind=vessel&max_age=5m&max_age_moving=5m';
+ let aisOverviewOwner=null,aisOverviewFix=null,aisOverviewAt=0;
+ window.nauticAISOverview=area=>{
+  if(aisOverviewOwner!==vector){aisOverviewOwner=vector;aisOverviewFix=null;aisOverviewAt=0;}
+  if(!active||!vector||!vector.getSource('nautic-works'))return false;
+  try{
+   if(!area){
+    if(vector.getLayer(aisOverviewId))vector.removeLayer(aisOverviewId);
+    if(vector.getSource(aisOverviewId))vector.removeSource(aisOverviewId);
+    aisOverviewFix=null;return false;
+   }
+   if(!vector.getSource(aisOverviewId)){
+    vector.addSource(aisOverviewId,{type:'vector',url:aisOverviewTiles});
+    vector.addLayer({id:aisOverviewId,type:'circle',source:aisOverviewId,'source-layer':'vessels',
+     paint:{'circle-radius':['interpolate',['linear'],['zoom'],0,1.5,6,3,12,4.5],
+      'circle-color':'#75e0ef','circle-opacity':.88,'circle-stroke-width':.5,'circle-stroke-color':'#123644'}});
+    aisOverviewFix=null;aisOverviewAt=Date.now();
+   }
+   if(!aisOverviewFix||aisOverviewFix.radius!==area.radius||window.NauticAISCore.distance(aisOverviewFix,area)>1000){
+    const distance=['distance',{type:'Point',coordinates:[area.lon,area.lat]}];
+    vector.setFilter(aisOverviewId,['all',['>',distance,10000],['<=',distance,area.radius*1000]]);
+    aisOverviewFix={...area};
+   }
+   if(Date.now()-aisOverviewAt>60000){
+    if(typeof vector.refreshTiles==='function')vector.refreshTiles(aisOverviewId);
+    else vector.getSource(aisOverviewId)?.setUrl?.(aisOverviewTiles);
+    aisOverviewAt=Date.now();
+   }
+   return true;
+  }catch(_){try{if(vector.getLayer(aisOverviewId))vector.removeLayer(aisOverviewId);if(vector.getSource(aisOverviewId))vector.removeSource(aisOverviewId);}catch(_){}return false;}
+ };
+
  window.nauticVectorAIS=(geo,points=[])=>{
   if(aisMarkerOwner!==vector){window.nauticCloseVectorAISPopups();for(const m of aisMarkers.values())m.remove();aisMarkers.clear();if(aisMarkerOwner){aisMarkerOwner.off('move',paintAISCamera);aisMarkerOwner.off('resize',paintAISCamera);}aisMarkerOwner=vector;if(vector){vector.on('move',paintAISCamera);vector.on('resize',paintAISCamera);}aisTrailCamera=null;}
   if(!active||!vector||!vector.getSource('nautic-works')){window.nauticCloseVectorAISPopups();for(const m of aisMarkers.values())m.remove();aisMarkers.clear();aisPoints=[];aisTrailOverlay?.replaceChildren();return false;}
@@ -1221,13 +1259,77 @@
   tileRequests.delete(result.request);clearTimeout(pending.timer);
   if(result.error){const error=Error(result.error);error.retryAt=result.retryAt;pending.reject(error);}else pending.resolve(result);
  };
- function fetchTile(tile,force){return new Promise((resolve,reject)=>{
+ function fetchTile(tile,force,queryText=null){return new Promise((resolve,reject)=>{
   const request=++tileSequence,timer=setTimeout(()=>{tileRequests.delete(request);reject(Error('mise à jour interrompue · reprise au prochain essai'));},95000);
   tileRequests.set(request,{resolve,reject,timer});
-  try{native.syncNavigationTile(request,tile.id,query(tile,tile.radius,true).replace('[timeout:45]','[timeout:18]'),force);}
+  try{native.syncNavigationTile(request,tile.id,queryText||query(tile,tile.radius,true).replace('[timeout:45]','[timeout:18]'),force);}
   catch(error){clearTimeout(timer);tileRequests.delete(request);reject(error);}
  });}
- async function updateLocalWorks(area,force){
+ // Small, separately cached OSM kilometrage cell. Never fetch for the
+ // viewed/remote map point: the indication belongs to the actual GPS.
+ let pkFix=null,pkCell=null,pkEntry=null,pkModel=null,pkPending=null,pkRetryAt=0,pkRenderedAt=0,pkPrevious=null,pkDirection=0;
+ const pkAge=7*86400000;
+ const pkTr=fr=>window.NauticCatalog?.uiText(fr)||fr;
+ function pkCellFor(p){
+  const y=Math.floor((p.lat+90)/.05),x=Math.floor((p.lon+180)/.075);
+  return {id:'pk-'+y+'-'+x,lat:(y+.5)*.05-90,lon:(x+.5)*.075-180,radius:6500};
+ }
+ function pkQuery(cell){
+  const area='(around:'+cell.radius+','+cell.lat+','+cell.lon+')';
+  return '[out:json][timeout:18];(way[waterway~"^(canal|river|fairway)$"]'+area+';node["seamark:distance_mark:distance"]["seamark:distance_mark:units"]'+area+';node[waterway=milestone][distance]'+area+';node[waterway=milestone]["river:waterway_distance"]'+area+';);out body geom;';
+ }
+ function pkRead(cell){
+  try{const entry=JSON.parse(native?.readNavigationTile?.(cell.id)||localStorage.getItem('nautic-'+cell.id)||'null');
+   return entry?.id===cell.id&&Array.isArray(entry.elements)?entry:null;
+  }catch(_){return null;}
+ }
+ function pkInstall(entry){pkEntry=entry;pkModel=entry?calc.pkIndex(entry.elements):null;pkRenderedAt=0;}
+ function pkRender(force=false){
+  const p=pkFix,now=Date.now(),valid=validPoint(p)&&Number.isFinite(p.acc)&&p.acc>=0&&p.acc<=50&&now-p.t<=60000&&now>=p.t-5000;
+  pkReadout.hidden=!valid||navigationMapEngine(options.mapEngine)==='none';
+  if(pkReadout.hidden)return;
+  if(!force&&now-pkRenderedAt<4000)return;
+  pkRenderedAt=now;
+  let result=null;try{result=pkModel?.locate(p,pkDirection)||null;}catch(_){}
+  if(result?.pk!=null){
+   if(pkPrevious&&pkPrevious.waterway===result.waterway&&Math.abs(result.pk-pkPrevious.pk)>Math.max(.02,p.acc/1000)){
+    pkDirection=Math.sign(result.pk-pkPrevious.pk);pkPrevious={pk:result.pk,waterway:result.waterway};
+   }else if(!pkPrevious||pkPrevious.waterway!==result.waterway){pkPrevious={pk:result.pk,waterway:result.waterway};pkDirection=0;}
+   if(result.low&&result.high){const marker=pkDirection<0?result.high:result.low;result.reference=marker.pk;result.distance=marker.distance;result.signedDistance=pkDirection<0?-marker.distance:marker.distance;}
+  }else if(!result||pkPrevious?.waterway!==result.waterway){pkPrevious=null;pkDirection=0;}
+  const lang=window.NauticCatalog?.language()||'fr',locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL'}[lang]||'fr-FR';
+  const format=(x,d)=>x.toLocaleString(locale,{maximumFractionDigits:d});
+  const metres=x=>format(Math.round(x/10)*10,0)+' m';
+  if(result?.pk!=null){
+   pkReadout.textContent='PK ≈ '+format(result.pk,p.acc<10?3:2)+' · '+format(result.reference,3)+(result.signedDistance<0?' − ':' + ')+metres(result.distance);
+   pkReadout.title=pkTr('PK interpolé · distance estimée sur la voie d’eau · OpenStreetMap');
+  }else if(result){
+   pkReadout.textContent=pkTr('Repère PK')+' '+format(result.reference,3)+' · ≈ '+metres(result.distance);
+   pkReadout.title=pkTr('Repère cartographié · distance estimée, PK actuel non calculable');
+  }else{
+   pkReadout.textContent='PK —';pkReadout.title=pkTr('PK non renseigné ou position trop éloignée du réseau cartographié');
+  }
+ }
+ async function updatePk(){
+  const p=pkFix;
+  if(document.hidden||!validPoint(p)||!Number.isFinite(p.acc)||p.acc<0||p.acc>50||Date.now()-p.t>60000||navigationMapEngine(options.mapEngine)==='none'){pkRender(true);return;}
+  const cell=pkCellFor(p);
+  if(pkCell?.id!==cell.id){pkCell=cell;pkRetryAt=0;pkInstall(pkRead(cell));}
+  pkRender();
+  if(pkPending||busy||window.nauticDataUpdating||Date.now()<pkRetryAt||pkEntry&&Date.now()-pkEntry.updated<pkAge)return;
+  pkPending=cell.id;pkRetryAt=Date.now()+10*60000;
+  try{
+   let entry;
+   if(native?.syncNavigationTile){entry=(await fetchTile(cell,false,pkQuery(cell))).entry;}
+   else{const response=await fetchWorks(pkQuery(cell));entry={id:cell.id,updated:Date.now(),elements:response.elements};try{localStorage.setItem('nautic-'+cell.id,JSON.stringify(entry));}catch(_){}}
+   if(pkCell?.id===cell.id&&entry?.id===cell.id&&Array.isArray(entry.elements)){pkInstall(entry);pkRender(true);}
+  }catch(_){/* keep the validated cache, or show PK unavailable */}
+  finally{pkPending=null;}
+ }
+ window.addEventListener('nauticgpsfix',e=>{pkFix=e.detail;updatePk();});
+ window.addEventListener('nautic-language-change',()=>pkRender(true));
+ window.nauticEvery(updatePk,5000,true);
+  async function updateLocalWorks(area,force){
   const D=window.NauticLocalData,plan=D.tiles(area.p,Math.min(area.radius,8000));
   const pendingKey='nautic-local-data-pending';
   // Re-read the full area on resume: completed lots remain visible and are skipped by sync.

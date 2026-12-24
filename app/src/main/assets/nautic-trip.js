@@ -37,10 +37,61 @@
  function post(element) {
   const tags = element.tags || {};
   const units = tags['seamark:distance_mark:units'];
-  const value = tags['seamark:distance_mark:distance'];
-  if (element.type !== 'node' || !units?.match(/^kilomet(?:re|er)s?$/i) ||
-      !value?.match(/^\d+(?:[.,]\d+)?$/)) return null;
-  return {...point(element), pk: Number(value.replace(',', '.'))};
+  const seamarkValue = tags['seamark:distance_mark:distance'];
+  // OSM waterway milestones use kilometres for distance / river:waterway_distance.
+  // Never confuse road or rail milestones, nautical miles or free-text references.
+  const value=typeof units==='string'&&/^kilomet(?:re|er)s?$/i.test(units)?seamarkValue:
+   !units&&tags.waterway==='milestone'?(tags.distance??tags['river:waterway_distance']):null;
+  if (element.type !== 'node'||!Number.isFinite(element.lat)||!Number.isFinite(element.lon)||
+      !/^\d+(?:[.,]\d+)?(?:\s*km)?$/i.test(String(value??''))) return null;
+  return {...point(element), pk: Number(String(value).replace(/\s*km$/i,'').replace(',', '.'))};
+ }
+
+ // Build once per local PK cell. Geometry distances follow the same named,
+ // connected waterway; no interpolation across a numbering reset or junction.
+ function pkIndex(elements){
+  const marks=elements.map(post).filter(Boolean);
+  if(!marks.length)return {locate:()=>null};
+  const unique=new Map();
+  for(const e of elements.filter(e=>e.type==='way'))unique.set(e.id,e);
+  const edges=W.parse([...unique.values()]).edges.map(e=>({...e,restricted:false}));
+  function unambiguous(position,margin=15){
+   const nearest=snap(edges,position);if(!nearest||nearest.d>maxBankOffset)return null;
+   if(edges.some(e=>e.waterway!==nearest.edge.waterway&&W.project(position,e.a,e.b).d<=nearest.d+margin))return null;
+   return nearest;
+  }
+  const projections=marks.map(p=>{const q=unambiguous(p);return q?{...q,pk:p.pk}:null;}).filter(Boolean);
+  const pathLength=(graph,a,b)=>{
+   const path=shortestPath(graph,a,b);
+   return path?path.reduce((sum,l)=>sum+l.length,0):Infinity;
+  };
+  return {locate(position,direction=0){
+   if(!Number.isFinite(position?.lat)||!Number.isFinite(position.lon))return null;
+   const start=unambiguous(position,Math.max(15,Math.min(50,position.acc||15)));
+   if(!start)return null;
+   const graph=edges.filter(e=>e.waterway===start.edge.waterway);
+   const nearby=projections.filter(p=>p.edge.waterway===start.edge.waterway&&W.distance(p,start)<=5000)
+     .sort((a,b)=>W.distance(a,start)-W.distance(b,start)).slice(0,12)
+     .map(p=>({...p,distance:pathLength(graph,start,p)})).filter(p=>p.distance<=5000)
+     .sort((a,b)=>a.distance-b.distance).slice(0,5);
+   if(!nearby.length)return null;
+   if(nearby[0].distance<1)return {pk:nearby[0].pk,reference:nearby[0].pk,distance:0,waterway:start.edge.waterway};
+   let best=null;
+   for(let i=0;i<nearby.length;i++)for(let j=i+1;j<nearby.length;j++){
+    const a=nearby[i],b=nearby[j],sum=a.distance+b.distance,delta=Math.abs(a.pk-b.pk)*1000;
+    if(!delta||sum<1||delta<sum*.8||delta>sum*1.2)continue;
+    const between=pathLength(graph,a,b);
+    // The projected GPS must actually be on the path between the two markers.
+    if(!Number.isFinite(between)||Math.abs(sum-between)>Math.max(5,sum*.005))continue;
+    if(!best||sum<best.sum)best={a,b,sum};
+   }
+   if(!best)return {pk:null,reference:nearby[0].pk,distance:nearby[0].distance,waterway:start.edge.waterway};
+   const {a,b,sum}=best,low=a.pk<b.pk?a:b,high=a.pk<b.pk?b:a;
+   const reference=direction<0?high:low;
+   return {pk:low.pk+(high.pk-low.pk)*low.distance/sum,reference:reference.pk,
+     distance:reference.distance,signedDistance:direction<0?-reference.distance:reference.distance,
+     waterway:start.edge.waterway,low:{pk:low.pk,distance:low.distance},high:{pk:high.pk,distance:high.distance}};
+  }};
  }
 
  function shortestPath(edges, start, end) {
@@ -264,7 +315,7 @@
  }
 
  const remaining = (totalKm, coveredMetres) => Math.max(0, totalKm - coveredMetres / 1000);
- const api = {create, fromNetwork, locate, sections, resume, departurePlan, remaining};
+ const api = {create, fromNetwork, locate, sections, resume, departurePlan, remaining, pkIndex};
  if (typeof module !== 'undefined') module.exports = api;
  else root.NauticTrip = api;
 })(typeof window !== 'undefined' ? window : globalThis);

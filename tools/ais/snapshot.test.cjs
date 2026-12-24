@@ -23,7 +23,7 @@ try{
  // The AIS popup remains accessible even when only one position has arrived.
  const localSse=source.url;w.document.getElementById('aisTrafficStatus').click();
  assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('1 pos.'),'single received position counted even without confirmed movement');assert.equal(w.document.querySelectorAll('#aisReceptionRows tr').length,1,'first position is listed before movement is confirmed');
- const slider=w.document.getElementById('aisRadius');assert.ok(slider);assert.equal(slider.min,'10');assert.equal(slider.max,'500');assert.equal(slider.value,'10');
+ const slider=w.document.getElementById('aisRadius');assert.ok(slider);assert.equal(slider.min,'10');assert.equal(slider.max,'10000');assert.equal(slider.value,'10');
  slider.value='100';slider.dispatchEvent(new w.Event('input'));assert.equal(w.document.getElementById('aisRadiusValue').textContent,'100 km');assert.equal(wideRequests.length,0,'no network while dragging');
  slider.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,850));
  assert.equal(w.localStorage.getItem('nautic-ais-radius-km'),'100');assert.equal(streamCount,1,'local safety stream not replaced');assert.equal(source.url,localSse);
@@ -43,7 +43,15 @@ try{
  assert.ok(!frame.points.find(p=>p.id==='226010046'),'corner outside the 500 km circle excluded');
  assert.ok(frame.points.filter(p=>!p.ghost&&p.id!=='226010040').length<=160,'wide marker cap retained');
  assert.equal(streamCount,1,'local safety stream is untouched');assert.ok(frame.points.find(p=>p.id==='226010041')?.label.match(/Demi-tour|Bac \?/),'distant observed reversal analyzed without expanding the local safety stream');
- const requestsBeforeHide=wideRequests.length;
+ let overview=null;w.nauticAISOverview=area=>{overview=area;return true;};
+ const beforeHuge=wideRequests.length;
+ slider.value='10000';slider.dispatchEvent(new w.Event('input'));slider.dispatchEvent(new w.Event('change'));
+ await new Promise(r=>setTimeout(r,800));
+ assert.equal(w.localStorage.getItem('nautic-ais-radius-km'),'10000');
+ assert.equal(overview.radius,10000,'continental view delegated to chart tiles');
+ assert.equal(wideRequests.length,beforeHuge,'huge radius does not query giant areas');
+ assert.equal(streamCount,1,'local safety stream kept');
+  const requestsBeforeHide=wideRequests.length;
  slider.value='10';slider.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,350));assert.ok(!frame.points.find(p=>p.id==='226010041'||p.id==='226010041-ghost'),'reducing radius removes vessel and ghost immediately');
  slider.value='100';slider.dispatchEvent(new w.Event('change'));w.nauticAISForeground(false);await new Promise(r=>setTimeout(r,600));assert.equal(wideRequests.length,requestsBeforeHide,'no broad refresh in background even with pending slider request');
  w.nauticAISForeground(true);

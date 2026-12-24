@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {create, remaining, fromNetwork, locate, sections} = require('../../app/src/main/assets/nautic-trip.js');
+const {create, remaining, fromNetwork, locate, sections, pkIndex} = require('../../app/src/main/assets/nautic-trip.js');
 
 const p = (lat, lon = 0) => ({lat, lon});
 const way = (id, nodes, geometry, name = 'Canal') => ({
@@ -223,3 +223,17 @@ const constraining=access.routeBottlenecks(
 );
 assert.deepEqual(constraining.draught,{minimum:{limit:140,section:'B',offset:100},unknown:0});
 assert.deepEqual(constraining.air,{minimum:{limit:270,section:'C',offset:300},unknown:1});
+
+// GPS kilometrage uses connected channel distance rather than straight-line distance.
+const pkLine=[way(70,[100,101],[p(0),p(.009)]),pk(71,p(0),191),
+ {type:'node',id:72,...p(.009),tags:{waterway:'milestone',distance:'192'}}];
+const index=pkIndex(pkLine),at=index.locate({...p(.0045),acc:10});
+assert(Math.abs(at.pk-191.5)<.001);assert.equal(at.reference,191);assert(Math.abs(at.distance-500)<2);
+const backward=index.locate({...p(.0045),acc:10},-1);assert.equal(backward.reference,192);assert(backward.signedDistance<0);
+const justOne=pkIndex(pkLine.slice(0,2)).locate(p(.0045));assert.equal(justOne.pk,null);assert.equal(justOne.reference,191);
+assert.equal(index.locate(p(.0045,.01)),null,'no assigned PK off the channel');
+const pkReset=pkIndex([pkLine[0],pk(71,p(0),191),pk(73,p(.009),25)]).locate(p(.0045));assert.equal(pkReset.pk,null,'numbering reset cannot be interpolated');
+const road=pkIndex([pkLine[0],{type:'node',id:75,...p(.0045),tags:{highway:'milestone',distance:'16'}}]);assert.equal(road.locate(p(.0045)),null);
+const other=way(76,[110,111],[p(0,.0001),p(.009,.0001)],'Autre canal');
+assert.equal(pkIndex([...pkLine,other]).locate({...p(.0045,.00005),acc:10}),null,'no ambiguous parallel waterway');
+console.log('PASS: PK interpolation, last direction reference, only-one-post and unavailable/ambiguous coverage');

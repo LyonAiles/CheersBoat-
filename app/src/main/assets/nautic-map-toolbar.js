@@ -153,7 +153,7 @@
  root.addEventListener('resize',height);if(typeof ResizeObserver==='function')new ResizeObserver(height).observe(bar);
  // Keep chart readouts in a shared bottom stack instead of separately competing for space.
  const readouts=doc.createElement('div');readouts.id='nauticMapReadouts';
- for(const id of ['bakerySearchStatus','nauticTidalStatus','aisTrafficStatus','mapGps']){
+ for(const id of ['bakerySearchStatus','nauticTidalStatus','aisTrafficStatus','nauticPkStatus','mapGps']){
   const el=doc.getElementById(id);if(el)readouts.append(el);
  }
  wrap.append(readouts);

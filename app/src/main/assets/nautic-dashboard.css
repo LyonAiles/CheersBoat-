@@ -972,7 +972,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 
 /* Bottom readouts remain in separate rows; GPS and chart scale share the baseline. */
 #app #mapWrap.nautic-chart-toolbar #nauticMapReadouts{position:absolute;left:8px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:calc(100% - 112px);z-index:742;pointer-events:none}
-#app #mapWrap.nautic-chart-toolbar #nauticMapReadouts :is(#mapGps,#aisTrafficStatus,#nauticTidalStatus){position:relative!important;inset:auto!important;margin:0!important;max-width:100%!important;box-sizing:border-box;pointer-events:auto}
+#app #mapWrap.nautic-chart-toolbar #nauticMapReadouts :is(#mapGps,#aisTrafficStatus,#nauticTidalStatus,#nauticPkStatus){position:relative!important;inset:auto!important;margin:0!important;max-width:100%!important;box-sizing:border-box;pointer-events:auto}
 #app #mapWrap.nautic-chart-toolbar #nauticMapReadouts [hidden]{display:none!important}
 #app #mapWrap.sondeur-deployed #nauticMapReadouts{display:none!important}
 
@@ -1078,3 +1078,6 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
  html.nautic-battery-above #app header{height:42px!important}
  #app .left,#app .layout{row-gap:min(2px,var(--nautic-button-gap,6px))!important}
 }
+
+#nauticPkStatus{position:absolute;left:8px;bottom:44px;background:#082f43b3;border-radius:8px;padding:4px 8px;color:#dcf4ff;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none;z-index:742}
+#mapWrap.nautic-no-chart #nauticPkStatus{display:none!important}
