@@ -443,6 +443,7 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public void setSavMarkers(String json){runOnUiThread(()->updateSavMarkers(json));}
   @JavascriptInterface public void setSavSelectionActive(boolean active,boolean dashboard){runOnUiThread(()->setSavMode(active,dashboard));}
+  @JavascriptInterface public void readCatalogueExplanation(String title,String explanation){runOnUiThread(()->SavFeedback.readExplanation(MainActivity.this,title,explanation));}
   @JavascriptInterface public void openSavFeedback(int number,String key,String description){runOnUiThread(()->SavFeedback.show(MainActivity.this,number,key,description,null));}
   @JavascriptInterface public void showLocatedObject(int number,double x,double y,double cssWidth){runOnUiThread(()->showLocatedObjectBadge(number,x,y,cssWidth));}
   @JavascriptInterface public void hideLocatedObject(){runOnUiThread(()->clearLocatedObject());}

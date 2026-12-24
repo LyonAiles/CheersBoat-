@@ -258,13 +258,14 @@
   if(typeof map!=='undefined'&&map&&window.L){
    if(!leaf){leaf=L.layerGroup().addTo(map);leafTrails=L.layerGroup().addTo(map);}leafTrails.clearLayers();
    const c=map.getCenter?.(),zoom=map.getZoom?.(),width=map.getSize?.()?.x,centre=c?{lat:c.lat,lon:c.lng}:null,chart=pts=>C.chartDisplay(pts,centre,zoom,width,256);
-   const classicPoints=vector?[]:points.filter(p=>chart(p).visible);
+   const chartBounds=map.getBounds?.();const inView=p=>chartBounds?.contains?.([p.lat,p.lon])||chart(p).visible;
+   const classicPoints=vector?[]:points.filter(inView);
    const ids=new Set(classicPoints.map(p=>p.id));for(const [id,m]of leafMarkers)if(!ids.has(id)){leaf.removeLayer(m);leafMarkers.delete(id);}
    if(!vector){
-    const projected=features.filter(feature=>{const a=feature.geometry.coordinates[0];return !a||chart({lon:a[0],lat:a[1]}).visible;}).map(feature=>{const coords=feature.geometry.coordinates,project=p=>map.latLngToContainerPoint([p[1],p[0]]),axis=(at,course)=>{if(!Number.isFinite(course)||typeof map.latLngToContainerPoint!=='function')return null;const p=M.advance({lon:at[0],lat:at[1]},course,20),a=project(at),b=project([p.lon,p.lat]);return {x:b.x-a.x,y:b.y-a.y};};return {id:feature.properties.mmsi,feature,points:typeof map.latLngToContainerPoint==='function'?coords.map(project):[],axisStart:axis(coords[0],feature.properties.startCourse),axisEnd:axis(coords.at(-1),feature.properties.endCourse)};});
+    const projected=features.filter(feature=>{const a=feature.geometry.coordinates[0];return !a||inView({lon:a[0],lat:a[1]});}).map(feature=>{const coords=feature.geometry.coordinates,project=p=>map.latLngToContainerPoint([p[1],p[0]]),axis=(at,course)=>{if(!Number.isFinite(course)||typeof map.latLngToContainerPoint!=='function')return null;const p=M.advance({lon:at[0],lat:at[1]},course,20),a=project(at),b=project([p.lon,p.lat]);return {x:b.x-a.x,y:b.y-a.y};};return {id:feature.properties.mmsi,feature,points:typeof map.latLngToContainerPoint==='function'?coords.map(project):[],axisStart:axis(coords[0],feature.properties.startCourse),axisEnd:axis(coords.at(-1),feature.properties.endCourse)};});
     const stacked=window.NauticAISTrails?.prepare(projected)||projected;
     for(const entry of stacked){const line=entry.feature,path=entry.points.length&&typeof map.containerPointToLatLng==='function'?entry.points.map(p=>map.containerPointToLatLng([p.x,p.y])):line.geometry.coordinates.map(p=>[p[1],p[0]]);if(entry.points.length<2&&typeof map.latLngToContainerPoint==='function')continue;for(const ink of window.NauticAISTrails.ink(line.properties))L.polyline(path,{color:ink.color,weight:ink.width,opacity:ink.opacity,dashArray:ink.dash,lineCap:'round',interactive:false}).addTo(leafTrails);}
-    for(const p of classicPoints){const content=C.popupContent(document,p.label);const size=p.hitSize(zoom),maxSpan=chart(p).maxSpan;
+    for(const p of classicPoints){const content=C.popupContent(document,p.label);const size=p.hitSize(zoom),maxSpan=Math.max(14,chart(p).maxSpan);
      // Keep the hit target readable; reduce only the visible distant silhouette.
      const html=p.html(0,null,zoom),factor=Math.min(1,maxSpan/Math.max(1,...size));
      const icon=L.divIcon({className:'nautic-ais-icon',html:factor<1?'<span style="display:inline-flex;transform:scale('+factor+')">'+html+'</span>':html,iconSize:size,iconAnchor:size.map(n=>n/2)});let marker=leafMarkers.get(p.id);

@@ -238,7 +238,7 @@ function animateFollow(){
  if(!map||!gpsFollowTarget)return;
  if(targetHeading!==null){
   const difference=angleDifference(targetHeading,heading??targetHeading);
-  const step=Math.sign(difference)*Math.min(Math.abs(difference),Math.max(28,Math.min(72,Math.abs(difference)*2))*dt);
+  const step=Math.sign(difference)*Math.min(Math.abs(difference),Math.max(40,Math.min(105,Math.abs(difference)*3))*dt);
   heading=((heading??targetHeading)+step+360)%360;
   renderNavigationHeading();
  }

@@ -155,6 +155,20 @@ final class SavFeedback {
   }
   void close(){closed=true;stop();}
  }
+ /** Read only an explicitly selected catalogue explanation. No SAV form or note
+  * content is passed here, and the per-number automatic preference is untouched. */
+ static void readExplanation(Activity activity,String title,String explanation){
+  if(explanation==null||explanation.trim().isEmpty()||explanation.length()>4000)return;
+  LinearLayout page=new LinearLayout(activity);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(activity,16),dp(activity,10),dp(activity,16),dp(activity,8));page.setBackgroundColor(0xff082438);
+  LinearLayout top=new LinearLayout(activity);top.setGravity(Gravity.CENTER_VERTICAL);page.addView(top);
+  TextView name=new TextView(activity);name.setText(title);name.setTextColor(Color.WHITE);name.setTypeface(Typeface.DEFAULT,Typeface.BOLD);top.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+  Button read=new Button(activity);read.setAllCaps(false);top.addView(read);
+  ScrollView scroll=new ScrollView(activity);page.addView(scroll,new LinearLayout.LayoutParams(-1,-2));TextView text=new TextView(activity);text.setText(explanation);text.setTextColor(0xffffdf54);text.setTextSize(15);scroll.addView(text);
+  TextView status=new TextView(activity);status.setTextColor(0xffffdf54);status.setVisibility(View.GONE);page.addView(status);
+  AlertDialog dialog=new AlertDialog.Builder(activity).setView(page).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).create();
+  HelpReading reading=new HelpReading(activity,read,status,explanation,()->{},0,true);
+  dialog.setOnDismissListener(d->reading.close());dialog.setOnShowListener(d->read.performClick());dialog.show();
+ }
  private static String functionHelp(String key,String description){
   switch(key){
    case "gpsCard": return "Contact rapide des services d’urgence. Choisis le service à joindre et prépare, si nécessaire, un message avec ta localisation.";

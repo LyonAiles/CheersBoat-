@@ -2,19 +2,26 @@
 (()=>{
  const C=window.NauticCurrentCore,wrap=document.getElementById('mapWrap');if(!C||!wrap)return;
  const chip=document.createElement('button');chip.type='button';chip.id='nauticTidalStatus';chip.hidden=true;chip.setAttribute('aria-live','off');wrap.append(chip);
- const marker=document.createElement('div');marker.id='nauticTidalArrows';marker.hidden=true;marker.setAttribute('aria-hidden','true');wrap.append(marker);
+ const marker=document.createElement('div');marker.id='nauticTidalArrows';marker.hidden=true;marker.setAttribute('aria-hidden','false');marker.setAttribute('role','button');marker.tabIndex=0;marker.setAttribute('aria-label','Recentrer sur le courant');wrap.append(marker);
  // A single, compact double arrow. The gradient width never changes.
  const arrowPath='M1 15 L25 1 L25 9 L65 9 L65 1 L89 15 L65 29 L65 21 L25 21 L25 29 Z';
  const cometStops=[0,.15,.30,.50,.68,.85,1].map(offset=>'<stop offset="'+offset+'" stop-color="#ff2929" stop-opacity="0"/>').join('');
  marker.innerHTML='<svg viewBox="0 0 90 30" width="90" height="30"><defs><linearGradient id="tidalBubbleGradient" gradientUnits="userSpaceOnUse" x1="13" x2="77" y1="15" y2="15">'+cometStops+'</linearGradient><clipPath id="tidalArrowClip"><path d="'+arrowPath+'"/></clipPath><filter id="tidalRedBlur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur id="tidalBlurAmount" stdDeviation="0"/></filter></defs><path id="tidalBody" d="'+arrowPath+'" fill="#368ed0" opacity=".92"/><g clip-path="url(#tidalArrowClip)"><path id="tidalBubble" d="'+arrowPath+'" fill="url(#tidalBubbleGradient)" opacity="0"/></g></svg><span class="nautic-tidal-arrow-status"></span>';
- const style=document.createElement('style');style.textContent=`#mapWrap #nauticTidalStatus{position:absolute;z-index:738;pointer-events:auto;cursor:pointer;border:0;min-width:0;min-height:0;text-align:left;padding:3px 6px;border-radius:6px;width:max-content;max-width:min(225px,calc(100% - 84px));font-size:10px;line-height:1.2;color:#deeff3;background:var(--nautic-map-control,#103746cc);white-space:pre-line;overflow-wrap:anywhere}#mapWrap #nauticTidalStatus[data-unavailable=true]{color:#ffe3a2}#mapWrap #nauticTidalArrows{position:absolute;z-index:735;width:90px;height:30px;pointer-events:none;transform-origin:center}#nauticTidalArrows svg{display:block;transform-origin:center}#nauticTidalArrows .nautic-tidal-arrow-status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;font-size:9px;font-weight:600;line-height:1;color:#fff;text-shadow:0 1px 2px #063044,0 0 3px #063044;pointer-events:none}#nauticTidalArrows .nautic-tidal-arrow-status[hidden]{display:none}#nauticTidalArrows[hidden],#nauticTidalStatus[hidden]{display:none!important}`;document.head.append(style);
+ const style=document.createElement('style');style.textContent=`#mapWrap #nauticTidalStatus{position:absolute;z-index:738;pointer-events:auto;cursor:pointer;border:0;min-width:0;min-height:0;text-align:left;padding:3px 6px;border-radius:6px;width:max-content;max-width:min(225px,calc(100% - 84px));font-size:10px;line-height:1.2;color:#deeff3;background:var(--nautic-map-control,#103746cc);white-space:pre-line;overflow-wrap:anywhere}#mapWrap #nauticTidalStatus[data-unavailable=true]{color:#ffe3a2}#mapWrap #nauticTidalArrows{position:absolute;z-index:735;width:90px;height:30px;pointer-events:auto;cursor:pointer;transform-origin:center}#nauticTidalArrows svg{display:block;transform-origin:center}#nauticTidalArrows .nautic-tidal-arrow-status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;font-size:9px;font-weight:600;line-height:1;color:#fff;text-shadow:0 1px 2px #063044,0 0 3px #063044;pointer-events:none}#nauticTidalArrows .nautic-tidal-arrow-status[hidden]{display:none}#nauticTidalArrows[hidden],#nauticTidalStatus[hidden]{display:none!important}`;document.head.append(style);
  let fix=typeof latest!=='undefined'?latest:null,context=null,lastCtx=0,lastAttempt=0,request=0,pending=false,received=0,tidesReceived=0,tides=[],obs=[],events=[],foreground=true,osm=[],osmRequest=0,osmAttempt=0,osmCenter=null;
  const tideCacheKey='nautic-tidal-nantes-v1';
  try{const saved=JSON.parse(localStorage.getItem(tideCacheKey)||'null');if(Array.isArray(saved?.tides)&&Number.isFinite(saved.received)&&saved.tides.every(e=>['PM','BM'].includes(e.type)&&Number.isFinite(e.time)&&(e.coef===null||Number.isFinite(e.coef)))){tides=saved.tides;tidesReceived=saved.received;}}catch(_){}
  const now=()=>Date.now(),validFix=()=>fix&&Number.isFinite(fix.t)&&now()-fix.t<1800000&&fix.acc<=500,freshFix=()=>validFix()&&now()-fix.t<120000&&fix.acc<=100,nantesReference=()=>context?.kind==='nantes'||context?.nantesReference;
  let focusPoint=null;
  function hide(){chip.hidden=true;marker.hidden=true;focusPoint=null;}
- chip.onclick=()=>{if(!chip.hidden&&focusPoint&&Number.isFinite(focusPoint.lat)&&Number.isFinite(focusPoint.lon))window.nauticFocusMapPoint?.(focusPoint);};
+ const focusCurrent=()=>{if(!chip.hidden&&focusPoint&&Number.isFinite(focusPoint.lat)&&Number.isFinite(focusPoint.lon))window.nauticFocusMapPoint?.(focusPoint);};
+ chip.onclick=focusCurrent;marker.onclick=e=>{e.stopPropagation();focusCurrent();};marker.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focusCurrent();}};
+ function currentBearing(edge,state){
+  if(!edge||C.currentTones(state,now()).mode!=='established')return null;
+  const from=state.prev.direction==='flot'?edge.b:edge.a,to=state.prev.direction==='flot'?edge.a:edge.b;
+  const r=Math.PI/180,dl=(to.lon-from.lon)*r,lat1=from.lat*r,lat2=to.lat*r;
+  return (Math.atan2(Math.sin(dl)*Math.cos(lat2),Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dl))/r+360)%360;
+ }
  let fairwaySource=null,fairwayEdges=[],lastReference=null;
  const reference=()=>{
   const view=(window.nauticMapFreePan||!validFix())&&window.nauticMapTidalView?.();
@@ -108,6 +115,7 @@
    // For an unoriented tile/fairway line, choose a stable geographic end
    // of the symbol for the water-level clock, not a current direction.
    const clockAngle=!directionKnown&&(e.a.lon<e.b.lon||e.a.lon===e.b.lon&&e.a.lat<e.b.lat)?angle+180:angle;
+   if(directionKnown){const bearing=currentBearing(e,state);if(Number.isFinite(bearing))focusPoint.bearing=bearing;}
    drawMarker(directionKnown?state:null,phase,clockAngle,scale);
    return {visibleRiver:true,drawn:true};
   }

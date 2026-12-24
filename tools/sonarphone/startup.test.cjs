@@ -159,12 +159,12 @@ try {
  assert.ok(get('nauticMapToolbar').contains(originalLayers));assert.ok(get('weatherCard').contains(get('sondeurTemperature')));
  assert.ok(get('sondeurDepth').hidden);assert.ok(get('sondeurTemperature').hidden);
  assert.ok(w.document.querySelector('.sondeur-tools').hidden);
- assert.equal(get('sondeurSourceMode').value,'live','real source is the safe default');
+ assert.equal(get('sondeurSourceMode'),null,'no manual source selection');
  for(const [id,value] of Object.entries({sondeurMax:'3',sondeurCaution:'2',sondeurDraft:'1.5',sondeurAlert:'1.8',sondeurAlpha:'64',sondeurAxis:'88',sondeurWidth:'2',sondeurBarColor:'black',sondeurScene:'none',sondeurWaveBackground:'none',sondeurDemo:'bars',sondeurWaterSpace:'190',sondeurWaveColor:'graphite',sondeurWaveThickness:'185'}))assert.equal(get(id).value,value,id+' matches requested defaults');
  for(const id of ['sondeurWideMarks','sondeurBottomDetail'])assert.equal(get(id).checked,true);
  for(const id of ['sondeurHullOutline','sondeurSunRays','sondeurShimmer'])assert.equal(get(id).checked,false);
- for(const id of ['sondeurAlpha','sondeurMax','sondeurAxis','sondeurWidth','sondeurBarColor','sondeurHullOutline','sondeurBottomDetail','sondeurScene','sondeurWaveBackground','sondeurSunRays','sondeurShimmer','sondeurDemo','sondeurWideMarks','sondeurWaterSpace','sondeurWaveColor','sondeurWaveThickness'])assert.ok(get(id).disabled,id+' is fixed by Nautic');
- for(const id of ['sondeurAlert','sondeurCaution','sondeurDraft','sondeurSourceMode'])assert.equal(get(id).disabled,false,id+' remains configurable');
+ for(const id of ['sondeurAlpha','sondeurMax','sondeurAxis','sondeurWidth','sondeurBarColor','sondeurHullOutline','sondeurBottomDetail','sondeurScene','sondeurWaveBackground','sondeurSunRays','sondeurShimmer','sondeurDemo','sondeurWideMarks','sondeurWaterSpace','sondeurWaveColor','sondeurWaveThickness'])assert.ok(get(id).disabled&&get(id).closest('label').hidden,id+' is fixed and hidden by Nautic');
+ for(const id of ['sondeurAlert','sondeurCaution','sondeurDraft'])assert.equal(get(id).disabled,false,id+' remains configurable');
  mainSonde.click();assert.deepEqual(calls.at(-1),{enabled:true,beam:8},'first click directly opens real sonar');
  assert.ok(!w.document.querySelector('.sondeur-plot').hidden);
  const livePlot=w.document.querySelector('.sondeur-plot');get('sondeurAlpha').value='0';get('sondeurAlpha').dispatchEvent(new w.Event('input'));get('sondeurScene').value='photo';get('sondeurScene').dispatchEvent(new w.Event('change'));assert.equal(livePlot.style.opacity,'0.36');assert.equal(livePlot.dataset.scene,'none');get('sondeurAlpha').value='64';get('sondeurScene').value='none';
@@ -217,7 +217,15 @@ try {
  w.nauticSondeurSetEnabled(true);assert.equal(get('nauticSondeur').hidden,false);
  const caution=get('sondeurCaution');caution.value='3';caution.dispatchEvent(new w.Event('input'));const alert=get('sondeurAlert');alert.value='2.5';alert.dispatchEvent(new w.Event('input'));
  const soundsBeforeDemo=sonarSounds.length,alertsBeforeDemo=JSON.stringify(w.nauticSondeurAlertPoints());
- general.showModal();w.nauticMountSondeurSettings(get('settingSondeurHost'));const mode=get('sondeurSourceMode');const connectionsBeforeMode=calls.length;mode.value='demo';mode.dispatchEvent(new w.Event('change'));assert.equal(calls.length,connectionsBeforeMode,'choosing mode does not start sonar');assert.equal(JSON.parse(w.localStorage.getItem('nautic-sondeur-settings')).sourceMode,'demo');general.close();general.dispatchEvent(new w.Event('close'));mainSonde.click();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');mainSonde.click();assert.equal(get('sondeurTitle').textContent,'Sonde');
+ // Capture the discovery timeout: recognised sensor must cancel it; an unanswered initial
+ // discovery is the only route to demonstration.
+ const realSet=w.setTimeout.bind(w),realClear=w.clearTimeout.bind(w);let probe=null;
+ w.setTimeout=(fn,ms,...args)=>ms===10000?(probe=fn,987654):realSet(fn,ms,...args);
+ w.clearTimeout=id=>{if(id===987654)probe=null;else realClear(id);};
+ mainSonde.click();assert.ok(probe);w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WAIT',beam:8}));assert.equal(probe,null,'recognised sensor cancels demo permanently');
+ w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LOST',beam:8}));assert.notEqual(get('sondeurTitle').textContent,'DÉMO · FICTIF');
+ w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
+ mainSonde.click();assert.ok(probe);const expired=probe;probe=null;expired();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');mainSonde.click();assert.equal(get('sondeurTitle').textContent,'Sonde');
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');
  // Existing device settings and saved source survive a new startup, but
  // changing default graphics never starts the real or fictitious sounder.
@@ -227,8 +235,8 @@ try {
   v.localStorage.setItem('nautic-sondeur-settings',JSON.stringify({alpha:25,max:12,axis:50,width:5,critical:1.5,caution:2.4,draft:1.35,draftUpdated:true,barColor:'auto',scene:'photo',demo:'relief',mapWaves:'fine',wideMarks:false,bottomDetail:false,waterSpace:150,waveThickness:100,sourceMode:'demo'}));
   v.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
   const read=id=>v.document.getElementById(id);
-  for(const [id,value] of Object.entries({sondeurAlpha:'64',sondeurMax:'3',sondeurAxis:'88',sondeurWidth:'2',sondeurAlert:'1.5',sondeurCaution:'2.4',sondeurDraft:'1.35',sondeurBarColor:'black',sondeurScene:'none',sondeurDemo:'bars',sondeurWaveBackground:'none',sondeurWaterSpace:'190',sondeurWaveThickness:'185',sondeurSourceMode:'demo'}))assert.equal(read(id).value,value,id+' imposes the visual profile but preserves nautical choices');
-  assert.equal(read('sondeurWideMarks').checked,true);assert.equal(read('sondeurBottomDetail').checked,true);assert.deepEqual(connections,[]);assert.ok(v.document.querySelector('.sondeur-plot').hidden);
+  for(const [id,value] of Object.entries({sondeurAlpha:'64',sondeurMax:'3',sondeurAxis:'88',sondeurWidth:'2',sondeurAlert:'1.5',sondeurCaution:'2.4',sondeurDraft:'1.35',sondeurBarColor:'black',sondeurScene:'none',sondeurDemo:'bars',sondeurWaveBackground:'none',sondeurWaterSpace:'190',sondeurWaveThickness:'185'}))assert.equal(read(id).value,value,id+' imposes the visual profile but preserves nautical choices');
+  assert.equal(read('sondeurSourceMode'),null);assert.equal(read('sondeurWideMarks').checked,true);assert.equal(read('sondeurBottomDetail').checked,true);assert.deepEqual(connections,[]);assert.ok(v.document.querySelector('.sondeur-plot').hidden);
  }finally{prior.window.close();}
  console.log('PASS: full sonar DOM startup, native ready/connect, external dialog, apply and sample rendering');
 } finally {dom.window.close();}
