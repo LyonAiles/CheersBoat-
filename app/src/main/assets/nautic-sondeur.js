@@ -123,6 +123,26 @@
   settingsButton.textContent = 'Réglages détaillés';
   const playControl = panel.querySelector('#sondeurPlay');
   settingsPanel.append(replayButton,playControl);
+  // Only link status and nautical depth thresholds are public. Keep the
+  // other controls together, with their original ids, for the future
+  // authenticated owner settings. There is deliberately no public opener.
+  const reservedSettings = document.createElement('div');
+  reservedSettings.id = 'sondeurReservedSettings';
+  reservedSettings.hidden = true;
+  reservedSettings.setAttribute('inert','');
+  const publicIds = new Set(['sonarPhoneStatus','sondeurCaution','sondeurDraft','sondeurAlert']);
+  for (const element of [...settingsPanel.children]) {
+    const control = element.matches('label') ? element.querySelector('input,select') : element;
+    const publicHeading = element.matches('h3') &&
+      ['Liaison SonarPhone SP200A','Profondeur et seuils'].includes(element.textContent);
+    if (!publicHeading && !element.matches('p') && !publicIds.has(control?.id)) reservedSettings.append(element);
+  }
+  settingsPanel.append(reservedSettings);
+  // These two obsolete shortcuts must never start acquisition or demo.
+  for (const id of ['sonarPhoneConnect','sondeurDemoStart']) {
+    const control=reservedSettings.querySelector('#'+id);
+    control.hidden=true;control.disabled=true;
+  }
   settingsArea.append(settingsButton,settingsPanel);
   panel.append(settingsArea);
   const get = id => panel.querySelector('#' + id) || settingsArea.querySelector('#' + id) || document.getElementById(id);
@@ -238,6 +258,7 @@
       initialProbe=null;
       if(sonarRequested&&manualPlot&&sonarEnabled&&!document.hidden)startQuietDemo();
     },10000);
+    sonarStatus.textContent=sonarLabels.SEARCH;
     connectSonar(true);
   }
 
@@ -1117,7 +1138,7 @@
     toggle.setAttribute('aria-expanded', String(!plot.hidden));
     toggle.dataset.source=quietDemo?'demo':'live';
     const measurementsVisible=sonarEnabled&&(sonarRequested||quietDemo);
-    depthOutput.hidden=!measurementsVisible;
+    depthOutput.hidden=!measurementsVisible||plot.hidden;
     waterTemperature.hidden=!measurementsVisible;
     depthOutput.dataset.demo=quietDemo?'true':'false';
     depthOutput.dataset.demoLabel=window.NauticCatalog?.uiText('DÉMO · FICTIF')||'DÉMO · FICTIF';
@@ -1150,6 +1171,7 @@
     delete get('sondeurTitle').dataset.live;
     history.length = 0;currentReading = null;lastDisplayedDepth = null;
     window.nauticSonarPhoneEnabled = false;
+    sonarStatus.textContent=sonarLabels.OFF;
     window.nauticWater?.sonarBusy?.(false);
     window.NauticAndroid?.sonarPhoneConnect?.(false,Number(sonarBeam.value));
     refreshView();window.dispatchEvent(new Event('nautic-sondeur-menu'));
@@ -1157,8 +1179,8 @@
   window.nauticSondeurResumeNavigation=()=>{
     window.nauticSondeurMenu(false);
     clearTimeout(holdTimer);
-    if(quietDemo){stopSondeCompletely();return;}
-    cancelInitialProbe();endReplay();replayBar.hidden=true;manualPlot=false;autoSuppressed=true;
+    if(quietDemo||initialProbe!==null){stopSondeCompletely();return;}
+    endReplay();replayBar.hidden=true;manualPlot=false;autoSuppressed=true;
     refreshView();
   };
   toggle.onclick = () => {
@@ -1168,7 +1190,8 @@
     if(quietDemo){stopSondeCompletely();return;}
     if (!sonarRequested) {
       manualPlot = true;openAutomaticSonde();
-    } else {cancelInitialProbe();manualPlot = !manualPlot;}
+    } else if(initialProbe!==null) {stopSondeCompletely();return;}
+    else {manualPlot = !manualPlot;}
     autoSuppressed = !manualPlot;
     refreshView();
   };
@@ -1181,7 +1204,11 @@
   toggle.addEventListener('contextmenu', event => event.preventDefault());
   refreshView();
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { cancelInitialProbe();clearTimeout(missingTimer); cancelGraphAnimation(); updateSound(); }
+    if (document.hidden) {
+      // A cancelled, unrecognised search must not leave 297 stuck in live mode.
+      if(initialProbe!==null)stopSondeCompletely();
+      clearTimeout(missingTimer); cancelGraphAnimation(); updateSound();
+    }
     else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
   });
   function startQuietDemo() {
@@ -1197,11 +1224,7 @@
     if (!sonarEnabled||!quietDemo) return;
     play();manualPlot=true;refreshView();
   };
-  get('sondeurDemoStart').onclick = () => {
-    closeGeneralSettings();
-    if (!sonarEnabled) return;
-    if (quietDemo) stopSondeCompletely();
-  };
+
   window.addEventListener('nautic-language-change',refreshView);
   settingsButton.onclick = () => {
     if(!settingsArea.closest('dialog')?.open)return;
@@ -1353,8 +1376,8 @@
     if (enabled) { endReplay(); stop(); }
     window.NauticAndroid.sonarPhoneConnect(enabled, Number(sonarBeam.value));refreshView();
   };
-  sonarConnect.onclick = () => connectSonar(!window.nauticSonarPhoneEnabled);
-  sonarBeam.onchange = () => { if (window.nauticSonarPhoneEnabled) connectSonar(true); };
+  // Only 297 initiates discovery. The beam selector, reserved for the
+  // owner, does not independently start a connection.
   window.nauticSondeurSetEnabled = enabled => {
     enabled = enabled !== false;
     if (sonarEnabled === enabled) { panel.hidden = !enabled; return; }

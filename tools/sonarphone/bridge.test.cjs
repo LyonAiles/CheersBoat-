@@ -5,7 +5,7 @@ const nodes=new Map();const get=id=>{if(!nodes.has(id))nodes.set(id,{textContent
 const samples=[],calls=[];
 const c={cancelInitialProbe(){},playButton:get('sondeurPlay'),quietDemo:false,watchForMissingReading(){},sonarRequested:true,append:(d,a,t,absent)=>{assert.equal(absent,true);samples.push(d);},sonarEnabled:true,panel:{hidden:false},stop(){},refreshView(){},endReplay(){},deviceGet:get,sonarMetrics:{},sonarOptions:{beam:8,minimum:0,maximum:0,displayHz:5},sonarPending:null,deviceDialog:{open:false},renderSonarMetrics(){},get,window:{nauticSondeur:{addReading:d=>samples.push(d)},NauticAndroid:{sonarPhoneReady:()=>calls.push('ready'),sonarPhoneConnect:(e,b)=>calls.push([e,b])}},clearTimeout(){},missingTimer:1,lastArrival:10,endReplay(){},stop(){calls.push('stop');}};
 vm.createContext(c);vm.runInContext(src.slice(start,end),c);
-assert.equal(calls[0],'ready');get('sonarPhoneConnect').onclick();assert.deepEqual(calls.at(-1),[true,8]);
+assert.equal(calls[0],'ready');assert.equal(get('sonarPhoneConnect').onclick,undefined,'old settings connection is retired');vm.runInContext('connectSonar(true)',c);assert.deepEqual(calls.at(-1),[true,8]);
 const send=e=>c.window.nauticSonarPhoneEvent(JSON.stringify(e));
 send({state:'LIVE',enabled:true,sample:true,depth:1.9,packets:1,beam:8});assert.deepEqual(samples,[1.9]);assert.equal(get('sondeurPlay').hidden,true);
 send({state:'LIVE',enabled:true,sample:true,depth:NaN});assert.equal(samples.at(-1),null); // JSON represents missing as null.
