@@ -1103,13 +1103,19 @@
    el.style.width=size[0]+'px';el.style.height=size[1]+'px';
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
    el.style.visibility=underCompass?'hidden':'';
-   // Render close, dimensioned cargoes only; preserve the original marker and its click area.
-   if(!underCompass&&svg&&matrix&&cargo?.eligible(p,zoom,vector.getPitch(),22)){
-    const end=M.advance(p,p.hullCourse,p.cargo3D.length/2),start=M.advance(p,(p.hullCourse+180)%360,p.cargo3D.length/2);
-    const a=vector.project([start.lon,start.lat]),b=vector.project([end.lon,end.lat]),span=Math.hypot(b.x-a.x,b.y-a.y);
-    if(cargo.eligible(p,zoom,vector.getPitch(),span)&&span<=display.maxSpan){
-     cargoCandidates.push({p,svg,distance:display.distance});
-     el.style.width=Math.max(size[0],Math.ceil(Math.abs(b.x-a.x)+20))+'px';el.style.height=Math.max(size[1],Math.ceil(Math.abs(b.y-a.y)+24))+'px';
+   // The actual GLB stays selected across zoom and pitch changes. Measure both
+   // axes so a bow-on cargo at steep pitch also keeps a readable model.
+   if(!underCompass&&svg&&cargo?.eligible(p)){
+    const project=(angle,distance)=>{const a=M.advance(p,angle,distance);return vector.project([a.lon,a.lat]);};
+    const h=p.hullCourse,m=p.cargo3D,a=project(h,m.length/2),b=project(h+180,m.length/2),c=project(h+90,m.beam/2),d=project(h+270,m.beam/2);
+    const w=Math.abs(b.x-a.x)+Math.abs(d.x-c.x),height=Math.abs(b.y-a.y)+Math.abs(d.y-c.y),span=Math.max(w,height);
+    const scale=cargo.displayScale(span);
+    if(scale>0){
+     cargoCandidates.push({p,svg,distance:display.distance,scale,span});
+     // The 3D hull may extend beyond the viewport at close zoom; keep the
+     // tactile frame bounded to the chart, without shrinking the actual model.
+     el.style.width=Math.max(size[0],Math.min(bounds?.width||220,220,Math.ceil(w*scale+20)))+'px';
+     el.style.height=Math.max(size[1],Math.min(bounds?.height||220,220,Math.ceil(height*scale+24)))+'px';
     }
    }
   }

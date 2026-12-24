@@ -22,6 +22,20 @@ try{
  assert.match(hull.style.transform,/^matrix\(1,0,0,0\.342,0,0\)$/,'hull is foreshortened along its real geographic axis');
  assert.equal(markers[0].el.style.height,'32px','tactile area remains usable');
  camera.pitch=0;events.get('move')();assert.match(hull.style.transform,/^matrix\(1,0,0,1,0,0\)$/,'same hull returns flat without new AIS reception');
+ // Cargo remains eligible at flat pitch, below the old minimum zoom and
+ // above the previous 240 px length cutoff. The ghost never enters the GLB layer.
+ const cargo=require('../../app/src/main/assets/nautic-cargo-3d.js');let candidates=[];
+ context.window.NauticCargo3D={...cargo,update:(_map,rows)=>{candidates=rows;}};
+ const model={...directional,cargo3D:{length:85,beam:9.5}};
+ for(const [z,pitch] of [[12,70],[16,70],[19,70],[22,70],[16,0]]){
+  camera.zoom=z;camera.pitch=pitch;context.window.nauticVectorAIS(geo,[model,{...model,id:'ghost-cargo',ghost:true}]);
+  assert.equal(candidates.length,1,'cargo selected at zoom '+z+' pitch '+pitch);
+  assert.equal(candidates[0].p.id,model.id);
+  assert.ok(candidates[0].scale>=1);
+ }
+ context.window.nauticVectorAIS(geo,[directional]);delete context.window.NauticCargo3D;
+ assert.ok(markers.at(-1).removed);markers.pop(); // discard the test-only ghost from the mock history
+ camera.zoom=18;
  const realProjection=vector.project;camera.pitch=70;
  vector.project=coord=>{const a=realProjection(coord);return {x:200+(a.x-200)*.05,y:200+(a.y-200)*.05};};events.get('move')();
  const m=hull.style.transform.match(/matrix\(([^)]+)\)/)[1].split(',').map(Number);

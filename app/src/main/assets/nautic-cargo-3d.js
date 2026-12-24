@@ -1,16 +1,60 @@
-/* Nautic: experimental, local GLB cargo rendering for MapLibre GL JS 5 (Mercator).
+/* Nautic: local multi-family GLB rendering for MapLibre GL JS 5 (Mercator).
  * The existing AIS symbols remain the fallback and retain all click handlers.
  * No GLB/network dependency; only the fixed bundled asset is exposed by Android.
  */
 (function(root){
  'use strict';
- const ID='nautic-ais-cargo-3d',LENGTH=85,BEAM=9.5,MAX_BOATS=12;
+ const ID='nautic-ais-cargo-3d',MIN_BUDGET=45000,MAX_BUDGET=240000,INITIAL_BUDGET=120000;
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
- function eligible(p,zoom,pitch,span){
-  const m=p?.cargo3D;
-  return !!(m&&!p.ghost&&Number.isFinite(p.hullCourse)&&zoom>=15.5&&pitch>=10&&span>=22&&span<=240&&
-   Number.isFinite(m.length)&&m.length>=30&&m.length<=140&&Number.isFinite(m.beam)&&m.beam>=4&&m.beam<=18);
+ // Nominal length/beam in metres, actual geometry count for both levels.
+ const MODELS={
+  cargo:{length:85,beam:9.5,high:'cargo_fluvial',low:'cargo_lod',highCost:7480,lowCost:296,range:[15,500,2.5,80]},
+  passager:{length:38,beam:7.8,high:'passager',low:'passager_lod',highCost:1424,lowCost:320,range:[4,400,1.5,65]},
+  plaisance:{length:12.5,beam:3.8,high:'plaisance',low:'plaisance_lod',highCost:520,lowCost:230,range:[2,150,1,30]},
+  voilier:{length:11.5,beam:3.55,high:'voilier',low:'voilier_lod',highCost:638,lowCost:222,range:[3,120,1,30]},
+  peche:{length:18,beam:5.6,high:'peche',low:'peche_lod',highCost:848,lowCost:292,range:[3,180,1,35]},
+  militaire:{length:38,beam:7.3,high:'militaire',low:'militaire_lod',highCost:700,lowCost:200,range:[5,450,1.5,80]}
+ };
+ function family(type){
+  if(!Number.isInteger(type))return null;
+  if(type>=70&&type<=89)return 'cargo'; // commerce, y compris les citernes
+  if(type>=60&&type<=69||type>=40&&type<=49)return 'passager';
+  return ({30:'peche',35:'militaire',36:'voilier',37:'plaisance'})[type]||null;
  }
+ function dimensions(m){
+  const spec=MODELS[m?.family||'cargo'];if(!m||!spec)return false;
+  const [minL,maxL,minB,maxB]=spec.range;
+  return Number.isFinite(m.length)&&m.length>=minL&&m.length<=maxL&&Number.isFinite(m.beam)&&m.beam>=minB&&m.beam<=maxB;
+ }
+ function descriptor(r,opacity){
+  const f=family(r?.shipType),m={family:f,length:r?.length,beam:r?.beam,opacity};
+  return f&&!r.lengthAtLeast&&!r.beamAtLeast&&dimensions(m)?m:null;
+ }
+ function eligible(p){return !!(p?.cargo3D&&!p.ghost&&Number.isFinite(p.hullCourse)&&dimensions(p.cargo3D));}
+ function heightFactor(m){const spec=MODELS[m.family||'cargo'];return clamp(Math.sqrt(m.length/spec.length*m.beam/spec.beam),.55,2.5);}
+ // The same triangle budget covers all families. A small charge per draw also
+ // accounts for state/CPU overhead. Prioritize visible size, then proximity.
+ function selectCandidates(candidates,budget=INITIAL_BUDGET,previous=new Map()){
+  const ordered=candidates.filter(x=>eligible(x.p)).slice().sort((a,b)=>(b.span??100)-(a.span??100)||a.distance-b.distance),selected=[];let remaining=budget;
+  for(const x of ordered){
+   const spec=MODELS[x.p.cargo3D.family||'cargo'],span=x.span??100,prior=previous.get(x.p.id);
+   let level=span>=(prior==='high'?32:46)?'high':'low';
+   if(level==='high'&&spec.highCost+180>remaining)level='low';
+   const cost=spec[level+'Cost']+180;if(cost>remaining)continue;
+   selected.push({...x,level,asset:spec[level],cost});remaining-=cost;
+  }
+  return selected;
+ }
+ // Only sample continuous motion; an idle map's reception interval is not a GPU frame.
+ function adaptBudget(budget,frameMs){
+  if(!Number.isFinite(frameMs))return budget;
+  if(frameMs>32)return Math.max(MIN_BUDGET,Math.floor(budget*.85));
+  if(frameMs<20)return Math.min(MAX_BUDGET,Math.ceil(budget*1.08));
+  return budget;
+ }
+ // Extend distant models to a readable symbol without shrinking close-range geometry.
+ // A 64x ceiling avoids disproportionate models on continental/world views.
+ function displayScale(span){return Number.isFinite(span)&&span>0?clamp(14/span,1,64):0;}
  // Restricted GLB 2.0 reader for the original Nautic asset. Fail closed if its layout changes.
  // Flatten into one immutable interleaved VBO (position, normal, linear RGB, hull tint mask).
  function decode(bytes){
@@ -43,9 +87,9 @@
  }
  function mul(a,b){const r=new Float32Array(16);for(let c=0;c<4;c++)for(let row=0;row<4;row++){let n=0;for(let k=0;k<4;k++)n+=a[k*4+row]*b[c*4+k];r[c*4+row]=n;}return r;}
  // GLB has +Z bow, +Y up, +X port. Mercator +x east, +y south, +z up.
- function modelMatrix(origin,course,length,beam,worldX=origin.x){
-  const s=origin.meterInMercatorCoordinateUnits(),r=course*Math.PI/180,c=Math.cos(r),d=Math.sin(r),w=s*beam/BEAM,l=s*length/LENGTH;
-  return [-c*w,-d*w,0,0, 0,0,s,0, d*l,-c*l,0,0, worldX,origin.y,origin.z,1];
+ function modelMatrix(origin,course,length,beam,worldX=origin.x,scale=1,family='cargo'){
+  const spec=MODELS[family],s=origin.meterInMercatorCoordinateUnits()*scale,r=course*Math.PI/180,c=Math.cos(r),d=Math.sin(r),w=s*beam/spec.beam,l=s*length/spec.length,h=s*heightFactor({family,length,beam});
+  return [-c*w,-d*w,0,0, 0,0,h,0, d*l,-c*l,0,0, worldX,origin.y,origin.z,1];
  }
  function rgb(hex){return /^#[0-9a-f]{6}$/i.test(hex)?[1,3,5].map(i=>Math.pow(parseInt(hex.slice(i,i+2),16)/255,2.2)):[.16,.22,.26];}
  const vs=`#version 300 es
@@ -56,10 +100,10 @@
  layout(location=3) in float tint;
  uniform mat4 mvp;
  uniform vec3 ais;
- uniform vec2 inverseScale;
+ uniform vec3 inverseScale;
  out vec3 shade;out float height;
  void main(){
-  vec3 n=normalize(normal*vec3(inverseScale.x,1.,inverseScale.y));
+  vec3 n=normalize(normal*inverseScale);
   float light=.48+.52*max(dot(n,normalize(vec3(-.4,.85,.35))),0.);
   shade=pow(max(mix(material,ais,tint*.72)*light,vec3(0.)),vec3(1./2.2));
   height=position.y;gl_Position=mvp*vec4(position,1.);
@@ -68,20 +112,42 @@
  precision highp float;
  in vec3 shade;in float height;uniform float opacity;out vec4 color;
  void main(){if(height<0.)discard;color=vec4(shade*opacity,opacity);}`;
- let data=null,owner=null,state=null;
- function restore(s){for(const x of s?.hidden||[])x.style.opacity='';if(s)s.hidden=[];}
+ const data=new Map();let owner=null,state=null;
+ function restore(s){for(const x of s?.hidden||[])x.style.opacity='';if(s){s.hidden=[];s.drawnIds=new Set();}}
  function program(gl,kind,source){const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg);}return s;}
  function resources(s,gl){
   const a=program(gl,gl.VERTEX_SHADER,vs),b=program(gl,gl.FRAGMENT_SHADER,fs);
   s.program=gl.createProgram();gl.attachShader(s.program,a);gl.attachShader(s.program,b);gl.linkProgram(s.program);gl.deleteShader(a);gl.deleteShader(b);
   if(!gl.getProgramParameter(s.program,gl.LINK_STATUS))throw Error('cargo shader link');
-  s.vao=gl.createVertexArray();s.buffer=gl.createBuffer();
-  gl.bindVertexArray(s.vao);gl.bindBuffer(gl.ARRAY_BUFFER,s.buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-  for(const [i,n,offset] of [[0,3,0],[1,3,12],[2,3,24],[3,1,36]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,40,offset);}
-  gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
   s.uniforms=Object.fromEntries(['mvp','ais','inverseScale','opacity'].map(n=>[n,gl.getUniformLocation(s.program,n)]));
  }
- function dispose(s,gl){restore(s);if(s?.program)gl.deleteProgram(s.program);if(s?.buffer)gl.deleteBuffer(s.buffer);if(s?.vao)gl.deleteVertexArray(s.vao);s.program=s.buffer=s.vao=null;}
+ function geometry(s,gl,asset){
+  if(s.gpu.has(asset))return s.gpu.get(asset);
+  if(s.unavailable.has(asset))return null;
+  let vao=null,buffer=null;
+  try{
+   if(!data.has(asset)){
+    const encoded=root.NauticAndroid?.readNauticVesselGLB?.(asset)||(asset==='cargo_fluvial'?root.NauticAndroid?.readNauticCargoGLB?.():'');
+    if(!encoded)throw Error('model asset unavailable');
+    data.set(asset,decode(Uint8Array.from(root.atob(encoded),c=>c.charCodeAt(0))));
+   }
+   const vertices=data.get(asset);vao=gl.createVertexArray();buffer=gl.createBuffer();
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+   for(const [i,n,offset] of [[0,3,0],[1,3,12],[2,3,24],[3,1,36]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,40,offset);}
+   gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
+   const item={vao,buffer,count:vertices.length/10};s.gpu.set(asset,item);return item;
+  }catch(_){if(buffer)gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao);s.unavailable.add(asset);return null;}
+ }
+ function dispose(s,gl){restore(s);if(s?.program)gl.deleteProgram(s.program);for(const g of s.gpu.values()){gl.deleteBuffer(g.buffer);gl.deleteVertexArray(g.vao);}s.gpu.clear();s.program=null;}
+ function motionBudget(s,map){
+  if(!map.isMoving?.()){s.lastFrame=null;s.frameSamples=0;return;}
+  const now=root.performance?.now?.();if(!Number.isFinite(now))return;
+  const dt=s.lastFrame==null?0:now-s.lastFrame;s.lastFrame=now;
+  if(dt<=0||dt>500){s.frameSamples=0;s.frameMean=0;return;}
+  // Smooth pacing and change budget only every 12 moving frames.
+  s.frameMean=s.frameSamples?s.frameMean*.8+dt*.2:dt;
+  if(++s.frameSamples>=12){s.budget=adaptBudget(s.budget,s.frameMean);s.frameSamples=0;}
+ }
  function install(map,s){
   map.addLayer({id:ID,type:'custom',renderingMode:'3d',
    onAdd(_map,gl){try{resources(s,gl);}catch(_){s.failed=true;dispose(s,gl);}},
@@ -90,16 +156,18 @@
     const matrix=args?.defaultProjectionData?.mainMatrix;
     if(!matrix||matrix.length!==16){restore(s);return;}
     try{
-     gl.useProgram(s.program);gl.bindVertexArray(s.vao);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.CULL_FACE);
+     motionBudget(s,map);gl.useProgram(s.program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.CULL_FACE);
      gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
      const mercator=root.maplibregl.MercatorCoordinate,center=mercator.fromLngLat(map.getCenter()).x,drawn=[];
      for(const x of s.candidates){
-      const p=x.p,m=p.cargo3D,o=mercator.fromLngLat([p.lon,p.lat],0),worldX=o.x+Math.round(center-o.x);
-      gl.uniformMatrix4fv(s.uniforms.mvp,false,mul(matrix,modelMatrix(o,p.hullCourse,m.length,m.beam,worldX)));
-      gl.uniform3fv(s.uniforms.ais,rgb(p.color));gl.uniform2f(s.uniforms.inverseScale,BEAM/m.beam,LENGTH/m.length);
-      gl.uniform1f(s.uniforms.opacity,clamp(m.opacity??1,.4,1));gl.drawArrays(gl.TRIANGLES,0,data.length/10);drawn.push(x.svg);
+      const p=x.p,m=p.cargo3D,f=m.family||'cargo',spec=MODELS[f],g=geometry(s,gl,x.asset)||geometry(s,gl,spec.low);
+      if(!g)continue;
+      const o=mercator.fromLngLat([p.lon,p.lat],0),worldX=o.x+Math.round(center-o.x);gl.bindVertexArray(g.vao);
+      gl.uniformMatrix4fv(s.uniforms.mvp,false,mul(matrix,modelMatrix(o,p.hullCourse,m.length,m.beam,worldX,x.scale??1,f)));
+      gl.uniform3fv(s.uniforms.ais,rgb(p.color));gl.uniform3f(s.uniforms.inverseScale,spec.beam/m.beam,1/heightFactor(m),spec.length/m.length);
+      gl.uniform1f(s.uniforms.opacity,clamp(m.opacity??1,.4,1));gl.drawArrays(gl.TRIANGLES,0,g.count);drawn.push(x);
      }
-     restore(s);s.hidden=drawn;for(const x of drawn)x.style.opacity='0';
+     restore(s);s.hidden=drawn.map(x=>x.svg);s.drawnIds=new Set(drawn.map(x=>x.p.id));for(const x of s.hidden)x.style.opacity='0';
     }catch(_){s.failed=true;restore(s);}
     finally{gl.bindVertexArray(null);}
    },
@@ -107,23 +175,24 @@
   });
  }
  function update(map,candidates){
-  if(owner!==map){restore(state);owner=map;state={candidates:[],hidden:[],failed:false};}
+  if(owner!==map){restore(state);owner=map;state={candidates:[],hidden:[],drawnIds:new Set(),gpu:new Map(),unavailable:new Set(),levels:new Map(),budget:INITIAL_BUDGET,lastFrame:null,frameSamples:0,frameMean:0,failed:false};}
   const s=state;if(!map||!s)return;
-  s.candidates=candidates.slice().sort((a,b)=>a.distance-b.distance).slice(0,MAX_BOATS);
+  s.candidates=selectCandidates(candidates,s.budget,s.levels);s.levels=new Map(s.candidates.map(x=>[x.p.id,x.level]));
   const current=new Set(s.candidates.map(x=>x.svg));
   for(const svg of s.hidden)if(!current.has(svg))svg.style.opacity='';
-  s.hidden=s.hidden.filter(svg=>current.has(svg));
+  // A zoom changes the original SVG dimensions and can replace its DOM node.
+  // Keep the new node hidden for boats already drawn successfully; never suppress
+  // a newly selected vessel or a fallback until its first successful draw.
+  s.drawnIds=new Set(s.candidates.filter(x=>s.drawnIds.has(x.p.id)).map(x=>x.p.id));
+  s.hidden=s.candidates.filter(x=>s.drawnIds.has(x.p.id)).map(x=>x.svg);
+  for(const svg of s.hidden)svg.style.opacity='0';
   if(!s.candidates.length){if(map.getLayer?.(ID))map.triggerRepaint();return;}
   if(s.failed)return;
   try{
-   if(!data){
-    const base64=root.NauticAndroid?.readNauticCargoGLB?.();if(!base64){s.failed=true;return;}
-    data=decode(Uint8Array.from(root.atob(base64),c=>c.charCodeAt(0)));
-   }
    if(!map.getLayer(ID))install(map,s);
    map.triggerRepaint();
   }catch(_){s.failed=true;restore(s);}
  }
- const api={decode,eligible,modelMatrix,mul,update};
+ const api={decode,eligible,displayScale,modelMatrix,mul,update,family,descriptor,selectCandidates,adaptBudget,MODELS};
  if(typeof module!=='undefined')module.exports=api;else root.NauticCargo3D=api;
 })(typeof window!=='undefined'?window:globalThis);

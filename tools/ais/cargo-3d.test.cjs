@@ -3,23 +3,50 @@ const path='app/src/main/assets/nautic-cargo-3d.js',asset=fs.readFileSync('app/s
 const data=C.decode(asset);
 assert.equal(data.length/30,7480,'actual source GLB triangles');assert.ok(data.some((x,i)=>i%10===9&&x===1),'AIS-tinted hull material');
 assert.throws(()=>C.decode(asset.subarray(0,40)));
+for(const spec of Object.values(C.MODELS))for(const level of ['high','low']){
+ const file=fs.readFileSync('app/src/main/assets/models/'+spec[level]+'.glb');
+ assert.equal(C.decode(file).length/30,spec[level+'Cost'],'verified triangle count '+spec[level]);
+}
+for(const [type,expected] of [[70,'cargo'],[79,'cargo'],[80,'cargo'],[89,'cargo'],[60,'passager'],[69,'passager'],[40,'passager'],[30,'peche'],[35,'militaire'],[36,'voilier'],[37,'plaisance'],[52,null],[0,null]])assert.equal(C.family(type),expected);
+assert.equal(C.descriptor({shipType:80,length:110,beam:11.4},.85).family,'cargo');
+assert.equal(C.descriptor({shipType:36,length:8,beam:2.5},.85).family,'voilier');
+assert.equal(C.descriptor({shipType:36,length:8,beam:2.5,lengthAtLeast:true},.85),null);
+assert.equal(C.descriptor({shipType:52,length:15,beam:5},.85),null);
+
 const p={id:'1',lon:2,lat:48,ghost:false,hullCourse:0,color:'#345678',cargo3D:{length:85,beam:9.5,opacity:.85}};
-assert.ok(C.eligible(p,16,70,42));assert.ok(!C.eligible({...p,ghost:true},16,70,42));assert.ok(!C.eligible({...p,hullCourse:null},16,70,42));assert.ok(!C.eligible({...p,cargo3D:{length:undefined,beam:9}},16,70,42));assert.ok(!C.eligible({...p,cargo3D:{length:220,beam:30}},16,70,42));assert.ok(!C.eligible(p,14,70,42));assert.ok(!C.eligible(p,16,70,12));
+assert.ok(C.eligible(p));assert.ok(!C.eligible({...p,ghost:true}));assert.ok(!C.eligible({...p,hullCourse:null}));assert.ok(!C.eligible({...p,cargo3D:{length:undefined,beam:9}}));assert.ok(C.eligible({...p,cargo3D:{length:220,beam:30}}));assert.ok(!C.eligible({...p,cargo3D:{length:600,beam:100}}));
+for(const span of [2,12,14,22,42,240,480,1200]){assert.ok(C.eligible(p));assert.ok(C.displayScale(span)>0);assert.equal(C.displayScale(span)*span,Math.max(14,span));}
+assert.equal(C.displayScale(.01),64);assert.equal(C.displayScale(NaN),0);assert.equal(C.displayScale(0),0);
 const o={x:.5,y:.6,z:0,meterInMercatorCoordinateUnits:()=>.000001};
 const n=C.modelMatrix(o,0,85,9.5);assert.ok(n[9]<0&&Math.abs(n[8])<1e-8,'bow north');assert.ok(n[0]<0,'positive X port');assert.ok(n[6]>0,'Y up');
+const sailMatrix=C.modelMatrix(o,0,11.5,3.55,o.x,1,'voilier');assert.ok(Math.abs(sailMatrix[9]+.000001)<1e-12,'nominal sail length');
 const e=C.modelMatrix(o,90,42.5,19);assert.ok(Math.abs(e[8]-.0000005)<1e-12&&Math.abs(e[9])<1e-12,'bow east, half length');assert.ok(Math.abs(e[1]+.000002)<1e-12,'double beam');
 const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];assert.deepEqual(Array.from(C.mul(I,I)),I);
 // Simulated MapLibre custom layer: cannot assert real GPU output, but can verify
 // load-once, no suppression before a draw, limit, restoration and failure fallback.
 let reads=0,draws=0,layer=null;
-const window={atob:x=>Buffer.from(x,'base64').toString('latin1'),NauticAndroid:{readNauticCargoGLB(){reads++;return asset.toString('base64');}},maplibregl:{MercatorCoordinate:{fromLngLat:()=>o}}};
+const window={atob:x=>Buffer.from(x,'base64').toString('latin1'),NauticAndroid:{readNauticVesselGLB(name){reads++;return fs.readFileSync('app/src/main/assets/models/'+name+'.glb').toString('base64');}},maplibregl:{MercatorCoordinate:{fromLngLat:()=>o}}};
 vm.runInNewContext(fs.readFileSync(path,'utf8'),{window,TextDecoder,Uint8Array,DataView,Float32Array});
 const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,drawArrays(){draws++;}},{get(t,k){return k in t?t[k]:(()=>({}));}});
 const map={getLayer:()=>layer,addLayer(x){layer=x;x.onAdd(map,gl)},triggerRepaint(){},getCenter:()=>({lat:48,lng:2})};
 const svg={style:{opacity:''}},candidate={p,svg,distance:0};
-window.NauticCargo3D.update(map,[candidate]);assert.equal(svg.style.opacity,'');assert.equal(reads,1);
-layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(draws,1);assert.equal(svg.style.opacity,'0');
-window.NauticCargo3D.update(map,[]);assert.equal(svg.style.opacity,'');
-window.NauticCargo3D.update(map,Array.from({length:16},(_,i)=>({p,svg:{style:{}},distance:i})));layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(draws,13);assert.equal(reads,1);
+window.NauticCargo3D.update(map,[candidate]);assert.equal(svg.style.opacity,'');assert.equal(reads,0);
+layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(draws,1);assert.equal(svg.style.opacity,'0');assert.equal(reads,1);
+// New DOM SVG on zoom: same vessel remains suppressed immediately, not just
+// after the following GL frame. A different vessel retains its fallback.
+const zoomSvg={style:{opacity:''}};
+window.NauticCargo3D.update(map,[{...candidate,svg:zoomSvg,scale:2}]);assert.equal(svg.style.opacity,'');assert.equal(zoomSvg.style.opacity,'0');
+const other={p:{...p,id:'2'},svg:{style:{opacity:''}},distance:1};
+window.NauticCargo3D.update(map,[{...candidate,svg:zoomSvg,scale:1},other]);assert.equal(zoomSvg.style.opacity,'0');assert.equal(other.svg.style.opacity,'');
+window.NauticCargo3D.update(map,[]);assert.equal(svg.style.opacity,'');assert.equal(zoomSvg.style.opacity,'');
+const many=Array.from({length:100},(_,i)=>({p:{...p,id:String(i+10)},svg:{style:{}},distance:i,span:12}));
+const selection=C.selectCandidates(many);assert.equal(selection.length,100,'no fixed 12-vessel limit');assert.ok(selection.every(x=>x.level==='low'));
+assert.ok(C.selectCandidates(many,10000).length<100,'budget limits workload rather than vessel count');
+const close={...candidate,span:280};assert.equal(C.selectCandidates([close])[0].level,'high');assert.equal(C.selectCandidates([close],1000)[0].level,'low');
+assert.ok(C.adaptBudget(120000,40)<120000);assert.ok(C.adaptBudget(120000,16)>120000);
+window.NauticCargo3D.update(map,many);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(draws,101);assert.equal(reads,2,'shared VBO per LOD');
+const sailCandidate={p:{...p,id:'sail',cargo3D:{family:'voilier',length:11.5,beam:3.55,opacity:.85}},svg:{style:{}},distance:1,span:70};
+window.NauticCargo3D.update(map,[sailCandidate]);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(sailCandidate.svg.style.opacity,'0');assert.equal(reads,3);
+
 window.NauticCargo3D.update(map,[candidate]);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(svg.style.opacity,'0');layer.onRemove(map,gl);assert.equal(svg.style.opacity,'');
-console.log('PASS local cargo GLB, meter axes, eligibility, rendering budget, marker fallback');
+console.log('PASS local cargo GLB, meter axes, zoom continuity, rendering budget, marker fallback');

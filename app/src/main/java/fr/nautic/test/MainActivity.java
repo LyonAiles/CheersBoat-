@@ -428,9 +428,18 @@ public class MainActivity extends Activity {
 
  public class Bridge {
   @JavascriptInterface public String readScreenInsets(){return dashboardInsetsJson;}
-  // Fixed, bundled asset only; no arbitrary file access or new WebView permissions.
-  @JavascriptInterface public String readNauticCargoGLB(){
-   try(InputStream in=getAssets().open("models/cargo_fluvial.glb");ByteArrayOutputStream out=new ByteArrayOutputStream()){
+  // Whitelist of bundled models only; no arbitrary file access or new permissions.
+  @JavascriptInterface public String readNauticCargoGLB(){return readNauticVesselGLB("cargo_fluvial");}
+  @JavascriptInterface public String readNauticVesselGLB(String name){
+   if(name==null)return "";
+   switch(name){
+    case "cargo_fluvial":case "cargo_lod":
+    case "passager":case "passager_lod":case "plaisance":case "plaisance_lod":
+    case "voilier":case "voilier_lod":case "peche":case "peche_lod":
+    case "militaire":case "militaire_lod":break;
+    default:return "";
+   }
+   try(InputStream in=getAssets().open("models/"+name+".glb");ByteArrayOutputStream out=new ByteArrayOutputStream()){
     byte[] buffer=new byte[16384];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
     return Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
    }catch(Exception ignored){return "";}
