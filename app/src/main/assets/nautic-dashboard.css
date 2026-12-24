@@ -960,6 +960,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap.nautic-chart-toolbar .sondeur-tools button{position:relative;width:min(calc(100% - 4px),31px)!important;height:auto!important;aspect-ratio:1;min-width:0!important;min-height:0!important;padding:0!important;display:grid;place-items:center;border-radius:6px;font-size:19px!important;line-height:1}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth{position:absolute!important;left:50%;top:calc(var(--sondeur-menu-stack-height,0px) + 6px);transform:translateX(-50%);width:auto!important;min-width:70px;padding:2px 9px;border-radius:8px;background:#082a3c80;z-index:4;pointer-events:none;text-align:center}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth[data-demo="true"]::before{content:attr(data-demo-label);display:block;font:600 9px system-ui;color:#ffd69c}
+#app #mapWrap.nautic-chart-toolbar #sondeurDepth[data-searching="true"]::before{content:attr(data-search-label);display:block;font:600 9px system-ui;color:#d4edf3}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth[hidden],#app #weatherCard #sondeurTemperature[hidden]{display:none!important}
 #app #weatherCard #sondeurTemperature{position:static!important;transform:none!important;display:block;font-size:10px;line-height:1.05;white-space:nowrap;color:#c5e9f4}
 #app #weatherCard #sondeurTemperature::before{content:attr(data-water-label) ' · '}

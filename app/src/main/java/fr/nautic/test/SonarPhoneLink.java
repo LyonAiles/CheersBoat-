@@ -23,6 +23,7 @@ final class SonarPhoneLink {
  private volatile SonarFrameBatch directDelivery;
  private volatile DatagramSocket socket;private volatile Thread worker;
  private int lastDepthWhole=-1,lastDepthFraction,lastDepthUnit;private long lastDepthEdgeLog;
+ private volatile boolean recognized;
  private volatile String lastState="";private long packets,invalid,lastUi,delivered,rateAt,rateCount;private double receivedHz;
  SonarPhoneLink(Context c,Listener l){this(c,l,true);}
  SonarPhoneLink(Context c,Listener l,boolean resetSession){context=c.getApplicationContext();listener=l;
@@ -45,8 +46,8 @@ final class SonarPhoneLink {
   worker=new Thread(this::run,"nautic-sonarphone");worker.start();
  }
  synchronized void stop(){if(directDelivery!=null){directDelivery.close();directDelivery=null;}Thread t=worker;worker=null;if(t!=null)t.interrupt();DatagramSocket s=socket;if(s!=null)s.close();if(prefs().getBoolean("enabled",false))state("PAUSED");}
- void configure(boolean enabled,int beam){
-  stop();prefs().edit().putBoolean("enabled",enabled).putInt("beam",beam==2?2:8).apply();
+ synchronized void configure(boolean enabled,int beam){
+  stop();recognized=false;prefs().edit().putBoolean("enabled",enabled).putInt("beam",beam==2?2:8).apply();
   if(enabled)start();else state("OFF");
  }
  void options(String json){try{
@@ -58,7 +59,12 @@ final class SonarPhoneLink {
   state(prefs().getBoolean("enabled",false)?"SEARCH":"OFF");snapshot();start();
  }catch(Exception invalid){state("OPTIONS");}}
  void snapshot(){emit(null,lastState.isEmpty()?(prefs().getBoolean("enabled",false)?"SEARCH":"OFF"):lastState);}
- private Network wifi(){
+ // A missing eligible Wi-Fi network is a definite negative for this UDP adapter.
+ // If Android cannot inspect networks, keep trying discovery instead of assuming absence.
+ static boolean compatibleWifiAvailable(Context c){try{return wifi(c)!=null;}catch(RuntimeException unavailable){return true;}}
+ boolean responseRecognized(){return recognized&&prefs().getBoolean("enabled",false);}
+ private synchronized boolean recognize(Thread owner){if(!current(owner))return false;recognized=true;return true;}
+ private static Network wifi(Context context){
   ConnectivityManager cm=(ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
   for(Network n:cm.getAllNetworks()){
    NetworkCapabilities caps=cm.getNetworkCapabilities(n);LinkProperties props=cm.getLinkProperties(n);
@@ -89,7 +95,7 @@ final class SonarPhoneLink {
   while(current(self)){
    DatagramSocket s=null;
    try{
-    Network network=wifi();if(network==null){state("WIFI");Thread.sleep(1500);continue;}
+    Network network=wifi(context);if(network==null){state("WIFI");Thread.sleep(1500);continue;}
     s=new DatagramSocket(null);socket=s;if(!current(self))break;
     network.bindSocket(s);s.bind(new java.net.InetSocketAddress(0));s.connect(InetAddress.getByName("192.168.1.1"),SonarPhoneProtocol.PORT);s.setSoTimeout(750);
     byte[] bytes=new byte[2048],mac=null;long requestAt=0,lastData=0,opened=SystemClock.elapsedRealtime();
@@ -111,14 +117,22 @@ final class SonarPhoneLink {
      }
      if(!current(self))break;
      int len=p.getLength();now=SystemClock.elapsedRealtime();
-     if(SonarPhoneProtocol.header(bytes,len,"BUSY")){state("BUSY");continue;}
+     if(SonarPhoneProtocol.header(bytes,len,"BUSY")){if(recognize(self))state("BUSY");continue;}
      if(SonarPhoneProtocol.header(bytes,len,"REDYFX")){
+      if(!recognize(self))break;
       mac=SonarPhoneProtocol.master(bytes,len);
       if(mac==null){state("MASTER");continue;}
       requestAt=0;state("WAIT");continue;
      }
      SonarPhoneProtocol.Reading reading=SonarPhoneProtocol.reading(bytes,len,prefs().getInt("depthScale",10));
-     if(reading==null){invalid++;if(invalid==1)state("FORMAT");continue;}
+     if(reading==null){
+      invalid++;
+      // The address 192.168.1.1 is shared by ordinary Wi-Fi routers.
+      // An unrelated UDP packet is not proof of the presence of a sounder.
+      if(SonarPhoneProtocol.header(bytes,len,"REDYFC")&&recognize(self))state("FORMAT");
+      continue;
+     }
+     if(!recognize(self))break;
      if(reading.hasEcho){
       if(lastDepthWhole>=0&&lastDepthUnit==reading.units&&lastDepthWhole!=reading.whole&&now-lastDepthEdgeLog>=10000){
        OperationLog.add(context,297,"DEPTH_EDGE","u="+reading.units+" "+lastDepthWhole+":"+lastDepthFraction+">"+reading.whole+":"+reading.fraction);lastDepthEdgeLog=now;

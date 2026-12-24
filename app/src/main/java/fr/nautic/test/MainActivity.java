@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
   }catch(RuntimeException ignored){}
  });}
  private TimerPerformance timerPerformance;
- private SonarPhoneLink sonarPhone;
+ private volatile SonarPhoneLink sonarPhone;
  private TextView batteryGauge,locatedObjectBadge;
  private boolean savSelectionActive,savDashboard,savCapturePending;
  private android.widget.ProgressBar batteryLevel;
@@ -437,6 +437,8 @@ public class MainActivity extends Activity {
 
   @JavascriptInterface public void sonarPhoneReady(){runOnUiThread(()->{if(sonarPhone==null)sonarPhone=WatchService.takeSonar();if(sonarPhone==null)sonarPhone=new SonarPhoneLink(MainActivity.this,null);sonarPhone.listener(value->{if(!isDestroyed())js("nauticSonarPhoneEvent",value);});sonarPhone.snapshot();});}
   @JavascriptInterface public void sonarPhoneOptions(String options){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.options(options);});}
+  @JavascriptInterface public boolean sonarPhoneWifiAvailable(){return SonarPhoneLink.compatibleWifiAvailable(MainActivity.this);}
+  @JavascriptInterface public boolean sonarPhoneResponseRecognized(){SonarPhoneLink link=sonarPhone;return link!=null&&link.responseRecognized();}
   @JavascriptInterface public void sonarPhoneConnect(boolean enabled,int beam){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.configure(enabled,beam);});}
   @JavascriptInterface public void composeSondeurMail(String recipient, String subject, String body, double x, double y, double width, double height, double scale) {
    runOnUiThread(() -> captureSondeurMap(recipient, subject, body, x, y, width, height, scale));

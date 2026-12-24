@@ -242,6 +242,41 @@ try {
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LOST',beam:8}));assert.notEqual(get('sondeurTitle').textContent,'DÉMO · FICTIF');
  w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
  mainSonde.click();assert.ok(probe);const expired=probe;probe=null;expired();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');mainSonde.click();assert.equal(get('sondeurTitle').textContent,'Sonde');
+ // Normal Android path: no suitable Wi-Fi must start a visible demo immediately.
+ w.NauticAndroid.sonarPhoneWifiAvailable=()=>false;
+ w.nauticQuietMode=true;w.nauticMapInteracting=true;
+ const beforeOffline=calls.filter(c=>c?.enabled===true).length;
+ const originalInterval=w.setInterval.bind(w);let demoTick=null;
+ w.setInterval=(fn,ms,...args)=>{if(ms===500)demoTick=fn;return originalInterval(fn,ms,...args);};
+ mainSonde.click();
+ assert.equal(probe,null,'no discovery timeout when Android confirms there is no compatible Wi-Fi');
+ assert.equal(calls.filter(c=>c?.enabled===true).length,beforeOffline,'no native connection attempted on missing network');
+ assert.equal(get('sondeurDepth').dataset.demo,'true');assert.ok(!get('sondeurDepth').hidden);
+ assert.ok(bars.children.length>=100,'an immediately visible demo graph, even in quiet mode');
+ assert.equal(get('sondeurDepthValue').textContent,'2,30','first fictitious sample is displayed immediately');
+ assert.ok(demoTick);demoTick();assert.notEqual(get('sondeurDepthValue').textContent,'2,30','demo continues despite quiet/map-interaction flags');
+ w.setInterval=originalInterval;
+ assert.equal(w.nauticSondeurRunning(),false);assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo);
+ mainSonde.click();w.nauticQuietMode=false;w.nauticMapInteracting=false;
+ // Network disappears during initial discovery, but loss after recognition is never a demo.
+ w.NauticAndroid.sonarPhoneWifiAvailable=()=>true;
+ mainSonde.click();assert.equal(get('sondeurDepth').dataset.searching,'true');
+ w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WIFI',beam:8}));
+ assert.equal(probe,null);assert.equal(get('sondeurDepth').dataset.demo,'true','native WIFI response starts demo immediately');
+ mainSonde.click();mainSonde.click();
+ w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WAIT',beam:8}));
+ w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WIFI',beam:8}));
+ assert.equal(get('sondeurDepth').dataset.demo,'false','network loss after recognized response never starts demo');
+ w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
+ // Native recognition may occur just before the JS timeout; it must win even
+ // when the associated event has not arrived at the WebView yet.
+ mainSonde.click();assert.ok(probe);
+ w.NauticAndroid.sonarPhoneResponseRecognized=()=>true;
+ const late=probe;probe=null;late();
+ assert.equal(get('sondeurDepth').dataset.demo,'false');assert.equal(get('sondeurDepth').dataset.searching,'false');
+ assert.equal(w.nauticSondeurRunning(),true);
+ delete w.NauticAndroid.sonarPhoneResponseRecognized;
+ w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');
  // Existing device settings and saved source survive a new startup, but
  // changing default graphics never starts the real or fictitious sounder.

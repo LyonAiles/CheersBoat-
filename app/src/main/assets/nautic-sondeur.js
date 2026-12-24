@@ -250,14 +250,22 @@
   let simulatedAlertCount = 0, quietDemo=false;
   let initialProbe=null;
   function cancelInitialProbe(){if(initialProbe!==null){clearTimeout(initialProbe);initialProbe=null;}}
+  function nativeRecognizedSonde(){
+    try{return window.NauticAndroid?.sonarPhoneResponseRecognized?.()===true;}catch(_){return false;}
+  }
+  function finishUnansweredProbe(){
+    // Native recognition can precede the WebView event; never replace it with a demo.
+    if(nativeRecognizedSonde()){cancelInitialProbe();refreshView();return;}
+    if(initialProbe!==null&&sonarRequested&&manualPlot&&sonarEnabled&&!document.hidden)startQuietDemo();
+  }
   function openAutomaticSonde(){
     if(!window.NauticAndroid?.sonarPhoneConnect){startQuietDemo();return;}
-    // Give discovery a full cycle. Any recognised or received frame ends the
-    // automatic choice permanently for this session, even without a depth echo.
-    initialProbe=setTimeout(()=>{
-      initialProbe=null;
-      if(sonarRequested&&manualPlot&&sonarEnabled&&!document.hidden)startQuietDemo();
-    },10000);
+    // Without a compatible network the SP200A adapter cannot reach a sensor.
+    // Do not wait for UDP retries. An unknown network state still gets discovery.
+    let wifiAvailable=true;
+    try{wifiAvailable=window.NauticAndroid.sonarPhoneWifiAvailable?.()!==false;}catch(_){}
+    if(!wifiAvailable){startQuietDemo();return;}
+    initialProbe=setTimeout(finishUnansweredProbe,10000);
     sonarStatus.textContent=sonarLabels.SEARCH;
     connectSonar(true);
   }
@@ -1026,7 +1034,8 @@
     }).observe(plot);
   }
   function simulationTick() {
-      if (window.nauticMapInteracting || window.nauticQuietMode || document.hidden) return;
+      // An explicitly opened demonstration must keep advancing on screen.
+      if (document.hidden || !quietDemo) return;
       const sequence = settings.demo === 'relief' ? reliefSamples : samples;
       const depth = sequence[next];
       const bump = next % 61;
@@ -1141,7 +1150,9 @@
     depthOutput.hidden=!measurementsVisible||plot.hidden;
     waterTemperature.hidden=!measurementsVisible;
     depthOutput.dataset.demo=quietDemo?'true':'false';
+    depthOutput.dataset.searching=initialProbe!==null?'true':'false';
     depthOutput.dataset.demoLabel=window.NauticCatalog?.uiText('DÉMO · FICTIF')||'DÉMO · FICTIF';
+    depthOutput.dataset.searchLabel=window.NauticCatalog?.uiText('Recherche sonde…')||'Recherche sonde…';
     waterTemperature.dataset.waterLabel=window.NauticCatalog?.uiText('Eau')||'Eau';showWaterTemperature();
     get('sondeurDepthValue').textContent = Number.isFinite(shownDepth) ? format.format(shownDepth) : measurementsVisible?'—':'';
     reading.dataset.reception = missing ? (current?.absent ? 'absent' : 'no-echo') : 'valid';
@@ -1217,6 +1228,15 @@
     replayBar.hidden = true;
     waterTemperatureRaw=null;showWaterTemperature();
     get('sondeurSettings').hidden=true;get('sondeurOptions').setAttribute('aria-expanded','false');
+    // Show an immediately readable, explicitly fictitious profile using the
+    // existing demo sequence. No historical or live records are created.
+    refreshView();
+    const count=Math.min(samples.length,Math.max(1,Math.ceil((bars.clientWidth||map.clientWidth||320)/settings.width)));
+    const time=Date.now();
+    for(let i=0;i<count;i++){
+      const depth=samples[samples.length-count+i];
+      history.push({time:time-(count-i)*500,depth,simulated:true,missing:depth===null,absent:false});
+    }
     play();manualPlot=true;refreshView();window.dispatchEvent(new Event('nautic-sondeur-menu'));
   }
   playButton.onclick = () => {
@@ -1319,8 +1339,9 @@
   window.nauticSonarPhoneEvent = value => {
     let event; try { event = JSON.parse(value); } catch (_) { return; }
     if (event.enabled && !sonarRequested) return;
+    if(event.enabled&&event.state==='WIFI'&&initialProbe!==null){finishUnansweredProbe();if(quietDemo)return;}
     if(event.enabled&&(['WAIT','MASTER','BUSY','LIVE','NO_ECHO','LOST','FORMAT'].includes(event.state)||event.sample===true||event.samples?.length)){
-      cancelInitialProbe();get('sondeurTitle').textContent='Sonde';
+      cancelInitialProbe();get('sondeurTitle').textContent='Sonde';refreshView();
     }
     sonarMetrics = {...sonarMetrics, ...event};
     window.nauticWater?.sonarBusy?.(event.enabled === true && ['LIVE','NO_ECHO'].includes(event.state));
