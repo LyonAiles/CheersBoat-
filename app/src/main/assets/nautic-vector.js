@@ -700,17 +700,17 @@
   if(selection){selection=null;showDestination(tripSummary());return;}
 
   modal('Destination',
-   '<div class="destination-menu"><button type="button" id="tripChange">Itinéraire fluvial</button> <button type="button" id="tripRoad">Itinéraire routier</button> <button type="button" id="tripFoot">Itinéraire à pied</button> '+
+   '<div class="destination-menu"><h3>Choisir une destination</h3><button type="button" id="tripChange">Itinéraire fluvial</button> <button type="button" id="tripRoad">Itinéraire routier</button> <button type="button" id="tripFoot">Itinéraire à pied</button> '+
    (selectedMapPoint?'<button type="button" id="tripSelectedPoint">Itinéraire vers le dernier point touché</button> ':'')+
    '<button type="button" id="tripCity">Rechercher une ville</button> '+
-   '<button type="button" id="tripArchive">Trajets enregistrés</button> '+
+   '<h3>Trajets et voies</h3><button type="button" id="tripArchive">Trajets enregistrés</button> '+
    (displayed.length||routeState?.trip?'<button type="button" id="tripBottlenecks">Points de gabarit limitants</button> ':'')+
    '<button type="button" id="tripAccessible">Voies accessibles</button> '+
    (accessProfile.enabled?'<button type="button" id="tripClearAccessible">Effacer les tracés verts</button> ':'')+
    (displayed.length?'<button type="button" id="tripHideGroup">Masquer les trajets sélectionnés</button> '+
     '<button type="button" id="tripGroupNotices">Avis de navigation</button> ':'')+
    (routeState?
-    '<button type="button" id="tripFit">Voir le parcours</button> '+
+    '<h3>Trajet en cours</h3><button type="button" id="tripFit">Voir le parcours</button> '+
     '<button type="button" id="tripChooseStart">Choisir le départ sur la carte</button> '+
     (!routeState.trip?'<button type="button" id="tripRetry">Relancer le calcul</button> ':
      '<button type="button" id="tripNotices">Avis de navigation</button> '+
@@ -1037,7 +1037,7 @@
   const c=vector.getCenter(),camera=[c.lng,c.lat,vector.getZoom(),vector.getBearing(),vector.getPitch(),host.clientWidth,host.clientHeight].join(':');
   if(camera===aisTrailCamera)return;aisTrailCamera=camera;
   const fragment=document.createDocumentFragment(),ns='http://www.w3.org/2000/svg';
-  const view={lat:c.lat,lon:c.lng},C=window.NauticAISCore,eligible=feature=>{const first=feature.geometry?.coordinates?.[0];return !first||C.chartDisplay({lat:first[1],lon:first[0]},view,vector.getZoom(),host.clientWidth).visible;};
+  const view={lat:c.lat,lon:c.lng},C=window.NauticAISCore,chartBounds=vector.getBounds(),eligible=feature=>{const coords=feature.geometry?.coordinates||[];return coords.some(coord=>chartBounds.contains(coord));};
   const projected=(aisTrailData.features||[]).filter(eligible).map(feature=>{const coords=feature.geometry?.coordinates||[],points=coords.map(coord=>vector.project(coord)),axis=(at,course)=>{if(!Number.isFinite(course)||!at)return null;const q=window.NauticAISMotion.advance({lon:at[0],lat:at[1]},course,20),a=vector.project(at),b=vector.project([q.lon,q.lat]);return {x:b.x-a.x,y:b.y-a.y};};return {id:feature.properties.mmsi,feature,points,axisStart:axis(coords[0],feature.properties.startCourse),axisEnd:axis(coords.at(-1),feature.properties.endCourse)};}),stacked=window.NauticAISTrails?.prepare(projected)||projected;
   for(const line of stacked){const feature=line.feature;let d='',pen=false;
    for(const p of line.points){if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){pen=false;continue;}d+=(pen?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2);pen=true;}
@@ -1059,12 +1059,12 @@
  function paintAISMarkers(){
   if(!active||!vector)return;
   const zoom=vector.getZoom(),bearing=vector.getBearing(),bounds=host.getBoundingClientRect?.(),compass=document.getElementById('compass')?.getBoundingClientRect?.(),toolbar=document.querySelector('#mapWrap .sondeur-tools')?.getBoundingClientRect?.();
-  const M=window.NauticAISMotion,C=window.NauticAISCore,centre=vector.getCenter(),view={lat:centre.lat,lon:centre.lng},width=bounds?.width||host.clientWidth;
+  const M=window.NauticAISMotion,C=window.NauticAISCore,centre=vector.getCenter(),view={lat:centre.lat,lon:centre.lng},width=bounds?.width||host.clientWidth,chartBounds=vector.getBounds();
   for(const p of aisPoints){
    const marker=aisMarkers.get(p.id);if(!marker)continue;const el=marker.getElement(),display=C.chartDisplay(p,view,zoom,width);
-   if(!display.visible){el.style.visibility='hidden';el._nauticOpenPopup?.remove();continue;}
    const q=vector.project([p.lon,p.lat]);
-   const outside=!Number.isFinite(q.x)||!Number.isFinite(q.y)||(bounds?.width>0&&(q.x<0||q.y<0||q.x>bounds.width||q.y>bounds.height));
+   const insideBounds=chartBounds.contains([p.lon,p.lat]);
+   const outside=!insideBounds||!Number.isFinite(q.x)||!Number.isFinite(q.y)||(bounds?.width>0&&(q.x<0||q.y<0||q.x>bounds.width||q.y>bounds.height));
    // Do not display vessels on the overlay toolbar or at a clamped horizon.
    const underToolbar=toolbar?.height>0&&bounds&&q.y+bounds.top<toolbar.bottom&&q.y+bounds.top>=toolbar.top;
    if(outside||underToolbar){el.style.visibility='hidden';continue;}
@@ -1084,13 +1084,13 @@
     const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height'));
     const [a0,b0,c0,d0]=matrix,span=Math.max(Math.abs(a0)*w+Math.abs(c0)*h,Math.abs(b0)*w+Math.abs(d0)*h);
     // Real hulls keep a readable minimum even near the horizon; preserve the projected axes.
-    const desired=span>0?Math.min(display.maxSpan,Math.max(14,span)):span;
+    const desired=span>0?Math.min(Math.max(14,display.maxSpan),Math.max(14,span)):span;
     const shown=span>0&&desired!==span?matrix.map(v=>v*desired/span):matrix;
     const transform='matrix('+shown.join(',')+',0,0)';
     if(svg._nauticAISMatrix!==transform){svg.style.transform=transform;svg._nauticAISMatrix=transform;}
     if(w>0&&h>0){const [a,b,c,d]=shown;size=[Math.max(28,Math.ceil(Math.abs(a)*w+Math.abs(c)*h+4)),Math.max(32,Math.ceil(Math.abs(b)*w+Math.abs(d)*h+4))];}
    }else if(svg){
-    const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height')),factor=Math.min(1,display.maxSpan/Math.max(1,w||0,h||0));
+    const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height')),factor=Math.min(1,Math.max(14,display.maxSpan)/Math.max(1,w||0,h||0));
     // Keep an unknown heading neutral, but never let it grow at the horizon.
     if(Number.isFinite(display.maxSpan)||svg._nauticAISMatrix||svg._nauticAISScaled){
      svg.style.transform='rotate('+(neutralRender?0:screenCourse??0)+'deg)'+(factor<1?' scale('+factor+')':'');svg._nauticAISMatrix=null;svg._nauticAISScaled=factor<1;
@@ -1124,7 +1124,7 @@
  if(!changed)return;lastLegacyZoom=z;lastCamera={lat:c.lat,lon:c.lon,bearing,pitch:mapPitch,h};vector.jumpTo({...(zoomChanged&&z!=null?{zoom:z}:{}),center:[c.lon,c.lat],bearing,pitch:mapPitch,padding:{top:h/3,bottom:0,left:0,right:0}});window.nauticNorthBearing?.(vector.getBearing());
  }
 
- function settings(next){options=next||{...read(),mapPalette:window.nauticActivePalette?.()||'liberty'};window.nauticChartSelection?.(options.mapEngine);lastQuery=0;signButton.hidden=!signsEnabled()||!signs.length;const engine=navigationMapEngine(options.mapEngine);if(engine!=='vector'){request++;failed=false;active=false;host.style.display='none';$('map').style.visibility='visible';if(vector){window.nauticWaterOnly?.detach(vector);vector.remove();vector=null;}if(engine==='legacy')window.nauticRestoreLegacy?.();else window.nauticClearChart?.();}else if(vector&&vectorPalette!==palette(options.mapPalette)){
+ function settings(next){options=next||{...read(),mapPalette:window.nauticActivePalette?.()||'liberty'};window.nauticChartSelection?.(options.mapEngine);lastQuery=0;signButton.hidden=!signsEnabled()||!signs.length||!signIndicatorNearGps();const engine=navigationMapEngine(options.mapEngine);if(engine!=='vector'){request++;failed=false;active=false;host.style.display='none';$('map').style.visibility='visible';if(vector){window.nauticWaterOnly?.detach(vector);vector.remove();vector=null;}if(engine==='legacy')window.nauticRestoreLegacy?.();else window.nauticClearChart?.();}else if(vector&&vectorPalette!==palette(options.mapPalette)){
   const view={center:vector.getCenter(),zoom:vector.getZoom(),bearing:vector.getBearing(),pitch:vector.getPitch()};request++;active=false;failed=false;window.nauticWaterOnly?.detach(vector);window.nauticCloseVectorAISPopups?.();vector.remove();vector=null;lastCamera=null;lastRender='';start(view);
  }else if(!vector){failed=false;start();}if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);for(const layer of ['nautic-works','nautic-signs'])if(vector.getLayer(layer))vector.setLayoutProperty(layer,'icon-size',sizes);}lastRender='';renderWorks();paintWalkRoute(true);paintFerryRoutes();}
  window.nauticApplyNavigation=settings;
@@ -1374,6 +1374,10 @@
  function containsSignArea(outer,inner){
   return outer.south<=inner.south&&outer.west<=inner.west&&outer.north>=inner.north&&outer.east>=inner.east;
  }
+ function signIndicatorNearGps(){
+  const gps=typeof latest!=='undefined'?latest:null,chart=active&&vector?vector:map,c=chart?.getCenter();
+  return !!(gps&&c&&Number.isFinite(gps.lat)&&Number.isFinite(gps.lon)&&W.distance(gps,{lat:c.lat,lon:c.lng})<=5000);
+ }
  function displaySigns(entry,area){
   const center={lat:(area.south+area.north)/2,lon:(area.west+area.east)/2};
   // A missing remote cache must never erase the locally cached waterway signs.
@@ -1437,7 +1441,7 @@
   const approximateCount=signs.filter(p=>p.officialApproach).length;
   signButton.textContent=(idf?'Panneaux IDF · ':'Panneaux locaux · ')+(signs.length-approximateCount)+(approximateCount?' + ≈'+approximateCount:'');
   // No status/button with an empty list. Background cell collection remains active.
-  signButton.hidden=!signs.length;
+  signButton.hidden=!signs.length||!signIndicatorNearGps();
   if(!tiles.length){if(!idf)signButton.textContent='Panneaux · zoomer';return;}
   if(force)for(const tile of tiles){signRefresh.add(tile.id);signRetry.delete(tile.id);}
   if(localOnly)return;
@@ -1742,11 +1746,13 @@
   if(active&&vector){const engine=vector,z=Math.max(16,vector.getZoom());engine.stop?.();lightFlight(engine,duration);const finish=()=>{if(engine!==vector)return;const c=engine.getCenter();if(Math.abs(c.lat-p.lat)>.002||Math.abs(c.lng-p.lon)>.002||engine.getZoom()<z-.5)return;window.nauticOpenAISVessel?.(p.mmsi);};engine.once('moveend',finish);engine.flyTo({center:[p.lon,p.lat],zoom:z,duration,curve:1.55,padding:{top:0,bottom:0,left:0,right:0}});return true;}
   if(map){map.once('moveend',()=>{const c=map.getCenter();if(Math.abs(c.lat-p.lat)<.002&&Math.abs(c.lng-p.lon)<.002)window.nauticOpenLeafAISVessel?.(p.mmsi);});map.flyTo([p.lat,p.lon],Math.max(16,map.getZoom()),{duration:duration/1000});return true;}return false;
  };
- window.nauticFocusMapPoint = ({lat,lon}) => {
+ window.nauticFocusMapPoint = ({lat,lon,bearing:direction}) => {
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||wrap.classList.contains('nautic-no-chart'))return false;
   window.nauticMapFreePan=true;
-  if(active&&vector)vector.easeTo({center:[lon,lat],zoom:Math.max(16,vector.getZoom()),padding:{top:0,bottom:0,left:0,right:0}});
-  else if(map)map.setView([lat,lon],Math.max(16,map.getZoom()));
+  const oriented=Number.isFinite(direction);
+  if(oriented){userMapRotation=(heading??0)-direction;manualRotationUntil=Date.now()+30000;}
+  if(active&&vector)vector.easeTo({center:[lon,lat],zoom:Math.max(16,vector.getZoom()),...(oriented?{bearing:direction}:{}),padding:{top:0,bottom:0,left:0,right:0}});
+  else if(map){map.setView([lat,lon],Math.max(16,map.getZoom()));if(oriented){classicMapBearing=direction;rotateMap();}}
   else return false;
   return true;
  };

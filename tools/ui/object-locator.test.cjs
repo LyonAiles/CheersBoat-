@@ -32,8 +32,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  w.nauticCancelLocatedObject();
  w.nauticLocatorOpeners={sonarSection:()=>{content.innerHTML='<details open><summary>Sondeur</summary><select id="sondeurSourceMode"><option value="live">Sonde réelle</option></select><button id="sondeurOptions">Réglages détaillés</button><div id="sondeurSettings" hidden><input id="sondeurAlpha" value="64"></div></details>';get('sondeurOptions').onclick=()=>{get('sondeurSettings').hidden=false;};get('sondeurAlpha').onclick=()=>triggered++;dialog.showModal();}};
  assert.equal(await w.nauticLocateObject(299),true);assert.ok(get('sondeurSettings').hidden,'299 is located without expanding the advanced button');
- assert.equal(await w.nauticLocateObject(890),true);assert.ok(!get('sondeurSettings').hidden);assert.equal(get('sondeurAlpha').value,'64');assert.equal(triggered,0);
- assert.equal(await w.nauticLocateObject(1046),true);assert.equal(get('sondeurSourceMode').value,'live');assert.equal(triggered,0);
+ assert.equal(await w.nauticLocateObject(890),false);assert.equal(w.NauticCatalog.lookup(890).location.status,'retired');assert.equal(triggered,0);
+ assert.equal(await w.nauticLocateObject(1046),false);assert.equal(w.NauticCatalog.lookup(1046).location.status,'retired');assert.equal(triggered,0);
  w.nauticCancelLocatedObject();
  const java=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');assert.ok(java.includes('index.dismiss();js("nauticLocateObject",row.optString("id"))'));assert.ok(java.includes('js("nauticChooseLocatedObject",Integer.toString(number))'));assert.ok(java.includes('clearLocatedObject();},20000)'));
  const notes=fs.readFileSync('app/src/main/java/fr/nautic/test/NotesPad.java','utf8');assert.ok(notes.includes('carryRow.removeView(number);},20000)'));

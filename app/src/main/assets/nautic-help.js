@@ -99,7 +99,11 @@
    heading.textContent=catalog.text(row.id);
    const where=locationNames[row.location.screen]||locationNames.context;
    body.append(element('p','N° '+row.number+' · '+familyTitle(row.family)+' / '+groupTitle(row.family,row.group),'nautic-help-meta'));
-   body.append(element('p',catalog.text(row.id,'help')));
+   const help=element('p',catalog.text(row.id,'help'));help.style.color='#ffdf54';body.append(help);
+   if(root.NauticAndroid?.readCatalogueExplanation){
+    const read=button(tr('Lire','Read','Lezen'),()=>root.NauticAndroid.readCatalogueExplanation(catalog.text(row.id),catalog.text(row.id,'help')));
+    read.style.cssText='display:block;margin-left:auto;min-height:40px';body.insertBefore(read,help);
+   }
    body.append(element('p',tr('Emplacement : ','Location: ','Locatie: ')+where[langIndex()],'nautic-help-meta'));
    if(row.location.status==='retired')body.append(element('p',tr('Ancien objet, numéro conservé pour l’historique.','Former object, number retained for historical records.','Voormalig object, nummer behouden voor de geschiedenis.'),'nautic-help-meta'));
    else{

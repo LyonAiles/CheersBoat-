@@ -111,7 +111,7 @@ final class SonarPhoneLink {
      }
      if(!current(self))break;
      int len=p.getLength();now=SystemClock.elapsedRealtime();
-     if(SonarPhoneProtocol.header(bytes,len,"BUSY"))continue;
+     if(SonarPhoneProtocol.header(bytes,len,"BUSY")){state("BUSY");continue;}
      if(SonarPhoneProtocol.header(bytes,len,"REDYFX")){
       mac=SonarPhoneProtocol.master(bytes,len);
       if(mac==null){state("MASTER");continue;}

@@ -65,8 +65,11 @@ final class NotesPad {
   save();
   Intent request=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,java.util.Locale.getDefault().toLanguageTag())
+   .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,activity.getSharedPreferences("nautic_settings",Context.MODE_PRIVATE).getString("nautic-language","fr"))
    .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,2500L)
+   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,1800L)
+   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS,3500L)
    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Dicte ta note Nautic");
   try{activity.startActivityForResult(request,DICTATION);}
   catch(ActivityNotFoundException|SecurityException ex){Toast.makeText(activity,NauticLanguage.text(activity,"Reconnaissance vocale indisponible sur cet appareil"),Toast.LENGTH_LONG).show();}
@@ -93,7 +96,7 @@ final class NotesPad {
    if(result==Activity.RESULT_OK&&data!=null){
     java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
     if(words!=null&&!words.isEmpty()&&words.get(0)!=null&&!words.get(0).trim().isEmpty()){
-     String speech=words.get(0).trim();
+     String speech=words.get(0).trim().replaceAll("(?iu)[ \t]*\\b(?:nouveau paragraphe|new paragraph|nieuwe alinea)\\b[ \t]*", "\n\n").replaceAll("(?iu)[ \t]*\\b(?:à la ligne|new line|nieuwe regel)\\b[ \t]*", "\n");
      if(isShowing()&&editor!=null){int start=Math.max(0,editor.getSelectionEnd());start=Math.min(start,editor.length());String prefix=start>0&&!Character.isWhitespace(editor.getText().charAt(start-1))?" ":"";editor.getText().insert(start,prefix+speech);editor.setSelection(start+prefix.length()+speech.length());save();}
      else{String prior=prefs.getString("draft","");prefs.edit().putString("draft",prior+(prior.isEmpty()?"":"\n")+speech).apply();}
     }

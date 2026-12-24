@@ -33,7 +33,7 @@ ctx.updateCourse(90,1000);assert.equal(ctx.targetHeading,0,'isolated turn remain
 ctx.updateCourse(92,2000);assert.equal(ctx.targetHeading,92,'confirmed turn targets new heading immediately');
 ctx.updateCourse(112,3000);assert.equal(ctx.targetHeading,108,'smaller turns lightly smoothed');
 ctx.targetHeading=350;ctx.updateCourse(10,4000);assert.equal(ctx.targetHeading,6,'short path across north');
-assert.match(app,/Math.max\(28,Math.min\(72,Math.abs\(difference\)\*2\)\)\*dt/);
+assert.match(app,/Math.max\(40,Math.min\(105,Math.abs\(difference\)\*3\)\)\*dt/);
 console.log('PASS early reliable GPS course, stop/jump/accuracy guards and confirmed rapid turns');
 
 // Direction is inferred only from validated displacement legs; no stationary jitter or distant saved fix.
