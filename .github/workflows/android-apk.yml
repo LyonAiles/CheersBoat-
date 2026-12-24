@@ -76,6 +76,7 @@ jobs:
           node tools/ais/motion.test.cjs
           node tools/ais/trematage.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/vector.test.cjs
+          node tools/ais/cargo-3d.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/presentation.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/ui.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/sonarphone/map-alerts.test.cjs

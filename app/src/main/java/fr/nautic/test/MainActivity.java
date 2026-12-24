@@ -428,6 +428,13 @@ public class MainActivity extends Activity {
 
  public class Bridge {
   @JavascriptInterface public String readScreenInsets(){return dashboardInsetsJson;}
+  // Fixed, bundled asset only; no arbitrary file access or new WebView permissions.
+  @JavascriptInterface public String readNauticCargoGLB(){
+   try(InputStream in=getAssets().open("models/cargo_fluvial.glb");ByteArrayOutputStream out=new ByteArrayOutputStream()){
+    byte[] buffer=new byte[16384];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+    return Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+   }catch(Exception ignored){return "";}
+  }
   @JavascriptInterface public void watchConfigure(String json){try{JSONObject o=new JSONObject(json);WatchService.prefs(MainActivity.this).edit().putString("config",o.toString()).apply();}catch(Exception ignored){}}
   @JavascriptInterface public String watchFix(){return WatchService.prefs(MainActivity.this).getString("fix","null");}
   @JavascriptInterface public String watchReplay(){return WatchService.prefs(MainActivity.this).getString("events","[]");}
