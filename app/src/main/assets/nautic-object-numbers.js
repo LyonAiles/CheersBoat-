@@ -663,6 +663,7 @@
   {"id":"ui_selective_transparency","translations":{"fr":"Transparences sélectives · MapLibre","en":"Selective transparency · MapLibre","nl":"Selectieve transparantie · MapLibre"}},
   {"id":"ui_tide_arrow_flood","translations":{"fr":"Flot estim.","en":"Est. flood","nl":"Gesch. vloed"}},
   {"id":"ui_tide_arrow_ebb","translations":{"fr":"Jusant estim.","en":"Est. ebb","nl":"Gesch. eb"}},
+  {"id":"ui_tide_focus_arrow","translations":{"fr":"Voir la flèche de marée","en":"View tidal arrow","nl":"Bekijk getijdenpijl"},"source":"nautic-current.js"},
   {"id":"ui_tide_arrow_slack","translations":{"fr":"Étale prob.","en":"Likely slack","nl":"Wsl. kentering"}},
   {"id":"ui_tide_level_flux","translations":{"fr":"Flux","en":"Rising tide","nl":"Opkomend tij"}},
   {"id":"ui_tide_level_reflux","translations":{"fr":"Reflux","en":"Falling tide","nl":"Afgaand tij"}},
