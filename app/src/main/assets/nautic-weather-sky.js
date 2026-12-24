@@ -113,8 +113,12 @@
  }
  const attr=(name,value)=>{if(sky.dataset[name]!==value)sky.dataset[name]=value;};
  function render(allowQuery=true){
-  const pitch=root.nauticWeatherMapPitch?.(),inclined=Number.isFinite(pitch)&&pitch>=45&&!wrap.classList.contains('nautic-no-chart');
-  const permitted=enabled&&inclined&&!doc.hidden;
+  const plot=wrap.querySelector('.sondeur-plot'),sonar=wrap.classList.contains('sondeur-deployed')&&plot&&!plot.hidden;
+  // Insert between underwater background and traces, not over the depth display.
+  if(sonar&&sky.parentElement!==plot){const picture=plot.querySelector('.sondeur-picture');if(picture)picture.after(sky);else plot.prepend(sky);}
+  else if(!sonar&&sky.parentElement!==wrap)wrap.append(sky);
+  const pitch=root.nauticWeatherMapPitch?.(),inclined=Number.isFinite(pitch)&&pitch>=45;
+  const permitted=enabled&&(sonar||inclined)&&!wrap.classList.contains('nautic-no-chart')&&!doc.hidden;
   if(!permitted)stop();
   const reading=permitted?selectReading(root.nauticWeatherMapLocation?.(),allowQuery!==false):null;
   const c=condition(reading?.code);
@@ -126,7 +130,7 @@
  root.nauticWeatherSkyEnabled=()=>enabled;
  root.nauticSetWeatherSkyEnabled=value=>{enabled=value===true;try{root.localStorage.setItem(key,String(enabled));}catch(_){}render();};
  root.addEventListener('nautic-weather-updated',e=>{gpsReading=e.detail||null;render();});
- for(const type of ['nauticmapidle','nauticmapfollow','nautic-weather-map-settled','nauticaisready','resize','nautic-language-change'])root.addEventListener(type,render);
+ for(const type of ['nauticmapidle','nauticmapfollow','nautic-weather-map-settled','nauticaisready','nautic-sondeur-menu','resize','nautic-language-change'])root.addEventListener(type,render);
  root.addEventListener('nauticmapbusy',stop);doc.addEventListener('visibilitychange',render);
  render();(root.nauticEvery||root.setInterval)(render,1000,true);
 })(globalThis);
