@@ -7,11 +7,13 @@ for(const spec of Object.values(C.MODELS))for(const level of ['high','low']){
  const file=fs.readFileSync('app/src/main/assets/models/'+spec[level]+'.glb');
  assert.equal(C.decode(file).length/30,spec[level+'Cost'],'verified triangle count '+spec[level]);
 }
-for(const [type,expected] of [[70,'cargo'],[79,'cargo'],[80,'cargo'],[89,'cargo'],[60,'passager'],[69,'passager'],[40,'passager'],[30,'peche'],[35,'militaire'],[36,'voilier'],[37,'plaisance'],[52,null],[0,null]])assert.equal(C.family(type),expected);
+for(const [type,expected] of [[70,'cargo'],[79,'cargo'],[80,'cargo'],[89,'cargo'],[60,'passager'],[69,'passager'],[40,'passager'],[30,'peche'],[35,'militaire'],[36,'voilier'],[37,'plaisance'],[31,'remorqueur'],[32,'remorqueur'],[52,'remorqueur'],[0,null]])assert.equal(C.family(type),expected);
 assert.equal(C.descriptor({shipType:80,length:110,beam:11.4},.85).family,'cargo');
 assert.equal(C.descriptor({shipType:36,length:8,beam:2.5},.85).family,'voilier');
 assert.equal(C.descriptor({shipType:36,length:8,beam:2.5,lengthAtLeast:true},.85),null);
-assert.equal(C.descriptor({shipType:52,length:15,beam:5},.85),null);
+assert.equal(C.descriptor({shipType:52,length:15,beam:5},.85).family,'remorqueur');
+assert.equal(C.descriptor({shipType:80,length:41,beam:9},.85).family,'cargo');
+for(const type of [70,80,60,37,36,30,35,52])for(const mode of ['plan','profile']){const f=fs.readFileSync('app/src/main/assets/models/'+C.family(type)+'_'+mode+'.png');assert.equal(f.subarray(1,4).toString(),'PNG');assert.ok(f.length>500);}
 
 const p={id:'1',lon:2,lat:48,ghost:false,hullCourse:0,color:'#345678',cargo3D:{length:85,beam:9.5,opacity:.85}};
 assert.ok(C.eligible(p));assert.ok(!C.eligible({...p,ghost:true}));assert.ok(!C.eligible({...p,hullCourse:null}));assert.ok(!C.eligible({...p,cargo3D:{length:undefined,beam:9}}));assert.ok(C.eligible({...p,cargo3D:{length:220,beam:30}}));assert.ok(!C.eligible({...p,cargo3D:{length:600,beam:100}}));

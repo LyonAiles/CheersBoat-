@@ -48,7 +48,7 @@ try{
  context.window.nauticVectorAIS(geo,[{...p,lon:2.31}]);assert.equal(markers.length,1);assert.equal(markers[0].p[0],2.31,'update existing marker');
  const ghost={...p,id:p.id+'-ghost',ghost:true,label:'TRAJET ESTIMÉ\nBoat'};context.window.nauticVectorAIS(geo,[ghost,p]);assert.equal(markers[0].el.style.zIndex,'10');assert.equal(markers[1].el.style.zIndex,'5','origin remains above overlapping ghost');
  for(let i=0;i<2;i++){markers[i].el.click();const popup=popups.at(-1);assert.equal(popup.options.closeButton,false);assert.equal(popup.options.className,'nautic-ais-vessel-popup');assert.equal(popup.el.textContent,i?'TRAJET ESTIMÉ\nBoat':'Boat');if(i){const title=popup.el.querySelector('.nautic-ais-estimate-title');assert.equal(title.style.color,'rgb(255, 37, 37)');assert.equal(title.textContent,'TRAJET ESTIMÉ');}else assert.equal(popup.el.querySelector('.nautic-ais-estimate-title'),null);(i?popup.el.firstChild:popup.el).click();assert.equal(popup.removed,true,'tap closes real or ghost popup, including its margin');}
- markers[0].el.click();markers[1].el.click();const opened=popups.slice(-2);context.window.nauticCloseVectorAISPopups();assert.ok(opened.every(p=>p.removed),'all vector AIS cards close together');
+ markers[0].el.click();markers[1].el.click();const opened=popups.slice(-2);assert.ok(opened[0].removed,'opening a second card dismisses the first');context.window.nauticCloseVectorAISPopups();assert.ok(opened.every(p=>p.removed),'all vector AIS cards close together');
  context.vector={...vector};context.window.nauticVectorAIS(geo,[p]);assert.ok(markers[0].removed);assert.equal(markers.length,3,'engine replacement recreates attached markers');
  context.window.nauticVectorAIS({features:[]},[]);assert.ok(markers[2].removed);assert.equal(overlay.children.length,0);
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');assert.ok(css.includes('#app.nautic-bg-seabed :is(#map,#nauticVectorMap){opacity:1}'));assert.ok(css.includes('#map .leaflet-tile-pane,#nauticVectorMap .maplibregl-canvas,#mapFallback'));
@@ -80,6 +80,16 @@ try{
  const zones=overviewSources.get('nautic-ais-focus-zones').data;assert.equal(zones.features.length,3);assert.ok(Math.abs(C.distance(area.remote,{lat:zones.features[1].geometry.coordinates[0][1],lon:zones.features[1].geometry.coordinates[0][0]})-500000)<1);
  overview(area);assert.equal(filters.length,1,'unchanged IDs do not reload the tile filter');
  overview({...area,ids:[]});assert.equal(filters.at(-1),null);
+ overview({...area,overviewRadius:10000});assert.equal(filters.at(-1)[0],'all');assert.equal(filters.at(-1)[2][0],'any');assert.equal(filters.at(-1)[2][1][2],10000000);assert.equal(filters.at(-1)[2][2][2],10000000);
  overview(null);assert.ok(!overviewSources.has('nautic-ais-overview')&&!overviewLayers.has('nautic-ais-overview'));
+ // Actual pointer sequence: long press selects; short press, drag and pinch do not.
+ context.window.addEventListener=dom.window.addEventListener.bind(dom.window);context.window.removeEventListener=dom.window.removeEventListener.bind(dom.window);
+ let now=1000,focus=[];context.Date={now:()=>now};context.window.nauticCanFocusAIS=()=>true;context.window.nauticFocusAISPoint=p=>{focus.push(p);return true};context.vector.unproject=()=>({lat:15,lng:-61});host.getBoundingClientRect=()=>({left:0,top:0});
+ vm.runInContext('bindAISFocusHold(vector,host)',context);
+ const ev=(target,name,id=1,x=50,y=40)=>{const e=new dom.window.Event(name,{bubbles:true,cancelable:true});for(const [k,v]of Object.entries({pointerId:id,button:0,clientX:x,clientY:y}))Object.defineProperty(e,k,{value:v});target.dispatchEvent(e);return e;};
+ ev(host,'pointerdown');now+=600;ev(dom.window,'pointerup');assert.equal(focus.length,1);assert.equal(focus[0].lon,-61);assert.ok(ev(host,'click').defaultPrevented);
+ ev(host,'pointerdown');now+=100;ev(dom.window,'pointerup');assert.equal(focus.length,1);
+ ev(host,'pointerdown');ev(host,'pointermove',1,80);now+=600;ev(dom.window,'pointerup');assert.equal(focus.length,1);
+ ev(host,'pointerdown');ev(host,'pointerdown',2);now+=600;ev(dom.window,'pointerup',2);ev(dom.window,'pointerup');assert.equal(focus.length,1);
  console.log('PASS vector silhouettes, stable markers, SVG trail contrast, camera/tilt reprojection, map replacement and chart-only transparency');
 }finally{dom.window.close()}

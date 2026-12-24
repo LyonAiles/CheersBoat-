@@ -182,6 +182,32 @@ def patrol(high):
         for x in (-1,1):rail([(x*1.1,-17),(x*2.9,-11),(x*3.3,0),(x*3.0,12),(x*2.4,17)],1.85,True)
         for x in (-2.1,2.1):box('Coffre de pont',(x,10,2.1),(1.2,2,.52),steel,.05)
     return L,B
+def tug(high):
+    L,B,F,D=30,10,1.55,2.4
+    sections('Coque remorqueur',L,B,F,D,[(-.5,.30,.22),(-.46,.65,.14),(-.34,.92,.05),(-.17,1,0),(.18,1,0),(.38,.88,0),(.5,.53,.06)],hull)
+    box('Pont de travail',(0,6.1,1.68),(7.7,12.1,.20),deck)
+    cabin('Bloc machine',0,-2.8,F,7.3,9.3,2.1,white,.94)
+    cabin('Timonerie',0,-4.1,3.55,6.0,5.6,2.05,white,.88)
+    box('Bande vitrée passerelle',(0,-4.1,4.87),(5.45,5.07,.75),glass,.20 if high else 0)
+    box('Toit passerelle',(0,-4.1,5.73),(6.1,5.7,.3),navy,.13 if high else 0)
+    radar(0,-4.1,5.92,high)
+    for x in (-2.5,2.5):
+        box('Cheminée',(x,1.2,3.2),(1.05,1.25,2.5),yellow,.10 if high else 0)
+        box('Chapeau cheminée',(x,1.2,4.48),(1.12,1.3,.28),dark)
+    rod('Treuil de remorquage',(-2.2,5,2.22),(2.2,5,2.22),.7,steel,10 if high else 6)
+    for x in (-2.2,2.2):
+        rod('Flasque treuil',(x-.12,5,2.22),(x+.12,5,2.22),.95,dark,10 if high else 6)
+    # Large rubber bow bumper and side fenders are distinctive at chart scale.
+    for x,y in [(-1.6,-14),(0,-14.75),(1.6,-14),(-3.9,-11.4),(3.9,-11.4)]:
+        box('Défense proue',(x,y,1.13),(1.5,.78,1.4),dark,.22 if high else 0)
+    for sig in (-1,1):
+        for y in (-7.2,-2.5,2.2,7):
+            box('Défense latérale',(sig*4.74,y,1.05),(.48,1.55,.9),dark,.13 if high else 0)
+        if high:
+            rail([(sig*x,y) for x,y in [(2.4,-12),(4.2,-8),(4.5,0),(4.2,9),(2.9,13)]],1.7)
+            for y in (-10,12):
+                rod('Bollard',(sig*2.9,y,1.65),(sig*2.9,y,2.15),.19,steel,8)
+    return L,B
 def cargo_low(high=False):
     L,B,F,D=85,9.5,1.15,2.2
     sections('Coque commerce',L,B,F,D,[(-.5,.025,.62),(-.475,.43,.3),(-.43,.85,.08),(-.32,1,0),(.32,1,0),(.44,.91,.15),(.5,.52,.25)],hull)
@@ -204,7 +230,7 @@ def export(name,L,B):
     o['longueur_m']=L;o['largeur_m']=B
     o.data.calc_loop_triangles();print('NAUTIC_MODEL',name,len(o.data.loop_triangles))
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+'.glb')),export_format='GLB',export_extras=True,export_yup=True,export_animations=False)
-for name,fn in [('passager',passenger),('plaisance',yacht),('voilier',sailing),('peche',fishing),('militaire',patrol),('cargo',cargo_low)]:
+for name,fn in [('passager',passenger),('plaisance',yacht),('voilier',sailing),('peche',fishing),('militaire',patrol),('remorqueur',tug),('cargo',cargo_low)]:
     if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:]:continue
     for high in ([False] if name=='cargo' else [True,False]):
         reset();L,B=fn(high);export(name+('' if high else '_lod'),L,B)

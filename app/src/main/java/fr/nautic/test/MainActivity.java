@@ -436,7 +436,7 @@ public class MainActivity extends Activity {
     case "cargo_fluvial":case "cargo_lod":
     case "passager":case "passager_lod":case "plaisance":case "plaisance_lod":
     case "voilier":case "voilier_lod":case "peche":case "peche_lod":
-    case "militaire":case "militaire_lod":break;
+    case "militaire":case "militaire_lod":case "remorqueur":case "remorqueur_lod":break;
     default:return "";
    }
    try(InputStream in=getAssets().open("models/"+name+".glb");ByteArrayOutputStream out=new ByteArrayOutputStream()){

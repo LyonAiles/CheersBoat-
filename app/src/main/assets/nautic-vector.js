@@ -33,7 +33,7 @@
  function library(){if(window.maplibregl)return Promise.resolve();if(loading)return loading;loading=new Promise((resolve,reject)=>{const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css';document.head.appendChild(css);const script=document.createElement('script');script.src='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js';const timeout=setTimeout(()=>reject(Error('chargement trop long')),20000);script.onload=()=>{clearTimeout(timeout);resolve();};script.onerror=()=>{clearTimeout(timeout);reject(Error('bibliothèque indisponible'));};document.head.appendChild(script);}).finally(()=>{loading=null;});return loading;}
  async function start(view=null){const generation=++request;try{await library();if(generation!==request||navigationMapEngine(options.mapEngine)!=='vector')return;host.style.display='block';
   const c=view?.center||map?.getCenter()||{lat:47.5911,lng:2.7521};lastCamera=null;vectorPalette=palette(options.mapPalette);vector=new maplibregl.Map({container:host,style:'https://tiles.openfreemap.org/styles/'+vectorPalette,center:[c.lng,c.lat],zoom:view?.zoom??map?.getZoom()??14,bearing:view?.bearing??0,attributionControl:{compact:true},dragPan:true,pitchWithRotate:false,pitch:view?.pitch??mapPitch,maxPitch:MAX_VECTOR_PITCH});
-  vector.touchZoomRotate?.enableRotation();vector.dragRotate?.enable();
+  vector.touchZoomRotate?.enableRotation();vector.dragRotate?.enable();bindAISFocusHold(vector,host,()=>active&&!selection);
   vector.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');let loaded=false;
   window.nauticBindMapZoom?.();
   const timeout=setTimeout(()=>{if(!loaded&&generation===request)fallback('Fond vectoriel indisponible');},25000);
@@ -1052,7 +1052,7 @@
  // The map camera can change without a new AIS message. Repaint the cached hulls
  // immediately, preserving their marker nodes and popups and keeping the tactile area centred.
  function aisPopup(marker){
-  const el=marker.getElement(),prior=el._nauticOpenPopup;if(prior){prior.remove();return;}
+  const el=marker.getElement(),prior=el._nauticOpenPopup;if(prior){prior.remove();return;}window.nauticCloseVectorAISPopups();
   const node=window.NauticAISCore?.popupContent?.(document,el.title)||document.createElement('div');if(!node.className){node.textContent=el.title;node.className='nautic-ais-popup';}
   const popup=new maplibregl.Popup({closeButton:false,closeOnClick:false,className:'nautic-ais-vessel-popup'}).setLngLat(marker.getLngLat()).setDOMContent(node).addTo(vector);
   el._nauticOpenPopup=popup;aisOpenPopups.add(popup);popup.on('close',()=>{aisOpenPopups.delete(popup);if(el._nauticOpenPopup===popup)el._nauticOpenPopup=null;});
@@ -1099,13 +1099,14 @@
     if(Number.isFinite(display.maxSpan)||svg._nauticAISMatrix||svg._nauticAISScaled){
      svg.style.transform='rotate('+(neutralRender?0:screenCourse??0)+'deg)'+(factor<1?' scale('+factor+')':'');svg._nauticAISMatrix=null;svg._nauticAISScaled=factor<1;
     }
+    if(neutralRender&&w>0&&h>0)size=[Math.max(28,Math.ceil(w*factor+4)),Math.max(32,Math.ceil(h*factor+4))];
    }
    el.style.width=size[0]+'px';el.style.height=size[1]+'px';
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
    el.style.visibility=underCompass?'hidden':'';
    // The actual GLB stays selected across zoom and pitch changes. Measure both
    // axes so a bow-on cargo at steep pitch also keeps a readable model.
-   if(!underCompass&&svg&&cargo?.eligible(p)){
+   if(!underCompass&&svg&&display.visible&&cargo?.eligible(p)){
     const project=(angle,distance)=>{const a=M.advance(p,angle,distance);return vector.project([a.lon,a.lat]);};
     const h=p.hullCourse,m=p.cargo3D,a=project(h,m.length/2),b=project(h+180,m.length/2),c=project(h+90,m.beam/2),d=project(h+270,m.beam/2);
     const w=Math.abs(b.x-a.x)+Math.abs(d.x-c.x),height=Math.abs(b.y-a.y)+Math.abs(d.y-c.y),span=Math.max(w,height);
@@ -1130,6 +1131,24 @@
  const aisOverviewId='nautic-ais-overview',aisOverviewTiles='https://ais.openwaters.io/v1/vessels/tiles.json?kind=vessel&max_age=5m&max_age_moving=5m';
  const aisZonesId='nautic-ais-focus-zones',aisZoneLine=aisZonesId+'-line',aisZonePoint=aisZonesId+'-point';
  let aisOverviewOwner=null,aisOverviewKey='',aisZonesKey='',aisOverviewAt=0;
+ let aisHoldDispose=null;
+ function bindAISFocusHold(map,container,allowed=()=>true){
+  aisHoldDispose?.();let press=null,swallow=null;const pointers=new Set();
+  const blocked=e=>e.target?.closest?.('.maplibregl-ctrl,.maplibregl-popup,button,input,select,textarea,a,[role="button"]');
+  const down=e=>{swallow=null;pointers.add(e.pointerId);if(pointers.size!==1||e.button!==0||blocked(e)||!allowed()||!window.nauticCanFocusAIS?.()){press=null;return;}press={id:e.pointerId,x:e.clientX,y:e.clientY,at:Date.now()};};
+  const move=e=>{if(press&&e.pointerId===press.id&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)press=null;};
+  const cancel=e=>{pointers.delete(e.pointerId);press=null;};
+  const up=e=>{pointers.delete(e.pointerId);const p=press;press=null;if(!p||e.pointerId!==p.id||pointers.size||Date.now()-p.at<550||Math.hypot(e.clientX-p.x,e.clientY-p.y)>10||!allowed())return;
+   const box=container.getBoundingClientRect(),q=map.unproject([p.x-box.left,p.y-box.top]);const lon=((q.lng+180)%360+360)%360-180;
+   if(window.nauticFocusAISPoint?.({lat:q.lat,lon})){swallow={x:e.clientX,y:e.clientY,until:Date.now()+900};e.preventDefault();}
+  };
+  const click=e=>{if(swallow&&Date.now()<=swallow.until&&Math.hypot(e.clientX-swallow.x,e.clientY-swallow.y)<20){swallow=null;e.preventDefault();e.stopImmediatePropagation();}};
+  const menu=e=>{if(press||swallow)e.preventDefault();};
+  const blur=()=>{press=null;pointers.clear();swallow=null;};
+  for(const [name,fn]of [['pointerdown',down],['pointermove',move],['contextmenu',menu],['click',click]])container.addEventListener(name,fn,true);
+  for(const [name,fn]of [['pointerup',up],['pointercancel',cancel],['blur',blur]])window.addEventListener(name,fn,true);
+  aisHoldDispose=()=>{for(const [name,fn]of [['pointerdown',down],['pointermove',move],['contextmenu',menu],['click',click]])container.removeEventListener(name,fn,true);for(const [name,fn]of [['pointerup',up],['pointercancel',cancel],['blur',blur]])window.removeEventListener(name,fn,true);};
+ }
  function aisFocusFeatures(area){
   const features=[];
   for(const [kind,p]of [['gps',area.gps],['remote',area.remote]]){
@@ -1155,9 +1174,14 @@
       'circle-color':['match',['%', ['abs',['to-number',id,0]],6],0,palette[0],1,palette[1],2,palette[2],3,palette[3],4,palette[4],5,palette[5],palette[0]],'circle-opacity':.88,'circle-stroke-width':.5,'circle-stroke-color':'#123644'}});
     aisOverviewKey='';aisOverviewAt=Date.now();
    }
-   const ids=[...new Set(area.ids||[])].sort(),idKey=JSON.stringify(ids);
+   const ids=[...new Set(area.ids||[])].sort(),radius=area.overviewRadius;
+   // Quantize only the overview center to avoid rebuilding a world tile filter on every GPS metre.
+   const centers=[area.gps,area.remote].filter(Boolean).map(p=>[Math.round(p.lon*100)/100,Math.round(p.lat*100)/100]);
+   const idKey=JSON.stringify([ids,radius,centers]);
    if(aisOverviewKey!==idKey){
-    vector.setFilter(aisOverviewId,ids.length?['!',['in',['to-string',['coalesce',['get','mmsi'],['id']]],['literal',ids]]]:null);
+    const conditions=[];if(ids.length)conditions.push(['!',['in',['to-string',['coalesce',['get','mmsi'],['id']]],['literal',ids]]]);
+    if(Number.isFinite(radius)&&centers.length){const distances=centers.map(coordinates=>['<=',['distance',{type:'Point',coordinates}],radius*1000]);conditions.push(distances.length===1?distances[0]:['any',...distances]);}
+    vector.setFilter(aisOverviewId,conditions.length>1?['all',...conditions]:conditions[0]||null);
     aisOverviewKey=idKey;
    }
    const zoneKey=JSON.stringify([area.gps&&[area.gps.lat.toFixed(5),area.gps.lon.toFixed(5),area.gps.radius],area.remote]);

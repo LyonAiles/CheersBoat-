@@ -13,13 +13,14 @@
   plaisance:{length:12.5,beam:3.8,high:'plaisance',low:'plaisance_lod',highCost:520,lowCost:230,range:[2,150,1,30]},
   voilier:{length:11.5,beam:3.55,high:'voilier',low:'voilier_lod',highCost:638,lowCost:222,range:[3,120,1,30]},
   peche:{length:18,beam:5.6,high:'peche',low:'peche_lod',highCost:848,lowCost:292,range:[3,180,1,35]},
-  militaire:{length:38,beam:7.3,high:'militaire',low:'militaire_lod',highCost:700,lowCost:200,range:[5,450,1.5,80]}
+  militaire:{length:38,beam:7.3,high:'militaire',low:'militaire_lod',highCost:700,lowCost:200,range:[5,450,1.5,80]},
+  remorqueur:{length:30,beam:10,high:'remorqueur',low:'remorqueur_lod',highCost:1548,lowCost:464,range:[3,100,1,30]}
  };
  function family(type){
   if(!Number.isInteger(type))return null;
   if(type>=70&&type<=89)return 'cargo'; // commerce, y compris les citernes
   if(type>=60&&type<=69||type>=40&&type<=49)return 'passager';
-  return ({30:'peche',35:'militaire',36:'voilier',37:'plaisance'})[type]||null;
+  return ({30:'peche',31:'remorqueur',32:'remorqueur',35:'militaire',36:'voilier',37:'plaisance',52:'remorqueur'})[type]||null;
  }
  function dimensions(m){
   const spec=MODELS[m?.family||'cargo'];if(!m||!spec)return false;
@@ -27,8 +28,10 @@
   return Number.isFinite(m.length)&&m.length>=minL&&m.length<=maxL&&Number.isFinite(m.beam)&&m.beam>=minB&&m.beam<=maxB;
  }
  function descriptor(r,opacity){
-  const f=family(r?.shipType),m={family:f,length:r?.length,beam:r?.beam,opacity};
-  return f&&!r.lengthAtLeast&&!r.beamAtLeast&&dimensions(m)?m:null;
+  const f=family(r?.shipType);if(!f)return null;const m={family:f,length:r?.length,beam:r?.beam,opacity};
+  // Unknown/lower-bound size must not become a fabricated measured footprint.
+  // Those boats still receive the same family thumbnail in the symbol renderer.
+  return !r.lengthAtLeast&&!r.beamAtLeast&&dimensions(m)?m:null;
  }
  function eligible(p){return !!(p?.cargo3D&&!p.ghost&&Number.isFinite(p.hullCourse)&&dimensions(p.cargo3D));}
  function heightFactor(m){const spec=MODELS[m.family||'cargo'];return clamp(Math.sqrt(m.length/spec.length*m.beam/spec.beam),.55,2.5);}
