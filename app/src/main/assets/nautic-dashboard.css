@@ -544,7 +544,7 @@ body>#clock{top:6px!important;height:28px!important;line-height:28px!important;f
 }
 .nautic-sav-chip .nautic-sav-label{
  display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:min(23px,100%);height:min(22px,100%);
- padding:1px 3px;color:#15202a;background:rgba(255,226,75,.60);border:1px solid rgba(106,84,0,.38);border-radius:4px;
+ padding:1px 3px;color:#15202a;background:rgba(255,226,75,.95);border:1px solid rgba(106,84,0,.75);border-radius:4px;
  box-shadow:0 1px 2px #0003;pointer-events:none;font:bold 10px Arial,sans-serif
 }
 .nautic-sav-layer button.nautic-sav-chip[hidden]{display:none!important}
@@ -963,7 +963,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap.nautic-chart-toolbar #sondeurPlay{grid-column:3;grid-row:1}
 #app #mapWrap.nautic-chart-toolbar #sondeurOptions{grid-column:4;grid-row:1}
 #app #mapWrap.nautic-chart-toolbar #sondeurToggle::before{content:"";position:absolute;inset:10%;background:var(--sonde-icon) center/contain no-repeat;pointer-events:none}
-#app #mapWrap.nautic-chart-toolbar #sondeurDepth{position:absolute!important;left:50%;top:calc(var(--sondeur-menu-stack-height,0px) + 6px);transform:translateX(-50%);width:auto!important;min-width:70px;padding:2px 9px;border-radius:8px;background:#082a3cba;z-index:4;pointer-events:none;text-align:center}
+#app #mapWrap.nautic-chart-toolbar #sondeurDepth{position:absolute!important;left:50%;top:calc(var(--sondeur-menu-stack-height,0px) + 6px);transform:translateX(-50%);width:auto!important;min-width:70px;padding:2px 9px;border-radius:8px;background:#082a3c80;z-index:4;pointer-events:none;text-align:center}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth[data-demo="true"]::before{content:attr(data-demo-label);display:block;font:600 9px system-ui;color:#ffd69c}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth[hidden],#app #weatherCard #sondeurTemperature[hidden]{display:none!important}
 #app #weatherCard #sondeurTemperature{position:static!important;transform:none!important;display:block;font-size:10px;line-height:1.05;white-space:nowrap;color:#c5e9f4}
@@ -981,7 +981,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap.sondeur-deployed #nauticMapReadouts{display:none!important}
 
 /* Map-only objects must not show through the sonar chart. The main toolbar remains accessible. */
-#app #mapWrap.sondeur-deployed :is(#mapRecenter,#mapZoomIn,#mapZoomOut,#nauticMapScale,#windWidget,#nauticWeatherSky,#nauticDestinationStatus,#nauticWaterwayStatus,#nauticAccessibleStatus,#nauticSignButton,.maplibregl-ctrl-group,.leaflet-control-zoom){display:none!important}
+#app #mapWrap.sondeur-deployed :is(#mapRecenter,#mapZoomIn,#mapZoomOut,#nauticMapScale,#windWidget,#nauticDestinationStatus,#nauticWaterwayStatus,#nauticAccessibleStatus,#nauticSignButton,.maplibregl-ctrl-group,.leaflet-control-zoom){display:none!important}
 
 /* Local settings stay near their function; a compact gear reveals their options. */
 .nautic-local-settings[hidden],#aisJournalView[hidden]{display:none!important}
@@ -1064,3 +1064,9 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #aisJournalView thead th{padding:0 2px;text-align:left;white-space:nowrap}
 #aisJournalView thead th:nth-child(n+3){text-align:right}
 #aisJournalView tbody td{padding-inline:2px}
+
+/* Red navigation-resume action remains immediately recognisable. */
+#app #mapWrap #nauticMapToolbar #nauticNavigationResume{background:#a13b3be8!important;border-color:#ffc1b7!important}
+#app #mapWrap #nauticMapToolbar #nauticNavigationResume:active{background:#c44740!important}
+/* Behind sonar traces and depth figures; weather remains actual, not demo data. */
+#mapWrap .sondeur-plot #nauticWeatherSky{top:0;z-index:0}
