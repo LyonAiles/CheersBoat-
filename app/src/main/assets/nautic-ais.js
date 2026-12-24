@@ -15,7 +15,7 @@
  // Local streaming and safety stay at 10 km. The expanded chart is a
  // bounded, visual-only cache with its own slow snapshot and reception journal.
  const localRadius=10000,wideLimit=160,wideEvery=60000,wideMinGap=5000;
- let radiusKm=Math.max(10,Math.min(10000,Math.round((Number(localStorage.getItem('nautic-ais-radius-km'))||10)/5)*5)),wideRequest=null,lastWideSnapshot=0,lastWideAttempt=0,wideTimer=0,wideTruncated=false;
+ let radiusKm=Math.max(10,Math.min(500,Math.round((Number(localStorage.getItem('nautic-ais-radius-km'))||15)/5)*5)),wideRequest=null,lastWideSnapshot=0,lastWideAttempt=0,wideTimer=0,wideTruncated=false;
  const wideIds=new Set(),insideLocal=r=>C.valid(fix)&&C.valid(r)&&C.distance(fix,r)<=localRadius;
 
  let savedNotices=[];try{savedNotices=JSON.parse(localStorage.getItem('nautic-ais-known-movement')||'[]');}catch(_){}
@@ -96,9 +96,11 @@
   }
   if(!entries.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=5;cell.textContent=window.NauticUI?.translate('Aucun déplacement confirmé dans le périmètre.')||'Aucun déplacement confirmé dans le périmètre.';row.append(cell);table.append(row);}
  }
- function wideInfo(){const tip=document.getElementById('aisRadiusInfo');if(tip){const text=radiusKm>500?(window.NauticCatalog?.uiText('Vue étendue · carte vectorielle · positions simplifiées')||'Vue étendue · carte vectorielle · positions simplifiées'):wideTruncated?'Limite de '+wideLimit+' bateaux':'';if(tip.textContent!==text)tip.textContent=text;}}
- function openJournal(){window.nauticCloseAISPopups?.();if(typeof modal!=='function')return;const dialog=document.getElementById('dialog');dialog?.classList.remove('nautic-settings','nautic-full');dialog?.querySelector('#settingsSave')?.remove();modal('AIS','<div class="nautic-local-settings-bar"><button type="button" id="aisLocalSettings" aria-label="Paramètres AIS" aria-expanded="false">⚙</button></div><section id="aisLocalOptions" class="nautic-local-settings" hidden><div style="padding:2px 0 8px"><label for="aisRadius" style="display:flex;justify-content:space-between;font-size:12px;gap:6px"><span>Rayon AIS</span><output id="aisRadiusValue"></output></label><input id="aisRadius" type="range" min="10" max="10000" step="5" aria-label="Rayon de consultation AIS en kilomètres" style="width:100%;margin:6px 0 0"><small id="aisRadiusInfo" style="font-size:10px;opacity:.8"></small><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button id="aisRemotePoint" type="button">AIS distant · 50 km</button><button id="aisFullDetails" type="button">Fiches AIS</button></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:6px">Animation <input type="range" id="aisAnimationSpeed" min=".2" max="3" step=".1" style="flex:1;min-width:50px"><output id="aisAnimationSpeedValue"></output></label><label style="display:flex;align-items:center;gap:6px;font-size:11px"><input id="aisLightFlight" type="checkbox"> Carte simplifiée pendant les déplacements</label></div></section><div id="aisJournalView"><div id="aisJournalActions"></div><div style="max-height:47vh;overflow:auto"><table aria-label="Couleur, nom, âge du dernier relevé, distance au bateau, type ou comportement" style="width:100%;text-align:left;table-layout:fixed;border-spacing:3px 6px;font-size:12px"><colgroup><col style="width:20px"><col><col style="width:70px"><col style="width:54px"><col style="width:92px"></colgroup><thead><tr><th></th><th data-ais-sort="name">Bateau</th><th style="text-align:right" data-ais-sort="age">Âge</th><th style="text-align:right" data-ais-sort="distance">Dist.</th><th style="text-align:right" data-ais-sort="status">Type</th></tr></thead><tbody id="aisReceptionRows"></tbody></table></div></div>');const slider=document.getElementById('aisRadius'),value=document.getElementById('aisRadiusValue');slider.value=String(radiusKm);const radiusLabel=n=>window.NauticUnits?.english()?window.NauticUnits.format(Number(n),'km',1):n+' km';value.textContent=radiusLabel(radiusKm);slider.oninput=()=>{value.textContent=radiusLabel(slider.value);};slider.onchange=()=>setRadius(Number(slider.value));wideInfo();document.getElementById('aisRemotePoint').onclick=chooseRemote;document.getElementById('aisFullDetails').onclick=detailsIndex;
- const actions=document.getElementById('aisJournalActions'),remoteButton=document.getElementById('aisRemotePoint'),detailsButton=document.getElementById('aisFullDetails'),oldActions=remoteButton.parentElement;actions.append(remoteButton,detailsButton);oldActions.remove();
+ function wideInfo(){const tip=document.getElementById('aisRadiusInfo');if(tip){const text=wideTruncated?'Limite de '+wideLimit+' bateaux':'';if(tip.textContent!==text)tip.textContent=text;}}
+ function openJournal(){window.nauticCloseAISPopups?.();if(typeof modal!=='function')return;const dialog=document.getElementById('dialog');dialog?.classList.remove('nautic-settings','nautic-full');dialog?.querySelector('#settingsSave')?.remove();modal('AIS','<div class="nautic-local-settings-bar"><button type="button" id="aisLocalSettings" aria-label="Paramètres AIS" aria-expanded="false">⚙</button></div><section id="aisLocalOptions" class="nautic-local-settings" hidden><div style="padding:2px 0 8px"><label for="aisRadius" style="display:flex;justify-content:space-between;font-size:12px;gap:6px"><span>Rayon AIS · GPS</span><output id="aisRadiusValue"></output></label><input id="aisRadius" type="range" min="10" max="500" step="5" aria-label="Rayon de consultation AIS en kilomètres" style="width:100%;margin:6px 0 0"><small id="aisRadiusInfo" style="font-size:10px;opacity:.8"></small><label for="aisRemoteRadius" style="display:flex;justify-content:space-between;font-size:12px;margin-top:12px"><span>Rayon distant</span><output id="aisRemoteRadiusValue"></output></label><input id="aisRemoteRadius" type="range" min="10" max="500" step="5" style="width:100%"><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button id="aisRemotePoint" type="button">Point distant</button><button id="aisRemoteDetails" type="button">Fiches distantes</button><button id="aisRemoteClear" type="button">Effacer le point</button><button id="aisFullDetails" type="button">Fiches AIS</button></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:6px">Animation <input type="range" id="aisAnimationSpeed" min=".2" max="3" step=".1" style="flex:1;min-width:50px"><output id="aisAnimationSpeedValue"></output></label><label style="display:flex;align-items:center;gap:6px;font-size:11px"><input id="aisLightFlight" type="checkbox"> Carte simplifiée pendant les déplacements</label></div></section><div id="aisJournalView"><div id="aisJournalActions"></div><div style="max-height:47vh;overflow:auto"><table aria-label="Couleur, nom, âge du dernier relevé, distance au bateau, type ou comportement" style="width:100%;text-align:left;table-layout:fixed;border-spacing:3px 6px;font-size:12px"><colgroup><col style="width:20px"><col><col style="width:70px"><col style="width:54px"><col style="width:92px"></colgroup><thead><tr><th></th><th data-ais-sort="name">Bateau</th><th style="text-align:right" data-ais-sort="age">Âge</th><th style="text-align:right" data-ais-sort="distance">Dist.</th><th style="text-align:right" data-ais-sort="status">Type</th></tr></thead><tbody id="aisReceptionRows"></tbody></table></div></div>');const slider=document.getElementById('aisRadius'),value=document.getElementById('aisRadiusValue');slider.value=String(radiusKm);const radiusLabel=n=>window.NauticUnits?.english()?window.NauticUnits.format(Number(n),'km',1):n+' km';value.textContent=radiusLabel(radiusKm);slider.oninput=()=>{value.textContent=radiusLabel(slider.value);};slider.onchange=()=>setRadius(Number(slider.value));wideInfo();document.getElementById('aisRemotePoint').onclick=chooseRemote;document.getElementById('aisFullDetails').onclick=detailsIndex;
+ const actions=document.getElementById('aisJournalActions'),remoteButton=document.getElementById('aisRemotePoint'),detailsButton=document.getElementById('aisFullDetails'),remoteDetails=document.getElementById('aisRemoteDetails'),remoteClear=document.getElementById('aisRemoteClear'),oldActions=remoteButton.parentElement;actions.append(remoteButton,remoteDetails,remoteClear,detailsButton);oldActions.remove();
+ remoteDetails.disabled=remoteClear.disabled=!remoteCenter;remoteDetails.onclick=()=>renderRemote(remoteRows.filter(r=>Date.now()-r.time<=300000),remoteCenter,remoteAt,remoteLimited);remoteClear.onclick=()=>{clearRemote();openJournal();};
+ const remoteSlider=document.getElementById('aisRemoteRadius'),remoteValue=document.getElementById('aisRemoteRadiusValue');remoteSlider.value=String(remoteRadiusKm);remoteValue.textContent=radiusLabel(remoteRadiusKm);remoteSlider.oninput=()=>remoteValue.textContent=radiusLabel(remoteSlider.value);remoteSlider.onchange=()=>{remoteRadiusKm=Number(remoteSlider.value);localStorage.setItem('nautic-ais-remote-radius-km',String(remoteRadiusKm));if(remoteCenter)selectRemote(remoteCenter);};
  const gear=document.getElementById('aisLocalSettings'),local=document.getElementById('aisLocalOptions'),view=document.getElementById('aisJournalView');
  gear.onclick=()=>{const show=local.hidden;local.hidden=!show;view.hidden=show;gear.setAttribute('aria-expanded',String(show));if(show)settings();window.nauticNumberObjects?.();};
  const speed=document.getElementById('aisAnimationSpeed'),speedValue=document.getElementById('aisAnimationSpeedValue');speed.value=String(Number(localStorage.getItem('nautic-map-animation-speed'))||.6);const light=document.getElementById('aisLightFlight');light.checked=localStorage.getItem('nautic-map-light-flight')!=='false';light.onchange=()=>localStorage.setItem('nautic-map-light-flight',String(light.checked));speedValue.textContent='×'+speed.value;speed.oninput=()=>{localStorage.setItem('nautic-map-animation-speed',speed.value);speedValue.textContent='×'+speed.value;};const headers=document.querySelectorAll('[data-ais-sort]');const mark=()=>{for(const h of headers){h.style.cursor='pointer';h.setAttribute('aria-sort',h.dataset.aisSort===journalSort?(journalDirection===1?'ascending':'descending'):'none');}};for(const h of headers){h.tabIndex=0;const action=()=>{if(journalSort===h.dataset.aisSort)journalDirection*=-1;else{journalSort=h.dataset.aisSort;journalDirection=1;}mark();paintJournal();};h.onclick=action;h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action();}};}mark();paintJournal();}
@@ -117,22 +119,43 @@
   for(const [k,v]of Object.entries(fields))append(k,v);const source=remote?r.remoteFields?new Map([['Relevé fournisseur',{time:r.time,fields:r.remoteFields}]]):null:receivedFields.get(r.mmsi);
   for(const [kind,item]of source||[]){const d=document.createElement('details'),summary=document.createElement('summary');summary.textContent=uiCaption(kind)+' · '+new Date(item.time).toLocaleTimeString('fr-FR');d.append(summary);for(const [k,v]of Object.entries(item.fields||{}))append(k,v,d);box.append(d);}
  }
- let remoteRows=[],remoteCenter=null,remoteAt=0,remoteLimited=false,remoteRequest=null,remoteToken=0;
+ let remoteRows=[],remoteCenter=null,remoteAt=0,remoteLimited=false,remoteRequest=null,remoteToken=0,remoteAttempt=0;
+ let remoteRadiusKm=Math.max(10,Math.min(500,Math.round((Number(localStorage.getItem('nautic-ais-remote-radius-km'))||15)/5)*5));
+ const remoteColor=id=>['#75e0ef','#ebba54','#81d6a5','#c6a9ec','#ef927c','#8cb9f4'][Math.abs(Number(id)||0)%6];
+ function stopRemote(){remoteToken++;remoteRequest?.abort();remoteRequest=null;}
+ function clearRemote(){stopRemote();cancelRemote();remoteCenter=null;remoteRows=[];remoteAt=0;remoteAttempt=0;remoteLimited=false;draw();}
+ function selectRemote(p){stopRemote();remoteCenter={lat:p.lat,lon:p.lon};remoteRows=[];remoteAt=0;remoteAttempt=0;remoteLimited=false;draw();remoteSnapshot(true);}
  const remotePrompt=document.createElement('button');remotePrompt.type='button';remotePrompt.hidden=true;remotePrompt.textContent='AIS distant : touche un point · Annuler';remotePrompt.style.cssText='position:absolute;left:8px;top:82px;z-index:850;background:#16475c;color:white;border-radius:8px;padding:8px;font-size:11px';wrap.append(remotePrompt);
  const cancelRemote=()=>{window.nauticAISPointSelection=false;remotePrompt.hidden=true;};remotePrompt.onclick=cancelRemote;window.nauticCancelAISPointSelection=cancelRemote;
  function chooseRemote(){if(wrap.classList.contains('nautic-no-chart'))return;window.nauticAISPointSelection=true;remotePrompt.hidden=false;document.getElementById('dialog')?.close?.();}
- window.nauticSelectAISPoint=p=>{if(!window.nauticAISPointSelection||!C.valid(p))return false;cancelRemote();remoteSnapshot(p);return true;};
+ window.nauticSelectAISPoint=p=>{if(!window.nauticAISPointSelection||!C.valid(p))return false;cancelRemote();selectRemote(p);return true;};
  function renderRemote(results,p,at,limited){
-  modal('AIS distant · 50 km','<button id="aisReturnJournal">Retour AIS local</button><button id="aisRemotePoint">Autre point</button><p id="aisRemoteSummary"></p><div id="aisRemoteList" style="max-height:50vh;overflow:auto"></div>');document.getElementById('aisReturnJournal').onclick=openJournal;document.getElementById('aisRemotePoint').onclick=chooseRemote;document.getElementById('aisRemoteSummary').textContent=results.length+' bateau(x) · relevé '+new Date(at).toLocaleTimeString('fr-FR')+' · '+p.lat.toFixed(3)+' / '+p.lon.toFixed(3)+(limited?' · résultats limités':'')+' · consultation ponctuelle, sans alerte distante.';
+  if(!p)return;modal('AIS distant · '+remoteRadiusKm+' km','<button id="aisReturnJournal">Retour AIS local</button><button id="aisRemotePoint">Autre point</button><p id="aisRemoteSummary"></p><div id="aisRemoteList" style="max-height:50vh;overflow:auto"></div>');document.getElementById('aisReturnJournal').onclick=openJournal;document.getElementById('aisRemotePoint').onclick=chooseRemote;document.getElementById('aisRemoteSummary').textContent=results.length+' bateau(x) · relevé '+(at?new Date(at).toLocaleTimeString('fr-FR'):'—')+' · '+p.lat.toFixed(3)+' / '+p.lon.toFixed(3)+(limited?' · résultats limités':'')+' · exploration, sans alerte distante.';
   const list=document.getElementById('aisRemoteList');for(const r of results){const b=document.createElement('button');b.type='button';b.style.cssText='display:block;width:100%;text-align:left;margin:3px 0';b.textContent=(r.name||r.mmsi)+' · '+uiCaption(C.shipTypeLabel(r.shipType))+' · '+(r.distance/1000).toFixed(1)+' km · '+(Number.isFinite(r.speed)?r.speed.toFixed(1)+' km/h':'—');b.onclick=()=>openDetails(r,true);list.append(b);}if(!results.length)list.textContent=uiCaption('Aucune position reçue. Cela ne signifie pas absence de navigation.');
  }
- async function remoteSnapshot(p){
-  remoteRequest?.abort();const controller=new AbortController();remoteRequest=controller;const token=++remoteToken;
-  modal('AIS distant · 50 km','<div id="aisRemoteLoading">Recherche des positions…</div>');const timer=setTimeout(()=>controller.abort(),15000);
-  try{const found=new Map();for(const bbox of C.wideBoxes(p,50000)){const response=await fetch('https://ais.openwaters.io/v1/vessels?bbox='+bbox.join(',')+'&max_age=5m&kind=vessel',{signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();for(const f of data.features||[]){const r=C.fromFeature(f,null,Date.now(),300000);if(!r||C.distance(p,r)>50000)continue;const prior=found.get(r.mmsi);if(!prior||prior.time<r.time)found.set(r.mmsi,{...r,distance:C.distance(p,r),remoteFields:f.properties});}}
-   if(token!==remoteToken||!document.getElementById('aisRemoteLoading')||document.getElementById('dialog')?.open===false)return;remoteLimited=found.size>160;remoteRows=[...found.values()].sort((a,b)=>a.distance-b.distance).slice(0,160);remoteCenter=p;remoteAt=Date.now();renderRemote(remoteRows,p,remoteAt,remoteLimited);
-  }catch(_){const loading=document.getElementById('aisRemoteLoading');if(token===remoteToken&&loading)loading.textContent='Relevé distant indisponible. Réessaie plus tard.';}finally{clearTimeout(timer);if(remoteRequest===controller)remoteRequest=null;}
+ async function remoteSnapshot(force=false){
+  if(!enabled||!foreground||document.hidden||!remoteCenter||remoteRequest||typeof fetch!=='function')return;
+  if(!force&&Date.now()-remoteAttempt<(remoteRadiusKm>300?90000:60000))return;
+  const p={...remoteCenter},range=remoteRadiusKm*1000,controller=new AbortController(),token=++remoteToken;
+  remoteRequest=controller;remoteAttempt=Date.now();
+  const valid=()=>token===remoteToken&&!controller.signal.aborted&&enabled&&foreground&&!document.hidden;
+  try{
+   const found=new Map(),boxes=C.wideBoxes(p,range);let limited=false;
+   for(let i=0;i<boxes.length;i++){
+    if(i&&!await widePause(wideMinGap,controller.signal))return;if(!valid())return;
+    const timer=setTimeout(()=>controller.abort(),15000);
+    try{
+     const response=await fetch('https://ais.openwaters.io/v1/vessels?bbox='+boxes[i].join(',')+'&max_age=5m&kind=vessel',{signal:controller.signal,cache:'no-store'});
+     if(!response.ok)throw Error('HTTP '+response.status);
+     const data=await response.json();if(!valid())return;limited=limited||!!data.truncated;
+     for(const f of data.features||[]){const r=C.fromFeature(f,null,Date.now(),300000);if(!r||C.distance(p,r)>range)continue;const prior=found.get(r.mmsi);if(!prior||prior.time<r.time)found.set(r.mmsi,{...r,distance:C.distance(p,r),remoteFields:f.properties});}
+     remoteLimited=limited||found.size>wideLimit;remoteRows=C.selectWide([...found.values()].map(r=>({d:r.distance,r})),remoteRadiusKm,wideLimit).map(x=>x.r);remoteAt=Date.now();draw();
+    }finally{clearTimeout(timer);}
+   }
+  }catch(_){/* Unavailable or unsupported area: leave global dots and let cached observations expire. */}
+  finally{if(remoteRequest===controller)remoteRequest=null;}
  }
+
 
 
  const status=document.createElement('button');status.type='button';status.title='Journal des réceptions AIS';status.onclick=openJournal;status.id='aisTrafficStatus';status.hidden=true;status.style.cssText='position:absolute;left:8px;bottom:62px;z-index:740;max-width:calc(100% - 16px);padding:3px 6px;border-radius:6px;background:var(--nautic-map-control,#103746cc);color:#d4eef5;font-size:10px;line-height:1.2;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;min-height:0;cursor:pointer';const statusLabel=document.createTextNode('');status.append(statusLabel);wrap.append(status);
@@ -198,7 +221,7 @@
  }
  function render(){return window.nauticResources?window.nauticResources.measure('AIS',renderAIS):renderAIS();}
  function renderAIS(){
-  paint=null;const operational=enabled&&foreground&&!document.hidden&&C.valid(fix),visible=operational&&!wrap.classList.contains('nautic-no-chart');
+  paint=null;const chartVisible=enabled&&foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart'),operational=enabled&&foreground&&!document.hidden&&C.valid(fix),visible=operational&&chartVisible;
   const now=Date.now(),list=operational?C.nearby([...rows.values()],fix,now,maxAge(),radiusKm*1000).filter(r=>showOld||seenRecent.has(r.mmsi)||now-r.time<=300000):[],approachers=new Set(list.filter(r=>r.distance<=localRadius&&M.measure(r,minimumMove).moving&&M.approaching(r,fix,now,maxAge())).map(r=>r.mmsi)),visuals=new Map(list.map(r=>[r.mmsi,M.visualProjection(r,minimumMove,now)])),movingVessels=new Set(list.filter(r=>{const m=visuals.get(r.mmsi),speed=M.motion(r).speed;return m.moving&&Number.isFinite(m.course)&&Number.isFinite(speed)&&speed>=.7;}).map(r=>r.mmsi)),ghostVessels=ghosts?movingVessels:new Set(),net=(approachers.size&&(eta||autoTrematage)||list.some(r=>r.distance<=localRadius&&ghostVessels.has(r.mmsi)&&!visuals.get(r.mmsi).declared))?getNetwork():null,points=[],trails=[];
   declaredCount=[...visuals.values()].filter(m=>m.declared).length;presentFerries();visibleVessels=new Set(list.map(r=>r.mmsi));if(document.getElementById('aisReceptionRows'))paintJournal();
   for(const r of list){
@@ -225,9 +248,13 @@
   }
   for(const id of ghostResets.keys())if(!visible||!visibleVessels.has(id))ghostResets.delete(id);
   for(const [id,memory]of trailMemory)if(now-(memory.source.receivedAt??now)>=60000)trailMemory.delete(id);
+  if(chartVisible&&remoteCenter){const localIds=new Set(points.map(p=>p.id));for(const r of remoteRows){if(now-r.time>300000||localIds.has(r.mmsi))continue;
+   const visual=M.visualMeasure(r,minimumMove),color=remoteColor(r.mmsi),label=C.vesselCard(r,'','AIS distant',uiCaption);
+   points.push({id:r.mmsi,lat:r.lat,lon:r.lon,label,remote:true,ghost:false,color,course:visual.course,hullCourse:M.hullCourse(r,visual),hitSize:(z,angle)=>C.vesselHitSize(r,z,angle??visual.course),html:(b,angle,z,neutral)=>symbol(r,null,'',color,b,angle,visual,z,neutral),cargo3D:window.NauticCargo3D?.descriptor(r,1-vesselTransparency/100)??null});
+  }}
   points.sort((a,b)=>Number(b.ghost)-Number(a.ghost));
   approachGate.prune(now);saveNotices();
-  window.nauticAISOverview?.(visible&&radiusKm>500?{lat:fix.lat,lon:fix.lon,radius:radiusKm}:null);
+  window.nauticAISOverview?.(chartVisible?{world:true,gps:C.valid(fix)?{lat:fix.lat,lon:fix.lon,radius:radiusKm}:null,remote:remoteCenter?{...remoteCenter,radius:remoteRadiusKm}:null,ids:points.filter(p=>!p.ghost).map(p=>String(p.id))}:null);
   frameCache={geo:{type:'FeatureCollection',features:trails},points};presentFrame(now);scheduleAnimation();
   if(phase.startsWith('Flux actif')){const entries=journalEntries().filter(confirmedMove),recent=entries.filter(r=>now-r.time<=300000).length;phase='Flux actif · '+recent+' déplacement(s) confirmé(s)'+(entries.length>recent?' · '+(entries.length-recent)+' ancien(s)':'')+(!entries.length?' · en attente de déplacement':'');}report();
  }
@@ -244,7 +271,7 @@
  function scheduleAnimation(){if(!animationFrame&&transitions.size&&foreground&&!document.hidden)animationFrame=requestAnimationFrame(()=>{animationFrame=0;const now=Date.now();if(now-lastAnimationPaint>=50){lastAnimationPaint=now;presentFrame(now);}scheduleAnimation();});}
  function presentFrame(now){return window.nauticResources?window.nauticResources.measure('AIS',()=>presentAISFrame(now)):presentAISFrame(now);}
  function presentAISFrame(now){const points=frameCache.points.map(p=>({...p})),features=[...frameCache.geo.features];
-  for(const [id,t]of transitions){const point=points.find(p=>p.id===id);if(!point||!smooth||!foreground||document.hidden){transitions.delete(id);continue;}if(t.start===null)t.start=now;const p=window.NauticAISTrails.interpolate(t.from,t.to,now-t.start);if(p.done){transitions.delete(id);continue;}Object.assign(point,{lat:p.lat,lon:p.lon,label:point.label});for(let i=0;i<features.length;i++){const f=features[i];if(f.properties.mmsi===id&&f.properties.rearTerminal){const coords=f.geometry.coordinates.map(c=>[...c]);coords[coords.length-1]=[p.lon,p.lat];features[i]={...f,geometry:{...f.geometry,coordinates:coords}};}}
+  for(const [id,t]of transitions){const point=points.find(p=>p.id===id);if(!point||point.remote||!smooth||!foreground||document.hidden){transitions.delete(id);continue;}if(t.start===null)t.start=now;const p=window.NauticAISTrails.interpolate(t.from,t.to,now-t.start);if(p.done){transitions.delete(id);continue;}Object.assign(point,{lat:p.lat,lon:p.lon,label:point.label});for(let i=0;i<features.length;i++){const f=features[i];if(f.properties.mmsi===id&&f.properties.rearTerminal){const coords=f.geometry.coordinates.map(c=>[...c]);coords[coords.length-1]=[p.lon,p.lat];features[i]={...f,geometry:{...f.geometry,coordinates:coords}};}}
    const target=points.find(g=>g.id===id+'-ghost'&&g.reset);
    if(target){
     const progress=p.progress;
@@ -297,12 +324,11 @@
   if(candidates.length>wideLimit)wideTruncated=true;const keep=new Set(C.selectWide(candidates,radiusKm,wideLimit).map(v=>v.id));for(const {id}of candidates)if(!keep.has(id))dropWide(id);
  }
  function setRadius(km){
-  const next=Math.max(10,Math.min(10000,Math.round(km/5)*5));if(!Number.isFinite(next)||next===radiusKm)return;
-  if((radiusKm>500)!==(next>500)){for(const id of [...wideIds])dropWide(id);wideJournal?.clear();}
+  const next=Math.max(10,Math.min(500,Math.round(km/5)*5));if(!Number.isFinite(next)||next===radiusKm)return;
   radiusKm=next;localStorage.setItem('nautic-ais-radius-km',String(radiusKm));clearWideRequest();lastWideSnapshot=0;wideTruncated=false;pruneWide();
   if(radiusKm===10)wideJournal?.clear();wideInfo();draw();
   // Only release/commit the slider, not every intermediate touch position.
-  if(radiusKm>10&&radiusKm<=500)wideTimer=setTimeout(()=>{wideTimer=0;wideSnapshot(true);},450);
+  if(radiusKm>10)wideTimer=setTimeout(()=>{wideTimer=0;wideSnapshot(true);},450);
  }
  // One active remote request at a time; successive sectors are separated
  // by at least five seconds. Cancelling the range or hiding Nautic cancels the cycle.
@@ -344,7 +370,7 @@
 
  function close(){snapshotRequest?.abort();snapshotRequest=null;cadence.pause();stream?.close();stream=null;subscribed=null;}
  function connect(){
-  if(!enabled||!foreground||document.hidden){clearWideRequest();close();draw();return;}
+  if(!enabled||!foreground||document.hidden){stopRemote();clearWideRequest();close();draw();return;}
   if(!C.valid(fix)){clearWideRequest();close();phase='Position GPS requise';draw();return;}
   if(stream&&subscribed&&C.distance(fix,subscribed)<500){pruneWide();draw();return;}
   close();let bbox;try{bbox=C.box(fix);}catch(e){phase=e.message;draw();return;}
@@ -360,17 +386,17 @@
   };
   source.onerror=()=>{if(stream===source){cadence.pause();phase='Connexion interrompue · nouvelle tentative';draw();}};
  }
- function configure(value){enabled=value===true;localStorage.setItem('nautic-ais-enabled',String(enabled));if(!enabled){movementNotice?.clear();safetyNotice?.clear();tow?.clear();saveTow(true);towBanner.hidden=true;clearWideRequest();close();rows.clear();wideIds.clear();wideJournal?.clear();wideBehavior?.clear();wideBehaviorCache.clear();lastWideSnapshot=0;wideTruncated=false;trailMemory.clear();transitions.clear();ghostResets.clear();cancelAnimationFrame(animationFrame);animationFrame=0;approachGate.clear();cadence.clear();received=0;rejected=0;lastPosition=0;lastPacket=0;phase='Arrêté';}connect();draw();}
+ function configure(value){enabled=value===true;localStorage.setItem('nautic-ais-enabled',String(enabled));if(!enabled){clearRemote();movementNotice?.clear();safetyNotice?.clear();tow?.clear();saveTow(true);towBanner.hidden=true;clearWideRequest();close();rows.clear();wideIds.clear();wideJournal?.clear();wideBehavior?.clear();wideBehaviorCache.clear();lastWideSnapshot=0;wideTruncated=false;trailMemory.clear();transitions.clear();ghostResets.clear();cancelAnimationFrame(animationFrame);animationFrame=0;approachGate.clear();cadence.clear();received=0;rejected=0;lastPosition=0;lastPacket=0;phase='Arrêté';}connect();draw();}
  window.nauticAISReplayBackground=events=>{if(!Array.isArray(events))return;for(const e of events.slice(-500))if(e?.type==='nautic-tow'){tow?.remember(e.tow);saveTow(true);if(Date.now()-e.tow?.time<=90000&&Date.now()>=e.tow.time)showTow(e.tow,true);}for(const e of events.slice(-500)){if(e?.type==='nautic-tow')continue;const time=Date.parse(e?.time);if(!Number.isFinite(time)||time>Date.now()+30000||Date.now()-time>86400000)continue;if(e.msg_type==='SafetyBroadcastMessage'){safetyLog?.record(e,true);continue;}if(!enabled)continue;const old=rows.get(String(e.mmsi)),r=parseReception(e,old,Date.now(),maxAge());if(r&&r!==old){rows.set(r.mmsi,r);wideIds.delete(r.mmsi);recordReception(r,old,'background');}}draw();};
  window.nauticAISStopWatch=()=>configure(false);
  window.nauticAISWatchSeed=()=>[...rows.values()].filter(r=>C.valid(fix)&&C.distance(fix,r)<=11000).slice(-300);
  window.nauticAISWatchKnown=()=>movementNotice?.saved()||[];
  window.nauticAISWatchTow=()=>tow?.saved()||null;
- window.nauticAISForeground=value=>{foreground=String(value)!=='false';if(!foreground){saveTow(true);flushJournal();transitions.clear();ghostResets.clear();cancelAnimationFrame(animationFrame);animationFrame=0;}connect();};
+ window.nauticAISForeground=value=>{foreground=String(value)!=='false';if(!foreground){saveTow(true);flushJournal();transitions.clear();ghostResets.clear();cancelAnimationFrame(animationFrame);animationFrame=0;}connect();if(foreground)remoteSnapshot();};
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;connect();});
  document.addEventListener('visibilitychange',connect);
- window.addEventListener('pagehide',()=>{clearWideRequest();close();});
- setInterval(()=>{if(!enabled)return;cadence.prune();for(const [id,r]of rows)if(Date.now()-r.time>maxAge()){rows.delete(id);wideIds.delete(id);seenRecent.delete(id);}pruneWide();connect();snapshot();wideSnapshot();draw();},15000);
+ window.addEventListener('pagehide',()=>{stopRemote();clearWideRequest();close();});
+ setInterval(()=>{if(!enabled)return;cadence.prune();for(const [id,r]of rows)if(Date.now()-r.time>maxAge()){rows.delete(id);wideIds.delete(id);seenRecent.delete(id);}pruneWide();connect();snapshot();wideSnapshot();remoteSnapshot();draw();},15000);
  setInterval(()=>{if(enabled&&foreground&&!document.hidden&&rows.size)draw();},1000);
  const content=document.getElementById('dialogContent');
  function settings(){

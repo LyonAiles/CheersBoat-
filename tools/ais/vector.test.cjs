@@ -73,12 +73,13 @@ try{
  const realBounds=context.vector.getBounds;context.vector.getBounds=()=>({contains:()=>true});events.get('move')();assert.equal(farMarker.el.style.visibility,'','a vessel actually in the visible footprint survives the old radius cutoff');context.vector.getBounds=realBounds;context.vector.getCenter=()=>({lng:remote.lon,lat:remote.lat});events.get('move')();assert.equal(farMarker.el.style.visibility,'','remote vessel visible again when exploring its own location');
  // Large-radius overview uses a separate, display-only vector layer.
  const overviewSources=new Map([['nautic-works',{}]]),overviewLayers=new Map(),filters=[];
- Object.assign(context.vector,{getSource:id=>overviewSources.get(id),getLayer:id=>overviewLayers.get(id),addSource:(id,source)=>overviewSources.set(id,source),addLayer:layer=>overviewLayers.set(layer.id,layer),setFilter:(id,filter)=>filters.push(filter),removeLayer:id=>overviewLayers.delete(id),removeSource:id=>overviewSources.delete(id)});
- const overview=context.window.nauticAISOverview,area={...near,radius:10000};
+ Object.assign(context.vector,{getSource:id=>overviewSources.get(id),getLayer:id=>overviewLayers.get(id),addSource:(id,source)=>overviewSources.set(id,{...source,setData(data){this.data=data}}),addLayer:layer=>overviewLayers.set(layer.id,layer),setFilter:(id,filter)=>filters.push(filter),removeLayer:id=>overviewLayers.delete(id),removeSource:id=>overviewSources.delete(id)});
+ const overview=context.window.nauticAISOverview,area={world:true,gps:{...near,radius:15},remote:{lat:15,lon:-61,radius:500},ids:['227123456']};
  assert.equal(overview(area),true);assert.match(overviewSources.get('nautic-ais-overview').url,/vessels\/tiles.json/);
- assert.equal(overviewLayers.get('nautic-ais-overview').type,'circle');assert.equal(filters.at(-1)[1][2],10000);assert.equal(filters.at(-1)[2][2],10000000);
- overview(area);assert.equal(filters.length,1,'unchanged position and radius do not reload the tile filter');
- overview({...area,radius:5000});assert.equal(filters.at(-1)[2][2],5000000);
+ assert.equal(overviewLayers.get('nautic-ais-overview').type,'circle');assert.equal(filters.at(-1)[1][2][1][0],'227123456');
+ const zones=overviewSources.get('nautic-ais-focus-zones').data;assert.equal(zones.features.length,3);assert.ok(Math.abs(C.distance(area.remote,{lat:zones.features[1].geometry.coordinates[0][1],lon:zones.features[1].geometry.coordinates[0][0]})-500000)<1);
+ overview(area);assert.equal(filters.length,1,'unchanged IDs do not reload the tile filter');
+ overview({...area,ids:[]});assert.equal(filters.at(-1),null);
  overview(null);assert.ok(!overviewSources.has('nautic-ais-overview')&&!overviewLayers.has('nautic-ais-overview'));
  console.log('PASS vector silhouettes, stable markers, SVG trail contrast, camera/tilt reprojection, map replacement and chart-only transparency');
 }finally{dom.window.close()}

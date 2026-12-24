@@ -1128,35 +1128,52 @@
  // vector tiles, not thousands of HTTP area queries or the local AIS watch.
  // Only chart symbols: never imported into the alert, movement or log feeds.
  const aisOverviewId='nautic-ais-overview',aisOverviewTiles='https://ais.openwaters.io/v1/vessels/tiles.json?kind=vessel&max_age=5m&max_age_moving=5m';
- let aisOverviewOwner=null,aisOverviewFix=null,aisOverviewAt=0;
+ const aisZonesId='nautic-ais-focus-zones',aisZoneLine=aisZonesId+'-line',aisZonePoint=aisZonesId+'-point';
+ let aisOverviewOwner=null,aisOverviewKey='',aisZonesKey='',aisOverviewAt=0;
+ function aisFocusFeatures(area){
+  const features=[];
+  for(const [kind,p]of [['gps',area.gps],['remote',area.remote]]){
+   if(!p)continue;
+   const color=kind==='gps'?'#75e0ef':'#ebba54',coordinates=[];
+   for(let i=0;i<=72;i++){const q=window.NauticAISMotion.advance(p,i*5,p.radius*1000);let lon=q.lon;if(i){const prev=coordinates.at(-1)[0];while(lon-prev>180)lon-=360;while(lon-prev< -180)lon+=360;}coordinates.push([lon,q.lat]);}
+   features.push({type:'Feature',geometry:{type:'LineString',coordinates},properties:{color,kind}});
+   if(kind==='remote')features.push({type:'Feature',geometry:{type:'Point',coordinates:[p.lon,p.lat]},properties:{color,kind}});
+  }
+  return {type:'FeatureCollection',features};
+ }
  window.nauticAISOverview=area=>{
-  if(aisOverviewOwner!==vector){aisOverviewOwner=vector;aisOverviewFix=null;aisOverviewAt=0;}
+  if(aisOverviewOwner!==vector){aisOverviewOwner=vector;aisOverviewKey='';aisZonesKey='';aisOverviewAt=0;}
   if(!active||!vector||!vector.getSource('nautic-works'))return false;
+  const clear=()=>{for(const id of [aisZonePoint,aisZoneLine,aisOverviewId])if(vector.getLayer(id))vector.removeLayer(id);for(const id of [aisZonesId,aisOverviewId])if(vector.getSource(id))vector.removeSource(id);aisOverviewKey='';aisZonesKey='';};
   try{
-   if(!area){
-    if(vector.getLayer(aisOverviewId))vector.removeLayer(aisOverviewId);
-    if(vector.getSource(aisOverviewId))vector.removeSource(aisOverviewId);
-    aisOverviewFix=null;return false;
-   }
+   if(!area){clear();return false;}
    if(!vector.getSource(aisOverviewId)){
     vector.addSource(aisOverviewId,{type:'vector',url:aisOverviewTiles});
+    const id=['coalesce',['get','mmsi'],['id']],palette=['#75e0ef','#ebba54','#81d6a5','#c6a9ec','#ef927c','#8cb9f4'];
     vector.addLayer({id:aisOverviewId,type:'circle',source:aisOverviewId,'source-layer':'vessels',
      paint:{'circle-radius':['interpolate',['linear'],['zoom'],0,1.5,6,3,12,4.5],
-      'circle-color':'#75e0ef','circle-opacity':.88,'circle-stroke-width':.5,'circle-stroke-color':'#123644'}});
-    aisOverviewFix=null;aisOverviewAt=Date.now();
+      'circle-color':['match',['%', ['abs',['to-number',id,0]],6],0,palette[0],1,palette[1],2,palette[2],3,palette[3],4,palette[4],5,palette[5],palette[0]],'circle-opacity':.88,'circle-stroke-width':.5,'circle-stroke-color':'#123644'}});
+    aisOverviewKey='';aisOverviewAt=Date.now();
    }
-   if(!aisOverviewFix||aisOverviewFix.radius!==area.radius||window.NauticAISCore.distance(aisOverviewFix,area)>1000){
-    const distance=['distance',{type:'Point',coordinates:[area.lon,area.lat]}];
-    vector.setFilter(aisOverviewId,['all',['>',distance,10000],['<=',distance,area.radius*1000]]);
-    aisOverviewFix={...area};
+   const ids=[...new Set(area.ids||[])].sort(),idKey=JSON.stringify(ids);
+   if(aisOverviewKey!==idKey){
+    vector.setFilter(aisOverviewId,ids.length?['!',['in',['to-string',['coalesce',['get','mmsi'],['id']]],['literal',ids]]]:null);
+    aisOverviewKey=idKey;
    }
+   const zoneKey=JSON.stringify([area.gps&&[area.gps.lat.toFixed(5),area.gps.lon.toFixed(5),area.gps.radius],area.remote]);
+   if(!vector.getSource(aisZonesId)){
+    vector.addSource(aisZonesId,{type:'geojson',data:aisFocusFeatures(area)});
+    vector.addLayer({id:aisZoneLine,type:'line',source:aisZonesId,filter:['==',['geometry-type'],'LineString'],paint:{'line-color':['get','color'],'line-width':1.5,'line-opacity':.7,'line-dasharray':[3,3]}});
+    vector.addLayer({id:aisZonePoint,type:'circle',source:aisZonesId,filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#ebba54','circle-radius':6,'circle-opacity':.25,'circle-stroke-color':'#ebba54','circle-stroke-width':2}});
+    aisZonesKey=zoneKey;
+   }else if(aisZonesKey!==zoneKey){vector.getSource(aisZonesId).setData(aisFocusFeatures(area));aisZonesKey=zoneKey;}
    if(Date.now()-aisOverviewAt>60000){
     if(typeof vector.refreshTiles==='function')vector.refreshTiles(aisOverviewId);
     else vector.getSource(aisOverviewId)?.setUrl?.(aisOverviewTiles);
     aisOverviewAt=Date.now();
    }
    return true;
-  }catch(_){try{if(vector.getLayer(aisOverviewId))vector.removeLayer(aisOverviewId);if(vector.getSource(aisOverviewId))vector.removeSource(aisOverviewId);}catch(_){}return false;}
+  }catch(_){try{clear();}catch(_){}return false;}
  };
 
  window.nauticVectorAIS=(geo,points=[])=>{

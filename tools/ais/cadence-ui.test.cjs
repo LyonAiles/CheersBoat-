@@ -10,7 +10,7 @@ try{
  let lon=2.299;const send=()=>{lon+=.001;source.onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:48.85,lon,time:new Date(clock).toISOString(),message:{Valid:true,Sog:0}})});};
  send();await new Promise(r=>setTimeout(r,300));assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('en mesure'));
  clock+=10000;send();clock+=10000;send();await new Promise(r=>setTimeout(r,300));
- const status=w.document.getElementById('aisTrafficStatus');assert.equal(status.textContent,'AIS · 1 pos. · 1 mouv. · ≈ 10 s');
+ const status=w.document.getElementById('aisTrafficStatus');assert.equal(status.textContent,'AIS · 15 km · 1 pos. · 1 mouv. · ≈ 10 s');
  const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
  w.document.getElementById('mapWrap').getBoundingClientRect=()=>rect(10,20,320,220);
  w.document.getElementById('mapGps').getBoundingClientRect=()=>rect(20,30,68,22);

@@ -12,7 +12,7 @@ try{
  }
  snapshot={url,options};return {ok:true,json:async()=>({features:[{id:226010040,geometry:{type:'Point',coordinates:[2.34458,48.85722]},properties:{msg_type:'PositionReport',seen:new Date(clock-10000).toISOString(),sog:8.1,cog:288.6,name:'TEST',source:'test'}}]})}};
  w.nauticVectorAIS=(geo,points)=>{frame={geo:{...geo,features:geo.features.filter(f=>!f.properties.rear)},points};return true};
- w.localStorage.setItem('nautic-ais-smooth','false');
+ w.localStorage.setItem('nautic-ais-smooth','false');w.localStorage.setItem('nautic-ais-radius-km','10');
  for(const name of ['nautic-ais-core.js','nautic-ais-motion.js','nautic-ais-journal.js','nautic-ais-behavior.js','nautic-ais.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.87,lon:2.396,t:clock,speed:0,acc:10}}));source.onmessage({data:JSON.stringify({type:'welcome'})});
  await new Promise(r=>setTimeout(r,300));assert.ok(snapshot.url.includes('max_age=30m'));assert.equal(snapshot.options.cache,'no-store');assert.ok(frame.points.find(p=>p.id==='226010040'),'silent SSE can display a recent real cached position');
@@ -23,7 +23,7 @@ try{
  // The AIS popup remains accessible even when only one position has arrived.
  const localSse=source.url;w.document.getElementById('aisTrafficStatus').click();
  assert.ok(w.document.getElementById('aisTrafficStatus').textContent.includes('1 pos.'),'single received position counted even without confirmed movement');assert.equal(w.document.querySelectorAll('#aisReceptionRows tr').length,1,'first position is listed before movement is confirmed');
- const slider=w.document.getElementById('aisRadius');assert.ok(slider);assert.equal(slider.min,'10');assert.equal(slider.max,'10000');assert.equal(slider.value,'10');
+ const slider=w.document.getElementById('aisRadius');assert.ok(slider);assert.equal(slider.min,'10');assert.equal(slider.max,'500');assert.equal(slider.value,'10');
  slider.value='100';slider.dispatchEvent(new w.Event('input'));assert.equal(w.document.getElementById('aisRadiusValue').textContent,'100 km');assert.equal(wideRequests.length,0,'no network while dragging');
  slider.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,850));
  assert.equal(w.localStorage.getItem('nautic-ais-radius-km'),'100');assert.equal(streamCount,1,'local safety stream not replaced');assert.equal(source.url,localSse);
@@ -44,12 +44,9 @@ try{
  assert.ok(frame.points.filter(p=>!p.ghost&&p.id!=='226010040').length<=160,'wide marker cap retained');
  assert.equal(streamCount,1,'local safety stream is untouched');assert.ok(frame.points.find(p=>p.id==='226010041')?.label.match(/Demi-tour|Bac \?/),'distant observed reversal analyzed without expanding the local safety stream');
  let overview=null;w.nauticAISOverview=area=>{overview=area;return true;};
- const beforeHuge=wideRequests.length;
- slider.value='10000';slider.dispatchEvent(new w.Event('input'));slider.dispatchEvent(new w.Event('change'));
- await new Promise(r=>setTimeout(r,800));
- assert.equal(w.localStorage.getItem('nautic-ais-radius-km'),'10000');
- assert.equal(overview.radius,10000,'continental view delegated to chart tiles');
- assert.equal(wideRequests.length,beforeHuge,'huge radius does not query giant areas');
+ w.dispatchEvent(new w.Event('nauticaisready'));await new Promise(r=>setTimeout(r,350));
+ assert.equal(overview.world,true);assert.equal(overview.gps.radius,500);
+ assert.ok(overview.ids.includes('226010040'),'detailed ships excluded from worldwide dots');
  assert.equal(streamCount,1,'local safety stream kept');
   const requestsBeforeHide=wideRequests.length;
  slider.value='10';slider.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,350));assert.ok(!frame.points.find(p=>p.id==='226010041'||p.id==='226010041-ghost'),'reducing radius removes vessel and ghost immediately');
