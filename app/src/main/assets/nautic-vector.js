@@ -20,6 +20,7 @@
    const c=(active&&vector?vector:map)?.getCenter();if(!c)return;
    selectedWorkPoint={lat:c.lat,lon:c.lng};lastWorksCompute=0;lastRender='';
    tidalTileTime=0;window.dispatchEvent(new Event('nautictidalviewport'));
+   updateSigns(); // independent of GPS and waterway-work downloads
    if(data){lastList=visibleWorks(workArea());renderWorks();}
    updateWorks();
   },650);
@@ -1155,6 +1156,7 @@
   lastWorksCompute=0;
   updateWorks();
  }
+ map?.on('moveend',()=>{if(!active)viewportWorks();});
  map?.on('click', e => {
   if (active) return;
   if(window.nauticSelectAISPoint?.({lat:e.latlng.lat,lon:e.latlng.lng}))return;
@@ -1434,8 +1436,8 @@
   signStatus=idf?'idf':tiles.length?'ready':'zoom';
   const approximateCount=signs.filter(p=>p.officialApproach).length;
   signButton.textContent=(idf?'Panneaux IDF · ':'Panneaux locaux · ')+(signs.length-approximateCount)+(approximateCount?' + ≈'+approximateCount:'');
-  // Keep the list available at local scale, including zero and network errors.
-  if(tiles.length)signButton.hidden=false;
+  // No status/button with an empty list. Background cell collection remains active.
+  signButton.hidden=!signs.length;
   if(!tiles.length){if(!idf)signButton.textContent='Panneaux · zoomer';return;}
   if(force)for(const tile of tiles){signRefresh.add(tile.id);signRetry.delete(tile.id);}
   if(localOnly)return;
