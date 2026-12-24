@@ -14,6 +14,7 @@
     node.addEventListener('contextmenu',e=>e.preventDefault());
    }if(chosen)chosen.id=id;
   }
+  const group=host?.querySelector('.maplibregl-ctrl-zoom-out')?.parentElement;if(group&&!group.querySelector('#aisTakeoff')){const b=document.createElement('button');b.type='button';b.id='aisTakeoff';b.textContent='↟';b.title='Décollage AIS';b.setAttribute('aria-label','Décollage AIS');b.style.cssText='font-size:23px;font-weight:bold;color:inherit';b.onclick=e=>{e.preventDefault();e.stopPropagation();window.nauticAISTakeoff?.();};group.append(b);}
  };
  for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,stop,true);
  document.addEventListener('visibilitychange',stop);window.nauticBindMapZoom();

@@ -91,5 +91,10 @@ try{
  ev(host,'pointerdown');now+=100;ev(dom.window,'pointerup');assert.equal(focus.length,1);
  ev(host,'pointerdown');ev(host,'pointermove',1,80);now+=600;ev(dom.window,'pointerup');assert.equal(focus.length,1);
  ev(host,'pointerdown');ev(host,'pointerdown',2);now+=600;ev(dom.window,'pointerup',2);ev(dom.window,'pointerup');assert.equal(focus.length,1);
+ // Programmed takeoff lands at roughly 1000 km wide, then long-press camera landing.
+ const calls=[];context.wrap=host;context.mapPitch=70;context.localStorage={getItem:()=>null};context.vector.getCenter=()=>({lat:42,lng:-83});context.vector.getZoom=()=>4;context.vector.getStyle=()=>({layers:[]});context.vector.stop=()=>{};context.vector.easeTo=o=>calls.push(o);context.vector.flyTo=o=>calls.push(o);context.vector.once=()=>{};context.vector.off=()=>{};context.window.nauticAnimationSpeed=()=>1;context.setTimeout=()=>0;context.clearTimeout=()=>{};
+ vm.runInContext(s.slice(s.indexOf(' function lightFlight('),s.indexOf(' window.nauticMapZoomBy=')),context);
+ assert.equal(context.window.nauticAISTakeoff(),true);assert.equal(calls[0].pitch,0);assert.ok(calls[0].zoom<7);
+ assert.equal(context.window.nauticAISLand({lat:15,lon:-61}),true);assert.equal(calls[1].zoom,13);assert.equal(calls[1].pitch,70);assert.equal(calls[1].center[0],-61);
  console.log('PASS vector silhouettes, stable markers, SVG trail contrast, camera/tilt reprojection, map replacement and chart-only transparency');
 }finally{dom.window.close()}

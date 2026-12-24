@@ -213,8 +213,9 @@ function renderPaletteColors(){
  }
 }
 window.addEventListener('nautic-palette-colors-change',renderPaletteColors);
+function paletteLocation(){const view=window.nauticWeatherMapLocation?.();return view?.manual&&Number.isFinite(view.lat)&&Number.isFinite(view.lon)?view:latest;}
 function updateDayNight(){
- const effective=dayNight.effective(new Date(),latest);
+ const effective=dayNight.effective(new Date(),paletteLocation());
  const previous=state.mapPalette;
  state.mapPalette=effective;
  window.nauticCompassContrast?.(effective);
@@ -227,11 +228,13 @@ function updateDayNight(){
  }
 }
 window.nauticDayNightMode=()=>dayNight.choice;
-window.nauticToggleDayNight=()=>{dayNight.cycle(new Date(),latest);updateDayNight();};
+window.nauticToggleDayNight=()=>{dayNight.cycle(new Date(),paletteLocation());updateDayNight();};
 // A minute is sufficient for sunrise/sunset; first fix corrects the fallback.
 let havePaletteFix=!!latest;
 window.addEventListener('nauticgpsfix',()=>{if(!havePaletteFix){havePaletteFix=true;updateDayNight();}});
 window.nauticEvery(()=>{if(dayNight.choice==='auto')updateDayNight();},60000,true);
+window.addEventListener('nautic-weather-map-settled',()=>{if(dayNight.choice==='auto')updateDayNight();});
+window.addEventListener('nauticmapfollow',()=>{if(dayNight.choice==='auto')updateDayNight();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dayNight.choice==='auto')updateDayNight();});
 
 // Both chart settings and the two lower quick buttons share one pitch setter.
