@@ -33,7 +33,7 @@ const dom=new JSDOM('<div id="app"><div id="mapWrap"></div></div>',{url:'https:/
  w.NauticCatalog.setLanguage('en');await wait();assert.equal(get('sondeurPlay').getAttribute('aria-label'),'Pause simulation');
  w.NauticCatalog.setLanguage('fr');await wait();
  get('sondeurDemo').value='relief';get('sondeurDemo').dispatchEvent(new w.Event('change'));
- assert.equal(get('sondeurPlay').textContent,'⏸','switching view keeps the demo playing');
+ assert.ok(get('sondeurDemo').disabled,'graph mode is reserved to the Nautic profile');assert.equal(d.querySelector('.sondeur-plot').classList.contains('sondeur-relief-demo'),false,'a forced input event cannot override the bars');assert.equal(get('sondeurPlay').textContent,'⏸','demo keeps playing');
  get('sondeurPlay').click();assert.equal(get('sondeurPlay').textContent,'▶');
  get('sondeurPlay').click();assert.equal(get('sondeurPlay').textContent,'⏸');
  get('sondeurToggle').click();

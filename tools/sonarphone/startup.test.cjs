@@ -149,25 +149,41 @@ try {
  assert.ok(!get('mapWrap').classList.contains('nautic-lower-toolbar-visible'));
 
  assert.deepEqual([...get('nauticMapReadouts').children].map(el=>el.id),['nauticTidalStatus','aisTrafficStatus','mapGps']);
- assert.ok(get('nauticSonarMenu').querySelector('svg'),'font-independent transducer icon');
+ const mainSonde=get('sondeurToggle');
+ assert.ok(mainSonde.querySelector('svg'),'font-independent transducer icon');
+ assert.ok(get('nauticMapToolbar').contains(mainSonde),'297 is now the main direct switch');
+ assert.equal(get('nauticSonarMenu'),null,'no separate sonar menu');
  const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
- assert.match(css,/#nauticMapToolbar\{[^}]*grid-template-columns:repeat\(8,/,'two additional slots reserved');
- assert.match(css,/#sondeurToggle\{grid-column:1;grid-row:1/,'297 comes first, directly beneath Sonde');
- assert.match(css,/#sondeurReplay\{grid-column:2;grid-row:1/);
- assert.match(css,/#sondeurPlay\{grid-column:3;grid-row:1/);
- assert.match(css,/#sondeurOptions\{grid-column:4;grid-row:1/);
- assert.match(get('sondeurToggle').style.getPropertyValue('--sonde-icon'),/data:image\/svg/,'sonde pictogram compatible with Android fonts');
+ assert.match(css,/#nauticMapToolbar\{[^}]*grid-template-columns:repeat\(8,/);
  assert.equal(get('compass'),originalCompass);assert.equal(get('mapLayers'),originalLayers);
  assert.ok(get('nauticMapToolbar').contains(originalLayers));assert.ok(get('weatherCard').contains(get('sondeurTemperature')));
  assert.ok(get('sondeurDepth').hidden);assert.ok(get('sondeurTemperature').hidden);
  assert.ok(w.document.querySelector('.sondeur-tools').hidden);
- get('nauticSonarMenu').click();assert.ok(!w.document.querySelector('.sondeur-tools').hidden);assert.deepEqual(calls,['ready'],'opening the menu never starts the sonar');
- get('nauticSonarMenu').click();assert.ok(w.document.querySelector('.sondeur-tools').hidden);
+ assert.equal(get('sondeurSourceMode').value,'live','real source is the safe default');
+ for(const [id,value] of Object.entries({sondeurMax:'3',sondeurCaution:'2',sondeurDraft:'1.5',sondeurAlert:'1.8',sondeurAlpha:'64',sondeurAxis:'88',sondeurWidth:'2',sondeurBarColor:'black',sondeurScene:'none',sondeurWaveBackground:'none',sondeurDemo:'bars',sondeurWaterSpace:'190',sondeurWaveColor:'graphite',sondeurWaveThickness:'185'}))assert.equal(get(id).value,value,id+' matches requested defaults');
+ for(const id of ['sondeurWideMarks','sondeurBottomDetail'])assert.equal(get(id).checked,true);
+ for(const id of ['sondeurHullOutline','sondeurSunRays','sondeurShimmer'])assert.equal(get(id).checked,false);
+ for(const id of ['sondeurAlpha','sondeurMax','sondeurAxis','sondeurWidth','sondeurBarColor','sondeurHullOutline','sondeurBottomDetail','sondeurScene','sondeurWaveBackground','sondeurSunRays','sondeurShimmer','sondeurDemo','sondeurWideMarks','sondeurWaterSpace','sondeurWaveColor','sondeurWaveThickness'])assert.ok(get(id).disabled,id+' is fixed by Nautic');
+ for(const id of ['sondeurAlert','sondeurCaution','sondeurDraft','sondeurSourceMode'])assert.equal(get(id).disabled,false,id+' remains configurable');
+ mainSonde.click();assert.deepEqual(calls.at(-1),{enabled:true,beam:8},'first click directly opens real sonar');
+ assert.ok(!w.document.querySelector('.sondeur-plot').hidden);
+ const livePlot=w.document.querySelector('.sondeur-plot');get('sondeurAlpha').value='0';get('sondeurAlpha').dispatchEvent(new w.Event('input'));get('sondeurScene').value='photo';get('sondeurScene').dispatchEvent(new w.Event('change'));assert.equal(livePlot.style.opacity,'0.36');assert.equal(livePlot.dataset.scene,'none');get('sondeurAlpha').value='64';get('sondeurScene').value='none';
+ mainSonde.click();assert.ok(w.document.querySelector('.sondeur-plot').hidden,'second click restores chart without disconnecting');
+ assert.ok(w.document.querySelector('.sondeur-tools').hidden,'never opens submenu');
  get('nauticMapAIS').click();assert.equal(journals,1);
- get('nauticSonarMenu').click();get('sondeurOptions').click();assert.ok(w.document.querySelector('.sondeur-tools').hidden,'settings choice closes submenu');assert.ok(!get('sondeurSettings').hidden,'chosen settings remain visible');
- get('nauticSonarMenu').click();get('sondeurReplay').click();assert.ok(w.document.querySelector('.sondeur-tools').hidden,'replay choice closes submenu');assert.ok(!w.document.querySelector('.sondeur-replay').hidden);get('sondeurReplayClose').click();
-
-
+ const general=w.document.createElement('dialog');general.id='dialog';general.innerHTML='<details open><summary>Sondeur</summary><div id="settingSondeurHost"></div></details>';w.document.body.append(general);general.showModal();
+ w.nauticMountSondeurSettings(get('settingSondeurHost'));
+ assert.ok(general.contains(get('sondeurOptions')));assert.ok(get('sondeurSettings').hidden,'advanced controls folded initially');
+ get('sondeurOptions').click();assert.ok(!get('sondeurSettings').hidden);
+ assert.ok(general.contains(get('sondeurMax')),'actual controls moved, not copied');
+ get('sondeurOptions').click();assert.ok(get('sondeurSettings').hidden);
+ get('sondeurOptions').click();assert.ok(!get('sondeurSettings').hidden);
+ general.close();general.dispatchEvent(new w.Event('close'));assert.ok(get('sondeurSettings').hidden);
+ assert.ok(get('nauticSondeur').contains(get('sondeurSettings')),'controls parked safely after close');
+ general.showModal();w.nauticMountSondeurSettings(get('settingSondeurHost'));get('sondeurOptions').click();
+ assert.ok(general.contains(get('sondeurSettings'))&&!get('sondeurSettings').hidden,'reopen reuses same state and listeners');
+ general.close();general.dispatchEvent(new w.Event('close'));
+ get('sondeurReplay').click();assert.ok(w.document.querySelector('.sondeur-tools').hidden,'existing replay does not open submenu');assert.ok(!w.document.querySelector('.sondeur-replay').hidden);get('sondeurReplayClose').click();
  get('sonarPhoneConnect').click();assert.deepEqual(calls.at(-1),{enabled:true,beam:8});
  get('sonarPhoneControls').click();assert(get('sonarDeviceDialog').open);
  assert.equal(get('nauticSondeur').contains(get('sonarDeviceDialog')),false,'dialog deliberately lives outside the panel');
@@ -193,15 +209,26 @@ try {
 
  assert.equal(get('sondeurPlay').hidden,true,'demo start is hidden');
  assert.equal(get('sondeurSimulationRate').closest('label').hidden,true,'demo speed is hidden');
- assert.equal(get('sondeurToggle').textContent,'Sonde');
+ assert.equal(get('sondeurToggle').getAttribute('aria-label'),'Sonde');
  w.nauticSondeurSetEnabled(false);
- assert.equal(get('nauticSondeur').hidden,true,'297 owns the whole sonar panel');assert.ok(get('sondeurTemperature').hidden);assert.ok(get('nauticSonarMenu').hidden);assert.ok(!get('nauticMapToolbar').hidden);
+ assert.equal(get('nauticSondeur').hidden,true,'297 owns the whole sonar panel');assert.ok(get('sondeurTemperature').hidden);assert.ok(get('sondeurToggle').hidden);assert.ok(!get('nauticMapToolbar').hidden);
  assert.deepEqual(calls.at(-1),{enabled:false,beam:8},'297 stops the physical link');
  assert.equal(w.nauticSondeur.addReading(1),false,'disabled sonar cannot trigger readings or alarms');
  w.nauticSondeurSetEnabled(true);assert.equal(get('nauticSondeur').hidden,false);
  const caution=get('sondeurCaution');caution.value='3';caution.dispatchEvent(new w.Event('input'));const alert=get('sondeurAlert');alert.value='2.5';alert.dispatchEvent(new w.Event('input'));
  const soundsBeforeDemo=sonarSounds.length,alertsBeforeDemo=JSON.stringify(w.nauticSondeurAlertPoints());
- get('sondeurDemoStart').click();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');get('sondeurDemoStart').click();assert.equal(get('sondeurTitle').textContent,'Sonde');
+ general.showModal();w.nauticMountSondeurSettings(get('settingSondeurHost'));const mode=get('sondeurSourceMode');const connectionsBeforeMode=calls.length;mode.value='demo';mode.dispatchEvent(new w.Event('change'));assert.equal(calls.length,connectionsBeforeMode,'choosing mode does not start sonar');assert.equal(JSON.parse(w.localStorage.getItem('nautic-sondeur-settings')).sourceMode,'demo');general.close();general.dispatchEvent(new w.Event('close'));mainSonde.click();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');mainSonde.click();assert.equal(get('sondeurTitle').textContent,'Sonde');
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');
+ // Existing device settings and saved source survive a new startup, but
+ // changing default graphics never starts the real or fictitious sounder.
+ const prior=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',url:'https://nautic.test/'});
+ try{
+  const v=prior.window,connections=[];v.HTMLCanvasElement.prototype.getContext=()=>null;v.NauticAndroid={sonarPhoneConnect(...args){connections.push(args);}};
+  v.localStorage.setItem('nautic-sondeur-settings',JSON.stringify({alpha:25,max:12,axis:50,width:5,critical:1.5,caution:2.4,draft:1.35,draftUpdated:true,barColor:'auto',scene:'photo',demo:'relief',mapWaves:'fine',wideMarks:false,bottomDetail:false,waterSpace:150,waveThickness:100,sourceMode:'demo'}));
+  v.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
+  const read=id=>v.document.getElementById(id);
+  for(const [id,value] of Object.entries({sondeurAlpha:'64',sondeurMax:'3',sondeurAxis:'88',sondeurWidth:'2',sondeurAlert:'1.5',sondeurCaution:'2.4',sondeurDraft:'1.35',sondeurBarColor:'black',sondeurScene:'none',sondeurDemo:'bars',sondeurWaveBackground:'none',sondeurWaterSpace:'190',sondeurWaveThickness:'185',sondeurSourceMode:'demo'}))assert.equal(read(id).value,value,id+' imposes the visual profile but preserves nautical choices');
+  assert.equal(read('sondeurWideMarks').checked,true);assert.equal(read('sondeurBottomDetail').checked,true);assert.deepEqual(connections,[]);assert.ok(v.document.querySelector('.sondeur-plot').hidden);
+ }finally{prior.window.close();}
  console.log('PASS: full sonar DOM startup, native ready/connect, external dialog, apply and sample rendering');
 } finally {dom.window.close();}

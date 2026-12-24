@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
 (async()=>{
- const dom=new JSDOM('<div id="app"><button id="nauticSettingsButton">Paramètres</button><button id="mapLayers">Carte</button><button id="nauticMapAIS">AIS</button><button id="mapRecenter">GPS</button><button id="notesCard">Notes</button></div><dialog id="dialog"><div id="content"></div></dialog>',{runScripts:'outside-only',pretendToBeVisual:true});
+ const dom=new JSDOM('<div id="app"><button id="nauticSettingsButton">Paramètres</button><button id="mapLayers">Carte</button><button id="nauticMapAIS">AIS</button><button id="mapRecenter">GPS</button><button id="notesCard">Notes</button><button id="sondeurToggle">Sonde</button></div><dialog id="dialog"><div id="content"></div></dialog>',{runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document,get=id=>d.getElementById(id),dialog=get('dialog'),content=get('content'),messages=[],native=[],captures=[],delays=[];let triggered=0,opened=0,scrolled=0;
  const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
  w.HTMLElement.prototype.getBoundingClientRect=function(){return this===dialog?rect(30,40,360,600):rect(60,100,180,30)};
@@ -26,6 +26,15 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  w.nauticChooseLocatedObject('54');assert.equal(captures.length,1);assert.deepEqual(captures[0].slice(0,2),[54,'mapRecenter']);
  w.nauticChooseLocatedObject('54');assert.equal(captures.length,1,'no repeated capture');w.nauticCancelLocatedObject();
  assert.equal(await w.nauticLocateObject(1001),true);marker().click();assert.equal(captures.length,2);assert.deepEqual(captures[1].slice(0,2),[1001,'mapWaterOnly']);assert.equal(triggered,0);assert.ok(marker(),'retain marker while capture is pending');w.nauticCancelLocatedObject();assert.equal(marker(),null);
+ // The former submenu number resolves to the direct switch; locating it never connects.
+ get('sondeurToggle').onclick=()=>triggered++;
+ dialog.close();assert.equal(await w.nauticLocateObject(1021),true);assert.equal(native.at(-1)[0],1021);assert.equal(triggered,0);
+ w.nauticCancelLocatedObject();
+ w.nauticLocatorOpeners={sonarSection:()=>{content.innerHTML='<details open><summary>Sondeur</summary><select id="sondeurSourceMode"><option value="live">Sonde réelle</option></select><button id="sondeurOptions">Réglages détaillés</button><div id="sondeurSettings" hidden><input id="sondeurAlpha" value="64"></div></details>';get('sondeurOptions').onclick=()=>{get('sondeurSettings').hidden=false;};get('sondeurAlpha').onclick=()=>triggered++;dialog.showModal();}};
+ assert.equal(await w.nauticLocateObject(299),true);assert.ok(get('sondeurSettings').hidden,'299 is located without expanding the advanced button');
+ assert.equal(await w.nauticLocateObject(890),true);assert.ok(!get('sondeurSettings').hidden);assert.equal(get('sondeurAlpha').value,'64');assert.equal(triggered,0);
+ assert.equal(await w.nauticLocateObject(1046),true);assert.equal(get('sondeurSourceMode').value,'live');assert.equal(triggered,0);
+ w.nauticCancelLocatedObject();
  const java=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');assert.ok(java.includes('index.dismiss();js("nauticLocateObject",row.optString("id"))'));assert.ok(java.includes('js("nauticChooseLocatedObject",Integer.toString(number))'));assert.ok(java.includes('clearLocatedObject();},20000)'));
  const notes=fs.readFileSync('app/src/main/java/fr/nautic/test/NotesPad.java','utf8');assert.ok(notes.includes('carryRow.removeView(number);},20000)'));
  dom.window.close();console.log('Object locator: safe navigation, one marker, native bridge, no control action.');

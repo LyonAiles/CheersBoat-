@@ -715,7 +715,7 @@ document.addEventListener('pointercancel',()=>{if(dragging){dragging.el.classLis
 
 applyAppearance();
 
-function settingsDialog(){
+function settingsDialog(sounderSection=false){
  openModal(tr('Paramètres','Settings'),`<p class="muted">Nautic accepte le redimensionnement Android. Le mode fenêtre flottante dépend du téléphone.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide Nautic")}</button></div><h3>Apparence et disposition</h3>
  <label>Modèle de présentation<select class="nautic-select" id="settingLayout"><option value="navigation">Navigation</option><option value="manoeuvres">Manœuvres — caméras agrandies</option><option value="custom">Personnalisé</option></select></label>
  <button type="button" id="settingArrange">↔ Déplacer les panneaux</button>
@@ -737,6 +737,7 @@ function settingsDialog(){
  <p class="muted">0 % : disposition habituelle. Réduit d’abord les espaces verticaux entre les rangées et autour de la carte, puis légèrement la hauteur des boutons.</p>
  <label>Taille générale : <output id="settingScaleValue">${state.appearance.scale}%</output><input type="range" id="settingScale" min="80" max="130" step="5" value="${state.appearance.scale}"></label>
  <h3>Tableau de bord</h3>${dashboardButtons.map(([id,label])=>`<label class="settingRow"><input type="checkbox" data-button="${id}" ${state.buttons[id]===false?'':'checked'}><span>${label}</span></label>`).join('')}
+ <h3>Sondeur</h3><div id="settingSondeurHost"></div>
  <h3>Mon Bateau · localisation</h3>
  <label>Position utilisée pour la météo et les informations locales<select id="settingBoatLocation" class="nautic-select"><option value="chatillon" ${(state.boatLocation?.mode||'chatillon')==='chatillon'?'selected':''}>Châtillon-sur-Loire</option><option value="gps" ${state.boatLocation?.mode==='gps'?'selected':''}>GPS actuel</option><option value="saved" ${state.boatLocation?.mode==='saved'?'selected':''}>Point GPS mémorisé</option></select></label>
  ${field('Latitude mémorisée (de −90 à 90)','settingBoatLat',state.boatLocation?.lat??'')}
@@ -796,6 +797,8 @@ function settingsDialog(){
    const summary=document.createElement('summary');summary.textContent=node.textContent;details.appendChild(summary);content.insertBefore(details,node);node.remove();group=details;
   }else if(group&&!node.classList.contains('dialogActions'))group.appendChild(node);
  }
+ window.nauticMountSondeurSettings?.(get('settingSondeurHost'));
+ if(sounderSection===true)get('settingSondeurHost')?.closest('details')?.setAttribute('open','');
  for(const panel of [...content.querySelectorAll('.emPanel')]){
   const heading=panel.querySelector('h3');if(!heading)continue;
   const details=document.createElement('details');details.className='nautic-settings-subgroup';const summary=document.createElement('summary');summary.textContent=heading.textContent;details.appendChild(summary);heading.remove();while(panel.firstChild)details.appendChild(panel.firstChild);panel.replaceWith(details);
@@ -855,7 +858,7 @@ function settingsDialog(){
  };
  get('settingHelp').onclick=()=>window.nauticShowHelp?.();
  const markDirty=()=>{saveButton.disabled=false;saveButton.textContent='● Enregistrer';saveButton.classList.add('nautic-dirty')};
- dialog.querySelectorAll('#dialogContent input,#dialogContent select,#dialogContent textarea').forEach(el=>{if(el.id==='settingLanguage')return;el.addEventListener('input',markDirty);el.addEventListener('change',markDirty)});
+ dialog.querySelectorAll('#dialogContent input,#dialogContent select,#dialogContent textarea').forEach(el=>{if(el.id==='settingLanguage'||el.closest('.sondeur-general-settings'))return;el.addEventListener('input',markDirty);el.addEventListener('change',markDirty)});
  get('settingTimerMeasure').onclick=()=>{dialog.close();setTimeout(()=>window.nauticWater.measure(),250)};
  get('settingOperationLog').onclick=()=>nativeCall('openOperationLog');
  get('settingTimerResult').onclick=()=>window.nauticWater.lastMeasurement();
@@ -987,7 +990,7 @@ function applyObjectNumbers(){
 }
 
 applyObjectNumbers();
-window.nauticLocatorOpeners={equipment:()=>equipmentDialog(),sms:()=>emergencyDialog('urgent',true)};
+window.nauticLocatorOpeners={equipment:()=>equipmentDialog(),sms:()=>emergencyDialog('urgent',true),sonarSection:()=>settingsDialog(true)};
 settingsButton.onclick=settingsDialog;applyVisibility();
 if(state.mapEngine==='legacy')setLayer(state.map);
 })();

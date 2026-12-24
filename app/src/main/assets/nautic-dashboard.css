@@ -945,8 +945,8 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap #nauticMapToolbar .chart-toolbar-slot{display:grid;justify-items:center;align-content:center;min-width:0;gap:1px;touch-action:manipulation;cursor:pointer}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-caption{font-size:clamp(7px,1.9vw,9px);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;color:#b4dce6;pointer-events:none}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-button{position:relative!important;inset:auto!important;margin:0!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:min(calc(100% - 4px),48px)!important;height:auto!important;aspect-ratio:1;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;padding:0!important;border-radius:6px!important;border:1px solid #6fa7b4!important;background:#143d52bc!important;box-shadow:none!important;font-size:0!important;line-height:1!important;opacity:1!important;transform:none!important;overflow:visible!important}
-#app #mapWrap #nauticMapToolbar .chart-toolbar-button:not(#compass,#nauticSonarMenu)::before{content:"";position:absolute;inset:0;margin:auto;width:68%;height:68%;background:var(--chart-icon-image) center/contain no-repeat;pointer-events:none}
-#app #mapWrap #nauticMapToolbar :is(#compass,#nauticSonarMenu) svg{position:absolute;inset:0;margin:auto;width:76%;height:76%;max-height:none;filter:none;color:#e3f7fd;pointer-events:none}
+#app #mapWrap #nauticMapToolbar .chart-toolbar-button:not(#compass,#sondeurToggle)::before{content:"";position:absolute;inset:0;margin:auto;width:68%;height:68%;background:var(--chart-icon-image) center/contain no-repeat;pointer-events:none}
+#app #mapWrap #nauticMapToolbar :is(#compass,#sondeurToggle) svg{position:absolute;inset:0;margin:auto;width:76%;height:76%;max-height:none;filter:none;color:#e3f7fd;pointer-events:none}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-button:disabled{opacity:.48!important;cursor:default;border-style:dashed!important}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-slot:has(button:disabled){cursor:default}
 #app #mapWrap #nauticMapToolbar .chart-toolbar-button:is([aria-expanded="true"],[aria-pressed="true"]){background:#216579c9!important;border-color:#a1e2ed!important}
@@ -958,11 +958,6 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap.nautic-chart-toolbar .sondeur-title,#app #mapWrap.nautic-chart-toolbar .sondeur-actions{display:contents}
 #app #mapWrap.nautic-chart-toolbar .sondeur-measures,#app #mapWrap.nautic-chart-toolbar #sondeurTitle,#app #mapWrap.nautic-chart-toolbar #sonarPhoneBadge{display:none!important}
 #app #mapWrap.nautic-chart-toolbar .sondeur-tools button{position:relative;width:min(calc(100% - 4px),31px)!important;height:auto!important;aspect-ratio:1;min-width:0!important;min-height:0!important;padding:0!important;display:grid;place-items:center;border-radius:6px;font-size:19px!important;line-height:1}
-#app #mapWrap.nautic-chart-toolbar #sondeurToggle{grid-column:1;grid-row:1;font-size:0!important}
-#app #mapWrap.nautic-chart-toolbar #sondeurReplay{grid-column:2;grid-row:1}
-#app #mapWrap.nautic-chart-toolbar #sondeurPlay{grid-column:3;grid-row:1}
-#app #mapWrap.nautic-chart-toolbar #sondeurOptions{grid-column:4;grid-row:1}
-#app #mapWrap.nautic-chart-toolbar #sondeurToggle::before{content:"";position:absolute;inset:10%;background:var(--sonde-icon) center/contain no-repeat;pointer-events:none}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth{position:absolute!important;left:50%;top:calc(var(--sondeur-menu-stack-height,0px) + 6px);transform:translateX(-50%);width:auto!important;min-width:70px;padding:2px 9px;border-radius:8px;background:#082a3c80;z-index:4;pointer-events:none;text-align:center}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth[data-demo="true"]::before{content:attr(data-demo-label);display:block;font:600 9px system-ui;color:#ffd69c}
 #app #mapWrap.nautic-chart-toolbar #sondeurDepth[hidden],#app #weatherCard #sondeurTemperature[hidden]{display:none!important}
@@ -1070,3 +1065,5 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap #nauticMapToolbar #nauticNavigationResume:active{background:#c44740!important}
 /* Behind sonar traces and depth figures; weather remains actual, not demo data. */
 #mapWrap .sondeur-plot #nauticWeatherSky{top:0;z-index:0}
+
+#app #mapWrap #nauticMapToolbar #sondeurToggle[data-source="demo"]{border-color:#e6b56f!important}
