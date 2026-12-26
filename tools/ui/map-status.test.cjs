@@ -18,6 +18,33 @@ try{
  console.log('PASS contextual route and sign statuses, point selection with and without GPS, recovery after empty data');
 }finally{dom.window.close()}
 
+
+// Departure city is a distinct, transient choice and stale results cannot change it.
+{
+ const dom=new JSDOM('<dialog id="dialog" open></dialog>'),doc=dom.window.document;
+ const code=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8'),calls=[],trips=[];
+ let gps={lat:47,lon:-1};
+ const c={document:doc,window:{},$:id=>doc.getElementById(id),modal:(title,body)=>{const d=doc.getElementById('dialog');d.innerHTML=body;d.open=true;d.close=()=>d.open=false;},
+  native:{searchMapCity:(name,id)=>calls.push({name,id})},currentDeparture:()=>gps,stableFix:null,selection:null,validPoint:p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon),calculateTrip:(...a)=>trips.push(a),choose:()=>{},map:null,active:false};
+ vm.createContext(c);vm.runInContext(code.slice(code.indexOf(' let cityRequest='),code.indexOf(' function editClosure(')),c);
+ const search=(name,lat,lon)=>{doc.getElementById('cityName').value=name;doc.getElementById('cityForm').onsubmit({preventDefault(){}});c.window.nauticCitySearchResult(JSON.stringify({request:calls.at(-1).id,cities:[{nom:name,codeDepartement:'44',centre:{coordinates:[lon,lat]}}]}));};
+ c.searchCity();search('Nantes',47.2,-1.55);const row=doc.querySelector('.city-result-row');assert.equal(row.children.length,3);row.children[2].click();assert.match(doc.getElementById('cityDepartureLabel').textContent,/Nantes/);
+ const earlier=calls.at(-1).id;c.window.nauticCitySearchResult(JSON.stringify({request:earlier,cities:[{nom:'Ancien résultat',centre:{coordinates:[1,2]}}]}));assert.equal(doc.getElementById('cityResults').children.length,0);
+ search('Ancenis',47.36,-1.18);doc.querySelector('.city-result-row').children[1].click();assert.equal(trips[0][0].lat,47.2);assert.equal(trips[0][1].lat,47.36);
+ c.searchCity();search('Ancenis',47.36,-1.18);doc.querySelector('.city-result-row').children[1].click();assert.equal(trips[1][0].lat,gps.lat,'new search restores default GPS');
+ dom.window.close();
+}
+{
+ const code=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8'),pkReadout={},window={};let land=false;
+ const c={window,pkReadout,options:{mapEngine:'vector'},navigationMapEngine:x=>x,pkFix:{lat:47,lon:-1,acc:8,t:Date.now()},validPoint:p=>!!p,pkRenderedAt:0,pkModel:null,pkPrevious:null,pkDirection:0,pkTr:x=>x};
+ window.nauticLandRoute={active:()=>land};
+ vm.createContext(c);vm.runInContext(code.slice(code.indexOf(' function pkNavigationVisible('),code.indexOf(' async function updatePk(')),c);
+ c.pkRender(true);assert.equal(pkReadout.hidden,false);window.nauticMapFreePan=true;c.pkRender(true);assert.equal(pkReadout.hidden,true);
+ window.nauticMapFreePan=false;land=true;c.pkRender(true);assert.equal(pkReadout.hidden,true);land=false;c.pkRender(true);assert.equal(pkReadout.hidden,false);
+ window.nauticMapInteracting=true;c.pkRender(true);assert.equal(pkReadout.hidden,true);
+ console.log('PASS city-to-city planning, stale city response guard and PK limited to GPS-follow navigation');
+}
+
 // Sign positions and successful empty cells survive an app restart, even if old.
 (async()=>{
  const fs=require('node:fs'),source=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8'),D=require('../../app/src/main/assets/nautic-local-data.js'),W=require('../../app/src/main/assets/nautic-waterways.js');

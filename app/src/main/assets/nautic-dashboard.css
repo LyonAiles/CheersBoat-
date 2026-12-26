@@ -1070,8 +1070,8 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap #nauticMapToolbar #sondeurToggle[data-source="demo"]{border-color:#e6b56f!important}
 
 /* The destination menu remains readable when space or translation length varies. */
-#dialog .destination-menu{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:6px}
-#dialog .destination-menu button{min-width:0;min-height:44px;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.2;padding:8px}
+#dialog .destination-menu{grid-template-columns:minmax(0,1fr);align-items:stretch;gap:4px}
+#dialog .destination-menu button{min-width:0;min-height:44px;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.2;padding:6px 10px}
 #dialog .destination-menu h3{grid-column:1/-1;margin:4px 0 0;font-size:12px;color:#ffdf72}
 @media(max-width:350px){#dialog .destination-menu{grid-template-columns:minmax(0,1fr)}}
 @media(orientation:portrait){

@@ -184,6 +184,7 @@ window.nauticResumeNavigation=()=>{
   state.mapEngine=state.lastMapEngine==='legacy'&&layerDefs[state.map]?'legacy':'vector';
   window.nauticChartSelection(state.mapEngine);persist();
  }
+ if(!terrestrial)setChartPitch(MAX_VECTOR_PITCH);
  resumeNavigationAtGps();
  if(current==='none'||window.nauticVectorStatus?.().failed||current==='legacy'&&!chosenLayer){if(state.mapEngine==='legacy'&&!layerDefs[state.map])state.map='osm';window.nauticApplyNavigation?.(state);}
  // Recover the two navigation-essential display gates, not the detailed safety settings.

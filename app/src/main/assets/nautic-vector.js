@@ -748,7 +748,7 @@
   if(selection){selection=null;showDestination(tripSummary());return;}
 
   modal('Destination',
-   '<div class="destination-menu"><h3>Choisir une destination</h3><button type="button" id="tripChange">Itinéraire fluvial</button> <button type="button" id="tripRoad">Itinéraire routier</button> <button type="button" id="tripFoot">Itinéraire à pied</button> '+
+   '<div class="destination-menu"><h3>Navigation fluviale</h3><button type="button" id="tripChange">Itinéraire fluvial</button> <button type="button" id="tripChooseStart">Choisir le départ sur la carte</button> '+
    (selectedMapPoint?'<button type="button" id="tripSelectedPoint">Itinéraire vers le dernier point touché</button> ':'')+
    '<button type="button" id="tripCity">Rechercher une ville</button> '+
    '<h3>Trajets et voies</h3><button type="button" id="tripArchive">Trajets enregistrés</button> '+
@@ -759,14 +759,14 @@
     '<button type="button" id="tripGroupNotices">Avis de navigation</button> ':'')+
    (routeState?
     '<h3>Trajet en cours</h3><button type="button" id="tripFit">Voir le parcours</button> '+
-    '<button type="button" id="tripChooseStart">Choisir le départ sur la carte</button> '+
     (!routeState.trip?'<button type="button" id="tripRetry">Relancer le calcul</button> ':
      '<button type="button" id="tripNotices">Avis de navigation</button> '+
      '<button type="button" id="tripSave">Mémoriser ce trajet</button> '+
      '<button type="button" id="tripClosure">Signaler un tronçon fermé</button> ')+
     routeState.closures.map((closure,i)=>'<button type="button" data-trip-closure="'+i+'">'+
      (closure.from?'Tronçon '+(i+1):'Parcours entier')+' · '+closureDate(closure)+'</button> ').join('')+
-    '<button type="button" id="tripClear">Effacer le trajet</button>':'')+'</div>');
+    '<button type="button" id="tripClear">Effacer le trajet</button>':'')+
+   '<h3>Déplacements terrestres</h3><button type="button" id="tripRoad">Itinéraire routier</button> <button type="button" id="tripFoot">Itinéraire à pied</button></div>');
   if($('tripBottlenecks'))$('tripBottlenecks').onclick=()=>{$('dialog').close();showTripBottlenecks();};
   $('tripAccessible').onclick=()=>{$('dialog').close();accessSettings();};
   if($('tripClearAccessible'))$('tripClearAccessible').onclick=()=>{
@@ -917,10 +917,14 @@
    checkNavigationNotices(true);renderTrip();fitPoints(items.flatMap(item=>item.trip.coordinates));
   };
  }
- let cityRequest=0;
- function searchCity(){
+ let cityRequest=0,cityDeparture=null;
+ function searchCity(departure=null){
+  cityDeparture=departure;cityRequest++;
   modal('Rechercher une ville','<form id="cityForm"><label>Commune française <input id="cityName" required minlength="2" maxlength="100" type="search"></label> '+
-   '<button type="submit">Rechercher</button></form><p id="cityStatus" role="status"></p><div id="cityResults"></div>');
+   '<button type="submit">Rechercher</button></form><p id="cityDepartureLabel"></p><p id="cityStatus" role="status"></p><div id="cityResults"></div>');
+  const departureLabel=$('cityDepartureLabel');departureLabel.replaceChildren();
+  const label=document.createElement('span');label.textContent=departure?'Ville de départ':'Départ GPS par défaut';departureLabel.append(label);
+  if(departure)departureLabel.append(' : '+departure.name);
   $('cityForm').onsubmit=event=>{
    event.preventDefault();
    const name=$('cityName').value.trim();
@@ -950,11 +954,12 @@
    plan.type='button';plan.textContent='Tracer vers '+city.nom;
    plan.onclick=()=>{
     $('dialog').close();
-    const gps=currentDeparture()||stableFix;
+    const gps=cityDeparture||currentDeparture()||stableFix;
     if(gps){selection=null;calculateTrip({lat:gps.lat,lon:gps.lon},{lat,lon});}
     else choose('startToCity',{lat,lon});
    };
-   const row=document.createElement('p');row.append(result,' ',plan);target.append(row);count++;
+   const row=document.createElement('p');row.className='city-result-row';
+   row.append(result,' ',plan);if(!cityDeparture){const start=document.createElement('button');start.type='button';start.textContent='Choisir comme départ';start.onclick=()=>{$('dialog').close();searchCity({lat,lon,name:city.nom});};row.append(' ',start);}target.append(row);count++;
   }
   $('cityStatus').textContent=data.failed?'Recherche de ville indisponible':count?'':'Aucune commune trouvée';
  };
@@ -1375,9 +1380,10 @@
   }catch(_){return null;}
  }
  function pkInstall(entry){pkEntry=entry;pkModel=entry?calc.pkIndex(entry.elements):null;pkRenderedAt=0;}
+ function pkNavigationVisible(){return navigationMapEngine(options.mapEngine)!=='none'&&!window.nauticMapFreePan&&!window.nauticMapInteracting&&!window.nauticLandRoute?.active?.();}
  function pkRender(force=false){
   const p=pkFix,now=Date.now(),valid=validPoint(p)&&Number.isFinite(p.acc)&&p.acc>=0&&p.acc<=50&&now-p.t<=60000&&now>=p.t-5000;
-  pkReadout.hidden=!valid||navigationMapEngine(options.mapEngine)==='none';
+  pkReadout.hidden=!valid||!pkNavigationVisible();
   if(pkReadout.hidden)return;
   if(!force&&now-pkRenderedAt<4000)return;
   pkRenderedAt=now;
@@ -1403,7 +1409,7 @@
  }
  async function updatePk(){
   const p=pkFix;
-  if(document.hidden||!validPoint(p)||!Number.isFinite(p.acc)||p.acc<0||p.acc>50||Date.now()-p.t>60000||navigationMapEngine(options.mapEngine)==='none'){pkRender(true);return;}
+  if(document.hidden||!validPoint(p)||!Number.isFinite(p.acc)||p.acc<0||p.acc>50||Date.now()-p.t>60000||!pkNavigationVisible()){pkRender(true);return;}
   const cell=pkCellFor(p);
   if(pkCell?.id!==cell.id){pkCell=cell;pkRetryAt=0;pkInstall(pkRead(cell));}
   pkRender();
@@ -1419,6 +1425,7 @@
  }
  window.addEventListener('nauticgpsfix',e=>{pkFix=e.detail;updatePk();});
  window.addEventListener('nautic-language-change',()=>pkRender(true));
+ for(const event of ['nauticmapbusy','nauticmapidle','nauticmapfollow','nautictidalviewport','nauticlandroutechange'])window.addEventListener(event,()=>pkRender(true));
  window.nauticEvery(updatePk,5000,true);
   async function updateLocalWorks(area,force){
   const D=window.NauticLocalData,plan=D.tiles(area.p,Math.min(area.radius,8000));
