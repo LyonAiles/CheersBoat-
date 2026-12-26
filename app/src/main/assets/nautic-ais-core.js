@@ -125,11 +125,23 @@
   const event={type:'event',mmsi:p.mmsi??feature.id,msg_type:p.msg_type,lat:xy[1],lon:xy[0],time:p.seen,source:p.source,synthesized:true,message:{Valid:true,Name:p.name,Sog:p.sog,Cog:p.cog}};
   const parsed=parse(event,previous,now,maxAge);return parsed&&parsed!==previous?{...parsed,...featureParticulars(feature,parsed),snapshot:true}:previous||null;
  }
+ // Record only valid declared draught maxima, never use these as clearance or current draught.
+ function maxDraught(previous={},r={}){
+  const out={...previous};
+  if(finite(r.draft,25.5)&&r.draft>0&&(out.draft==null||r.draft>out.draft||r.draft===out.draft&&r.draftAtLeast)){out.draft=r.draft;out.draftAtLeast=!!r.draftAtLeast;}
+  if(finite(r.airDraft,100)&&r.airDraft>0&&(out.airDraft==null||r.airDraft>out.airDraft))out.airDraft=r.airDraft;
+  return out;
+ }
+ function draughtSummary(r,translate=value=>value){
+  const m=r?.maxDraught||maxDraught({},r),fmt=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const parts=[finite(m.airDraft,100)&&m.airDraft>0?'TA '+fmt(m.airDraft):'',finite(m.draft,25.5)&&m.draft>0?'TE '+(m.draftAtLeast?'≥ ':'')+fmt(m.draft):''].filter(Boolean);
+  return parts.length?parts.join(' · ')+' m · '+translate('max. relevés'):'';
+ }
  function vesselCard(r,relation='',status='',translate=value=>value){
   const name=String(r?.name||r?.mmsi||'Bateau').replace(/[\r\n]+/g,' ').trim(),type=shipTypeLabel(r?.shipType),dimensions=vesselDetails(r).split(' · Dimensions : ')[1].replace(' (L × l)','');
   const metres=Number.isFinite(r?.distance)?r.distance:null,distance=metres===null?'Distance inconnue':metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km',speed=Number.isFinite(r?.speed)?r.speed.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' km/h':'Vitesse inconnue';
-  const depth=[Number.isFinite(r?.draft)?'TE '+(r.draftAtLeast?'≥ ':'')+r.draft.toLocaleString('fr-FR')+' m':'',Number.isFinite(r?.airDraft)?'TA '+r.airDraft.toLocaleString('fr-FR')+' m':''].filter(Boolean).join(' × ');
-  return [name+(relation?' · '+translate(relation):''),translate(type==='Passagers'?'Bateau passager':type==='non renseigné'?'Type inconnu':type),dimensions==='non renseignées'?translate('Dimensions inconnues'):(root.NauticUnits?.text(dimensions)||dimensions),root.NauticUnits?.text(depth)||depth,translate(status),root.NauticUnits?.text(translate(distance))||translate(distance),root.NauticUnits?.text(translate(speed))||translate(speed)].filter(Boolean).join('\n');
+  const depth=draughtSummary(r,translate);
+  return [name+(relation?' · '+translate(relation):''),translate(type==='Passagers'?'Bateau passager':type==='non renseigné'?'Type inconnu':type),dimensions==='non renseignées'?translate('Dimensions inconnues'):(root.NauticUnits?.text(dimensions)||dimensions),depth,translate(status),root.NauticUnits?.text(translate(distance))||translate(distance),root.NauticUnits?.text(translate(speed))||translate(speed)].filter(Boolean).join('\n');
  }
  function nearby(rows,p,now=Date.now(),maxAge=300000,radius=10000){if(!valid(p))return[];return rows.filter(r=>now-r.time<=maxAge&&distance(p,r)<=radius).map(r=>({...r,distance:distance(p,r),stale:now-r.time>120000}));}
  // Reception cadence per vessel, never the gap between messages from different boats.
@@ -148,5 +160,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,presumedFamily,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,presumedFamily,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard,maxDraught,draughtSummary};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);

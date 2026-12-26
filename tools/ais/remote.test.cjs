@@ -1,8 +1,8 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
 (async()=>{
- const dom=new JSDOM('<div id="mapWrap"></div><dialog id="dialog"><div id="dialogContent"></div></dialog>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
+ const dom=new JSDOM('<div id="mapWrap"></div><dialog id="dialog"><div class="dialogTop"><h2>AIS</h2><button class="nautic-sav-dialog-help">?</button><button id="dialogClose">×</button></div><div id="dialogContent"></div></dialog>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
  try {
-  const w=dom.window,d=w.document;const t=Date.parse('2026-12-19T08:00:00Z');w.Date.now=()=>t;const dialog=d.getElementById('dialog');dialog.close=()=>dialog.removeAttribute('open');w.modal=(_,html)=>{d.getElementById('dialogContent').innerHTML=html;dialog.setAttribute('open','');};
+  const w=dom.window,d=w.document;const t=Date.parse('2026-12-19T08:00:00Z');w.Date.now=()=>t;const dialog=d.getElementById('dialog');dialog.close=()=>dialog.removeAttribute('open');w.modal=(_,html)=>{d.querySelector('.dialogTop #aisLocalSettings')?.remove();d.getElementById('dialogContent').innerHTML=html;dialog.setAttribute('open','');};
   w.localStorage.setItem('nautic-ais-enabled','true');let frame,overview;w.nauticVectorAIS=(geo,points)=>{frame={geo,points};return true};w.nauticAISOverview=area=>{overview=area};const requests=[];w.fetch=async url=>{requests.push(url);return {ok:true,json:async()=>({features:[
    {type:'Feature',id:227123456,geometry:{type:'Point',coordinates:[3.70,43.41]},properties:{mmsi:227123456,name:'Sète cargo',type:80,length:41,beam:9,seen:new Date(t-2000).toISOString(),msg_type:'PositionReport',sog:0,cog:90,draught_m:3.5,air_draft_m:12}},
    {type:'Feature',id:227123457,geometry:{type:'Point',coordinates:[-1.6,47.2]},properties:{mmsi:227123457,name:'Nantes',seen:new Date(t-2000).toISOString(),msg_type:'PositionReport',sog:5,cog:90}}]})}};
@@ -13,9 +13,10 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.equal(dialog.open,false,'selection leaves chart visible');assert.equal(overview.remote.radius,15);assert.equal(overview.overviewRadius,10000);assert.equal(frame.points.length,1);assert.equal(frame.points[0].remote,true);assert.equal(frame.points[0].ghost,false);assert.equal(frame.points[0].hullCourse,null);assert.equal(frame.points[0].cargo3D.family,'cargo');assert.match(frame.points[0].html(0,null,18),/models\/cargo_profile.png/);assert.match(frame.points[0].html(0,null,18),/data-vessel-heading="unknown"/);assert.equal(frame.geo.features.length,0);d.getElementById('aisTrafficStatus').click();const distant=d.getElementById('aisRemoteRadius');distant.value='5000';distant.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,350));assert.equal(overview.overviewRadius,5000);assert.equal(overview.remote.radius,15);assert.equal(requests.length,1);assert.match(d.getElementById('aisReceptionRows').textContent,/Sète cargo/);assert.match(d.getElementById('aisTrafficStatus').textContent,/AIS distant/);
  const tanker=d.querySelector('[data-ais-type="80"]');tanker.checked=false;tanker.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,350));assert.equal(frame.points.length,0);assert.ok(!overview.types.includes(80));tanker.checked=true;tanker.dispatchEvent(new w.Event('change'));await new Promise(r=>setTimeout(r,350));assert.equal(frame.points.length,1);
  d.querySelector('#aisReceptionRows [role="checkbox"]').click();await new Promise(r=>setTimeout(r,350));assert.equal(frame.points.length,0);assert.ok(overview.ids.includes('227123456'));d.querySelector('#aisReceptionRows [role="checkbox"]').click();await new Promise(r=>setTimeout(r,350));assert.equal(frame.points.length,1);
- d.getElementById('aisRemoteDetails').click();
- const list=d.getElementById('aisRemoteList');assert.equal(list.children.length,1);assert.match(list.textContent,/Sète cargo/);assert.doesNotMatch(list.textContent,/Nantes/);
-  list.firstChild.click();assert.match(d.getElementById('aisDetailFields').textContent,/TE \(m\)3.5/);assert.match(d.getElementById('aisDetailFields').textContent,/TA \(m\)12/);
+ for(const id of ['aisRemoteDetails','aisRemoteClear','aisFullDetails'])assert.equal(d.getElementById(id),null);
+ assert.equal(d.getElementById('aisLocalSettings').parentElement.className,'dialogTop');
+ assert.match(d.getElementById('aisReceptionRows').textContent,/TA 12,00 · TE 3,50 m · max. relevés/);
+ assert.match(frame.points[0].label,/TA 12,00 · TE 3,50 m · max. relevés/);
   assert.equal(w.nauticAISWatchSeed().length,0,'remote consultation cannot feed local alerts');assert.equal(w.localStorage.getItem('nautic-ais-journal'),null);
   // The actual GPS watch remains live while remote list and chart stay exclusive.
   let stream;w.EventSource=class{constructor(){stream=this}close(){}};w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:47.2,lon:-1.6,t}}));
@@ -33,7 +34,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   w.fetch=async()=>({ok:false,status:429});w.nauticFocusAISPoint({lat:42,lon:-83});await new Promise(r=>setTimeout(r,350));assert.match(d.getElementById('aisTrafficStatus').textContent,/Erreur AIS 429/);assert.ok(!frame.points.length);assert.ok(w.nauticAISWatchSeed().some(r=>r.mmsi==='227123457'));
 
   const C=w.NauticAISCore,r=C.particulars({type:'event',msg_type:'ShipStaticData',mmsi:227123456,message:{MaximumStaticDraught:1.5,AirDraftMeters:3.4}});
-  assert.equal(r.draft,1.5);assert.equal(r.airDraft,3.4);assert.match(C.vesselCard({...r,name:'Bateau'}),/TE 1,5 m × TA 3,4 m/);
-  console.log('PASS remote one-shot selection, radius filtering, local safety isolation, full details and explicit drafts');
+  assert.equal(r.draft,1.5);assert.equal(r.airDraft,3.4);assert.match(C.vesselCard({...r,name:'Bateau'}),/TA 3,40 · TE 1,50 m · max. relevés/);
+  console.log('PASS remote one-shot selection, radius filtering, local safety isolation, unified list and maximum received drafts');
  }finally{dom.window.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

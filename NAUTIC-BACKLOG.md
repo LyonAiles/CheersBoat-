@@ -1,3 +1,8 @@
+## 26 décembre — MAJ demandée : fenêtre AIS, priorités A/B
+- Barre haute AIS : engrenage à côté du ? et fermeture ; liste unifiée GPS/distant, commandes Fiches AIS, Fiches distantes et Retour GPS supprimées de ce menu (997, 1010, 1011, 1049, 1050 réservés, retirés de la localisation). Le 1045 reste le retour GPS. Clic sur ligne = rejoindre le bateau et popup compact. Liste responsive, lignes stables, en-têtes triables, filtres accessibles.
+- TA/TE : seuls les maximums reçus par MMSI sont mémorisés dans un cache local borné de 2000 bateaux, sans rapports fournisseurs bruts ; afficher une seule ligne max. relevés, jamais une valeur inventée. Ce sont des maxima historiques observés, pas des tirants actuels certifiés.
+- Lionel approuve A et B de la synthèse : poursuivre architecture, accès propriétaire réellement authentifié, portabilité, ressources, ergonomie et langues ; essais terrain des corrections livrées restent nécessaires. C/D/E non engagés.
+
 ## 26 décembre — SAV 17 h 43 et 17 h 53, avant MAJ
 - Fenêtre AIS : récapitulatif demandé par mail : type de bateau plutôt qu’Arrêt, couleurs liées aux mouvements/fantômes, titres de colonnes alignés, listes et filtres de types, rayon 30 km au 1045, centre distant et cercle indépendant, rechargement distant et inverse au GPS, clic sur bateau pour rapprochement/tour, décollage/atterrissage et filtre des bateaux à afficher. Vérifications terrain toujours ouvertes ; régates en attente.
 - Charge machine 3D : plafonner à 12 modèles GLB simultanés (priorité aux plus grands à l’écran puis à la proximité), en plus du budget adaptatif et des niveaux de détail existants ; tous les autres gardent les pictogrammes et le suivi AIS. Aucun changement de terrain 3D ni des veilles. Gain à mesurer sur appareil.

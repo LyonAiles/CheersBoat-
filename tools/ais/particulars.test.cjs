@@ -29,3 +29,5 @@ assert.deepEqual(C.vesselHitSize({},9,0),[28,32],'minimum touch target is indepe
 assert.ok(C.vesselHitSize(testHull,19,90)[0]>=close.height+4,'rotated broadside hull remains completely tappable');
 assert.ok(C.vesselHitSize(testHull,19,0)[1]>=close.height+4,'bow-on hull remains completely tappable');
 console.log('PASS progressive zoom, near-view proportions, size limits and rotated touch targets');
+
+const max=C.maxDraught(C.maxDraught({}, {draft:2.3,airDraft:4.38}),{draft:1.2,airDraft:0});assert.equal(max.draft,2.3);assert.equal(max.airDraft,4.38);assert.equal(C.draughtSummary({maxDraught:max}),'TA 4,38 · TE 2,30 m · max. relevés');assert.equal(C.draughtSummary({}), '');assert.equal(C.draughtSummary({draft:25.5,draftAtLeast:true}), 'TE ≥ 25,50 m · max. relevés');

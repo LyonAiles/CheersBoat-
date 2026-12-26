@@ -1104,3 +1104,34 @@ html.nautic-startup-cameras :is(#cam1Body,#cam2Body,#cam3Body,#trematagePreview)
 html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nauticTidalArrows,#nauticTidalStatus,#nauticWeatherSky,#aisTrafficStatus,#nauticPkStatus,#nauticDestinationStatus,#nauticWaterwayStatus,#nauticAccessibleStatus,.mapFoot){visibility:hidden!important}
 #app #mapWrap :is(#mapBoat,#windWidget,#nauticTidalArrows,#nauticTidalStatus)[hidden]{display:none!important}
 #mapWrap #mapBoat[data-heading-known="false"]{font-size:0!important;width:12px!important;height:12px!important;border-radius:50%;background:#a5efff;box-shadow:0 0 0 2px #153d50}
+
+/* AIS: one header, short toolbar, readable rows even on a narrow phone. */
+#dialog.nautic-ais-dialog .dialogTop{display:flex;align-items:center;gap:6px;justify-content:flex-start}
+#dialog.nautic-ais-dialog .dialogTop h2{flex:1;min-width:0;margin:0}
+#dialog.nautic-ais-dialog .dialogTop button{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;padding:0!important;display:grid;place-items:center;line-height:1;border-radius:8px}
+#dialog.nautic-ais-dialog #aisLocalSettings{font-size:23px}
+#dialog #aisJournalActions{margin:0 0 6px;gap:6px}
+#dialog #aisJournalActions button{min-height:40px;flex:1}
+#dialog #aisListScope{display:block;color:#b9dbe6;margin:4px 0 8px}
+#dialog #aisTypeFilterPanel{margin:6px 0 10px;padding:7px 9px;border:1px solid #51849c;border-radius:8px}
+#dialog .ais-list-scroll{max-height:59vh;overflow:auto;overscroll-behavior:contain}
+#dialog .ais-vessel-list{width:100%;text-align:left;table-layout:fixed;border-spacing:0;font-size:13px}
+#dialog .ais-vessel-list thead{position:sticky;top:0;background:#123d52;z-index:1}
+#dialog .ais-vessel-list th,#dialog .ais-vessel-list td{padding:7px 4px;vertical-align:middle}
+#dialog .ais-vessel-row td{border-bottom:1px solid #74a8b43d}
+#dialog .ais-vessel-row td:nth-child(2){font-weight:650}
+#dialog .ais-vessel-row [role="checkbox"]{display:grid;min-width:30px;min-height:38px;align-items:center;justify-content:center;cursor:pointer}
+#dialog .ais-draught-max{display:block;font-size:11px;line-height:1.35;color:#c1dde8;margin-top:3px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+ #dialog .ais-vessel-list colgroup{display:none}
+ #dialog .ais-vessel-list thead,#dialog .ais-vessel-list tbody{display:block}
+ #dialog .ais-vessel-list tr{display:grid;grid-template-columns:34px minmax(0,1fr) 63px 65px;align-items:center;gap:0 5px}
+ #dialog .ais-vessel-list th:nth-child(5),#dialog .ais-vessel-list td:nth-child(5){grid-column:2/-1;text-align:left!important;padding-top:0}
+ #dialog .ais-vessel-list td:first-child{grid-row:1/3}
+ #dialog .ais-vessel-row{min-height:54px;border-bottom:1px solid #74a8b43d;padding:5px 1px}
+ #dialog .ais-vessel-row td{border:0;padding:4px 0}
+ #dialog .ais-draught-max{display:inline;margin-left:8px}
+}
+#dialog #aisTypeFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;padding:4px 0}
+#dialog #aisTypeFilters label{min-width:0;overflow-wrap:anywhere;min-height:36px}
+#dialog #aisLocalSettings[aria-expanded="true"]{background:#216579;border-color:#a1e2ed}
