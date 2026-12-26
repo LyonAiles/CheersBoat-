@@ -1,0 +1,17 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const read=p=>fs.readFileSync(p,'utf8');
+const main='app/src/main/',java=main+'java/fr/nautic/test/';
+const manifest=read(main+'AndroidManifest.xml'),html=read(main+'assets/index.html');
+assert.match(manifest,/android:label="CheersBoat"/);
+assert.match(manifest,/android:icon="@drawable\/ic_cheersboat"/);
+assert.match(read(main+'res/drawable/ic_cheersboat.xml'),/<vector\b/);
+assert.match(html,/id="nauticAnchor"[^>]*>⚓<\/span> <i>CheersBoat<\/i>/);
+assert.match(html,/<title>CheersBoat/);
+assert.match(read(java+'NauticDialActivity.java'),/⚓  CheersBoat/);
+assert.match(read(java+'SavFeedback.java'),/\[CheersBoat SAV\]/);
+assert.match(read(java+'DashboardRecording.java'),/\(\?:Nautic\|CheersBoat\)/);
+assert.match(read(java+'NauticUpdates.java'),/named="CheersBoat-0\.4\."/);
+assert.match(read(java+'NauticUpdates.java'),/legacy="Nautic-0\.4\."/);
+assert.match(read('.github/workflows/android-apk.yml'),/CheersBoat-\$version\.apk/);
+assert.match(read('.github/workflows/android-apk.yml'),/app-release\.apk#/);
+console.log('PASS CheersBoat branding, anchor, legacy files and update assets');

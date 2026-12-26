@@ -9,7 +9,7 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  w.HTMLElement.prototype.scrollIntoView=function(){};
  w.eval(fs.readFileSync(assets+'nautic-object-numbers.js','utf8'));
  const c=w.NauticCatalog;
- assert.equal(c.records.length,313);assert.equal(c.lookup(1051).id,"aisTakeoff");assert.equal(c.lookup(1052).id,"aisTypeFilterPanel");assert.equal(c.lookup(1048).id,"aisRemoteRadius");assert.equal(c.lookup(1049).id,"aisRemoteDetails");assert.equal(c.lookup(1050).id,"aisRemoteClear");assert.equal(c.lookup(1047).id,"nauticPkStatus");assert.equal(c.lookup(1046).id,"sondeurSourceMode");assert.deepEqual(Array.from(c.lookup(297).location.steps),[]);assert.equal(c.lookup(299).location.steps[0],"@sonarSection");assert.equal(c.lookup(1045).id,'nauticNavigationResume');assert.equal(c.lookup(1044).id,"mapQuickOtherPOI");assert.equal(c.lookup(1041).id,"mapQuickTransports");assert.equal(c.lookup(1042).id,"mapQuickPitchUp");assert.equal(c.lookup(1043).id,"mapQuickPitchDown");assert.equal(c.lookup(1037).id,"mapQuickWorks");assert.equal(c.lookup(1038).id,"mapQuickSounderAlerts");assert.equal(c.lookup(1039).id,"mapQuickNames");assert.equal(c.lookup(1040).id,"mapQuickShops");assert.equal(c.lookup(1034).id,"emSpeakerAction");assert.equal(c.lookup(1035).id,"restoreRecentCalls");assert.equal(c.lookup(1036).id,"mapLowerToolbar");assert.match(c.lookup(1033).translations.fr.help,/Conserver Orange Téléphone/);assert.match(c.lookup(1033).translations.fr.help,/refuser pour conserver Nautic/);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
+ assert.equal(c.records.length,313);assert.equal(c.lookup(1051).id,"aisTakeoff");assert.equal(c.lookup(1052).id,"aisTypeFilterPanel");assert.equal(c.lookup(1048).id,"aisRemoteRadius");assert.equal(c.lookup(1049).id,"aisRemoteDetails");assert.equal(c.lookup(1050).id,"aisRemoteClear");assert.equal(c.lookup(1047).id,"nauticPkStatus");assert.equal(c.lookup(1046).id,"sondeurSourceMode");assert.deepEqual(Array.from(c.lookup(297).location.steps),[]);assert.equal(c.lookup(299).location.steps[0],"@sonarSection");assert.equal(c.lookup(1045).id,'nauticNavigationResume');assert.equal(c.lookup(1044).id,"mapQuickOtherPOI");assert.equal(c.lookup(1041).id,"mapQuickTransports");assert.equal(c.lookup(1042).id,"mapQuickPitchUp");assert.equal(c.lookup(1043).id,"mapQuickPitchDown");assert.equal(c.lookup(1037).id,"mapQuickWorks");assert.equal(c.lookup(1038).id,"mapQuickSounderAlerts");assert.equal(c.lookup(1039).id,"mapQuickNames");assert.equal(c.lookup(1040).id,"mapQuickShops");assert.equal(c.lookup(1034).id,"emSpeakerAction");assert.equal(c.lookup(1035).id,"restoreRecentCalls");assert.equal(c.lookup(1036).id,"mapLowerToolbar");assert.match(c.lookup(1033).translations.fr.help,/Conserver Orange Téléphone/);assert.match(c.lookup(1033).translations.fr.help,/refuser pour conserver CheersBoat/);assert.equal(new Set(c.records.map(x=>x.number)).size,c.records.length);
  assert.ok(c.uiRecords.length>=500);
  assert.equal(new Set(c.uiRecords.map(row=>row.id)).size,c.uiRecords.length);
  assert.equal(new Set(c.uiRecords.map(row=>row.translations.fr)).size,c.uiRecords.length);
@@ -42,14 +42,14 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  get('dialog').close();
  assert.equal(c.setLanguage('en'),true);assert.equal(w.localStorage.getItem('nautic-language'),'en');assert.equal(d.documentElement.lang,'en');
  assert.equal(c.text(1001),'Water transparency');
- w.nauticShowHelp();assert.equal(get('nauticHelpTitle').textContent,'Nautic help');
+ w.nauticShowHelp();assert.equal(get('nauticHelpTitle').textContent,'CheersBoat help');
  const search=d.querySelector('.nautic-help-search');search.value='1001';search.dispatchEvent(new w.Event('input'));
  d.querySelector('[data-help-object="mapWaterOnly"]').click();
  assert.ok(d.querySelector('.nautic-help-body').textContent.includes('Water-only')||d.querySelector('.nautic-help-body').textContent.includes('water-only'));
  assert.equal(c.setLanguage('es'),false);assert.equal(c.language(),'en');
  assert.equal(c.setLanguage('nl'),true);
  assert.equal(c.text(1001),'Watertransparantie');assert.equal(c.lookup(1008).id,'nauticLanguageDutch');assert.equal(c.lookup(1010).id,'aisReturnJournal');assert.equal(c.lookup(1011).id,'aisReturnDetails');assert.equal(c.lookup(1009).id,'nauticTidalStatus');
- w.nauticShowHelp();assert.equal(get('nauticHelpTitle').textContent,'Nautic-hulp');
+ w.nauticShowHelp();assert.equal(get('nauticHelpTitle').textContent,'CheersBoat-hulp');
  const dutch=d.querySelector('.nautic-help-search');dutch.value='Watertransparantie';dutch.dispatchEvent(new w.Event('input'));
  d.querySelector('[data-help-object="mapWaterOnly"]').click();
  assert.match(d.querySelector('.nautic-help-body').textContent,/Locatie: Kaartkeuze/);

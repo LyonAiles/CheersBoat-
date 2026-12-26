@@ -4,7 +4,7 @@
  const call=(name,...args)=>{if(bridge&&typeof bridge[name]==='function')return bridge[name](...args);};
  const logOperation=(object,code,detail)=>call('logOperation',object,code,detail);
  const icon=(id,symbol,label)=>{const e=$(id);if(!e)return;e.textContent=symbol;e.title=label;e.setAttribute('aria-label',label);};
- icon('nauticExitButton','−','Réduire Nautic');icon('nauticPlugsButton','🔌','Prises');icon('nauticContactsButton','☎↶','Derniers appels');
+ icon('nauticExitButton','−','Réduire CheersBoat');icon('nauticPlugsButton','🔌','Prises');icon('nauticContactsButton','☎↶','Derniers appels');
  const exit=$('nauticExitButton');if(exit)exit.innerHTML='<svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M5 15h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
  const compass=$('compass');if(compass){compass.innerHTML='<svg viewBox="0 0 24 40" width="20" height="32" aria-hidden="true"><path d="M12 1L23 22L12 18Z" fill="#ff6370" stroke="#fff" stroke-width="1"/><path d="M12 1L1 22L12 18Z" fill="#ffe4e7" stroke="#fff" stroke-width="1"/><path d="M1 22L12 39L23 22L12 18Z" fill="#9dd9e7" stroke="#fff" stroke-width="1"/></svg>';compass.title='52 · Nord';compass.setAttribute('aria-label','Nord');}
  const headerControls=$('nauticHeaderControls'),contacts=$('nauticContactsButton');

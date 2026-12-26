@@ -158,7 +158,7 @@ final class CameraControls {
   TrematageSession session=new TrematageSession(camera,p,store);
   Runnable bindShortcut=()->prefs.edit().putInt("shortcutIndex",cameraIndex).putString("shortcutProfile",p.getAttribute("token")).putString("shortcutKey",key).apply();
   add(target,"Associer la position Trématage existante",()->{session.remember();bindShortcut.run();});
-  Button repair=new Button(activity);repair.setText(NauticLanguage.text(activity,"Restaurer le nom BASE (ancien Nautic retour…)"));target.addView(repair);
+  Button repair=new Button(activity);repair.setText(NauticLanguage.text(activity,"Restaurer le nom BASE (ancien préréglage…)"));target.addView(repair);
   repair.setOnClickListener(v->{repair.setEnabled(false);state.setText(NauticLanguage.text(activity,"Rappel de l’ancienne position et vérification…"));task(()->{try{session.restoreBaseName();TrematageService.stop(activity,key);ui(()->new AlertDialog.Builder(activity).setTitle("BASE").setMessage(NauticLanguage.text(activity,"Le nom BASE et sa position ont été vérifiés.")).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show());}finally{ui(()->repair.setEnabled(true));}},"BASE vérifiée");});
   Button toggle=new Button(activity);target.addView(toggle);
   Runnable refresh=()->toggle.setText(store.armed()?"Désactiver Trématage · BASE":"Activer Trématage");refresh.run();

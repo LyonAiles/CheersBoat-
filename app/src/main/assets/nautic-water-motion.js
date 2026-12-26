@@ -94,7 +94,7 @@
    const delta=cpu(runs[1])-(cpu(runs[0])+cpu(runs[2]))/2;
    const text=new Date().toLocaleString()+'\n'+lines.join('\n\n')+
     '\n\nÉcart CPU effets / référence : '+(Number.isFinite(delta)?delta.toFixed(1)+' points':'indisponible')+
-    '\nCPU du processus Nautic uniquement : le moteur WebView séparé et le GPU sont exclus. Les temps de rendu et rAF complètent cette mesure. Aucune estimation de consommation batterie.\nRéseau et vidéos peuvent faire varier les résultats ; répéter dans les mêmes conditions.';
+    '\nCPU du processus CheersBoat uniquement : le moteur WebView séparé et le GPU sont exclus. Les temps de rendu et rAF complètent cette mesure. Aucune estimation de consommation batterie.\nRéseau et vidéos peuvent faire varier les résultats ; répéter dans les mêmes conditions.';
    try{localStorage.setItem(resultKey,text)}catch(_){}
    report(text);
   };

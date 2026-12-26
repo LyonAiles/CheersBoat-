@@ -15,9 +15,9 @@ public class RemoteTwinService extends Service {
  static void apply(Context c){if(prefs(c).getBoolean("enabled",false)){Intent i=new Intent(c,RemoteTwinService.class);if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);}else c.stopService(new Intent(c,RemoteTwinService.class));}
  public IBinder onBind(Intent i){return null;}
  public int onStartCommand(Intent i,int flags,int id){
-  if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("nautic_twin","Liaison Nautic distante",NotificationManager.IMPORTANCE_LOW));
+  if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("nautic_twin","Liaison CheersBoat distante",NotificationManager.IMPORTANCE_LOW));
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nautic_twin"):new Notification.Builder(this);
-  startForeground(1301,b.setSmallIcon(android.R.drawable.ic_menu_share).setContentTitle(NauticLanguage.text(RemoteTwinService.this,"Nautic · liaison distante")).setContentText(NauticLanguage.text(RemoteTwinService.this,"Échange des états et dernières alertes")).setOngoing(true).build());
+  startForeground(1301,b.setSmallIcon(android.R.drawable.ic_menu_share).setContentTitle(NauticLanguage.text(RemoteTwinService.this,"CheersBoat · liaison distante")).setContentText(NauticLanguage.text(RemoteTwinService.this,"Échange des états et dernières alertes")).setOngoing(true).build());
   if(worker!=null)worker.shutdownNow();worker=Executors.newSingleThreadScheduledExecutor();worker.scheduleWithFixedDelay(this::exchange,0,5,TimeUnit.SECONDS);return START_NOT_STICKY;
  }
  private void exchange(){

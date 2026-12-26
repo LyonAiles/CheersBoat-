@@ -1,4 +1,4 @@
-/* Nautic full adjustments: runs after app.js, uses Android bridge for native functions. */
+/* CheersBoat full adjustments: runs after app.js, uses Android bridge for native functions. */
 (()=>{
 const get=id=>document.getElementById(id), native=window.NauticAndroid;
 const readSetting=(key)=>{try{
@@ -83,7 +83,7 @@ function callNumber(n,urgent=false){
 }
 function smsNumber(n,msg){if(!nativeCall('sms',n,msg))location.href='sms:'+n.replace(/[^+0-9]/g,'')+'?body='+encodeURIComponent(msg)}
 const head=document.querySelector('header');const headerControls=document.createElement('div');headerControls.id='nauticHeaderControls';head.appendChild(headerControls);const settingsButton=document.createElement('button');
-settingsButton.id='nauticSettingsButton';settingsButton.textContent='⚙';settingsButton.title='Paramètres';headerControls.append(settingsButton);const exitButton=document.createElement('button');exitButton.id='nauticExitButton';exitButton.textContent='Réduire';exitButton.title='Réduire Nautic';headerControls.append(exitButton);exitButton.onclick=()=>{if(!nativeCall('minimizeApp'))alert((window.NauticUI?.translate||String)('La réduction est disponible dans l’application Android.'));};
+settingsButton.id='nauticSettingsButton';settingsButton.textContent='⚙';settingsButton.title='Paramètres';headerControls.append(settingsButton);const exitButton=document.createElement('button');exitButton.id='nauticExitButton';exitButton.textContent='Réduire';exitButton.title='Réduire CheersBoat';headerControls.append(exitButton);exitButton.onclick=()=>{if(!nativeCall('minimizeApp'))alert((window.NauticUI?.translate||String)('La réduction est disponible dans l’application Android.'));};
 window.nauticCameraAddressSync=raw=>{
  try{
   const saved=JSON.parse(raw);
@@ -93,7 +93,7 @@ window.nauticCameraAddressSync=raw=>{
 };
 const plugsButton=document.createElement('button');plugsButton.id='nauticPlugsButton';plugsButton.textContent='🔌 Prises';plugsButton.title='Prises intelligentes';
 function equipmentDialog(camera=0){
- openModal('Équipements Nautic',`<p class="muted">10 emplacements · recherche sur demande · commandes Tuya non activées</p><div id="equipmentGrid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px"></div><button id="equipmentSearch">🔎 Rechercher les équipements</button><div id="equipmentResults" class="muted"></div>`,true);
+ openModal('Équipements CheersBoat',`<p class="muted">10 emplacements · recherche sur demande · commandes Tuya non activées</p><div id="equipmentGrid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px"></div><button id="equipmentSearch">🔎 Rechercher les équipements</button><div id="equipmentResults" class="muted"></div>`,true);
  const grid=get('equipmentGrid');
  for(let n=0;n<10;n++){
   const b=document.createElement('button');b.style.cssText='min-height:80px;min-width:0;padding:4px;font-size:12px;overflow-wrap:anywhere';
@@ -326,7 +326,7 @@ applyPhoto();
 window.nauticSelectedImage=data=>{if(window.nauticCameraPhotoPending){const i=window.nauticCameraPhotoPending;window.nauticCameraPhotoPending=0;state['camera'+i].image=data;persist();updateCameras();return}state.boatPhoto=data;persist();applyPhoto();boatDialog()};
 function boatDialog(){openModal('Mon bateau',`<img src="${state.boatPhoto||photoFallback}" style="max-height:34vh;max-width:100%;object-fit:contain" alt="Bateau">
  <p>Kotter acier · 13,40 × 4,30 m · TE 1,35 m · TA 3,45 m</p>
- <div class="dialogActions"><button id="boatImage">Choisir une photo</button><button id="boatOpen">Ouvrir Mon bateau dans Nautic</button></div>
+ <div class="dialogActions"><button id="boatImage">Choisir une photo</button><button id="boatOpen">Ouvrir Mon bateau dans CheersBoat</button></div>
  <p class="muted">Le site Mon bateau s'ouvre dans une fenêtre Android intégrée, sans navigateur externe.</p>`,true);
  get('boatImage').onclick=()=>{if(!nativeCall('pickImage')){let f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{let file=f.files[0];if(!file)return;if(file.size>3000000){alert((window.NauticUI?.translate||String)('Image trop volumineuse'));return}let r=new FileReader();r.onload=()=>window.nauticSelectedImage(r.result);r.readAsDataURL(file)};f.click()}};
  get('boatOpen').onclick=()=>{if(!nativeCall('openBoat'))alert((window.NauticUI?.translate||String)('Disponible dans l’application Android'))};}
@@ -381,9 +381,9 @@ window.nauticFavoriteCall=()=>{
  if(!favorite){emergencyDialog('contacts',false,true);return;}
  // SOS test mode is independent of ordinary phone calls.
  if(state.callMode==='sip'){callNumber(favorite);return;}
- if(!nativeCall('favoriteCall',favorite,state.favoriteSpeaker!==false))alert((window.NauticUI?.translate||String)('Appel direct indisponible. Utilise Nautic sur Android.'));
+ if(!nativeCall('favoriteCall',favorite,state.favoriteSpeaker!==false))alert((window.NauticUI?.translate||String)('Appel direct indisponible. Utilise CheersBoat sur Android.'));
 };
-// Keep the Android call log intact; exclusions are local to Nautic.
+// Keep the Android call log intact; exclusions are local to CheersBoat.
 const recentNumberKey=value=>String(value||'').trim().replace(/[ .()\-]/g,'');
 const recentOutgoingList=()=>{
  const hidden=new Set(Array.isArray(state.hiddenRecentCalls)?state.hiddenRecentCalls:[]),seen=new Set();
@@ -404,7 +404,7 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
  openModal(mode==='urgent'?'Urgences':'Derniers appels',`${mode==='urgent'?`<p class="${state.testMode?'testBadge':'muted'}">${state.testMode?'MODE TEST — aucun appel aux secours : numéro personnel uniquement':'MODE RÉEL — vérifie avant de contacter les secours'}</p>`:''}
  ${mode==='urgent'?'<h3>🚨 URGENCES</h3><div id="emUrgent" class="emChoices"></div>':''}
 
- ${mode==='contacts'?'<div class="nautic-local-settings-bar"><button type="button" id="favoriteCallSettings" aria-label="Paramètres de l’appel au mousse" aria-expanded="false">⚙</button></div><section id="favoriteCallOptions" class="nautic-local-settings" hidden><label class="formLabel">'+objectLabel('favoriteCallNumber','Numéro d’appel au mousse')+'<input id="favoriteCallNumber" type="tel" inputmode="tel" value="'+esc(state.favoritePhone||'')+'"></label><label><input id="favoriteCallSpeaker" type="checkbox" '+(state.favoriteSpeaker!==false?'checked':'')+'> '+objectLabel('favoriteCallSpeaker','Haut-parleur au démarrage')+'</label><button type="button" id="favoriteCallSave">'+tr('Mémoriser le numéro','Save number','Nummer opslaan')+'</button><button type="button" id="restoreRecentCalls">'+objectLabel('restoreRecentCalls','Rétablir les numéros masqués')+'</button><label class="formLabel nautic-phone-role">'+objectLabel('nauticPhoneRole','Téléphone intégré Android')+'<button type="button" id="nauticPhoneRole">'+tr("Choisir le composeur par défaut","Choose default dialler","Standaard kiezer kiezen")+'</button><output id="nauticPhoneRoleStatus"></output></label><p class="muted">'+tr("Android : Applications → Applis par défaut → Composeur (ou Application Téléphone) → Nautic. Pour annuler, sélectionner le composeur d’origine. Le réglage numéro de l’appelant et spam est indépendant.","Android: Apps → Default apps → Dialler (or Phone app) → Nautic. To undo, select your original dialler. Caller ID and spam settings are separate.","Android: Apps → Standaard-apps → Kiezer (of Telefoon-app) → Nautic. Kies de oorspronkelijke kiezer om dit ongedaan te maken. Beller-ID en spam staan hier los van.")+'</p><p class="muted">'+tr('Appui long : appel au mousse.','Hold to call the crew.','Houd ingedrukt om de bemanning te bellen.')+'</p></section><section class="emPanel"><h3>Derniers appels sortants</h3><div id="recentCalls" class="emChoices"></div></section>':''}
+ ${mode==='contacts'?'<div class="nautic-local-settings-bar"><button type="button" id="favoriteCallSettings" aria-label="Paramètres de l’appel au mousse" aria-expanded="false">⚙</button></div><section id="favoriteCallOptions" class="nautic-local-settings" hidden><label class="formLabel">'+objectLabel('favoriteCallNumber','Numéro d’appel au mousse')+'<input id="favoriteCallNumber" type="tel" inputmode="tel" value="'+esc(state.favoritePhone||'')+'"></label><label><input id="favoriteCallSpeaker" type="checkbox" '+(state.favoriteSpeaker!==false?'checked':'')+'> '+objectLabel('favoriteCallSpeaker','Haut-parleur au démarrage')+'</label><button type="button" id="favoriteCallSave">'+tr('Mémoriser le numéro','Save number','Nummer opslaan')+'</button><button type="button" id="restoreRecentCalls">'+objectLabel('restoreRecentCalls','Rétablir les numéros masqués')+'</button><label class="formLabel nautic-phone-role">'+objectLabel('nauticPhoneRole','Téléphone intégré Android')+'<button type="button" id="nauticPhoneRole">'+tr("Choisir le composeur par défaut","Choose default dialler","Standaard kiezer kiezen")+'</button><output id="nauticPhoneRoleStatus"></output></label><p class="muted">'+tr("Android : Applications → Applis par défaut → Composeur (ou Application Téléphone) → CheersBoat. Pour annuler, sélectionner le composeur d’origine. Le réglage numéro de l’appelant et spam est indépendant.","Android: Apps → Default apps → Dialler (or Phone app) → CheersBoat. To undo, select your original dialler. Caller ID and spam settings are separate.","Android: Apps → Standaard-apps → Kiezer (of Telefoon-app) → CheersBoat. Kies de oorspronkelijke kiezer om dit ongedaan te maken. Beller-ID en spam staan hier los van.")+'</p><p class="muted">'+tr('Appui long : appel au mousse.','Hold to call the crew.','Houd ingedrukt om de bemanning te bellen.')+'</p></section><section class="emPanel"><h3>Derniers appels sortants</h3><div id="recentCalls" class="emChoices"></div></section>':''}
  <section class="emPanel"><h3 id="emSelected"></h3><label class="formLabel">Numéro<input id="emPhone" type="tel"></label>
  <div id="smsFields"><label class="formLabel">Message<textarea id="emText"></textarea></label>
  <label class="settingRow"><input type="checkbox" id="emAttachPhoto"><span>Joindre la photo du bateau (partage/MMS compatible)</span></label></div>
@@ -463,7 +463,7 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
   get('restoreRecentCalls').onclick=()=>{const before=state.hiddenRecentCalls;state.hiddenRecentCalls=[];if(persist()===false){state.hiddenRecentCalls=before;return;}draw();};
   get('favoriteCallSave').onclick=()=>{const value=field.value.trim(),number=normalizeFavorite(value);if(value&&!number){alert(tr('Numéro d’appel au mousse invalide','Invalid crew call number','Ongeldig nummer voor de bemanning'));return;}const before=state.favoritePhone,oldSpeaker=state.favoriteSpeaker;state.favoritePhone=number;state.favoriteSpeaker=speaker.checked;if(!persist()){state.favoritePhone=before;state.favoriteSpeaker=oldSpeaker;return;}panel.hidden=true;gear.setAttribute('aria-expanded','false');};
   get('nauticPhoneRole').onclick=()=>{if(!nativeCall('requestPhoneRole'))alert(tr('Téléphone intégré indisponible','Integrated phone unavailable','Geïntegreerde telefoon niet beschikbaar'));};
-  window.nauticPhoneRoleRefresh=()=>{const out=get('nauticPhoneRoleStatus');if(out)out.textContent=native?.phoneRoleActive?.()?tr('Nautic est le téléphone par défaut','Nautic is the default phone app','Nautic is de standaard telefoonapp'):tr('Application système active','System phone app active','Systeemtelefoonapp actief');};
+  window.nauticPhoneRoleRefresh=()=>{const out=get('nauticPhoneRoleStatus');if(out)out.textContent=native?.phoneRoleActive?.()?tr('CheersBoat est le téléphone par défaut','CheersBoat is the default phone app','CheersBoat is de standaard telefoonapp'):tr('Application système active','System phone app active','Systeemtelefoonapp actief');};
   window.nauticPhoneRoleRefresh();
   if(openFavorite)show();
  }
@@ -478,7 +478,7 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
    if(/^(15|17|18|112|114|115|119|191|196|197|116000|116117)$/.test(n.replace(/[^+0-9]/g,''))){alert((window.NauticUI?.translate||String)('Pour joindre les secours, utilise le bouton SOS (31).'));return;}
    if(!ordinary){alert((window.NauticUI?.translate||String)('Numéro de téléphone invalide.'));return;}
    if(state.callMode==='sip'){callNumber(ordinary);return;}
-   if(!nativeCall('directContactCall',ordinary,withSpeaker)){alert((window.NauticUI?.translate||String)('Appel direct indisponible. Utilise Nautic sur Android.'));return;}
+   if(!nativeCall('directContactCall',ordinary,withSpeaker)){alert((window.NauticUI?.translate||String)('Appel direct indisponible. Utilise CheersBoat sur Android.'));return;}
    state.recentCalls=[{label:c.label,number:ordinary,mode:'call'},...(state.recentCalls||[]).filter(x=>x.number!==ordinary)].slice(0,8);persist();dialog.close();return;
   }
   if(!state.testMode){state.recentCalls=[{label:c.label,number:n,mode:c.mode},...(state.recentCalls||[]).filter(x=>x.number!==n)].slice(0,8);persist()}
@@ -520,7 +520,7 @@ const tapoCam=get('cam1Card');
 tapoCam.querySelector('h3').innerHTML='▣ Roof — TC47 <span>⛶</span>';
 get('cam1Body').innerHTML='<span>📷 Roof<br><small>Ouvrir Tapo</small></span>';
 tapoCam.onclick=()=>{if(!nativeCall('openTapo'))alert((window.NauticUI?.translate||String)('Application Tapo indisponible'))};
-// One journal, one recenter button; no obsolete Nautic footer control.
+// One journal, one recenter button; no obsolete CheersBoat footer control.
 get('routeCard').style.display='none';get('miniMap').style.display='none';let branding=document.querySelector('.branding');if(branding)branding.style.display='none';
 const footer=document.querySelector('footer');if(footer)footer.style.display='none';
 const dashboardButtons = [
@@ -722,10 +722,10 @@ document.addEventListener('pointercancel',()=>{if(dragging){dragging.el.classLis
 applyAppearance();
 
 function settingsDialog(sounderSection=false){
- openModal(tr('Paramètres','Settings'),`<p class="muted">Nautic accepte le redimensionnement Android. Le mode fenêtre flottante dépend du téléphone.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide Nautic")}</button></div><h3>Apparence et disposition</h3>
+ openModal(tr('Paramètres','Settings'),`<p class="muted">CheersBoat accepte le redimensionnement Android. Le mode fenêtre flottante dépend du téléphone.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide CheersBoat")}</button></div><h3>Apparence et disposition</h3>
  <label>Modèle de présentation<select class="nautic-select" id="settingLayout"><option value="navigation">Navigation</option><option value="manoeuvres">Manœuvres — caméras agrandies</option><option value="custom">Personnalisé</option></select></label>
  <button type="button" id="settingArrange">↔ Déplacer les panneaux</button>
- <label>Thème<select class="nautic-select" id="settingTheme"><option value="nautic">Nautic bleu</option><option value="day">Jour clair</option><option value="night">Nuit rouge</option><option value="contrast">Contraste élevé</option><option value="custom">Couleurs personnalisées</option></select></label>
+ <label>Thème<select class="nautic-select" id="settingTheme"><option value="nautic">CheersBoat bleu</option><option value="day">Jour clair</option><option value="night">Nuit rouge</option><option value="contrast">Contraste élevé</option><option value="custom">Couleurs personnalisées</option></select></label>
  <div class="nautic-colors"><label>Couleur principale<input type="color" id="settingAccent" value="${esc(state.appearance.accent)}"></label><label>Fond des panneaux<input type="color" id="settingPanel" value="${esc(state.appearance.panel)}"></label></div>
  <label>Fond<select class="nautic-select" id="settingBackground"><option value="gradient">Dégradé</option><option value="seabed">Fond marin</option><option value="flat">Uni</option><option value="clear">Panneaux translucides</option></select></label>
  <label>Forme des boutons<select class="nautic-select" id="settingButtons"><option value="rounded">Arrondis</option><option value="square">Carrés / plats</option><option value="round">Très arrondis</option><option value="outline">Contours seuls</option></select></label>
@@ -860,7 +860,7 @@ function settingsDialog(sounderSection=false){
   locale?.setLanguage(e.target.value);
   get('dialogTitle').textContent=tr('Paramètres','Settings');
   get('settingLanguageLabel').textContent=tr('Langue (aide et menus traduits)','Language (help and translated menus)','Taal (hulp en vertaalde menu’s)');
-  get('settingHelp').textContent=objectLabel('settingHelp','Aide Nautic');
+  get('settingHelp').textContent=objectLabel('settingHelp','Aide CheersBoat');
  };
  get('settingHelp').onclick=()=>window.nauticShowHelp?.();
  const markDirty=()=>{saveButton.disabled=false;saveButton.textContent='● Enregistrer';saveButton.classList.add('nautic-dirty')};

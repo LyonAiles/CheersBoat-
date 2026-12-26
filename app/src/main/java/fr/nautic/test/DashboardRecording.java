@@ -66,7 +66,7 @@ final class DashboardRecording {
  }
  static File[] captures(android.content.Context activity){
   File[] files=directory(activity).listFiles(file->file.isFile()&&file.length()>0
-   &&file.getName().matches("Nautic-[0-9]+(?:-(?:fixe|mobile))?\\.(?:jpg|mp4)"));
+   &&file.getName().matches("(?:Nautic|CheersBoat)-[0-9]+(?:-(?:fixe|mobile))?\\.(?:jpg|mp4)"));
   if(files==null)return new File[0];
   java.util.Arrays.sort(files,java.util.Comparator.comparingLong(File::lastModified).reversed()
    .thenComparing(File::getName));
@@ -77,7 +77,7 @@ final class DashboardRecording {
   return null;
  }
  static File[] latestPair(MainActivity activity){
-  File[] files=directory(activity).listFiles((dir,name)->name.matches("Nautic-[0-9]+(?:-(?:fixe|mobile))?\\.mp4"));
+  File[] files=directory(activity).listFiles((dir,name)->name.matches("(?:Nautic|CheersBoat)-[0-9]+(?:-(?:fixe|mobile))?\\.mp4"));
   if(files==null)return new File[0];
   String latest="";
   for(File file:files)if(file.length()>0&&session(file).compareTo(latest)>0)latest=session(file);
@@ -96,7 +96,7 @@ final class DashboardRecording {
   java.util.List<Bitmap> images=new java.util.ArrayList<>();
   try{
    File dir=directory(activity);if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Stockage indisponible");
-   String prefix="Nautic-"+System.currentTimeMillis();
+   String prefix="CheersBoat-"+System.currentTimeMillis();
    for(Lens lens:lenses){
     if(!lens.live.available())throw new IOException("Flux "+lens.name+" indisponible");
     int width=Math.max(2,Math.round(1280*Math.min(1,lens.ratio)));
@@ -122,7 +122,7 @@ final class DashboardRecording {
   if(active())return;
   try{
    File dir=directory(activity);if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Stockage indisponible");
-   String prefix="Nautic-"+System.currentTimeMillis();
+   String prefix="CheersBoat-"+System.currentTimeMillis();
    for(Lens lens:lenses){
     Track track=new Track();
     track.lens=lens;tracks.add(track);

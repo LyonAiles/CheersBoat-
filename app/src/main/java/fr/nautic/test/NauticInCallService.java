@@ -6,7 +6,7 @@ import android.os.*;
 import android.telecom.*;
 import java.util.*;
 
-/** Optional Android default dialler. Telecom, not Nautic, owns the actual call. */
+/** Optional Android default dialler. Telecom, not CheersBoat, owns the actual call. */
 public final class NauticInCallService extends InCallService {
  private static final String CHANNEL="nautic_phone_calls";
  private static final String ONGOING_CHANNEL="nautic_phone_ongoing_visible";
@@ -96,7 +96,7 @@ public final class NauticInCallService extends InCallService {
   NotificationManager nm=getSystemService(NotificationManager.class);if(nm==null)return;
   boolean incoming=ringing(call);
   String channelId=incoming?CHANNEL:ONGOING_CHANNEL;
-  if(Build.VERSION.SDK_INT>=26){NotificationChannel channel=new NotificationChannel(channelId,incoming?tr("Appels Nautic","Nautic calls","Nautic-oproepen"):tr("Communication en cours","Ongoing call","Lopend gesprek"),NotificationManager.IMPORTANCE_HIGH);channel.setSound(null,null);channel.enableVibration(false);nm.createNotificationChannel(channel);}
+  if(Build.VERSION.SDK_INT>=26){NotificationChannel channel=new NotificationChannel(channelId,incoming?tr("Appels CheersBoat","CheersBoat calls","CheersBoat-oproepen"):tr("Communication en cours","Ongoing call","Lopend gesprek"),NotificationManager.IMPORTANCE_HIGH);channel.setSound(null,null);channel.enableVibration(false);nm.createNotificationChannel(channel);}
   Intent show=new Intent(this,NauticCallScreenActivity.class).setAction("fr.nautic.SHOW_CALLS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
   PendingIntent open=PendingIntent.getActivity(this,NOTICE_BASE+id,show,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   Intent answerScreen=new Intent(this,NauticCallScreenActivity.class).setAction("fr.nautic.ANSWER_CALL").putExtra("callId",id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);

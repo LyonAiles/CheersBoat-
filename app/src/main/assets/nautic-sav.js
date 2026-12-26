@@ -2,7 +2,7 @@
 (function(root){
  // The object catalogue is the single source of names, help and navigation.
  // Never copy input values, live GPS, camera URLs, vessel names or notes into a report implicitly.
- function describe(id){return root.NauticCatalog?.text(id,'help')||String(id||'Fonction Nautic');}
+ function describe(id){return root.NauticCatalog?.text(id,'help')||String(id||'Fonction CheersBoat');}
  const doc=root.document;
  let active=false,capturePending=false,layer=null,lines=null,entries=[],frame=null,lastKey='',context=null,nativeKey='';
  // Identifiers stay in the registry; omit only passive readouts and redundant wrappers
@@ -71,7 +71,7 @@
   hide(); // Legacy/browser fallback without a capture.
   if(number===54||number===945)root.nauticCloseAISPopups?.();
   if(bridge?.openSavFeedback)bridge.openSavFeedback(number,id,description);
-  else root.alert?.('SAV '+number+' — '+description+' : disponible dans Nautic Android.');
+  else root.alert?.('SAV '+number+' — '+description+' : disponible dans CheersBoat Android.');
  }
  const rect=(left,top,right,bottom)=>({left,top,right,bottom,width:right-left,height:bottom-top});
  const overlap=(a,b,g=0)=>a.left<b.right+g&&a.right>b.left-g&&a.top<b.bottom+g&&a.bottom>b.top-g;

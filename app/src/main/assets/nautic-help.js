@@ -70,7 +70,7 @@
  function render(){
   init();body.replaceChildren();back.hidden=view.kind==='home';back.setAttribute('aria-label',tr('Retour','Back','Terug'));close.setAttribute('aria-label',tr('Fermer','Close','Sluiten'));
   if(view.kind==='home'){
-   heading.textContent=tr('Aide Nautic','Nautic help','Nautic-hulp');
+   heading.textContent=tr('Aide CheersBoat','CheersBoat help','CheersBoat-hulp');
    const search=element('input',null,'nautic-help-search');search.type='search';search.placeholder=tr('Numéro ou fonction','Number or function','Nummer of functie');search.setAttribute('aria-label',search.placeholder);
    const main=element('div');body.append(search,main);
    const draw=()=>{

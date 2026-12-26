@@ -21,7 +21,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 
-/** A single, optional snapshot of Nautic's own window. Never a background screen recording. */
+/** A single, optional snapshot of CheersBoat's own window. Never a background screen recording. */
 final class SavScreenshot {
  private static final String DIRECTORY="sav-captures";
  private static final long RETENTION_MS=7L*24*60*60*1000;
@@ -65,7 +65,7 @@ final class SavScreenshot {
  static void prune(Activity a){
   File[] files=directory(a).listFiles();if(files==null)return;
   long cutoff=System.currentTimeMillis()-RETENTION_MS;
-  for(File f:files)if(f.isFile()&&f.getName().startsWith("Nautic-SAV-")&&f.lastModified()<cutoff)f.delete();
+  for(File f:files)if(f.isFile()&&(f.getName().startsWith("Nautic-SAV-")||f.getName().startsWith("CheersBoat-SAV-"))&&f.lastModified()<cutoff)f.delete();
  }
 
  /** A file is created only after the user checks the attachment option and prepares the mail.
@@ -74,7 +74,7 @@ final class SavScreenshot {
   if(image==null||image.isRecycled())throw new IOException("Capture indisponible");
   prune(activity);File dir=directory(activity);
   if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Dossier inaccessible");
-  File file=File.createTempFile("Nautic-SAV-"+number+"-", ".png",dir);
+  File file=File.createTempFile("CheersBoat-SAV-"+number+"-", ".png",dir);
   boolean handedOff=false;
   try{
    try(FileOutputStream out=new FileOutputStream(file)){
@@ -85,7 +85,7 @@ final class SavScreenshot {
    base.putExtra(Intent.EXTRA_EMAIL,new String[]{recipient});
    base.putExtra(Intent.EXTRA_SUBJECT,subject);base.putExtra(Intent.EXTRA_TEXT,body);
    base.putExtra(Intent.EXTRA_STREAM,uri);
-   base.setClipData(ClipData.newRawUri("Capture Nautic",uri));
+   base.setClipData(ClipData.newRawUri("Capture CheersBoat",uri));
    base.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
    // ACTION_SENDTO handles plain mail reliably but attachments require ACTION_SEND.

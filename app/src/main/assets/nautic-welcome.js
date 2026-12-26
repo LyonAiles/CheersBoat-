@@ -3,7 +3,7 @@
  const root=window,doc=document,wrap=doc.getElementById('mapWrap');if(!wrap)return;
  root.nauticStartupPending=true;root.nauticStartupCameraPending=true;
  doc.documentElement.classList.add('nautic-startup','nautic-startup-cameras');
- const intro=doc.createElement('div');intro.id='nauticStartupIntro';intro.innerHTML='<strong>CheersBoat</strong><small>Navigation · AIS · Sondeur · Caméras</small>';intro.setAttribute('aria-hidden','true');wrap.append(intro);
+ const intro=doc.createElement('div');intro.id='nauticStartupIntro';intro.innerHTML='<strong><span aria-hidden="true">⚓</span> CheersBoat</strong><small>Navigation · AIS · Sondeur · Caméras</small>';intro.setAttribute('aria-hidden','true');wrap.append(intro);
  let timer=0,expired=false;
  const releaseMap=automatic=>{
   if(!root.nauticStartupPending)return;

@@ -163,7 +163,7 @@ try {
  for(const [id,value] of Object.entries({sondeurMax:'3',sondeurCaution:'2',sondeurDraft:'1.5',sondeurAlert:'1.8',sondeurAlpha:'64',sondeurAxis:'88',sondeurWidth:'2',sondeurBarColor:'black',sondeurScene:'none',sondeurWaveBackground:'none',sondeurDemo:'bars',sondeurWaterSpace:'190',sondeurWaveColor:'graphite',sondeurWaveThickness:'185'}))assert.equal(get(id).value,value,id+' matches requested defaults');
  for(const id of ['sondeurWideMarks','sondeurBottomDetail'])assert.equal(get(id).checked,true);
  for(const id of ['sondeurHullOutline','sondeurSunRays','sondeurShimmer'])assert.equal(get(id).checked,false);
- for(const id of ['sondeurAlpha','sondeurMax','sondeurAxis','sondeurWidth','sondeurBarColor','sondeurHullOutline','sondeurBottomDetail','sondeurScene','sondeurWaveBackground','sondeurSunRays','sondeurShimmer','sondeurDemo','sondeurWideMarks','sondeurWaterSpace','sondeurWaveColor','sondeurWaveThickness'])assert.ok(get(id).disabled&&get(id).closest('label').hidden,id+' is fixed and hidden by Nautic');
+ for(const id of ['sondeurAlpha','sondeurMax','sondeurAxis','sondeurWidth','sondeurBarColor','sondeurHullOutline','sondeurBottomDetail','sondeurScene','sondeurWaveBackground','sondeurSunRays','sondeurShimmer','sondeurDemo','sondeurWideMarks','sondeurWaterSpace','sondeurWaveColor','sondeurWaveThickness'])assert.ok(get(id).disabled&&get(id).closest('label').hidden,id+' is fixed and hidden by CheersBoat');
  for(const id of ['sondeurAlert','sondeurCaution','sondeurDraft'])assert.equal(get(id).disabled,false,id+' remains configurable');
  mainSonde.click();assert.deepEqual(calls.at(-1),{enabled:true,beam:8},'first click directly opens real sonar');
  assert.ok(!w.document.querySelector('.sondeur-plot').hidden);

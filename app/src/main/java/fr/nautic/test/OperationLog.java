@@ -66,7 +66,7 @@ final class OperationLog {
    new AlertDialog.Builder(a).setTitle("Journal des opérations · "+count).setView(scroll)
     .setPositiveButton(NauticLanguage.text(a,"Fermer"),null).setNeutralButton(NauticLanguage.text(a,"Copier"),(d,w)->{
      android.content.ClipboardManager clipboard=(android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
-     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Nautic N1",text));
+     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CheersBoat N1",text));
     }).setNegativeButton(NauticLanguage.text(a,"Effacer"),(d,w)->worker.execute(()->{rows.clear();recent.clear();save(a);})).show();
   });
  });}

@@ -133,12 +133,12 @@ function resolveLocation(){
  if(isChatillon){showPosition(FIXED.lat,FIXED.lon);return;}
  const lat=locationQuery.get('lat'),lon=locationQuery.get('lon');
  if(validPosition(lat,lon)){showPosition(lat,lon);return;}
- if(locationMode==='saved'){locationReady=false;$('weatherStatus').textContent='Aucun point GPS valide mémorisé dans les paramètres Nautic.';return;}
+ if(locationMode==='saved'){locationReady=false;$('weatherStatus').textContent='Aucun point GPS valide mémorisé dans les paramètres CheersBoat.';return;}
  locationReady=false;forecastGeneration++;weather=null;upstream=null;render();
  $('boatLocationTitle').textContent='📍 Recherche du GPS actuel…';
  $('weatherStatus').textContent='Recherche GPS…';
  if(!navigator.geolocation){$('weatherStatus').textContent='GPS indisponible sur cet appareil.';return;}
  navigator.geolocation.getCurrentPosition(p=>showPosition(p.coords.latitude,p.coords.longitude),()=>{
-  $('boatLocationTitle').textContent='📍 GPS indisponible';$('weatherStatus').textContent='Position indisponible : autorise la localisation ou choisis un point mémorisé dans Nautic.';
+  $('boatLocationTitle').textContent='📍 GPS indisponible';$('weatherStatus').textContent='Position indisponible : autorise la localisation ou choisis un point mémorisé dans CheersBoat.';
  },{enableHighAccuracy:true,maximumAge:60000,timeout:20000});
 }

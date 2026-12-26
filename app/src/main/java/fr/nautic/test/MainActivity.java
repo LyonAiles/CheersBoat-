@@ -726,7 +726,7 @@ public class MainActivity extends Activity {
   private void placeOrdinaryCall(String number,boolean speaker,int requestCode){
    if(number==null||!number.matches("[+]?[0-9]{7,15}")){toast("Numéro de téléphone invalide.");return;}
    if(android.telephony.PhoneNumberUtils.isEmergencyNumber(number)){toast("Pour joindre les secours, utilise le bouton SOS (31).");return;}
-   if(!phoneRoleActive()){toast("Sélectionne Nautic comme composeur par défaut (35 → ⚙).");return;}
+   if(!phoneRoleActive()){toast("Sélectionne CheersBoat comme composeur par défaut (35 → ⚙).");return;}
    if(checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
     requestPermissions(new String[]{Manifest.permission.CALL_PHONE},requestCode);return;
    }

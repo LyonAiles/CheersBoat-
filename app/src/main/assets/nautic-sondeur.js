@@ -34,7 +34,7 @@
       <label>Tirant d’eau <input id="sondeurDraft" type="number" min="0.1" max="30" step="0.01"> m</label>
       <label>Seuil d’alerte <input id="sondeurAlert" type="number" min="0.1" max="2" step="0.01"> m</label>
       <label hidden><input id="sondeurAuto" type="checkbox"> Fond automatique au seuil de prudence</label>
-      <h3>Profil graphique Nautic</h3>
+      <h3>Profil graphique CheersBoat</h3>
       <label class="sondeur-slider">Transparence <output id="sondeurAlphaValue"></output><input id="sondeurAlpha" type="range" min="0" max="90"></label>
       <label class="sondeur-slider">Position du relevé <output id="sondeurAxisValue"></output><input id="sondeurAxis" type="range" min="10" max="95" step="1"></label>
       <label class="sondeur-slider">Largeur <output id="sondeurWidthValue"></output><input id="sondeurWidth" type="range" min="2" max="24"></label>
@@ -204,7 +204,7 @@
     period: get('sondeurPeriod'),
     width: get('sondeurWidth')
   };
-  // The graph is a Nautic presentation, not an individual preference.
+  // The graph is a CheersBoat presentation, not an individual preference.
   // Ignore previous visual customisations while preserving nautical thresholds,
   // source choice and physical SP200A configuration.
   const visualProfile=Object.freeze({
@@ -390,7 +390,7 @@
           }
           const body = [
             'Bonjour,', '',
-            ...(entry.simulated ? ['Simulation Nautic — position et profondeur fictives.', ''] : []),
+            ...(entry.simulated ? ['Simulation CheersBoat — position et profondeur fictives.', ''] : []),
             'Je vous signale une faible profondeur relevée au sondeur, susceptible d’indiquer un haut-fond ou une anomalie.',
             'Voie d’eau : [à préciser]',
             'Commune : ' + commune,
@@ -1123,7 +1123,7 @@
   for(const id of ['sondeurMax','sondeurAlpha','sondeurAxis','sondeurWidth','sondeurBarColor','sondeurHullOutline','sondeurBottomDetail','sondeurScene','sondeurWaveBackground','sondeurSunRays','sondeurShimmer','sondeurDemo','sondeurWideMarks','sondeurWaterSpace','sondeurWaveColor','sondeurWaveThickness','sondeurSimulationRate']){
     const control=get(id);if(control){control.disabled=true;const label=control.closest('label');if(label)label.hidden=true;}
   }
-  for(const heading of settingsPanel.querySelectorAll('h3'))if(['Profil graphique Nautic','Vue et cadence'].includes(heading.textContent))heading.hidden=true;
+  for(const heading of settingsPanel.querySelectorAll('h3'))if(['Profil graphique CheersBoat','Vue et cadence'].includes(heading.textContent))heading.hidden=true;
   get('sondeurDemoStart').hidden=true;
   // No swipe, tap or double tap can alter the imposed graphical profile.
   function refreshView() {
@@ -1292,15 +1292,15 @@
     <label><input id="sonarDeviceAuto" type="checkbox"> Portée automatique</label>
     <label>Début de portée<input id="sonarDeviceMin" type="number" min="0" max="72" step="1"> m</label>
     <label>Fin de portée<input id="sonarDeviceMax" type="number" min="1" max="73" step="1"> m</label>
-    <p>La portée envoyée au boîtier est indépendante de l’échelle graphique et des seuils Nautic. Une portée commençant au-dessus de 0 m masque une partie des faibles profondeurs.</p>
-    <h4>Traitement dans Nautic</h4>
+    <p>La portée envoyée au boîtier est indépendante de l’échelle graphique et des seuils CheersBoat. Une portée commençant au-dessus de 0 m masque une partie des faibles profondeurs.</p>
+    <h4>Traitement dans CheersBoat</h4>
     <label>Format des décimales<select id="sonarDeviceDepthScale"><option value="10">Dixièmes · 1 + 8 → 1,8 m</option><option value="100">Centièmes · 1 + 8 → 1,08 m</option></select></label>
     <p>Compatibilité du décodage reçu. Ce choix ne modifie pas le boîtier.</p>
     <label hidden>Cadence<select id="sonarDeviceHz"><option value="0">Direct · chaque trame reçue</option></select></label>
     <p>Chaque trame reçue ajoute une barre, y compris si la profondeur est identique. Une trame sans écho est signalée sans réutiliser la profondeur précédente.</p>
     <output id="sonarDeviceMetrics"></output>
     <h4>Autres réglages</h4>
-    <p>Dans les réglages Nautic : Barres / Relief, échelle graphique, prudence, alerte, tirant d’eau, lissage et décors.</p>
+    <p>Dans les réglages CheersBoat : Barres / Relief, échelle graphique, prudence, alerte, tirant d’eau, lissage et décors.</p>
     <p>Unités du flux : mètres. Gain, puissance, fréquence des impulsions et filtrage du boîtier ne sont pas commandés par cette liaison. Inclinaison et immersion : à intégrer séparément.</p>
     <p id="sonarDeviceMessage" role="status"></p>
     <div><button type="button" id="sonarDeviceApply">Appliquer les commandes</button><button type="button" id="sonarDeviceClose">Fermer</button></div>`;
@@ -1308,7 +1308,7 @@
   const deviceGet = id => deviceDialog.querySelector('#' + id);
   const renderSonarMetrics = () => {
     const m = sonarMetrics;
-    deviceGet('sonarDeviceMetrics').textContent = 'Trames reçues : ' + (m.packets || 0) + ' · relevés transmis : ' + (m.delivered || 0) + '\nDébit réseau observé : ' + (m.receivedHz || 0).toLocaleString('fr-FR') + ' trames/s · Nautic : ' + (sonarOptions.displayHz === 0 ? 'direct' : sonarOptions.displayHz + '/s') + (m.deliveryDropped ? ' · surcharge : ' + m.deliveryDropped + ' trames non affichées' : '') +
+    deviceGet('sonarDeviceMetrics').textContent = 'Trames reçues : ' + (m.packets || 0) + ' · relevés transmis : ' + (m.delivered || 0) + '\nDébit réseau observé : ' + (m.receivedHz || 0).toLocaleString('fr-FR') + ' trames/s · CheersBoat : ' + (sonarOptions.displayHz === 0 ? 'direct' : sonarOptions.displayHz + '/s') + (m.deliveryDropped ? ' · surcharge : ' + m.deliveryDropped + ' trames non affichées' : '') +
       (Number.isFinite(m.battery) ? '\nBoîtier : ' + m.battery.toLocaleString('fr-FR') + ' V · température : ' + m.temperature + ' °C' : '');
   };
   const rangeControls = () => {
@@ -1331,11 +1331,11 @@
     const config = {beam:Number(deviceGet('sonarDeviceBeam').value),minimum:automatic?0:Number(deviceGet('sonarDeviceMin').value),maximum:automatic?0:Number(deviceGet('sonarDeviceMax').value),displayHz:0,depthScale:Number(deviceGet('sonarDeviceDepthScale').value)};
     const message = deviceGet('sonarDeviceMessage');
     if (!automatic && (!Number.isInteger(config.minimum) || !Number.isInteger(config.maximum) || config.minimum < 0 || config.minimum >= config.maximum || config.maximum > 73)) { message.textContent = 'Portée invalide : 0 ≤ début < fin ≤ 73 m, en mètres entiers.'; return; }
-    if (!window.NauticAndroid?.sonarPhoneOptions) { message.textContent = 'Commandes disponibles avec la prochaine version Android Nautic.'; return; }
+    if (!window.NauticAndroid?.sonarPhoneOptions) { message.textContent = 'Commandes disponibles avec la prochaine version Android CheersBoat.'; return; }
     sonarPending = config;message.textContent = 'Envoi des commandes…';window.NauticAndroid.sonarPhoneOptions(JSON.stringify(config));
   };
   const sonarStatus = get('sonarPhoneStatus'), sonarConnect = get('sonarPhoneConnect'), sonarBeam = get('sonarPhoneBeam');
-  const sonarLabels = {OFF:'Liaison arrêtée', PAUSED:'Liaison en pause · Nautic en arrière-plan', WIFI:'Connecter le téléphone au Wi-Fi SonarPhone', SEARCH:'Recherche du SP200A…', WAIT:'SP200A reconnu · attente des mesures…', BUSY:'SP200A reconnu · occupé', MASTER:'Initialiser le mode Maître dans l’application SonarPhone, puis réessayer', LIVE:'SP200A · réception active', NO_ECHO:'SP200A connecté · sans écho exploitable', LOST:'Mesures interrompues · reconnexion…', RETRY:'Liaison indisponible · nouvelle tentative…', FORMAT:'Réponse reçue · format non reconnu', OPTIONS:'Réglages refusés · vérifier les valeurs'};
+  const sonarLabels = {OFF:'Liaison arrêtée', PAUSED:'Liaison en pause · CheersBoat en arrière-plan', WIFI:'Connecter le téléphone au Wi-Fi SonarPhone', SEARCH:'Recherche du SP200A…', WAIT:'SP200A reconnu · attente des mesures…', BUSY:'SP200A reconnu · occupé', MASTER:'Initialiser le mode Maître dans l’application SonarPhone, puis réessayer', LIVE:'SP200A · réception active', NO_ECHO:'SP200A connecté · sans écho exploitable', LOST:'Mesures interrompues · reconnexion…', RETRY:'Liaison indisponible · nouvelle tentative…', FORMAT:'Réponse reçue · format non reconnu', OPTIONS:'Réglages refusés · vérifier les valeurs'};
   window.nauticSonarPhoneEvent = value => {
     let event; try { event = JSON.parse(value); } catch (_) { return; }
     if (event.enabled && !sonarRequested) return;
@@ -1356,7 +1356,7 @@
     if (deviceDialog.open) renderSonarMetrics();
     if (deviceDialog.open && sonarPending && event.state !== 'PAUSED') {
       if (event.state === 'OPTIONS') { deviceGet('sonarDeviceMessage').textContent = 'Réglages refusés.'; sonarPending = null; }
-      else if (Object.keys(sonarPending).every(key => sonarPending[key] === event[key])) { deviceGet('sonarDeviceMessage').textContent = 'Réglages mémorisés dans Nautic ; application au boîtier pendant la connexion.'; sonarPending = null; }
+      else if (Object.keys(sonarPending).every(key => sonarPending[key] === event[key])) { deviceGet('sonarDeviceMessage').textContent = 'Réglages mémorisés dans CheersBoat ; application au boîtier pendant la connexion.'; sonarPending = null; }
     }
     window.nauticSonarPhoneEnabled = event.enabled === true;
     sonarConnect.textContent = event.enabled ? 'Déconnecter le SP200A' : 'Connecter le SP200A';
@@ -1393,7 +1393,7 @@
     sonarRequested = enabled;
     if (!enabled) {stopSondeCompletely();return;}
     manualPlot = true;
-    if (!window.NauticAndroid?.sonarPhoneConnect) { sonarRequested=false;manualPlot=false;sonarStatus.textContent = 'Liaison disponible dans l’application Android Nautic'; refreshView();return; }
+    if (!window.NauticAndroid?.sonarPhoneConnect) { sonarRequested=false;manualPlot=false;sonarStatus.textContent = 'Liaison disponible dans l’application Android CheersBoat'; refreshView();return; }
     if (enabled) { endReplay(); stop(); }
     window.NauticAndroid.sonarPhoneConnect(enabled, Number(sonarBeam.value));refreshView();
   };

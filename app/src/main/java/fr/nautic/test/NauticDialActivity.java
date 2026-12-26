@@ -29,7 +29,7 @@ public class NauticDialActivity extends Activity {
   LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(16),dp(26),dp(16),dp(22));
   int width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(460));
   FrameLayout.LayoutParams pageParams=new FrameLayout.LayoutParams(width,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);frame.addView(page,pageParams);
-  TextView brand=NauticPhoneTheme.label(this,"⚓  Nautic",24,NauticPhoneTheme.CYAN);brand.setTypeface(android.graphics.Typeface.SERIF,android.graphics.Typeface.BOLD_ITALIC);brand.setPadding(0,0,0,dp(18));page.addView(brand);
+  TextView brand=NauticPhoneTheme.label(this,"⚓  CheersBoat",24,NauticPhoneTheme.CYAN);brand.setTypeface(android.graphics.Typeface.SERIF,android.graphics.Typeface.BOLD_ITALIC);brand.setPadding(0,0,0,dp(18));page.addView(brand);
   calls=new NauticPhonePanel(this,false);page.addView(calls,new LinearLayout.LayoutParams(-1,-2));
   dial=new LinearLayout(this);dial.setOrientation(LinearLayout.VERTICAL);dial.setPadding(dp(12),dp(12),dp(12),dp(12));dial.setBackground(NauticPhoneTheme.surface(this,NauticPhoneTheme.PANEL,0xff478aa0,22));page.addView(dial);
   number=new EditText(this);number.setSingleLine(true);number.setTextColor(NauticPhoneTheme.TEXT);number.setHintTextColor(NauticPhoneTheme.MUTED);number.setTextSize(24);number.setInputType(android.text.InputType.TYPE_CLASS_PHONE);number.setHint(tr("Numéro","Number","Nummer"));number.setBackground(NauticPhoneTheme.surface(this,NauticPhoneTheme.INK,0xff478aa0,14));number.setPadding(dp(12),dp(10),dp(12),dp(10));dial.addView(number);

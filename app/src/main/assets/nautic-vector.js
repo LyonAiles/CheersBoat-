@@ -1508,7 +1508,7 @@
  const nantesSigns=[
   {id:'rpp-erdre/saint-felix-nord',lat:47.22155,lon:-1.55201,name:'Signalisation du tunnel Saint-Félix — nord (repère indicatif)',positionSource:'https://commons.wikimedia.org/wiki/File:Tunnel_Saint_F%C3%A9lix_Nantes.jpg'},
   {id:'rpp-erdre/saint-felix-sud',lat:47.21734,lon:-1.54833,name:'Signalisation du tunnel Saint-Félix — sud (repère indicatif)',positionSource:'https://commons.wikimedia.org/wiki/File:960_-_Canal_Saint-F%C3%A9lix_RdV_de_l%27Erdre_-_Nantes.jpg'}
- ].map(p=>({...p,type:'Panneau',category:'notice',notice:[],officialApproach:true,source:nantesSignSource,noticeText:'Signalisation à messages variables et feux signalés par le règlement. Position du panneau non relevée ; repère de secteur seulement. État des feux et messages non disponibles dans Nautic.'}));
+ ].map(p=>({...p,type:'Panneau',category:'notice',notice:[],officialApproach:true,source:nantesSignSource,noticeText:'Signalisation à messages variables et feux signalés par le règlement. Position du panneau non relevée ; repère de secteur seulement. État des feux et messages non disponibles dans CheersBoat.'}));
  const regionalSigns=window.NauticSignsIdf;
  const regionEntry=regionalSigns?{items:W.parse(regionalSigns.elements).items.map(p=>({...p,updated:Date.parse(regionalSigns.date)||0}))}:null;
  function isIdfView(area){
@@ -1903,7 +1903,7 @@
  };
  window.nauticAnimationSpeed=()=>Math.max(.2,Math.min(3,Number(localStorage.getItem('nautic-map-animation-speed'))||.6));
  // Only suppress expensive decorative vector layers during programmed travel.
- // The base roads, banks, water, route and all Nautic safety layers remain visible.
+ // The base roads, banks, water, route and all CheersBoat safety layers remain visible.
  function lightFlight(engine,duration){
   if(localStorage.getItem('nautic-map-light-flight')==='false'||!engine?.getStyle||!engine.setLayoutProperty)return;
   const changed=[];let restored=false,timer=0;

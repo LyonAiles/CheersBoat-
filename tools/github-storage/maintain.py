@@ -25,7 +25,7 @@ def select(artifacts, caches, releases):
     published = {r['target_commitish'] for r in releases if not r.get('draft') and not r.get('prerelease') and any(a['name'] == 'app-release.apk' and a.get('state') == 'uploaded' and a.get('size', 0) > 0 for a in r.get('assets', []))}
     live = sorted((a for a in artifacts if not a.get('expired')), key=lambda a: a['created_at'], reverse=True)
     protected = {a['id'] for a in live[:5]}
-    duplicates = [a for a in live if a['id'] not in protected and a['name'] == 'Nautic-APK-Signe' and a.get('workflow_run', {}).get('head_sha') in published]
+    duplicates = [a for a in live if a['id'] not in protected and a['name'] in ('Nautic-APK-Signe', 'CheersBoat-APK-Signe') and a.get('workflow_run', {}).get('head_sha') in published]
     stale = []
     for family in ('gradle-home', 'gradle-groovy-dsl', 'gradle-instrumented-jars'):
         rows = sorted((c for c in caches if c['key'].startswith(family + '-v1')), key=lambda c: c['last_accessed_at'], reverse=True)
@@ -49,7 +49,7 @@ def main():
     print(json.dumps(report, indent=2))
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
-            f.write('### Stockage Nautic\n```json\n' + json.dumps(report, indent=2) + '\n```\nToutes les Releases sont conservées. Les anciens APK sans copie publiée sont conservés.\n')
+            f.write('### Stockage CheersBoat\n```json\n' + json.dumps(report, indent=2) + '\n```\nToutes les Releases sont conservées. Les anciens APK sans copie publiée sont conservés.\n')
     if report['artifact_bytes_after'] > 400_000_000:
         print('::warning::Artifacts above 400 MB; inspect storage. This is not the account billing quota.')
 

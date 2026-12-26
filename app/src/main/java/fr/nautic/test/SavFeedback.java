@@ -175,8 +175,8 @@ final class SavFeedback {
    case "notesCard": return "Rédige et conserve tes notes sur cet appareil. Tu peux emporter le texte ou transmettre son contenu au SAV. La liste des fonctions permet de signaler un problème précis.";
    case "nativeNotesCarry": return "Copie le texte dans le presse-papiers pour l’utiliser ailleurs, puis vide le bloc-notes.";
    case "batteryIndicator": return "Affiche le niveau de charge de la batterie de l’appareil Android.";
-   case "nauticSettingsButton": return "Personnalise Nautic : carte, position, équipements, affichage, alertes et réglages de navigation.";
-   default: return description==null||description.trim().isEmpty()?"Fonction Nautic":description;
+   case "nauticSettingsButton": return "Personnalise CheersBoat : carte, position, équipements, affichage, alertes et réglages de navigation.";
+   default: return description==null||description.trim().isEmpty()?"Fonction CheersBoat":description;
   }
  }
  static void show(Activity activity,int number,String key,String description,String note){
@@ -223,7 +223,7 @@ final class SavFeedback {
    preview.setOnClickListener(v->{
     if(capture.isRecycled())return;
     ImageView image=new ImageView(activity);image.setImageBitmap(capture);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    image.setContentDescription(NauticLanguage.text(activity,"Capture de Nautic au moment du choix SAV"));
+    image.setContentDescription(NauticLanguage.text(activity,"Capture de CheersBoat au moment du choix SAV"));
     image.setMaxHeight(Math.max(dp(activity,100),activity.getResources().getDisplayMetrics().heightPixels-dp(activity,150)));
     new AlertDialog.Builder(activity).setTitle("Capture SAV · "+number).setView(image).setPositiveButton(NauticLanguage.text(activity,"Fermer"),null).show();
    });
@@ -236,7 +236,7 @@ final class SavFeedback {
   StarRating functionRating=new StarRating(activity,ratings,"Fonction");StarRating generalRating=new StarRating(activity,ratings,"Générale");
   ratings.setVisibility(View.GONE);
   page.addView(ratings,new LinearLayout.LayoutParams(-1,-2));
-  TextView title=new TextView(activity);title.setText("SAV Nautic · "+number);title.setTextSize(20);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);title.setPadding(dp(activity,16),dp(activity,12),dp(activity,16),dp(activity,6));
+  TextView title=new TextView(activity);title.setText("SAV CheersBoat · "+number);title.setTextSize(20);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);title.setPadding(dp(activity,16),dp(activity,12),dp(activity,16),dp(activity,6));
   LinearLayout titleRow=new LinearLayout(activity);titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.CENTER_VERTICAL);titleRow.setPadding(0,0,dp(activity,10),0);titleRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));titleRow.addView(readButton,new LinearLayout.LayoutParams(-2,dp(activity,38)));
   AlertDialog dialog=new AlertDialog.Builder(activity).setCustomTitle(titleRow).setView(panel).setNegativeButton(NauticLanguage.text(activity,"Fermer"),null).setPositiveButton(NauticLanguage.text(activity,"Préparer le mail"),null).create();
   Runnable expand=()->{
@@ -269,8 +269,8 @@ final class SavFeedback {
     boolean withCapture=capture!=null&&!capture.isRecycled()&&attachCapture.isChecked();
     if(message.trim().isEmpty()&&functionRating.value==0&&generalRating.value==0&&!withCapture){comment.setError(NauticLanguage.text(activity,capture==null?"Saisir un commentaire ou une satisfaction":"Saisir un commentaire, une satisfaction ou joindre une capture"));return;}
     String kind=category.kind(message.trim().isEmpty()&&!withCapture);
-    String subject="[Nautic SAV] #"+number+" · "+kind+" · "+version;
-    String body="NAUTIC SAV\nDate : "+new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ",Locale.ROOT).format(new Date())+"\nVersion : "+version+"\nFonction : "+number+" / "+key+"\nDescription : "+description+"\nType : "+kind+"\nSatisfaction fonction : "+functionRating.encoded()+"\nSatisfaction générale : "+generalRating.encoded()+"\n\nCommentaire :\n"+message;
+    String subject="[CheersBoat SAV] #"+number+" · "+kind+" · "+version;
+    String body="CHEERSBOAT SAV\nDate : "+new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ",Locale.ROOT).format(new Date())+"\nVersion : "+version+"\nFonction : "+number+" / "+key+"\nDescription : "+description+"\nType : "+kind+"\nSatisfaction fonction : "+functionRating.encoded()+"\nSatisfaction générale : "+generalRating.encoded()+"\n\nCommentaire :\n"+message;
     try{
      if(withCapture){
       SavScreenshot.prepareMail(activity,number,recipient,subject,body,capture);dialog.dismiss();return;

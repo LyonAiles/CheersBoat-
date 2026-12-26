@@ -7,7 +7,7 @@ function fixture(engine='vector'){
  w.nauticApplyNavigation=()=>calls.push('map');w.nauticDashboardResume=()=>calls.push('cameras');w.nauticVectorStatus=()=>({engine});w.nauticResumeNavigation=()=>{calls.push('resume');w.nauticReleaseStartup();};
  w.eval(code);return {dom,w,calls,expire:()=>timeout()};
 }
-let f=fixture();assert.equal(f.w.nauticStartupPending,true);assert.equal(f.w.nauticStartupCameraPending,true);assert.ok(f.w.document.getElementById('nauticStartupIntro'));
+let f=fixture();assert.equal(f.w.nauticStartupPending,true);assert.equal(f.w.nauticStartupCameraPending,true);assert.match(f.w.document.getElementById('nauticStartupIntro').textContent,/⚓ CheersBoat/);
 f.expire();assert.equal(f.w.nauticStartupPending,false);assert.equal(f.w.nauticStartupCameraPending,true);assert.deepEqual(f.calls,['map']);f.w.nauticReleaseStartup();assert.deepEqual(f.calls,['map','cameras']);f.dom.window.close();
 f=fixture();f.w.nauticReleaseStartup();f.expire();assert.deepEqual(f.calls,['map','cameras']);f.dom.window.close();
 f=fixture('none');f.expire();assert.deepEqual(f.calls,['map','resume']);assert.equal(f.w.nauticStartupCameraPending,true);f.dom.window.close();

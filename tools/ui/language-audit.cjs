@@ -1,4 +1,4 @@
-/* Static candidate inventory for Nautic UI localisation. Run from repo root.
+/* Static candidate inventory for CheersBoat UI localisation. Run from repo root.
  * This is a conservative source audit, not a proof of every runtime string.
  * It excludes protocols, chart data, CSS, JS internals and embedded Mon bateau.
  * Acorn parses JavaScript (Node 24's bundled parser is a fallback); Java uses
@@ -13,7 +13,7 @@ const c=root.NauticCatalog,seen=new Set(),fr=new Set();
 for(const row of c.uiRecords){assert.ok(!seen.has(row.id),'Duplicate caption ID: '+row.id);seen.add(row.id);assert.ok(!fr.has(row.translations.fr),'Duplicate French caption: '+row.translations.fr);fr.add(row.translations.fr);for(const l of ['fr','en','nl'])assert.ok(row.translations[l],row.id+' missing '+l);}
 const known=new Set([...fr,...c.records.map(r=>r.translations.fr.name)].map(s=>s.trim()));
 const missing=new Map(),notes=new Map();
-const add=(dst,value,file,line,kind)=>{const s=String(value).trim();if(s&&/[a-zÀ-ÿ]{2}/i.test(s)&&!known.has(s)&&!['safety','tow','movement','BASE','AIS','HD','km/h','Nautic','Tapo','● REC ×2  00:00'].includes(s)&&!s.startsWith('.')&&!s.startsWith('http')&&!s.includes('{')&&!s.includes('=>'))dst.set(s,{file,line,kind});};
+const add=(dst,value,file,line,kind)=>{const s=String(value).trim();if(s&&/[a-zÀ-ÿ]{2}/i.test(s)&&!known.has(s)&&!['safety','tow','movement','BASE','AIS','HD','km/h','CheersBoat','Tapo','● REC ×2  00:00'].includes(s)&&!s.startsWith('.')&&!s.startsWith('http')&&!s.includes('{')&&!s.includes('=>'))dst.set(s,{file,line,kind});};
 const userCalls=new Set(['modal','openModal','field','confirm','alert','prompt','toast','notice','setReadout','setStatus','showNotice','showMessage']);
 function conditionalCaptions(node,file,line){if(!node)return;if(node.type==='ConditionalExpression'){for(const branch of [node.consequent,node.alternate]){if(branch?.type==='Literal'&&typeof branch.value==='string')add(notes,branch.value,file,line,'conditional caption');else conditionalCaptions(branch,file,line);}}}
 function walk(n,file){if(!n||typeof n!=='object')return;

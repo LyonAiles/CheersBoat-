@@ -1,4 +1,4 @@
-name: Nautic - Construction Android APK
+name: CheersBoat - Construction Android APK
 
 on:
   push:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   android:
-    name: Fabriquer Nautic signé
+    name: Fabriquer CheersBoat signé
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -96,6 +96,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/favorite-call.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/dialog-language.test.cjs
           node tools/ui/phone-role.test.cjs
+          node tools/ui/brand.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/navigation/tidal-current.test.cjs
 
       - name: Installer Java 17
@@ -137,19 +138,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="0.4.${{ github.run_number }}"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Nautic-$version.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/CheersBoat-$version.apk"
           gh release create "nautic-$version" \
             "app/build/outputs/apk/release/app-release.apk#APK compatible avec les anciennes versions" \
-            "$RUNNER_TEMP/Nautic-$version.apk" \
-            --target "$GITHUB_SHA" --title "Nautic $version" \
-            --notes "APK Android signé pour la mise à jour de Nautic."
+            "$RUNNER_TEMP/CheersBoat-$version.apk" \
+            --target "$GITHUB_SHA" --title "CheersBoat $version" \
+            --notes "APK Android signé pour la mise à jour de CheersBoat."
 
       # La Release est la copie durable. L'artifact sert seulement de secours.
       - name: Conserver APK de secours si la publication échoue
         if: ${{ failure() && steps.release.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Nautic-APK-Signe
+          name: CheersBoat-APK-Signe
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 3

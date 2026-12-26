@@ -593,7 +593,7 @@ dialog.nautic-sav-context #dialogContent{padding-inline-end:28px!important;box-s
 #app.nautic-sav-reveal #dashboardPhone:after{content:"Téléphone";position:absolute;bottom:2px;left:8px;color:#ffe45c;font-size:10px;pointer-events:none}
 #nauticMapScale[hidden],#mapWrap button[hidden]{display:none}
 
-/* Experimental water colour key: only the vector canvas, not hulls or Nautic controls. */
+/* Experimental water colour key: only the vector canvas, not hulls or CheersBoat controls. */
 #nauticVectorMap.nautic-water-only .maplibregl-canvas{filter:url(#nauticWaterColorKey)}
 
 /* A modal hides the dashboard help: expose a separate, persistent local toggle. */
@@ -641,7 +641,7 @@ dialog .nautic-sav-dialog-help[hidden]{display:none!important}
  }
 }
 
-/* Language flags are separate controls immediately after the Nautic name. */
+/* Language flags are separate controls immediately after the CheersBoat name. */
 #app header .brand{display:flex;align-items:center;gap:3px;position:relative;overflow:visible!important}
 #nauticLanguageFlags{display:inline-flex;flex:none;gap:2px;align-items:center;line-height:1}
 #nauticLanguageFlags button{box-sizing:border-box;display:grid;place-items:center;flex:none;width:25px;height:26px;min-width:0;min-height:0;padding:0;margin:0;font:normal 16px/1 system-ui,sans-serif;background:#143d52;border:1px solid #759aaa77;border-radius:4px;touch-action:manipulation}
@@ -734,7 +734,7 @@ html.nautic-flags-above #app header #clock{
 html.nautic-flags-above body>#clock{top:calc(var(--nautic-safe-top,0px) + 3px - var(--nautic-header-half-lift,0px))!important}
 
 /* A little more breathing room for the header, not oversized controls.
-   Keep the same safe-area geometry and align the version with the word Nautic. */
+   Keep the same safe-area geometry and align the version with the word CheersBoat. */
 #app{grid-template-rows:48px minmax(0,1fr) 0!important}
 #app header{height:48px!important}
 html.nautic-battery-above #app{grid-template-rows:44px minmax(0,1fr) 0!important}
@@ -749,7 +749,7 @@ html.nautic-flags-above #app header .brand{
  width:clamp(108px,36vw,164px);max-width:calc(50% - 48px)!important;line-height:1;
 }
 html.nautic-flags-above #app header .brand #nauticAnchor{grid-column:1;grid-row:1}
-html.nautic-flags-above #app header .brand i{grid-column:2;grid-row:1;line-height:19px;font-size:clamp(14px,4vw,18px)!important}
+html.nautic-flags-above #app header .brand i{grid-column:2;grid-row:1;line-height:19px;font-size:clamp(11px,3.55vw,16px)!important}
 html.nautic-flags-above #app header .brand #nauticVersion{
  position:static;grid-column:3;grid-row:1;align-self:center;white-space:nowrap;margin:0!important;font-size:8px!important;line-height:9px;
 }

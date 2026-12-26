@@ -49,13 +49,14 @@ final class NauticUpdates {
          !tag.matches("nautic-0[.]4[.][0-9]{1,9}")) continue;
      int version = Integer.parseInt(tag.substring("nautic-0.4.".length()));
      JSONArray assets = release.getJSONArray("assets");
-     String named="Nautic-0.4."+version+".apk",available=null;
+     String named="CheersBoat-0.4."+version+".apk",legacy="Nautic-0.4."+version+".apk",available=null;
      for (int j = 0; j < assets.length(); j++) {
       JSONObject asset=assets.getJSONObject(j);
       if(!"uploaded".equals(asset.optString("state"))||asset.optLong("size",0)<=0)continue;
       String name=asset.optString("name");
       if(named.equals(name)){available=name;break;}
-      if("app-release.apk".equals(name))available=name;
+      if(legacy.equals(name))available=name;
+      else if(available==null&&"app-release.apk".equals(name))available=name;
      }
      if(available!=null&&version>latest){latest=version;latestAsset=available;}
 
@@ -68,8 +69,8 @@ final class NauticUpdates {
     activity.runOnUiThread(() -> {
      if (activity.isFinishing() || activity.isDestroyed()) return;
      new AlertDialog.Builder(activity)
-       .setTitle("Nautic " + version + " disponible")
-       .setMessage(NauticLanguage.text(activity,"Télécharge le nouvel APK nommé avec sa version, puis ouvre ce nouveau fichier pour mettre à jour Nautic. Ne désinstalle pas l’application. Si le téléchargement direct échoue, utilise la page de la version."))
+       .setTitle("CheersBoat " + version + " disponible")
+       .setMessage(NauticLanguage.text(activity,"Télécharge le nouvel APK nommé avec sa version, puis ouvre ce nouveau fichier pour mettre à jour CheersBoat. Ne désinstalle pas l’application. Si le téléchargement direct échoue, utilise la page de la version."))
        .setNegativeButton(NauticLanguage.text(activity,"Plus tard"), null)
        .setNeutralButton(NauticLanguage.text(activity,"Page de la version"),(dialog,button)->open(activity,releasePage))
        .setPositiveButton(NauticLanguage.text(activity,"Télécharger"), (dialog, button) -> {

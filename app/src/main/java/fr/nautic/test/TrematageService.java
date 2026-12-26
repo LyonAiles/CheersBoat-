@@ -43,13 +43,13 @@ public class TrematageService extends Service {
  }
  private void status(String text){
   getSharedPreferences("nautic_trematage",MODE_PRIVATE).edit().putString("watchStatus",text).apply();
-  // Keep the diagnostic in Nautic, never send a camera capability/status notification.
+  // Keep the diagnostic in CheersBoat, never send a camera capability/status notification.
  }
  @Override public int onStartCommand(Intent intent,int flags,int id){
   if(running&&intent!=null&&TrematageProfiles.sameCamera(cameraKey,intent.getStringExtra("key")==null?"":intent.getStringExtra("key"))){cameraKey=intent.getStringExtra("key");getSharedPreferences("nautic_trematage",MODE_PRIVATE).edit().putString("watchKey",cameraKey).apply();return START_NOT_STICKY;}
   final long watchGeneration=++generation;
   if(worker!=null)worker.shutdownNow();
-  startForeground(1101,notification(STATUS,"Trématage","Toucher pour ouvrir Nautic",true));
+  startForeground(1101,notification(STATUS,"Trématage","Toucher pour ouvrir CheersBoat",true));
   if(intent==null){stopSelf();return START_NOT_STICKY;}
   String key=intent.getStringExtra("key");
   cameraKey=key;

@@ -13,10 +13,10 @@ import android.provider.DocumentsProvider;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-/** Read-only access to Nautic captures through the Android system file picker. */
+/** Read-only access to CheersBoat captures through the Android system file picker. */
 public final class CaptureDocuments extends DocumentsProvider {
  private static final String DIRECTORY="captures";
- private static final String TITLE="Captures Nautic";
+ private static final String TITLE="Captures CheersBoat";
  private static final String[] ROOT_COLUMNS={Root.COLUMN_ROOT_ID,Root.COLUMN_DOCUMENT_ID,
   Root.COLUMN_TITLE,Root.COLUMN_FLAGS,Root.COLUMN_ICON,Root.COLUMN_MIME_TYPES};
  private static final String[] DOCUMENT_COLUMNS={Document.COLUMN_DOCUMENT_ID,Document.COLUMN_DISPLAY_NAME,

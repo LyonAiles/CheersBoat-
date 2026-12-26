@@ -70,7 +70,7 @@ final class NotesPad {
    .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,2500L)
    .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,1800L)
    .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS,3500L)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Dicte ta note Nautic");
+   .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Dicte ta note CheersBoat");
   try{activity.startActivityForResult(request,DICTATION);}
   catch(ActivityNotFoundException|SecurityException ex){Toast.makeText(activity,NauticLanguage.text(activity,"Reconnaissance vocale indisponible sur cet appareil"),Toast.LENGTH_LONG).show();}
  }
@@ -83,7 +83,7 @@ final class NotesPad {
   try{
    android.content.ClipboardManager clipboard=(android.content.ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE);
    if(clipboard==null)throw new IllegalStateException("Presse-papiers indisponible");
-   clipboard.setPrimaryClip(ClipData.newPlainText("Bloc-notes Nautic",text));
+   clipboard.setPrimaryClip(ClipData.newPlainText("Bloc-notes CheersBoat",text));
    if(!prefs.edit().putString("draft","").commit())throw new IOException("Brouillon non mémorisé");
    editor.setText("");
    Toast.makeText(activity,NauticLanguage.text(activity,"Texte emporté dans le presse-papiers"),Toast.LENGTH_SHORT).show();

@@ -20,7 +20,7 @@ final class TidalCurrentData {
  private static String read(String address,int max,int redirects) throws IOException {
   URL source=new URL(address);HttpURLConnection c=(HttpURLConnection)source.openConnection();
   c.setConnectTimeout(12000);c.setReadTimeout(15000);c.setInstanceFollowRedirects(false);
-  c.setRequestProperty("User-Agent","Nautic/1.0 (+https://github.com/LyonAiles/CheersBoat-)");
+  c.setRequestProperty("User-Agent","CheersBoat/1.0 (+https://github.com/LyonAiles/CheersBoat-)");
   try {int status=c.getResponseCode();
    if(status==301||status==302||status==303||status==307||status==308){
     String location=c.getHeaderField("Location");if(location==null||redirects>=2)throw new IOException("redirect");
