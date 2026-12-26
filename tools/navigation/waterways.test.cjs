@@ -27,3 +27,7 @@ console.log('PASS: contact details and declared tariffs survive parsing without 
 const radio=W.parse([{type:'node',id:901,lat:47,lon:2,tags:{waterway:'lock_gate',vhf:'18'}},{type:'node',id:902,lat:48,lon:2,tags:{waterway:'lock_gate'}}]);
 assert.equal(radio.items[0].vhf,'18');assert.equal(radio.items[1].vhf,null);
 console.log('PASS: lock VHF channel is preserved and missing channel remains unknown');
+
+const structures=W.parse([{type:'node',id:111,lat:47,lon:2,tags:{'seamark:type':'bridge',tunnel:'yes',waterway:'canal'}},{type:'way',id:112,center:{lat:47.1,lon:2},tags:{tunnel:'culvert',waterway:'canal'}},{type:'way',id:113,center:{lat:47.2,lon:2},tags:{tunnel:'yes',waterway:'canal'}}]);
+assert.equal(structures.items.find(x=>x.id==='node/111').category,'bridge');assert.ok(!structures.items.find(x=>x.id==='way/112'));assert.equal(structures.items.find(x=>x.id==='way/113').category,'tunnel');
+console.log('PASS explicit charted bridge and distinction between canal tunnel and culvert');

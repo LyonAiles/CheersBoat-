@@ -40,14 +40,14 @@
     .filter(([key])=>/^seamark:notice:(?:\d+:)?category$/.test(key))
     .flatMap(([,value])=>value.split(';').map(mark=>mark.trim()).filter(Boolean)))];
    const isNotice=t['seamark:type']==='notice'||notice.length>0;
-   let type=isNotice?'Panneau':t.waterway==='lock_gate'||t.lock==='yes'?'Écluse':t.waterway==='dam'?'Barrage':t.waterway==='weir'?'Seuil':t.bridge&&t.bridge!=='no'?'Pont':t.tunnel&&t.tunnel!=='no'&&t.waterway?'Tunnel':t.leisure==='marina'||t.harbour==='yes'||t.harbour==='marina'||t.industrial==='port'||t['seamark:type']==='harbour'?'Port':t.mooring&& !['no','private'].includes(t.mooring)?'Halte':t.leisure==='slipway'?'Cale':null;if(!type)continue;
+   let type=isNotice?'Panneau':t.waterway==='lock_gate'||t.lock==='yes'?'Écluse':t.waterway==='dam'?'Barrage':t.waterway==='weir'?'Seuil':(t['seamark:type']==='bridge'||t.bridge&&t.bridge!=='no')?'Pont':t.tunnel&&!['no','culvert','building_passage'].includes(t.tunnel)&&/^(canal|river|fairway)$/.test(t.waterway||'')?'Tunnel':t.leisure==='marina'||t.harbour==='yes'||t.harbour==='marina'||t.industrial==='port'||t['seamark:type']==='harbour'?'Port':t.mooring&& !['no','private'].includes(t.mooring)?'Halte':t.leisure==='slipway'?'Cale':null;if(!type)continue;
    const g=e.geometry||[],p=e.lat!==undefined?point(e):e.center?point(e.center):g.length?point(g[Math.floor(g.length/2)]):null;if(!p)continue;
-   let candidate=p;if(type==='Pont'&&g.length){let best=null;for(const vertex of g){for(const edge of edges){const q=project(vertex,edge.a,edge.b);if(!best||q.d<best.d)best=q;}}// Long bridges often cross the channel halfway along a segment.
+   let candidate=p;if(type==='Pont'&&g.length&&t['seamark:type']!=='bridge'){let best=null;for(const vertex of g){for(const edge of edges){const q=project(vertex,edge.a,edge.b);if(!best||q.d<best.d)best=q;}}// Long bridges often cross the channel halfway along a segment.
     for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];for(const edge of edges){const c=edge.a,d=edge.b,den=(b.lon-a.lon)*(d.lat-c.lat)-(b.lat-a.lat)*(d.lon-c.lon);if(Math.abs(den)<1e-16)continue;const u=((c.lon-a.lon)*(d.lat-c.lat)-(c.lat-a.lat)*(d.lon-c.lon))/den,v=((c.lon-a.lon)*(b.lat-a.lat)-(c.lat-a.lat)*(b.lon-a.lon))/den;if(u>=0&&u<=1&&v>=0&&v<=1){best={lat:a.lat+u*(b.lat-a.lat),lon:a.lon+u*(b.lon-a.lon),d:0};break;}}}
     if(!best||best.d>65)continue;candidate=best;
    }
    let near=null;for(let i=0;i<edges.length&&(!edges.length||distance(candidate,edges[0].a)<40000);i++){const q=project(candidate,edges[i].a,edges[i].b);if(!near||q.d<near.d)near={...q,edge:i};}
-   if(type==='Pont'&&g.length&&(!near||near.d>65))continue;
+   if(type==='Pont'&&g.length&&t['seamark:type']!=='bridge'&&(!near||near.d>65))continue;
    const name=t.name||t['ref:vnf']||t.ref||type;
    // Gate pairs form one lock; do not display one entry per door.
    if(type==='Écluse'&&items.some(x=>x.type===type&&distance(x,candidate)<70&&(x.name===name||x.name===type||name===type)))continue;

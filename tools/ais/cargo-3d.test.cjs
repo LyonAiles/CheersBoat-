@@ -17,7 +17,7 @@ for(const type of [70,80,60,37,36,30,35,52])for(const mode of ['plan','profile']
 
 const p={id:'1',lon:2,lat:48,ghost:false,hullCourse:0,color:'#345678',cargo3D:{length:85,beam:9.5,opacity:.85}};
 assert.ok(C.eligible(p));assert.ok(!C.eligible({...p,ghost:true}));assert.ok(!C.eligible({...p,hullCourse:null}));assert.ok(!C.eligible({...p,cargo3D:{length:undefined,beam:9}}));assert.ok(C.eligible({...p,cargo3D:{length:220,beam:30}}));assert.ok(!C.eligible({...p,cargo3D:{length:600,beam:100}}));
-for(const span of [2,12,14,22,42,240,480,1200]){assert.ok(C.eligible(p));assert.ok(C.displayScale(span)>0);assert.equal(C.displayScale(span)*span,Math.max(14,span));}
+for(const span of [2,12,14,22,42,240,480,1200]){assert.ok(C.eligible(p));assert.ok(C.displayScale(span)>0);assert.equal(C.displayScale(span)*span,Math.max(22,span));}
 assert.equal(C.displayScale(.01),64);assert.equal(C.displayScale(NaN),0);assert.equal(C.displayScale(0),0);
 const o={x:.5,y:.6,z:0,meterInMercatorCoordinateUnits:()=>.000001};
 const n=C.modelMatrix(o,0,85,9.5);assert.ok(n[9]<0&&Math.abs(n[8])<1e-8,'bow north');assert.ok(n[0]<0,'positive X port');assert.ok(n[6]>0,'Y up');

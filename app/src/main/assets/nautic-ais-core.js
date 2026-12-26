@@ -75,7 +75,7 @@
   const len=finite(r?.length,1022)&&r.length>0,beam=finite(r?.beam,126)&&r.beam>0;
   const baseHeight=len?fit(14+1.6*Math.sqrt(r.length),15,30):18,baseWidth=beam?fit(8+2.4*Math.sqrt(r.beam),9,24):14;
   const z=Number.isFinite(zoom)?Math.max(8,Math.min(22,zoom)):14,scale=2**((z-14)*.34);
-  const height=fit(baseHeight*scale,12,88),blend=len&&beam&&!r.lengthAtLeast&&!r.beamAtLeast?Math.max(0,Math.min(1,(z-15)/4)):0;
+  const height=fit(baseHeight*scale,22,88),blend=len&&beam&&!r.lengthAtLeast&&!r.beamAtLeast?Math.max(0,Math.min(1,(z-15)/4)):0;
   // Account for the margins of the 24 x 30 drawing when approaching the real length/beam ratio.
   const proportion=blend?Math.max(8,Math.min(38,height*r.beam/r.length*1.1)):0;
   const width=fit(baseWidth*scale*(1-blend)+proportion*blend,8,38);
@@ -88,7 +88,7 @@
   const mpp=2*Math.PI*R*Math.max(.01,Math.cos(rad(centre.lat)))/(tile*2**Math.max(0,Math.min(24,zoom)));
   const limit=Math.max(1500,Math.min(40000,3.5*mpp*Math.max(300,Number(width)||430))),d=distance(p,centre);
   const close=Math.min(300,limit*.15),ratio=Math.max(0,Math.min(1,(d-close)/(limit-close)));
-  return {visible:d<=limit,limit,distance:d,maxSpan:ratio===0?Infinity:8+90*(1-ratio)**2};
+  return {visible:d<=limit,limit,distance:d,maxSpan:ratio===0?Infinity:22+76*(1-ratio)**2};
  }
  function vesselHitSize(r,zoom,angle=0){
   const {width,height}=vesselIcon(r,zoom),a=rad(Number.isFinite(angle)?angle:0),c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));

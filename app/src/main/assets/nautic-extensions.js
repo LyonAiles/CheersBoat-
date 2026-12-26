@@ -151,7 +151,7 @@ const layerDefs={osm:{label:'OpenStreetMap',url:'https://{s}.tile.openstreetmap.
  relief:{label:'Topographique Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'Tiles © Esri · contributeurs'},
  sea:{label:'OpenSeaMap — balisage',url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',maxZoom:18,attr:'© OpenStreetMap'}};
 let chosenLayer=null;
-function setLayer(id){if(!map||!window.L)return;layoutNavigationMap();map.invalidateSize();map.eachLayer(l=>{if(l instanceof L.TileLayer)map.removeLayer(l)});let d=layerDefs[id];if(!d){chosenLayer=null;return;}chosenLayer=L.tileLayer(d.url,{maxZoom:d.maxZoom,attribution:d.attr}).addTo(map);if(id==='sea')L.tileLayer('https://t1.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSeaMap',zIndex:5}).addTo(map);state.map=id;persist();let foot=document.querySelector('.mapFoot');if(foot)foot.textContent='Carte '+d.label+' · suivi GPS';rotateMap()}
+function setLayer(id){if(window.nauticStartupPending||!map||!window.L)return;layoutNavigationMap();map.invalidateSize();map.eachLayer(l=>{if(l instanceof L.TileLayer)map.removeLayer(l)});let d=layerDefs[id];if(!d){chosenLayer=null;return;}chosenLayer=L.tileLayer(d.url,{maxZoom:d.maxZoom,attribution:d.attr}).addTo(map);if(id==='sea')L.tileLayer('https://t1.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSeaMap',zIndex:5}).addTo(map);state.map=id;persist();let foot=document.querySelector('.mapFoot');if(foot)foot.textContent='Carte '+d.label+' · suivi GPS';rotateMap()}
 window.nauticChartSelection=engine=>{
  const selected=navigationMapEngine(engine);if(selected!=='none')state.lastMapEngine=selected;
  mapWrap.classList.toggle('nautic-no-chart',selected==='none');
@@ -165,6 +165,7 @@ window.nauticClearChart=()=>{
 window.nauticRestoreLegacy=()=>setLayer(state.map);
 // Explicit navigation restart: restore the chart without overwriting its appearance or route.
 window.nauticResumeNavigation=()=>{
+ window.nauticReleaseStartup?.();
  window.nauticAISResumeNavigation?.();
  window.nauticEndMapInteraction?.();
  const fluvial=window.nauticCancelChartExploration?.();

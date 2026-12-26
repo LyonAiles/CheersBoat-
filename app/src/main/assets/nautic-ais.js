@@ -19,9 +19,21 @@
  const wideIds=new Set(),insideLocal=r=>C.valid(fix)&&C.valid(r)&&C.distance(fix,r)<=localRadius;
 
  let savedNotices=[];try{savedNotices=JSON.parse(localStorage.getItem('nautic-ais-known-movement')||'[]');}catch(_){}
- const movementNotice=window.NauticAISNotify?.movementGate(savedNotices);let movementSound=localStorage.getItem('nautic-ais-movement-sound')!=='false';
+ const movementNotice=window.NauticAISNotify?.movementGate(savedNotices),perimeter=window.NauticAISNotify?.perimeterGate();let movementSound=localStorage.getItem('nautic-ais-movement-sound')!=='false';
  let noticeRevision=movementNotice?.revision();
  function saveNotices(){if(!movementNotice||noticeRevision===movementNotice.revision())return;noticeRevision=movementNotice.revision();try{localStorage.setItem('nautic-ais-known-movement',JSON.stringify(movementNotice.saved()));}catch(_){}}
+ const perimeterBanner=document.createElement('div');perimeterBanner.hidden=true;perimeterBanner.setAttribute('role','status');perimeterBanner.style.cssText='position:absolute;left:8px;right:8px;top:104px;z-index:850;background:#713c25;color:#fff;padding:6px;border-radius:6px;text-align:center;pointer-events:none;font-size:12px';wrap.append(perimeterBanner);
+ let perimeterTimer=0,perimeterSoundAt=-Infinity;
+ function notifyPerimeter(r,via){
+  const now=Date.now(),eligible=enabled&&foreground&&!document.hidden&&(via==='flux'||via==='cache')&&C.valid(fix)&&Number.isFinite(fix.acc)&&fix.acc<=50&&now-fix.t<=30000&&now>=fix.t-5000;
+  if(!eligible)return false;
+  const distance=C.distance(fix,r),entered=perimeter?.observe(r.mmsi,{time:r.time,now,distance,approaching:M.approaching(r,fix,now,90000),eligible:distance<=localRadius});
+  perimeter?.prune(now);if(!entered)return false;
+  perimeterBanner.textContent=(window.NauticCatalog?.uiText('AIS · entrée dans le rayon de 5 km')||'AIS · entrée dans le rayon de 5 km')+' · '+(r.name||r.mmsi);
+  perimeterBanner.hidden=false;clearTimeout(perimeterTimer);perimeterTimer=setTimeout(()=>{perimeterBanner.hidden=true;},12000);
+  attention?.flash('orange');if(movementSound&&now-perimeterSoundAt>=15000){perimeterSoundAt=now;try{window.NauticAndroid?.aisMovementAttention?.();}catch(_){}}
+  return true;
+ }
  function notifyMovement(r,via,suppress=false){const now=Date.now(),fresh=enabled&&now-r.time<=90000&&C.valid(fix)&&now-fix.t<=60000&&C.distance(fix,r)<=10000,live=foreground&&!document.hidden&&(via==='flux'||via==='cache'),moving=M.measure(r,minimumMove).moving;
   // Replay remembers moving IDs without replaying the notification; ordinary stops never rearm it.
   if(via==='background'&&moving&&now-r.time<=86400000)movementNotice?.remember(r.mmsi,r.time);
@@ -71,7 +83,7 @@
  function mergeProfile(r,meta){if(!r)return r;const values={...meta,name:r.name||meta.name||''};return Object.keys(values).some(key=>values[key]!==r[key])?{...r,...values}:r;}
  function parseReception(e,old,now,age){const id=String(e?.mmsi),time=Date.parse(e?.time);if(!/^\d{9}$/.test(id)||!Number.isFinite(time)||time>now+30000||now-time>2592000000||e.message?.Valid===false)return C.parse(e,old,now,age);keepFields(id,String(e.msg_type||'Message'),e.message,time);const meta=profile(id,previous=>C.particulars(e,previous)),r=C.parse(e,old,now,age);return mergeProfile(r,meta);}
  function snapshotReception(f,old,now,age){const id=String(f?.properties?.mmsi??f?.id);const stamp=Date.parse(f?.properties?.seen);if(Number.isFinite(stamp)&&stamp<=now+30000&&now-stamp<=age)keepFields(id,'Relevé fournisseur',f.properties,stamp);const meta=profile(id,previous=>C.featureParticulars(f,previous)),r=C.fromFeature(f,old,now,age);return mergeProfile(r,meta);}
- function recordReception(r,old,via){behavior?.observe(r);learnFerry(r);const canAlert=foreground&&!document.hidden,departures=tow?.observe(r,{now:Date.now(),own:canAlert?fix:null})||[];if(departures.length&&canAlert){for(const e of departures)showTow(e);}saveTow(departures.length>0);if(departures.length)window.nauticWatchSync?.();notifyMovement(r,via,!!tow?.associated(r));if(Date.now()-r.time<=300000)seenRecent.add(r.mmsi);if(M.measure(r,minimumMove).moving)beginCatchup(r,old);else{transitions.delete(r.mmsi);ghostResets.delete(r.mmsi);}if(M.measure(r,minimumMove).moving&&journal?.record(r,old,Date.now(),via,minimumMove)){saveJournal();if(!journalPaint&&document.getElementById('aisReceptionRows'))journalPaint=setTimeout(()=>{journalPaint=0;paintJournal();},500);}}
+ function recordReception(r,old,via){behavior?.observe(r);learnFerry(r);const canAlert=foreground&&!document.hidden,departures=tow?.observe(r,{now:Date.now(),own:canAlert?fix:null})||[];if(departures.length&&canAlert){for(const e of departures)showTow(e);}saveTow(departures.length>0);if(departures.length)window.nauticWatchSync?.();const entered=notifyPerimeter(r,via);notifyMovement(r,via,entered||!!tow?.associated(r));if(Date.now()-r.time<=300000)seenRecent.add(r.mmsi);if(M.measure(r,minimumMove).moving)beginCatchup(r,old);else{transitions.delete(r.mmsi);ghostResets.delete(r.mmsi);}if(M.measure(r,minimumMove).moving&&journal?.record(r,old,Date.now(),via,minimumMove)){saveJournal();if(!journalPaint&&document.getElementById('aisReceptionRows'))journalPaint=setTimeout(()=>{journalPaint=0;paintJournal();},500);}}
  function journalEntries(){
   const latestEntries=new Map((journal?.rows()||[]).map(r=>[r.mmsi,r]));
   for(const r of wideJournal?.rows()||[])if(wideIds.has(r.mmsi)&&(!latestEntries.has(r.mmsi)||latestEntries.get(r.mmsi).time<r.time))latestEntries.set(r.mmsi,r);
@@ -282,7 +294,7 @@
   }}
   points.sort((a,b)=>Number(b.ghost)-Number(a.ghost));
   approachGate.prune(now);saveNotices();
-  window.nauticAISOverview?.(chartVisible?{world:true,overviewRadius:overviewRadiusKm,gps:C.valid(fix)?{lat:fix.lat,lon:fix.lon,radius:radiusKm}:null,remote:remoteCenter?{...remoteCenter,radius:radiusKm}:null,ids:[...points.filter(p=>!p.ghost).map(p=>String(p.id)),...excludedShips],types:typeCodes.filter(t=>!excludedTypes.has(t))}:null);
+  window.nauticAISOverview?.(chartVisible?{world:true,overviewRadius:overviewRadiusKm,gps:C.valid(fix)?{lat:fix.lat,lon:fix.lon,radius:radiusKm}:null,remote:remoteCenter?{...remoteCenter,radius:radiusKm}:null,warning:C.valid(fix)?{lat:fix.lat,lon:fix.lon,radius:5}:null,ids:[...points.filter(p=>!p.ghost).map(p=>String(p.id)),...excludedShips],types:typeCodes.filter(t=>!excludedTypes.has(t))}:null);
   frameCache={geo:{type:'FeatureCollection',features:trails},points};presentFrame(now);scheduleAnimation();
   if(phase.startsWith('Flux actif')){const entries=journalEntries().filter(confirmedMove),recent=entries.filter(r=>now-r.time<=300000).length;phase='Flux actif · '+recent+' déplacement(s) confirmé(s)'+(entries.length>recent?' · '+(entries.length-recent)+' ancien(s)':'')+(!entries.length?' · en attente de déplacement':'');}report();
  }
@@ -414,7 +426,7 @@
   };
   source.onerror=()=>{if(stream===source){cadence.pause();phase='Connexion interrompue · nouvelle tentative';draw();}};
  }
- function configure(value){enabled=value===true;localStorage.setItem('nautic-ais-enabled',String(enabled));if(!enabled){clearRemote();movementNotice?.clear();safetyNotice?.clear();tow?.clear();saveTow(true);towBanner.hidden=true;clearWideRequest();close();rows.clear();wideIds.clear();wideJournal?.clear();wideBehavior?.clear();wideBehaviorCache.clear();lastWideSnapshot=0;wideTruncated=false;trailMemory.clear();transitions.clear();ghostResets.clear();cancelAnimationFrame(animationFrame);animationFrame=0;approachGate.clear();cadence.clear();received=0;rejected=0;lastPosition=0;lastPacket=0;phase='Arrêté';}connect();draw();}
+ function configure(value){enabled=value===true;localStorage.setItem('nautic-ais-enabled',String(enabled));if(!enabled){clearRemote();movementNotice?.clear();perimeter?.clear();clearTimeout(perimeterTimer);perimeterBanner.hidden=true;safetyNotice?.clear();tow?.clear();saveTow(true);towBanner.hidden=true;clearWideRequest();close();rows.clear();wideIds.clear();wideJournal?.clear();wideBehavior?.clear();wideBehaviorCache.clear();lastWideSnapshot=0;wideTruncated=false;trailMemory.clear();transitions.clear();ghostResets.clear();cancelAnimationFrame(animationFrame);animationFrame=0;approachGate.clear();cadence.clear();received=0;rejected=0;lastPosition=0;lastPacket=0;phase='Arrêté';}connect();draw();}
  window.nauticAISReplayBackground=events=>{if(!Array.isArray(events))return;for(const e of events.slice(-500))if(e?.type==='nautic-tow'){tow?.remember(e.tow);saveTow(true);if(Date.now()-e.tow?.time<=90000&&Date.now()>=e.tow.time)showTow(e.tow,true);}for(const e of events.slice(-500)){if(e?.type==='nautic-tow')continue;const time=Date.parse(e?.time);if(!Number.isFinite(time)||time>Date.now()+30000||Date.now()-time>86400000)continue;if(e.msg_type==='SafetyBroadcastMessage'){safetyLog?.record(e,true);continue;}if(!enabled)continue;const old=rows.get(String(e.mmsi)),r=parseReception(e,old,Date.now(),maxAge());if(r&&r!==old){rows.set(r.mmsi,r);wideIds.delete(r.mmsi);recordReception(r,old,'background');}}draw();};
  window.nauticAISStopWatch=()=>configure(false);
  window.nauticAISWatchSeed=()=>[...rows.values()].filter(r=>C.valid(fix)&&C.distance(fix,r)<=11000).slice(-300);

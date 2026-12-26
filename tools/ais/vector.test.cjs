@@ -19,7 +19,7 @@ try{
  vector.project=([lon,lat])=>{const scale=512*2**camera.zoom/(2*Math.PI*6371000*Math.cos(p.lat*Math.PI/180)),x=(lon-p.lon)*metresPerDegree*Math.cos(p.lat*Math.PI/180)*scale,y=(p.lat-lat)*metresPerDegree*scale;return {x:200+x,y:200+y*Math.cos(camera.pitch*Math.PI/180)}};
  const directional={...p,hullCourse:0,course:90,html:()=>'<div class="nautic-ais-symbol"><svg width="20" height="40" style="transform:rotate(0deg)"></svg></div>'};
  camera.pitch=70;context.window.nauticVectorAIS(geo,[directional]);const hull=markers[0].el.querySelector('svg');
- assert.match(hull.style.transform,/^matrix\(1,0,0,0\.342,0,0\)$/,'hull is foreshortened along its real geographic axis');
+ const axes=hull.style.transform.slice(7,-1).split(',').map(Number);assert.ok(Math.abs(axes[3]/axes[0]-.342)<.001,'hull keeps real axes while enforcing the recognition floor');assert.ok(axes[0]*20>=22);
  assert.equal(markers[0].el.style.height,'32px','tactile area remains usable');
  camera.pitch=0;events.get('move')();assert.match(hull.style.transform,/^matrix\(1,0,0,1,0,0\)$/,'same hull returns flat without new AIS reception');
  // Cargo remains eligible at flat pitch, below the old minimum zoom and
@@ -66,7 +66,7 @@ try{
  // pixels; hide by chart scale, retain the cached record and restore on pan.
  const C=context.window.NauticAISCore,near={lat:48.85,lon:2.3},remote={lat:48.85,lon:3.0};
  assert.ok(!C.chartDisplay(remote,near,18,430).visible);assert.ok(C.chartDisplay(remote,remote,18,430).visible);
- const middle={lat:48.85,lon:2.312};assert.ok(C.chartDisplay(middle,near,18,430).maxSpan<40);
+ const middle={lat:48.85,lon:2.312};assert.ok(C.chartDisplay(middle,near,18,430).maxSpan<50);
  assert.ok(C.chartDisplay(middle,near,12,430).limit>C.chartDisplay(middle,near,18,430).limit);
  camera.zoom=18;const far={...p,...remote,id:'227123999'},farGeo={type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:[[3,48.85],[3.001,48.85]]},properties:{mmsi:far.id,color:'#e04a23'}}]};
  context.window.nauticVectorAIS(farGeo,[far]);const farMarker=markers.at(-1);assert.equal(farMarker.el.style.visibility,'hidden');assert.equal(overlay.children.length,0);
@@ -87,6 +87,7 @@ try{
  // Failure of the overview provider must not swallow the GPS and distant circles.
  const addSource=context.vector.addSource;context.vector.addSource=(id,source)=>{if(id==='nautic-ais-overview')throw Error('offline');return addSource(id,source);};
  assert.equal(overview(area),false);assert.equal(overviewSources.get('nautic-ais-focus-zones').data.features.length,3);
+ const warning={...area.gps,radius:5};overview({...area,warning});const ring=overviewSources.get('nautic-ais-focus-zones').data.features.find(f=>f.properties.kind==='warning');assert.ok(ring);const [lon,lat]=ring.geometry.coordinates[0];assert.ok(Math.abs(C.distance(warning,{lat,lon})-5000)<1);
  context.vector.addSource=addSource;assert.equal(overview(area),true);overview(null);
  // Programmed takeoff lands at roughly 1000 km wide, then explicit camera landing.
  const calls=[];context.wrap=host;context.mapPitch=70;context.localStorage={getItem:()=>null};context.vector.getCenter=()=>({lat:42,lng:-83});context.vector.getZoom=()=>4;context.vector.getStyle=()=>({layers:[]});context.vector.stop=()=>{};context.vector.easeTo=o=>calls.push(o);context.vector.flyTo=o=>calls.push(o);context.vector.once=()=>{};context.vector.off=()=>{};context.window.nauticAnimationSpeed=()=>1;context.setTimeout=()=>0;context.clearTimeout=()=>{};

@@ -57,7 +57,7 @@
  }
  // Extend distant models to a readable symbol without shrinking close-range geometry.
  // A 64x ceiling avoids disproportionate models on continental/world views.
- function displayScale(span){return Number.isFinite(span)&&span>0?clamp(14/span,1,64):0;}
+ function displayScale(span){return Number.isFinite(span)&&span>0?clamp(22/span,1,64):0;}
  // Restricted GLB 2.0 reader for the original Nautic asset. Fail closed if its layout changes.
  // Flatten into one immutable interleaved VBO (position, normal, linear RGB, hull tint mask).
  function decode(bytes){

@@ -455,7 +455,7 @@
   const sonarSettings=$('sondeurSettings');
   const settingsOpen=sonarSettings&&!sonarSettings.hidden;
   mapCamera.style.visibility=settingsOpen?'hidden':'';
-  const hidden=settingsOpen||document.hidden||document.querySelector('dialog[open]')||$('app')?.classList.contains('nautic-edit');
+  const hidden=window.nauticStartupCameraPending||settingsOpen||document.hidden||document.querySelector('dialog[open]')||$('app')?.classList.contains('nautic-edit');
   if(alertViewPending&&hidden){const reason=settingsOpen?'SONAR':document.hidden?'PAUSE':'PANEL';
    if(reason!==alertWaitReason){alertWaitReason=reason;logOperation(46,'WAIT',alertTrace.number+':'+alertTrace.time+' '+reason);}
   }
