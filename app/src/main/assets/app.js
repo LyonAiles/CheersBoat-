@@ -351,14 +351,13 @@ function resumeNavigationAtGps(){
  const course=moving?targetHeading:navigationEstimatedCourse(p,now);
  heading=targetHeading=course;navigationHeadingEstimated=course!==null&&!moving;renderNavigationHeading();
  gpsFollowTarget={...p};smoothCenter={lat:p.lat,lon:p.lon};lastGpsMapRefresh=null;refreshDisplayGps(now);
- window.nauticMapFreePan=false;
+ window.nauticMapFreePan=true;
  const zoom=16;
  if(map){
   map.stop?.();map.setView([p.lat,p.lon],Math.max(map.getMinZoom?.()??0,Math.min(map.getMaxZoom?.()??22,zoom)),{animate:false});
   mapPositioned=true;rotateMap();
  }
- window.nauticResetVectorView?.(p,zoom);
- window.nauticResumeMapFollow?.();
+ if(window.nauticAnimatedRecenter?.(p,zoom)!==true){window.nauticMapFreePan=false;window.nauticResetVectorView?.(p,zoom);window.nauticResumeMapFollow?.();}
  window.nauticRecenterZoom?.(zoom);
  if(!fresh)weatherReadout('mapGps','Dernière position GPS');
  return true;

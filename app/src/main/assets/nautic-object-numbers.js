@@ -573,6 +573,7 @@
   {"id":"ui_race_source","translations":{"fr":"AIS · Open Waters · 5 MMSI · UTC","en":"AIS · Open Waters · 5 MMSI · UTC","nl":"AIS · Open Waters · 5 MMSI · UTC"}},
 
   {"id":"ui_race_course_note","translations":{"fr":"Tracé indicatif · positions AIS disponibles","en":"Indicative course · available AIS positions","nl":"Indicatieve route · beschikbare AIS-posities"}},
+  {"id":"ui_race_last_known","translations":{"fr":"Dernière position connue","en":"Last known position","nl":"Laatst bekende positie"}},
   {"id":"ui_race_quit","translations":{"fr":"Quitter la régate","en":"Leave race","nl":"Regatta verlaten"}},
   {"id":"ui_race_fleet","translations":{"fr":"Toute la flotte","en":"Entire fleet","nl":"Hele vloot"}},
   {"id":"ui_race_recent","translations":{"fr":"Dernier relevé AIS","en":"Last AIS report","nl":"Laatste AIS-melding"}},

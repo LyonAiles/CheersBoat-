@@ -65,7 +65,12 @@ try{
  const projectionCalls=[],globeEngine={getProjection:()=>({type:projectionCalls.at(-1)||'mercator'}),setProjection:p=>projectionCalls.push(p.type),stop(){},easeTo:o=>{globeEngine.camera=o;}};
  const projectionTest={active:true,vector:globeEngine,window:{addEventListener(){}},wrap:{addEventListener(){}},clearTimeout(){}};
  vm.createContext(projectionTest);vm.runInContext(s.slice(s.indexOf(' let globeOverviewPending'),s.indexOf(' function library()')),projectionTest);
- assert.equal(projectionTest.window.nauticShowGlobe(),true);assert.equal(projectionCalls.at(-1),'globe');assert.equal(globeEngine.camera.zoom,2);assert.equal(projectionTest.window.nauticMapFreePan,true);
+ assert.equal(projectionTest.window.nauticShowGlobe(),true);assert.equal(projectionCalls.at(-1),'globe');assert.equal(globeEngine.camera.zoom,1.55);assert.equal(projectionTest.window.nauticMapFreePan,true);
+ const flightStages=[];let flightCamera={center:[151,-34],zoom:14,pitch:70,bearing:0},end;
+ const flightEngine={getCenter:()=>({lng:flightCamera.center[0],lat:flightCamera.center[1]}),getZoom:()=>flightCamera.zoom,getPitch:()=>flightCamera.pitch,getBearing:()=>flightCamera.bearing,getProjection:()=>({type:'globe'}),once:(name,fn)=>end=fn,stop(){},easeTo:o=>{flightStages.push(o);flightCamera=o;const done=end;end=null;done?.();}};
+ projectionTest.vector=flightEngine;projectionTest.options={mapProjection:'globe'};let arrived=false;
+ assert.equal(projectionTest.flyChartTo({center:[-1,47],zoom:16,pitch:70,bearing:12,padding:{top:0,bottom:0,left:0,right:0}},()=>arrived=true),true);
+ assert.equal(flightStages.length,3);assert.equal(flightStages[0].zoom,1.55);assert.equal(flightStages[1].zoom,1.55);assert.equal(flightStages[2].pitch,70);assert.ok(arrived);
  assert.equal(projectionTest.gridGeo().features.length,68);assert.equal(projectionTest.applyGlobe(globeEngine,'mercator'),true);assert.equal(projectionCalls.at(-1),'mercator');
 
  // Geographically distant vessels can project into exactly the same horizon
@@ -78,10 +83,10 @@ try{
  context.window.nauticVectorAIS(farGeo,[far]);const farMarker=markers.at(-1);assert.equal(farMarker.el.style.visibility,'hidden');assert.equal(overlay.children.length,0);
  const realBounds=context.vector.getBounds;context.vector.getBounds=()=>({contains:()=>true});events.get('move')();assert.equal(farMarker.el.style.visibility,'','a vessel actually in the visible footprint survives the old radius cutoff');context.vector.getBounds=realBounds;context.vector.getCenter=()=>({lng:remote.lon,lat:remote.lat});events.get('move')();assert.equal(farMarker.el.style.visibility,'','remote vessel visible again when exploring its own location');
  // Large-radius overview uses a separate, display-only vector layer.
- const overviewSources=new Map([['nautic-works',{}]]),overviewLayers=new Map(),filters=[];
- Object.assign(context.vector,{getSource:id=>overviewSources.get(id),getLayer:id=>overviewLayers.get(id),addSource:(id,source)=>overviewSources.set(id,{...source,setData(data){this.data=data}}),addLayer:layer=>overviewLayers.set(layer.id,layer),setFilter:(id,filter)=>filters.push(filter),removeLayer:id=>overviewLayers.delete(id),removeSource:id=>overviewSources.delete(id)});
+ const overviewSources=new Map([['nautic-works',{}]]),overviewLayers=new Map(),filters=[],visibility={};
+ Object.assign(context.vector,{getSource:id=>overviewSources.get(id),getLayer:id=>overviewLayers.get(id),addSource:(id,source)=>overviewSources.set(id,{...source,setData(data){this.data=data}}),addLayer:layer=>overviewLayers.set(layer.id,layer),setFilter:(id,filter)=>filters.push(filter),setLayoutProperty:(id,key,v)=>{if(key==='visibility')visibility[id]=v;},removeLayer:id=>overviewLayers.delete(id),removeSource:id=>overviewSources.delete(id)});
  const overview=context.window.nauticAISOverview,area={world:true,gps:{...near,radius:15},remote:{lat:15,lon:-61,radius:500},ids:['227123456']};
- assert.equal(overview(area),true);assert.match(overviewSources.get('nautic-ais-overview').url,/vessels\/tiles.json/);
+ assert.equal(overview(area),true);assert.equal(visibility['nautic-ais-focus-zones-line'],'none');context.vector.getCenter=()=>({lat:near.lat,lng:near.lon});overview(area);assert.equal(visibility['nautic-ais-focus-zones-line'],'visible');assert.match(overviewSources.get('nautic-ais-overview').url,/vessels\/tiles.json/);
  assert.equal(overviewLayers.get('nautic-ais-overview').type,'circle');assert.equal(filters.at(-1)[1][2][1][0],'227123456');
  const zones=overviewSources.get('nautic-ais-focus-zones').data;assert.equal(zones.features.length,3);assert.ok(Math.abs(C.distance(area.remote,{lat:zones.features[1].geometry.coordinates[0][1],lon:zones.features[1].geometry.coordinates[0][0]})-500000)<1);
  overview(area);assert.equal(filters.length,1,'unchanged IDs do not reload the tile filter');
@@ -101,6 +106,7 @@ try{
  context.vector.addSource=addSource;assert.equal(overview(area),true);overview(null);
  // Programmed takeoff lands at roughly 1000 km wide, then explicit camera landing.
  const calls=[];context.wrap=host;context.mapPitch=70;context.localStorage={getItem:()=>null};context.vector.getCenter=()=>({lat:42,lng:-83});context.vector.getZoom=()=>4;context.vector.getStyle=()=>({layers:[]});context.vector.stop=()=>{};context.vector.easeTo=o=>calls.push(o);context.vector.flyTo=o=>calls.push(o);context.vector.once=()=>{};context.vector.off=()=>{};context.window.nauticAnimationSpeed=()=>1;context.setTimeout=()=>0;context.clearTimeout=()=>{};
+ context.flyChartTo=o=>{calls.push(o);return true;};
  vm.runInContext(s.slice(s.indexOf(' function lightFlight('),s.indexOf(' window.nauticMapZoomBy=')),context);
  assert.equal(context.window.nauticAISTakeoff(),true);assert.equal(calls[0].pitch,0);assert.ok(calls[0].zoom<7);
  assert.equal(context.window.nauticAISLand({lat:15,lon:-61}),true);assert.equal(calls[1].zoom,13);assert.equal(calls[1].pitch,70);assert.equal(calls[1].center[0],-61);

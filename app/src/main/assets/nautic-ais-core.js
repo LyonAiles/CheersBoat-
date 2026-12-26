@@ -138,10 +138,12 @@
   return parts.length?parts.join(' · ')+' m · '+translate('max. relevés'):'';
  }
  function vesselCard(r,relation='',status='',translate=value=>value){
-  const name=String(r?.name||r?.mmsi||'Bateau').replace(/[\r\n]+/g,' ').trim(),type=shipTypeLabel(r?.shipType),dimensions=vesselDetails(r).split(' · Dimensions : ')[1].replace(' (L × l)','');
-  const metres=Number.isFinite(r?.distance)?r.distance:null,distance=metres===null?'Distance inconnue':metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km',speed=Number.isFinite(r?.speed)?r.speed.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' km/h':'Vitesse inconnue';
+  const name=String(r?.name||r?.mmsi||'Bateau').replace(/[\r\n]+/g,' ').trim(),type=r?.raceSailboat?'Voilier':shipTypeLabel(r?.shipType),number=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1});
+  const len=finite(r?.length,1022)&&r.length>0,beam=finite(r?.beam,126)&&r.beam>0;
+  const dimensions=len&&beam?(r.lengthAtLeast?'≥ ':'')+number(r.length)+' × '+(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m':len?(r.lengthAtLeast?'≥ ':'')+number(r.length)+' m (L)':beam?(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m (l)':'';
+  const metres=Number.isFinite(r?.distance)?r.distance:null,distance=metres===null?'':metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km',speed=Number.isFinite(r?.speed)?r.speed.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' km/h':'';
   const depth=draughtSummary(r,translate);
-  return [name+(relation?' · '+translate(relation):''),translate(type==='Passagers'?'Bateau passager':type==='non renseigné'?'Type inconnu':type),dimensions==='non renseignées'?translate('Dimensions inconnues'):(root.NauticUnits?.text(dimensions)||dimensions),depth,translate(status),root.NauticUnits?.text(translate(distance))||translate(distance),root.NauticUnits?.text(translate(speed))||translate(speed)].filter(Boolean).join('\n');
+  return [name+(relation?' · '+translate(relation):''),type==='non renseigné'?'':translate(type==='Passagers'?'Bateau passager':type),dimensions&&(root.NauticUnits?.text(dimensions)||dimensions),depth,status&&translate(status),distance&&(root.NauticUnits?.text(translate(distance))||translate(distance)),speed&&(root.NauticUnits?.text(translate(speed))||translate(speed))].filter(Boolean).join('\n');
  }
  function nearby(rows,p,now=Date.now(),maxAge=300000,radius=10000){if(!valid(p))return[];return rows.filter(r=>now-r.time<=maxAge&&distance(p,r)<=radius).map(r=>({...r,distance:distance(p,r),stale:now-r.time>120000}));}
  // Reception cadence per vessel, never the gap between messages from different boats.

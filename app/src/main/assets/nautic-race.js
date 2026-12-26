@@ -33,7 +33,7 @@
  }
  function appearance(row,now=Date.now()){
   const age=Math.max(0,now-row.time);
-  return {visible:age<=day,opacity:!row.dated ? .45 : age<=300000 ? 1 : age<=3600000 ? .72 : .38};
+  return {visible:age<=day,opacity:!row.dated ? .8 : age<=300000 ? 1 : age<=3600000 ? .9 : .75};
  }
  function retryDelay(response,now=Date.now()){
   const raw=response?.headers?.get?.('Retry-After'),seconds=raw===null||raw===undefined||raw===''?NaN:Number(raw),date=Date.parse(raw);
@@ -58,11 +58,17 @@
   const boat=raw.boat;
   return {raw,ais:{...metadata,...ais,name:boat.name,raceSailboat:true,maxDraught:C?.maxDraught(old?.ais.maxDraught||{},metadata)||{}}};
  }
+ // The race centre is the robust median of the received fleet, rather
+ // than one distant vessel or the full theoretical route.
  function fit(){
   if(!opened)return false;
-  const dated=materialize().filter(r=>r.raceVisible&&r.raceDated);
-  const bounds=dated.length>1?dated:course.map(([lon,lat])=>({lon,lat}));
-  if(root.nauticFitRaceFleet?.(bounds)){fitted=true;return true;}return false;
+  const visible=materialize().filter(r=>r.raceVisible),dated=visible.filter(r=>r.raceDated);
+  const recent=dated.filter(r=>Date.now()-r.time<=3600000),fleetPoints=recent.length>=3?recent:dated.length>=3?dated:visible;
+  const median=values=>{const a=values.slice().sort((x,y)=>x-y),i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2;};
+  let bounds=course.map(([lon,lat])=>({lon,lat})),centre=null;
+  if(fleetPoints.length){centre={lat:median(fleetPoints.map(p=>p.lat)),lon:median(fleetPoints.map(p=>p.lon))};
+   const ordered=fleetPoints.slice().sort((a,b)=>C.distance(a,centre)-C.distance(b,centre)),n=Math.max(1,Math.ceil(ordered.length*.8));bounds=ordered.slice(0,n);}
+  if(root.nauticFitRaceFleet?.(bounds,centre)){fitted=true;return true;}return false;
  }
  function cancel(){clearTimeout(timer);timer=0;generation++;request?.abort();request=null;}
  function schedule(){clearTimeout(timer);if(!isActive())return;timer=setTimeout(refresh,Math.max(1000,nextAllowed-Date.now()));}
@@ -101,7 +107,7 @@
   root.nauticPrepareRaceChart?.();notify();
   // Move an already loaded chart immediately to the race area, then fit
   // received positions once (later refreshes respect the user's camera).
-  fit();
+  if(rows.size||Date.now()<nextAllowed)fit();
   refresh();schedule();
  }
  root.NauticRace={active:()=>opened,rows:materialize,fleet,phase:()=>phase,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,course,fit,close};
@@ -109,8 +115,8 @@
  root.nauticRaceInitialView=()=>opened?{center:{lat:20,lng:5},zoom:1.55,pitch:0,bearing:0}:null;
  root.nauticRaceForeground=value=>{foreground=String(value)!=='false';if(!opened)return;if(!foreground)cancel();else{notify();refresh();schedule();}};
  doc.addEventListener('visibilitychange',()=>{if(!opened)return;if(doc.hidden)cancel();else{notify();refresh();schedule();}});
- root.addEventListener('nauticaisready',()=>{if(opened&&!fitted)fit();});
- root.addEventListener('nauticstartupmap',()=>{if(opened&&!fitted)fit();});
+ root.addEventListener('nauticaisready',()=>{if(opened&&!fitted&&(rows.size||!request&&phase!=='Recherche…'))fit();});
+ root.addEventListener('nauticstartupmap',()=>{if(opened&&!fitted&&(rows.size||!request&&phase!=='Recherche…'))fit();});
  root.addEventListener('nauticmapfollow',close);
  root.addEventListener('pagehide',()=>{if(opened)cancel();});
 })(typeof window==='undefined'?globalThis:window);

@@ -10,7 +10,7 @@ assert.equal(far.querySelectorAll('path').length,1,'distant silhouette has only 
 assert.equal(far.querySelector('path').getAttribute('d'),near.querySelector('path').getAttribute('d'),'same category at every zoom');
 
 now+=1000;send('ShipStaticData',{Valid:true,Name:'BAC TEST',Type:60,Dimension:{A:21,B:5,C:4,D:4}});await new Promise(r=>setTimeout(r,300));let label=points.find(p=>p.id==='227123456').label;assert.ok(label.includes('26 × 8 m'));assert.ok(!label.includes('relevé'),'no reception-age commentary in compact card');
-send('PositionReport',{Valid:true,Sog:0,Cog:90},227123457);await new Promise(r=>setTimeout(r,300));label=points.find(p=>p.id==='227123457').label;assert.ok(label.includes('Type inconnu'));assert.ok(label.includes('Dimensions inconnues'));
+send('PositionReport',{Valid:true,Sog:0,Cog:90},227123457);await new Promise(r=>setTimeout(r,300));label=points.find(p=>p.id==='227123457').label;assert.ok(!label.includes('Type inconnu'));assert.ok(!label.includes('Dimensions inconnues'));
 // Two received values, then a smaller declaration: preserve the historical maxima.
 now+=1000;send('ShipStaticData',{Valid:true,Name:'BAC TEST',MaximumStaticDraught:2.3,AirDraftMeters:4.38});await new Promise(r=>setTimeout(r,300));
 now+=1000;send('ShipStaticData',{Valid:true,Name:'BAC TEST',MaximumStaticDraught:1.75,AirDraftMeters:3.2});await new Promise(r=>setTimeout(r,600));

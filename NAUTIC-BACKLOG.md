@@ -190,3 +190,7 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 ### Régate : globe de départ et flotte complète
 - Globe Europe/Afrique avant le vol automatique vers le GPS ou la régate. Quadrillage à 15° facultatif.
 - 91 noms du registre officiel du 26/12/2026, positions AIS confirmées par identifiant ou rapprochement exact de nom dans la zone, absence de position explicitement signalée. Ligne géographique indicative selon la description officielle, non destinée à la navigation. Tous les concurrents positionnés bénéficient du visuel voilier, GLB si dimensions déclarées suffisantes.
+
+### Globe et AIS — ajustements
+- Globe MapLibre sélectionné au démarrage (choix carte plate toujours accessible). Vols lointains : décollage à altitude du globe, rotation, descente avec inclinaison mémorisée. Reprise GPS animée. Cœur de la régate centré sur médiane des positions disponibles.
+- Image voilier de profil en vue d’ensemble, opacité lisible des positions anciennes, pas de fantôme sur relevé non récent ou incertain. Fiches AIS sans champs inconnus; cercles GPS masqués lorsque centre distant de plus de 50 km.
