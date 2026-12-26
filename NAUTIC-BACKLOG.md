@@ -1,5 +1,11 @@
 # Nautic — suivi de la reprise du 19 décembre 2026
 
+## 26 décembre — accueil demandé après 0.4.501 (préparation)
+- Afficher toutes les commandes cartographiques ordinaires dès l'ouverture, sans attendre le fond de carte. Le chargement commence derrière le logo et les veilles GPS restent actives. Les caméras restent différées jusqu'à une action, comme précédemment.
+- Le logo CheersBoat et son ancre restent jusqu'à la disponibilité du fond de carte (style et tuiles visibles, plusieurs couches pour une carte raster). S'il est prêt avant 15 s, le logo s'efface immédiatement ; au-delà, le logo demeure avec un état de chargement, ou un message d'indisponibilité en cas d'échec. Pas d'affichage volontaire d'une carte incomplète. La durée de 15 s est un objectif, et non une coupure forcée. Un choix explicite de fond « aucun » libère l'accueil sans carte.
+- Le 1045 clignote jusqu'au clic même après la fin du chargement. Après clic, il reste rouge atténué, indépendamment de la disponibilité du GPS ; ce n'est pas un indicateur de sécurité. Les commandes standard de carte restent visibles pendant le chargement, en conservant les préférences propres aux menus optionnels.
+- Tests DOM sur succès rapide, attente supérieure à 15 s, échec et reprise, clic anticipé, indépendance des caméras et validation de chaque couche raster. Essai sur appareil et réseau réel nécessaire. Aucune compilation tant que MAJ non demandée.
+
 ## 26 décembre — MAJ demandée après consolidation
 - Marque CheersBoat et ancre : nom Android, accueil, en-tête, SAV, aide et APK, conservation des identifiants historiques et des anciennes captures.
 - AIS : catégorie graphique présumée à partir de la longueur uniquement si type absent (25 m comme seuil visuel expérimental). Les fiches, filtres et analyses conservent le type déclaré ; les dimensions incertaines ne sont pas transformées en mesures 3D. Les sept familles GLB, dont remorqueur, restent disponibles.

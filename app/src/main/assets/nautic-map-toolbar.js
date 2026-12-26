@@ -16,7 +16,7 @@
  }
  const glyph=paths=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#e3f7fd" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
  const reserve=()=>{const b=doc.createElement('button');b.type='button';b.disabled=true;return b;};
- const resume=create('nauticNavigationResume',()=>root.nauticResumeNavigation?.());
+ const resume=create('nauticNavigationResume',()=>{root.nauticAcknowledgeResume?.();root.nauticResumeNavigation?.();});
  const dayNight=create('nauticMapDayNight',()=>root.nauticToggleDayNight?.());
  const controls=[
   ['compass','Boussole','',north],
@@ -146,9 +146,7 @@
  showLower();syncQuick();
  root.dispatchEvent(new CustomEvent('nautic-chart-layers',{detail:'all'}));
  function language(){lower.setAttribute('aria-label',root.NauticCatalog?.text('mapLowerToolbar','name')||'Menu inférieur de la carte');[...lower.children].forEach((b,i)=>{const entry=quick[i];const name=entry?(root.NauticCatalog?.text(entry[1],'name')||entry[2]):tr('En attente')+' '+(i+1);b.title=name;b.setAttribute('aria-label',name);});bar.setAttribute('aria-label',tr('Carte'));for(const {button,label,name,id} of labels){label.textContent=tr(id==='nauticMapDayNight'?({'auto':'Auto','liberty':'Jour','dark':'Nuit'}[root.nauticDayNightMode?.()]||name):id==='sondeurToggle'&&root.nauticSondeurSourceMode?.()==='demo'?'Démo':name);if(id==='nauticMapDayNight'){button.title=tr('Jour/nuit')+' · '+label.textContent;button.setAttribute('aria-label',button.title);}if(id==='nauticNavigationResume'){button.title=root.NauticCatalog?.text(id,'name')||tr('Reprise');button.setAttribute('aria-label',button.title);}else if(id==='sondeurToggle'){button.setAttribute('aria-label',root.nauticSondeurSourceMode?.()==='demo'?tr('Démonstration sans sonde'):tr('Sonde'));}else if(!id||id==='nauticMapAIS')button.setAttribute('aria-label',tr(name));}}
- function syncResume(){resume.classList.toggle('nautic-navigation-aligned',root.nauticNavigationAligned?.()===true);}
- if(typeof root.nauticNavigationAligned==='function')root.nauticEvery?.(syncResume,1500,true);
- function sync(){syncResume();sonar.hidden=root.nauticSondeurEnabled===false;sonar.setAttribute('aria-expanded',String(wrap.classList.contains('sondeur-deployed')));language();}
+ function sync(){sonar.hidden=root.nauticSondeurEnabled===false;sonar.setAttribute('aria-expanded',String(wrap.classList.contains('sondeur-deployed')));language();}
  function height(){const h=bar.offsetHeight;if(h>0){wrap.style.setProperty('--sondeur-toolbar-height',h+'px');const half=Math.round(h/2)+'px';wrap.style.setProperty('--nautic-lower-toolbar-height',half);lower.style.setProperty('--nautic-lower-toolbar-height',half);}}
  root.addEventListener('nautic-sondeur-menu',sync);root.addEventListener('nautic-language-change',language);
  root.addEventListener('nautic-palette-mode',language);

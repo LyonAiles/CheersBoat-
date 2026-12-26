@@ -151,7 +151,30 @@ const layerDefs={osm:{label:'OpenStreetMap',url:'https://{s}.tile.openstreetmap.
  relief:{label:'Topographique Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'Tiles © Esri · contributeurs'},
  sea:{label:'OpenSeaMap — balisage',url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',maxZoom:18,attr:'© OpenStreetMap'}};
 let chosenLayer=null;
-function setLayer(id){if(window.nauticStartupPending||!map||!window.L)return;layoutNavigationMap();map.invalidateSize();map.eachLayer(l=>{if(l instanceof L.TileLayer)map.removeLayer(l)});let d=layerDefs[id];if(!d){chosenLayer=null;return;}chosenLayer=L.tileLayer(d.url,{maxZoom:d.maxZoom,attribution:d.attr}).addTo(map);if(id==='sea')L.tileLayer('https://t1.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSeaMap',zIndex:5}).addTo(map);state.map=id;persist();let foot=document.querySelector('.mapFoot');if(foot)foot.textContent='Carte '+d.label+' · suivi GPS';rotateMap()}
+function setLayer(id){
+ if(window.nauticStartupPending||!map||!window.L)return;
+ window.nauticStartupChartState?.('loading');
+ layoutNavigationMap();map.invalidateSize();
+ map.eachLayer(l=>{if(l instanceof L.TileLayer)map.removeLayer(l)});
+ const d=layerDefs[id];if(!d){chosenLayer=null;window.nauticStartupChartState?.('failed');return;}
+ const base=L.tileLayer(d.url,{maxZoom:d.maxZoom,attribution:d.attr}),layers=[base];
+ if(id==='sea')layers.push(L.tileLayer('https://t1.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSeaMap'}));
+ chosenLayer=base;
+ const errors=new Set();let mounted=false;
+ const check=()=>{
+  if(!mounted||chosenLayer!==base||state.mapEngine!=='legacy'||layers.some(layer=>layer.isLoading?.()))return;
+  window.nauticStartupChartState?.(errors.size?'failed':'ready');
+ };
+ layers.forEach(layer=>{
+  layer.on('tileerror',e=>{errors.add(e.tile);});
+  layer.on('tileload tileunload',e=>{errors.delete(e.tile);});
+  layer.on('loading',()=>{if(chosenLayer===base)window.nauticStartupChartState?.('loading');});
+  layer.on('load',check);
+  layer.addTo(map);
+ });
+ mounted=true;check();
+ state.map=id;persist();let foot=document.querySelector('.mapFoot');if(foot)foot.textContent='Carte '+d.label+' · suivi GPS';rotateMap();
+}
 window.nauticChartSelection=engine=>{
  const selected=navigationMapEngine(engine);if(selected!=='none')state.lastMapEngine=selected;
  mapWrap.classList.toggle('nautic-no-chart',selected==='none');
@@ -163,8 +186,17 @@ window.nauticClearChart=()=>{
  const foot=document.querySelector('.mapFoot');if(foot)foot.textContent='Aucun fond de carte · suivi GPS';
 };
 window.nauticRestoreLegacy=()=>setLayer(state.map);
+window.nauticPrepareStartupMap=()=>{
+ if(navigationMapEngine(state.mapEngine)==='none'){
+  state.mapEngine=state.lastMapEngine==='legacy'&&layerDefs[state.map]?'legacy':'vector';
+  persist();
+ }
+ if(state.mapEngine==='legacy'&&!layerDefs[state.map]){state.map='osm';persist();}
+ window.nauticApplyNavigation?.(state);
+};
 // Explicit navigation restart: restore the chart without overwriting its appearance or route.
 window.nauticResumeNavigation=()=>{
+ window.nauticAcknowledgeResume?.();
  window.nauticReleaseStartup?.();
  window.nauticAISResumeNavigation?.();
  window.nauticEndMapInteraction?.();
