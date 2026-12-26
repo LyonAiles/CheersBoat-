@@ -577,7 +577,7 @@ public class MainActivity extends Activity {
     try{
      org.json.JSONObject result=new org.json.JSONObject().put("request",request);
      try{result.put("elements",NauticSigns.lookupQuery(query));}
-     catch(java.io.IOException error){result.put("error",error.getMessage());}
+     catch(java.io.IOException error){result.put("error",error.getMessage()).put("retryAt",NauticSigns.retryAt);}
      if(!isDestroyed())js("nauticMapWorksResult",result.toString());
     }catch(org.json.JSONException ignored){}
    },"nautic-map-works").start();
@@ -599,7 +599,7 @@ public class MainActivity extends Activity {
     try{
      org.json.JSONObject result=new org.json.JSONObject().put("request",request);
      try{result.put("elements",NauticSigns.lookup(south,west,north,east));}
-     catch(java.io.IOException error){result.put("error",error.getMessage());}
+     catch(java.io.IOException error){result.put("error",error.getMessage()).put("retryAt",NauticSigns.retryAt);}
      if(!isDestroyed())js("nauticMapSignsResult",result.toString());
     }catch(org.json.JSONException ignored){}
    },"nautic-map-signs").start();
@@ -621,7 +621,7 @@ public class MainActivity extends Activity {
        store.save(key,entry);
       }
       result.put("elements",entry.getJSONArray("elements")).put("updated",entry.getLong("updated"));
-     }catch(Exception error){result.put("error",error.getMessage()==null?"enregistrement local impossible":error.getMessage());}
+     }catch(Exception error){result.put("error",error.getMessage()==null?"enregistrement local impossible":error.getMessage()).put("retryAt",NauticSigns.retryAt);}
      getSharedPreferences("nautic_settings",MODE_PRIVATE).edit().putLong("nautic-data-retry-at",NauticSigns.retryAt).apply();
      if(!isDestroyed())js("nauticMapSignsResult",result.toString());
     }catch(org.json.JSONException ignored){}

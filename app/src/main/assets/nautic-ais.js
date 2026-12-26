@@ -250,7 +250,7 @@
   const mainDetail=height>=16&&width>=10,deckDetail=height>=32&&width>=12;
   // Use the very same GLB mesh as a lightweight image when GPU rendering,
   // declared dimensions or heading is unavailable. Unknown heading is screen-aligned.
-  const family=!ghost&&window.NauticCargo3D?.family(r.shipType),sprite=family?'models/'+family+'_'+(neutral?'profile':'plan')+'.png':null;
+  const family=!ghost&&window.NauticCargo3D?.displayFamily(r),sprite=family?'models/'+family+'_'+(neutral?'profile':'plan')+'.png':null;
   const fallback=neutral?'<path d="M1 17H23L19 24H5Z M5 16V10H9V6H15V10H19V16Z" fill="'+color+'"/><path d="M2 17H22 M8 13H16" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1"/>':'<path d="'+shape[0]+'" fill="'+color+'"/>'+(mainDetail?'<path d="'+shape[1]+'" fill="'+(deckDetail?'#fff':'none')+'" fill-opacity=".12" stroke="#fff" stroke-opacity=".92" stroke-width="1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>':'')+(deckDetail&&shape[2]?'<path d="'+shape[2]+'" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>':'');
   const body=sprite?'<image href="'+sprite+'" x="0" y="0" width="'+(neutral?40:24)+'" height="30" preserveAspectRatio="'+(neutral?'xMidYMid meet':'none')+'"/><circle cx="3" cy="27" r="2" fill="'+color+'" stroke="#fff" stroke-width=".45"/>':fallback;
   const hullWidth=neutral?(sprite?Math.max(24,Math.min(100,height*1.35)):Math.max(18,Math.min(34,height))):width,hullHeight=neutral?(sprite?Math.max(18,Math.min(52,width*1.15)):Math.max(17,Math.min(26,width+4))):height;

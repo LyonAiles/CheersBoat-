@@ -1328,7 +1328,7 @@
   let result;try{result=JSON.parse(raw);}catch(_){return;}
   const pending=workRequests.get(result.request);if(!pending)return;
   workRequests.delete(result.request);clearTimeout(pending.timer);
-  if(result.error)pending.reject(Error(result.error));else pending.resolve({elements:result.elements});
+  if(result.error){const error=Error(result.error);error.retryAt=Number(result.retryAt)||0;pending.reject(error);}else pending.resolve({elements:result.elements});
  };
  async function fetchWorks(queryText){
   if(native?.searchMapWorks)return new Promise((resolve,reject)=>{
@@ -1342,9 +1342,9 @@
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
    try{
     const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(queryText),signal:controller.signal});
-    if(!response.ok)throw Error('HTTP '+response.status);
+    if(!response.ok){const error=Error('HTTP '+response.status);if(response.status===429){const retry=response.headers?.get('Retry-After'),seconds=Number(retry);error.retryAt=Math.max(Date.now()+120000,retry&&Number.isFinite(seconds)?Date.now()+seconds*1000:Date.parse(retry)||0);}throw error;}
     const result=await response.json();if(!Array.isArray(result.elements)||result.remark)throw Error('réponse incomplète');return result;
-   }catch(error){errors.push(error.name==='AbortError'?'délai dépassé':error.message);}
+   }catch(error){if(error.retryAt)throw error;errors.push(error.name==='AbortError'?'délai dépassé':error.message);}
    finally{clearTimeout(timer);}
   }
   throw Error(errors.join(' / '));
@@ -1414,14 +1414,14 @@
   const cell=pkCellFor(p);
   if(pkCell?.id!==cell.id){pkCell=cell;pkRetryAt=0;pkInstall(pkRead(cell));}
   pkRender();
-  if(pkPending||busy||window.nauticDataUpdating||Date.now()<pkRetryAt||pkEntry&&Date.now()-pkEntry.updated<pkAge)return;
+  if(pkPending||busy||window.nauticDataUpdating||Date.now()<Math.max(pkRetryAt,workNoticeUntil)||pkEntry&&Date.now()-pkEntry.updated<pkAge)return;
   pkPending=cell.id;pkRetryAt=Date.now()+10*60000;
   try{
    let entry;
    if(native?.syncNavigationTile){entry=(await fetchTile(cell,false,pkQuery(cell))).entry;}
    else{const response=await fetchWorks(pkQuery(cell));entry={id:cell.id,updated:Date.now(),elements:response.elements};try{localStorage.setItem('nautic-'+cell.id,JSON.stringify(entry));}catch(_){}}
    if(pkCell?.id===cell.id&&entry?.id===cell.id&&Array.isArray(entry.elements)){pkInstall(entry);pkRender(true);}
-  }catch(_){/* keep the validated cache, or show PK unavailable */}
+  }catch(error){if(/429|pause serveur/i.test(error.message))workNoticeUntil=Math.max(workNoticeUntil,Date.now()+120000,Number(error.retryAt)||0);/* keep the validated cache, or show PK unavailable */}
   finally{pkPending=null;}
  }
  window.addEventListener('nauticgpsfix',e=>{pkFix=e.detail;updatePk();});
@@ -1461,7 +1461,7 @@
    notice(`Base locale actualisée · ${lastList.length} ouvrages · zone limitée à ${plan.length} lots`);
    return true;
   }catch(error){
-   workNoticeUntil=Math.max(Date.now()+120000,Number(error.retryAt)||0);
+   workNoticeUntil=Math.max(workNoticeUntil,Date.now()+120000,Number(error.retryAt)||0);
    notice('Ouvrages · '+(/429|pause serveur/i.test(error.message)?'serveur en pause':error.message)+' · lots validés conservés');
    return false;
   }finally{updateDataCounter();window.nauticSetDataUpdating?.(false);}
@@ -1494,7 +1494,7 @@
     try{localStorage.setItem('nautic-work-regions',JSON.stringify(workRegions));localStorage.setItem('nautic-waterways-cache',JSON.stringify(cache));}catch(_){}
     lastList=visibleWorks(workArea());lastRender='';renderWorks();
     notice('Ouvrages · '+lastList.length+' · actualisés à '+new Date().toLocaleTimeString('fr-FR'));
-   }catch(error){workNoticeUntil=Date.now()+20000;notice('Actualisation impossible · '+error.message+(data?' · cache conservé':''));}
+   }catch(error){workNoticeUntil=Math.max(workNoticeUntil,Date.now()+(/429|pause serveur/i.test(error.message)?120000:20000),Number(error.retryAt)||0);notice('Actualisation impossible · '+error.message+(data?' · cache conservé':''));}
    finally{busy=false;}
   })();
   return worksTask;
@@ -1599,7 +1599,7 @@
   if(result.request!==nativeSigns.request)return;
   const pending=nativeSigns;
   nativeSigns=null;
-  if(result.error)pending.reject(Error(result.error));
+  if(result.error){const error=Error(result.error);error.retryAt=Number(result.retryAt)||0;pending.reject(error);}
   else pending.resolve(result.elements);
  };
  async function fetchSigns(bounds,force=false){
@@ -1620,11 +1620,12 @@
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
    try{
     const response=await fetch(service+'?data='+encodeURIComponent(query),{signal:controller.signal});
-    if(!response.ok)throw Error('HTTP '+response.status);
+    if(!response.ok){const error=Error('HTTP '+response.status);if(response.status===429){const retry=response.headers?.get('Retry-After'),seconds=Number(retry);error.retryAt=Math.max(Date.now()+120000,retry&&Number.isFinite(seconds)?Date.now()+seconds*1000:Date.parse(retry)||0);}throw error;}
     const data=await response.json();
     if(!Array.isArray(data.elements)||data.remark)throw Error('réponse incomplète');
     return W.parse(data.elements).items.filter(item=>item.category==='notice');
    }catch(error){
+    if(error.retryAt)throw error;
     errors.push(error.name==='AbortError'?'délai dépassé':error instanceof TypeError?'connexion réseau':error.message);
    }finally{clearTimeout(timer);}
   }
@@ -1646,7 +1647,7 @@
   // No status/button with an empty list. Background cell collection remains active.
   signButton.hidden=!signs.length||!signIndicatorNearGps();
   if(!tiles.length){if(!idf)signButton.textContent='Panneaux · zoomer';return;}
-  if(force)for(const tile of tiles){signRefresh.add(tile.id);signRetry.delete(tile.id);}
+  if(force)for(const tile of tiles)signRefresh.add(tile.id);
   if(localOnly)return;
   if(window.nauticDataUpdating){nextSignLookupAt=Math.max(nextSignLookupAt,Date.now()+6000);return;}
   if(signRequest)return signRequest;
@@ -1655,7 +1656,7 @@
   // Refresh only on explicit request, or download a new cell outside the bundled IDF area.
   const tile=tiles.find((t,i)=>(signRefresh.has(t.id)||!idf&&!known[i].complete)&&(signRetry.get(t.id)||0)<=now);
   if(!tile){if(!idf&&tiles.some((t,i)=>!known[i].complete&&(signRetry.get(t.id)||0)>now)){signStatus='error';signButton.textContent=signs.length?'Panneaux · cache':'Panneaux · indisponibles';}return;}
-  if(now<nextSignLookupAt)return;
+  if(now<Math.max(nextSignLookupAt,workNoticeUntil))return;
   const forced=signRefresh.has(tile.id);
   signStatus='loading';if(!signs.length)signButton.textContent='Panneaux · recherche…';
   signRequest=fetchSigns(tile,forced).then(items=>{
@@ -1666,10 +1667,12 @@
    signRetry.delete(tile.id);
    window.nauticNavigationStats&&updateDataCounter();
   },error=>{
-   signRetry.set(tile.id,Date.now()+300000);signError=error.message;
+   const retryAt=Math.max(Date.now()+300000,Number(error.retryAt)||0);
+   signRetry.set(tile.id,retryAt);signError=error.message;
+   if(/429|pause serveur/i.test(error.message)){workNoticeUntil=Math.max(workNoticeUntil,retryAt);nextSignLookupAt=Math.max(nextSignLookupAt,retryAt);}
    signStatus='error';
   }).finally(()=>{
-   signRefresh.delete(tile.id);signRequest=null;nextSignLookupAt=Date.now()+6000;
+   signRefresh.delete(tile.id);signRequest=null;nextSignLookupAt=Math.max(nextSignLookupAt,Date.now()+6000);
    updateSigns();
   });
   return signRequest;

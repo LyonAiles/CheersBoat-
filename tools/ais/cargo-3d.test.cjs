@@ -52,3 +52,10 @@ window.NauticCargo3D.update(map,[sailCandidate]);layer.render(gl,{defaultProject
 
 window.NauticCargo3D.update(map,[candidate]);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(svg.style.opacity,'0');layer.onRemove(map,gl);assert.equal(svg.style.opacity,'');
 console.log('PASS local cargo GLB, meter axes, zoom continuity, rendering budget, marker fallback');
+const aisCore=require('../../app/src/main/assets/nautic-ais-core.js');
+assert.equal(aisCore.presumedFamily({length:12}), 'plaisance');
+assert.equal(aisCore.presumedFamily({length:60}), 'cargo');
+assert.equal(aisCore.presumedFamily({length:12,lengthAtLeast:true}), null);
+assert.equal(aisCore.presumedFamily({length:60,shipType:52}), null);
+assert.match(aisCore.vesselDetails({length:60}), /Type déclaré : non renseigné/);
+assert.equal(aisCore.vesselIcon({length:60}).category,'cargo');

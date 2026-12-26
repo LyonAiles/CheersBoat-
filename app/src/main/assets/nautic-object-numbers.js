@@ -565,6 +565,7 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_diagnostic_essais","translations":{"fr":"Diagnostic et essais","en":"Diagnostics and tests","nl":"Diagnose en tests"}},
   {"id":"ui_ais_gps_return","translations":{"fr":"Retour GPS","en":"Return to GPS","nl":"Terug naar GPS"}},
   {"id":"ui_ais_no_filtered","translations":{"fr":"Aucune position correspondant aux filtres.","en":"No positions match the filters.","nl":"Geen posities komen overeen met de filters."}},
   {"id":"ui_ais_takeoff","translations":{"fr":"Décollage AIS","en":"AIS takeoff","nl":"AIS opstijgen"}},

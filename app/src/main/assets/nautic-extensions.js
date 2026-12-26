@@ -803,6 +803,15 @@ function settingsDialog(sounderSection=false){
    const summary=document.createElement('summary');summary.textContent=node.textContent;details.appendChild(summary);content.insertBefore(details,node);node.remove();group=details;
   }else if(group&&!node.classList.contains('dialogActions'))group.appendChild(node);
  }
+ // These development measurements are not routine user settings. Keep the
+ // historical IDs intact while the authenticated owner space is being prepared.
+ const technicalIds=['settingWaterTimer','settingTimerMeasure','settingTimerResult','settingOperationLog','settingWaterAmplitude','settingWaterSpeed','settingWaterTransparencyAmplitude','settingChartLinked'];
+ const techFirst=get(technicalIds[0])?.closest('label');
+ if(techFirst){
+  const advanced=document.createElement('details');advanced.className='nautic-settings-subgroup';
+  const summary=document.createElement('summary');summary.textContent=tr('Diagnostic et essais','Diagnostics and tests','Diagnose en tests');advanced.append(summary);techFirst.before(advanced);
+  for(const id of technicalIds){const el=get(id);if(el)advanced.append(el.closest('label')||el);}
+ }
  window.nauticMountSondeurSettings?.(get('settingSondeurHost'));
  if(sounderSection===true)get('settingSondeurHost')?.closest('details')?.setAttribute('open','');
  for(const panel of [...content.querySelectorAll('.emPanel')]){

@@ -27,8 +27,9 @@
   const [minL,maxL,minB,maxB]=spec.range;
   return Number.isFinite(m.length)&&m.length>=minL&&m.length<=maxL&&Number.isFinite(m.beam)&&m.beam>=minB&&m.beam<=maxB;
  }
+ function displayFamily(r){return family(r?.shipType)||root.NauticAISCore?.presumedFamily?.(r)||null;}
  function descriptor(r,opacity){
-  const f=family(r?.shipType);if(!f)return null;const m={family:f,length:r?.length,beam:r?.beam,opacity};
+  const f=displayFamily(r);if(!f)return null;const m={family:f,length:r?.length,beam:r?.beam,opacity};
   // Unknown/lower-bound size must not become a fabricated measured footprint.
   // Those boats still receive the same family thumbnail in the symbol renderer.
   return !r.lengthAtLeast&&!r.beamAtLeast&&dimensions(m)?m:null;
@@ -196,6 +197,6 @@
    map.triggerRepaint();
   }catch(_){s.failed=true;restore(s);}
  }
- const api={decode,eligible,displayScale,modelMatrix,mul,update,family,descriptor,selectCandidates,adaptBudget,MODELS};
+ const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,MODELS};
  if(typeof module!=='undefined')module.exports=api;else root.NauticCargo3D=api;
 })(typeof window!=='undefined'?window:globalThis);

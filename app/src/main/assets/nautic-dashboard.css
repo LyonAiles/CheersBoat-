@@ -1063,6 +1063,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 
 /* Red navigation-resume action remains immediately recognisable. */
 #app #mapWrap #nauticMapToolbar #nauticNavigationResume{background:#a13b3be8!important;border-color:#ffc1b7!important}
+#app #mapWrap #nauticMapToolbar #nauticNavigationResume.nautic-navigation-aligned{background:#713c40bd!important;border-color:#b77b79!important}
 #app #mapWrap #nauticMapToolbar #nauticNavigationResume:active{background:#c44740!important}
 /* Behind sonar traces and depth figures; weather remains actual, not demo data. */
 #mapWrap .sondeur-plot #nauticWeatherSky{top:0;z-index:0}

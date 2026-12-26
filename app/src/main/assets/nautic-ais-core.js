@@ -69,8 +69,14 @@
  }
  // Readable symbolic hulls, not measured chart footprints. At close zoom use the
  // reported proportions when available; the bounds keep small craft visible and large ships manageable.
+ function presumedFamily(r){
+  if(Number.isInteger(r?.shipType)&&r.shipType>0)return null;
+  if(!finite(r?.length,1022)||r.length<=0)return null;
+  if(r.length>=25)return "cargo";
+  return r.lengthAtLeast?null:"plaisance";
+ }
  function vesselIcon(r,zoom=14){
-  const type=r?.shipType,category=type>=60&&type<=69?'passagers':type>=70&&type<=79?'cargo':type>=80&&type<=89?'citerne':type===36?'voilier':type===37?'plaisance':type===30?'peche':type===31||type===32||type===52?'remorqueur':type>=40&&type<=49||type>=20&&type<=29?'rapide':type>=50&&type<=59||type>=33&&type<=35?'service':'inconnu';
+  const type=r?.shipType,category=type>=60&&type<=69?'passagers':type>=70&&type<=79?'cargo':type>=80&&type<=89?'citerne':type===36?'voilier':type===37?'plaisance':type===30?'peche':type===31||type===32||type===52?'remorqueur':type>=40&&type<=49||type>=20&&type<=29?'rapide':type>=50&&type<=59||type>=33&&type<=35?'service':presumedFamily(r)||'inconnu';
   const fit=(n,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(n)));
   const len=finite(r?.length,1022)&&r.length>0,beam=finite(r?.beam,126)&&r.beam>0;
   const baseHeight=len?fit(14+1.6*Math.sqrt(r.length),15,30):18,baseWidth=beam?fit(8+2.4*Math.sqrt(r.beam),9,24):14;
@@ -142,5 +148,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,presumedFamily,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);
