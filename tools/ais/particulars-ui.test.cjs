@@ -5,7 +5,7 @@ w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:47,lon:-1,t:now,ac
 function send(type,message,id=227123456){source.onmessage({data:JSON.stringify({type:'event',mmsi:id,msg_type:type,lat:47,lon:-1,time:new Date(now).toISOString(),message})});}
 send('ShipStaticData',{Valid:true,Name:'BAC TEST',Type:60,Dimension:{A:20,B:5,C:4,D:4}});send('PositionReport',{Valid:true,Sog:5,Cog:90});await new Promise(r=>setTimeout(r,300));assert.ok(points.find(p=>p.id==='227123456').label.includes('Bateau passager\n25 × 8 m'),'static data before first position retained');assert.ok(points.find(p=>p.id==='227123456').html(0).includes('data-vessel-category="passagers"'));assert.ok(points.find(p=>p.id==='227123456').html(0).includes('height="22"'));
 const hull=points.find(p=>p.id==='227123456'),svg=z=>{const el=w.document.createElement('div');el.innerHTML=hull.html(0,null,z);return el.querySelector('svg');},far=svg(9),normal=svg(14),near=svg(19);
-assert.ok(Number(far.getAttribute('height'))<Number(normal.getAttribute('height'))&&Number(normal.getAttribute('height'))<Number(near.getAttribute('height')));
+assert.equal(Number(far.getAttribute('height')),22,'readability floor at distant zoom');assert.ok(Number(far.getAttribute('height'))<=Number(normal.getAttribute('height'))&&Number(normal.getAttribute('height'))<Number(near.getAttribute('height')));
 assert.equal(far.querySelectorAll('path').length,1,'distant silhouette has only the hull');assert.equal(normal.querySelectorAll('path').length,2,'normal scale has the main deck');assert.equal(near.querySelectorAll('path').length,3,'close scale reveals finer deck details');
 assert.equal(far.querySelector('path').getAttribute('d'),near.querySelector('path').getAttribute('d'),'same category at every zoom');
 
