@@ -463,7 +463,18 @@ async function loadWeather(){
  }catch(e){weatherReadout('weatherTime','Météo indisponible · toucher pour réessayer');const box=$('localWeatherForecast');if(box&&!weatherForecast)box.textContent=weatherUiText('Météo indisponible. Vérifie la connexion, puis rouvre le panneau.')}
  finally{windBusy=false}
 }
+// A wind arrow is a data overlay, not a control or a default compass direction.
+function updateWindOverlay(){
+ const el=$('windWidget');if(!el)return;
+ const age=Date.now()-weatherAt;
+ const valid=!!weather&&Number.isFinite(weather.wind_direction_10m)&&weather.wind_direction_10m>=0&&weather.wind_direction_10m<=360&&Number.isFinite(weather.wind_speed_10m)&&weather.wind_speed_10m>=0&&age>=0&&age<=2*WIND_PERIOD&&Number.isFinite(lastCompassBearing)&&navigationFixValid(weatherLocation)&&navigationFixValid(latest)&&Date.now()-latest.t>=0&&Date.now()-latest.t<=30000&&distanceM(weatherLocation,latest)<=2000;
+ el.hidden=!(valid&&!window.nauticStartupChartHidden&&!window.nauticMapFreePan&&!$('mapBoat')?.hidden);
+ if(!el.hidden)$('windArrow').style.transform=`rotate(${(weather.wind_direction_10m+180-lastCompassBearing)%360}deg)`;
+}
+window.addEventListener('nauticstartupmap',updateWindOverlay);
+window.addEventListener('nauticmapidle',updateWindOverlay);
 function updateWindCountdown(){
+ updateWindOverlay();
  const el=$('weatherTime');if(!el||!weatherAt)return;
  const remain=Math.max(0,WIND_PERIOD-(Date.now()-weatherAt)),mins=Math.floor(remain/60000),secs=Math.floor(remain%60000/1000);
  const v=Math.round(weather?.wind_speed_10m??0),g=weather?.wind_gusts_10m;

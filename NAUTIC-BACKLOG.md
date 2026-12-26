@@ -1,3 +1,7 @@
+## 26 décembre — retour 0.4.502 : objets au bon moment
+- Bateau et vent masqués dans le HTML initial, affichés uniquement après carte prête, position GPS exploitable et placement visible ; vent seulement avec mesure exploitable et récente du secteur. Position sans cap représentée par un point. Courant/flèche de flux masqués pendant le chargement, recalculés après révélation de la carte, et toujours soumis au placement sur l’eau et aux données temporelles.
+- Les commandes restent accessibles pendant l’accueil ; les autres objets cartographiques ne traversent pas le logo. Préparation sans compilation.
+
 ## 26 décembre — derniers ajustements avant MAJ
 - Bloc-notes : la commande de dictée ouvre le clavier Android sur la note ; le micro du clavier reste à toucher (pas de commande publique Android pour déclencher directement un micro tiers).
 - Destination : après choix d’une ville de départ, recentrer la carte et afficher la commande flottante « Ville d’arrivée » ; une nouvelle recherche ordinaire repart du GPS.

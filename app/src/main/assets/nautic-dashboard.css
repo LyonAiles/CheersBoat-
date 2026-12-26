@@ -1099,3 +1099,8 @@ html.nautic-resume-attention #nauticNavigationResume{animation:nautic-startup-pu
 @keyframes nautic-startup-pulse{0%,100%{opacity:1;box-shadow:0 0 0 2px #ff725e}50%{opacity:.42;box-shadow:0 0 0 3px #ff725e,0 0 12px #fb6348}}
 @media(prefers-reduced-motion:reduce){html.nautic-resume-attention #nauticNavigationResume{animation:none;box-shadow:0 0 0 2px #ff725e}}
 html.nautic-startup-cameras :is(#cam1Body,#cam2Body,#cam3Body,#trematagePreview){background-image:none!important}
+
+/* Data overlays never float above the welcome cover. Actual controls stay accessible. */
+html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nauticTidalArrows,#nauticTidalStatus,#nauticWeatherSky,#aisTrafficStatus,#nauticPkStatus,#nauticDestinationStatus,#nauticWaterwayStatus,#nauticAccessibleStatus,.mapFoot){visibility:hidden!important}
+#app #mapWrap :is(#mapBoat,#windWidget,#nauticTidalArrows,#nauticTidalStatus)[hidden]{display:none!important}
+#mapWrap #mapBoat[data-heading-known="false"]{font-size:0!important;width:12px!important;height:12px!important;border-radius:50%;background:#a5efff;box-shadow:0 0 0 2px #153d50}

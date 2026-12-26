@@ -45,3 +45,17 @@ ctx.setLayer('sea');assert.deepEqual(states,['loading']);layers[0].busy=false;la
 const bad={};layers[1].emit('tileerror',{tile:bad});layers[1].busy=false;layers[1].emit('load');assert.equal(states.at(-1),'failed');
 layers[1].emit('tileload',{tile:bad});layers[1].emit('load');assert.equal(states.at(-1),'ready');
 console.log('PASS raster chart waits for every layer and reports incomplete tiles');
+
+// No unplaced or undated data overlay, even on a ready chart.
+const html=fs.readFileSync('app/src/main/assets/index.html','utf8');
+assert.match(html,/id="mapBoat" hidden/);assert.match(html,/id="windWidget" class="mapWidget" hidden/);
+assert.match(css,/html\.nautic-startup #mapWrap :is\(#mapBoat,#windWidget,#nauticCompassRose,#nauticTidalArrows,[^}]+visibility:hidden!important/);
+const boat={hidden:true,style:{setProperty(k,v){this[k]=v}},dataset:{}};
+const pos={lat:47,lon:-1,t:Date.now(),acc:5};const B={window:{nauticStartupChartHidden:true},wrap:{clientWidth:300,clientHeight:450,classList:{contains:()=>false}},$:()=>boat,stableFix:pos,latest:pos,active:true,vector:{getBearing:()=>0,project:()=>({x:100,y:120})},heading:90,validPoint:p=>!!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)};
+vm.createContext(B);vm.runInContext(vector.slice(vector.indexOf(' function positionBoat(){'),vector.indexOf('\n window.nauticPositionBoat=')),B);
+B.positionBoat();assert.equal(boat.hidden,true);B.window.nauticStartupChartHidden=false;B.latest=null;B.positionBoat();assert.equal(boat.hidden,true);B.latest=pos;B.positionBoat();assert.equal(boat.hidden,false);assert.equal(boat.style.left,'150px');assert.equal(boat.style.top,'300px');
+B.window.nauticMapFreePan=true;B.vector.project=()=>({x:-10,y:100});B.positionBoat();assert.equal(boat.hidden,true);B.vector.project=()=>({x:90,y:100});B.positionBoat();assert.equal(boat.hidden,false);assert.equal(boat.style.left,'90px');B.latest={...pos,t:Date.now()-31000};B.positionBoat();assert.equal(boat.hidden,true);
+const app=fs.readFileSync('app/src/main/assets/app.js','utf8'),wind={hidden:true},arrow={style:{}},C={window:{nauticStartupChartHidden:true},$:id=>({windWidget:wind,windArrow:arrow,mapBoat:boat}[id]),weather:null,weatherAt:Date.now(),WIND_PERIOD:300000,lastCompassBearing:20,weatherLocation:pos,latest:pos,navigationFixValid:B.validPoint,distanceM:()=>0};
+vm.createContext(C);vm.runInContext(app.slice(app.indexOf('function updateWindOverlay(){'),app.indexOf("window.addEventListener('nauticstartupmap',updateWindOverlay)")),C);
+boat.hidden=false;C.updateWindOverlay();assert.equal(wind.hidden,true);C.weather={wind_speed_10m:5,wind_direction_10m:90};C.updateWindOverlay();assert.equal(wind.hidden,true);C.window.nauticStartupChartHidden=false;C.updateWindOverlay();assert.equal(wind.hidden,false);assert.equal(arrow.style.transform,'rotate(250deg)');C.weather.wind_direction_10m=null;C.updateWindOverlay();assert.equal(wind.hidden,true);C.weather.wind_direction_10m=90;C.weatherAt-=600001;C.updateWindOverlay();assert.equal(wind.hidden,true);C.weatherAt=Date.now();boat.hidden=true;C.updateWindOverlay();assert.equal(wind.hidden,true);
+console.log('PASS boat and wind remain hidden until chart, fix, position and weather are valid, and hide when invalid');
