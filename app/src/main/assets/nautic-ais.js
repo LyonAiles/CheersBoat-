@@ -137,7 +137,7 @@
  let overviewRadiusKm=Math.max(10,Math.min(10000,Math.round((Number(localStorage.getItem('nautic-ais-overview-radius-km'))||10000)/10)*10));
  const remoteColor=id=>['#75e0ef','#ebba54','#81d6a5','#c6a9ec','#ef927c','#8cb9f4'][Math.abs(Number(id)||0)%6];
  function stopRemote(){remoteToken++;remoteRequest?.abort();remoteRequest=null;}
- function clearRemote(){const wasRemote=!!remoteCenter;stopRemote();cancelRemote();remoteCenter=null;remoteRows=[];remoteAt=0;remoteAttempt=0;remoteLimited=false;remotePhase='Recherche…';excludedShips.clear();document.getElementById('aisReceptionRows')?.replaceChildren();paintJournal();draw();if(wasRemote&&enabled){lastWideSnapshot=0;wideSnapshot();}}
+ function clearRemote(refresh=true){const wasRemote=!!remoteCenter;stopRemote();cancelRemote();remoteCenter=null;remoteRows=[];remoteAt=0;remoteAttempt=0;remoteLimited=false;remotePhase='Recherche…';excludedShips.clear();document.getElementById('aisReceptionRows')?.replaceChildren();paintJournal();draw();if(wasRemote&&enabled&&refresh){lastWideSnapshot=0;wideSnapshot();}}
  function selectRemote(p){clearWideRequest();stopRemote();remoteCenter={lat:p.lat,lon:p.lon};remoteRows=[];remoteAt=0;remoteAttempt=0;remoteLimited=false;remotePhase='Recherche…';excludedShips.clear();document.getElementById('aisReceptionRows')?.replaceChildren();paintJournal();report();draw();remoteSnapshot(true);}
  const remotePrompt=document.createElement('button');remotePrompt.type='button';remotePrompt.hidden=true;remotePrompt.textContent='AIS distant : touche un point · Annuler';remotePrompt.style.cssText='position:absolute;left:8px;top:82px;z-index:850;background:#16475c;color:white;border-radius:8px;padding:8px;font-size:11px';wrap.append(remotePrompt);
  const cancelRemote=()=>{window.nauticAISPointSelection=false;remotePrompt.hidden=true;};remotePrompt.onclick=cancelRemote;window.nauticCancelAISPointSelection=cancelRemote;
@@ -146,6 +146,7 @@
  window.nauticCanFocusAIS=()=>enabled&&foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart');
  window.nauticFocusAISPoint=p=>{if(!window.nauticCanFocusAIS()||!C.valid(p))return false;cancelRemote();window.nauticCloseAISPopups?.();window.nauticMapFreePan=true;selectRemote(p);window.nauticAISLand?.(p);return true;};
  window.addEventListener('nauticmapfollow',()=>{if(remoteCenter)clearRemote();});
+ window.nauticAISResumeNavigation=()=>{const wasRemote=!!remoteCenter;if(wasRemote)clearRemote(false);if(radiusKm!==30)setRadius(30);else if(wasRemote&&enabled){lastWideSnapshot=0;wideSnapshot(true);}};
  function renderRemote(results,p,at,limited){
   if(!p)return;modal('AIS distant · '+radiusKm+' km','<button id="aisReturnJournal">Retour AIS local</button><button id="aisRemotePoint">Autre point</button><p id="aisRemoteSummary"></p><div id="aisRemoteList" style="max-height:50vh;overflow:auto"></div>');document.getElementById('aisReturnJournal').onclick=openJournal;document.getElementById('aisRemotePoint').onclick=chooseRemote;document.getElementById('aisRemoteSummary').textContent=results.length+' bateau(x) · relevé '+(at?new Date(at).toLocaleTimeString('fr-FR'):'—')+' · '+p.lat.toFixed(3)+' / '+p.lon.toFixed(3)+(limited?' · résultats limités':'')+' · exploration, sans alerte distante.';
   const list=document.getElementById('aisRemoteList');for(const r of results){const b=document.createElement('button');b.type='button';b.style.cssText='display:block;width:100%;text-align:left;margin:3px 0';b.textContent=(r.name||r.mmsi)+' · '+uiCaption(C.shipTypeLabel(r.shipType))+' · '+(r.distance/1000).toFixed(1)+' km · '+(Number.isFinite(r.speed)?r.speed.toFixed(1)+' km/h':'—');b.onclick=()=>openDetails(r,true);list.append(b);}if(!results.length)list.textContent=uiCaption('Aucune position reçue. Cela ne signifie pas absence de navigation.');
@@ -156,7 +157,7 @@
   const p={...remoteCenter},range=radiusKm*1000,controller=new AbortController(),token=++remoteToken;
   remoteRequest=controller;remoteAttempt=Date.now();
   const valid=()=>token===remoteToken&&!controller.signal.aborted&&enabled&&foreground&&!document.hidden;
-  let successes=0,failures=0,limited=false,found=new Map();
+  let successes=0,failures=0,limited=false,found=new Map(),previous=new Map(remoteRows.map(r=>[r.mmsi,r]));
   try{
    const boxes=C.wideBoxes(p,range);
    if(range>30000)boxes.unshift(...C.wideBoxes(p,15000));
@@ -167,7 +168,7 @@
      const response=await fetch('https://ais.openwaters.io/v1/vessels?bbox='+boxes[i].join(',')+'&max_age=5m&kind=vessel',{signal:controller.signal,cache:'no-store'});
      if(!response.ok){failures++;remotePhase='Erreur AIS '+response.status;if(response.status===429)break;continue;}
      const data=await response.json();if(!valid())return;successes++;limited=limited||!!data.truncated;
-     for(const f of data.features||[]){const r=C.fromFeature(f,null,Date.now(),300000);if(!r||C.distance(p,r)>range)continue;const prior=found.get(r.mmsi);if(!prior||prior.time<r.time)found.set(r.mmsi,{...r,distance:C.distance(p,r),remoteFields:f.properties});}
+     for(const f of data.features||[]){const fresh=C.fromFeature(f,null,Date.now(),300000);if(!fresh||C.distance(p,fresh)>range)continue;const prior=found.get(fresh.mmsi),old=prior||previous.get(fresh.mmsi);if(!prior||prior.time<fresh.time){const r=old&&old.time<=fresh.time?C.fromFeature(f,old,Date.now(),300000)||fresh:fresh;found.set(r.mmsi,{...r,distance:C.distance(p,r),remoteFields:f.properties});}}
      remoteLimited=limited||found.size>wideLimit;remoteRows=C.selectWide([...found.values()].map(r=>({d:r.distance,r})),radiusKm,wideLimit).map(x=>x.r);remoteAt=Date.now();remotePhase='Recherche '+(i+1)+'/'+boxes.length;draw();
     }catch(_){failures++;if(controller.signal.aborted)break;}
     finally{clearTimeout(timeout);}
@@ -274,8 +275,10 @@
   for(const id of ghostResets.keys())if(!visible||!visibleVessels.has(id))ghostResets.delete(id);
   for(const [id,memory]of trailMemory)if(now-(memory.source.receivedAt??now)>=60000)trailMemory.delete(id);
   if(chartVisible&&remoteCenter){const localIds=new Set(points.map(p=>p.id));for(const r of remoteRows){if(now-r.time>300000||localIds.has(r.mmsi)||!vesselVisible(r))continue;
-   const visual=M.visualMeasure(r,minimumMove),color=remoteColor(r.mmsi),label=C.vesselCard(r,'','AIS distant',uiCaption);
+   const visual=M.visualProjection(r,minimumMove,now),color=remoteColor(r.mmsi),label=C.vesselCard(r,'','AIS distant',uiCaption);
    points.push({id:r.mmsi,lat:r.lat,lon:r.lon,label,remote:true,ghost:false,color,course:visual.course,hullCourse:M.hullCourse(r,visual),hitSize:(z,angle)=>C.vesselHitSize(r,z,angle??visual.course),html:(b,angle,z,neutral)=>symbol(r,null,'',color,b,angle,visual,z,neutral),cargo3D:window.NauticCargo3D?.descriptor(r,1-vesselTransparency/100)??null});
+   const prediction=ghosts&&visual.moving?M.predict(null,r,now,300,visual.course):null;
+   if(prediction){points.push({id:r.mmsi+'-ghost',lat:prediction.lat,lon:prediction.lon,remote:true,ghost:true,color,course:prediction.course,label:'TRAJET ESTIMÉ\n'+label,hitSize:(z,angle)=>C.vesselHitSize(r,z,angle??prediction.course),html:(b,angle,z,neutral)=>symbol(r,prediction,'≈',color,b,angle,visual,z,neutral)});trails.push({type:'Feature',geometry:{type:'LineString',coordinates:prediction.path.map(p=>[p.lon,p.lat])},properties:{mmsi:r.mmsi,color,approximate:true,outline:lineOutline,dotted:true,lineOpacity:1-lineTransparency/100,startCourse:visual.course,endCourse:prediction.course}});}
   }}
   points.sort((a,b)=>Number(b.ghost)-Number(a.ghost));
   approachGate.prune(now);saveNotices();
@@ -350,7 +353,7 @@
  }
  function setRadius(km){
   const next=Math.max(10,Math.min(500,Math.round(km/5)*5));if(!Number.isFinite(next)||next===radiusKm)return;
-  radiusKm=next;if(remoteCenter)selectRemote(remoteCenter);localStorage.setItem('nautic-ais-radius-km',String(radiusKm));clearWideRequest();lastWideSnapshot=0;wideTruncated=false;pruneWide();
+  radiusKm=next;const slider=document.getElementById('aisRadius'),value=document.getElementById('aisRadiusValue');if(slider)slider.value=String(next);if(value)value.textContent=window.NauticUnits?.english()?window.NauticUnits.format(next,'km',1):next+' km';if(remoteCenter)selectRemote(remoteCenter);localStorage.setItem('nautic-ais-radius-km',String(radiusKm));clearWideRequest();lastWideSnapshot=0;wideTruncated=false;pruneWide();
   if(radiusKm===10)wideJournal?.clear();wideInfo();draw();
   // Only release/commit the slider, not every intermediate touch position.
   if(radiusKm>10)wideTimer=setTimeout(()=>{wideTimer=0;wideSnapshot(true);},450);

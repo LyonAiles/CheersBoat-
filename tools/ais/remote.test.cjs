@@ -22,6 +22,14 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   stream.onmessage({data:JSON.stringify({type:'welcome'})});await new Promise(r=>setTimeout(r,350));assert.ok(w.nauticAISWatchSeed().some(r=>r.mmsi==='227123457'));
   d.getElementById('aisTrafficStatus').click();assert.match(d.getElementById('aisReceptionRows').textContent,/Sète cargo/);assert.doesNotMatch(d.getElementById('aisReceptionRows').textContent,/Nantes/);assert.ok(frame.points.every(p=>p.remote));
   w.dispatchEvent(new w.Event('nauticmapfollow'));await new Promise(r=>setTimeout(r,350));assert.equal(overview.remote,null);assert.ok(frame.points.some(p=>p.id==='227123457'));assert.match(d.getElementById('aisReceptionRows').textContent,/Nantes/);assert.doesNotMatch(d.getElementById('aisReceptionRows').textContent,/Sète cargo/);
+  // The remote ghost is an extrapolation only; the true GPS watch remains separate.
+  w.fetch=async()=>({ok:true,json:async()=>({features:[{type:'Feature',id:227123458,geometry:{type:'Point',coordinates:[3.70,43.41]},properties:{mmsi:227123458,name:'Voilier distant',type:36,seen:new Date(t-20000).toISOString(),msg_type:'PositionReport',sog:5,cog:90}}]})});
+  w.nauticFocusAISPoint({lat:43.4,lon:3.7});await new Promise(r=>setTimeout(r,350));
+  assert.ok(frame.points.some(p=>p.id==='227123458'&&p.remote&&!p.ghost));
+  assert.ok(frame.points.some(p=>p.id==='227123458-ghost'&&p.remote&&p.ghost));
+  assert.ok(!w.nauticAISWatchSeed().some(p=>p.mmsi==='227123458'));
+  w.nauticAISResumeNavigation();await new Promise(r=>setTimeout(r,350));
+  assert.equal(overview.remote,null);d.getElementById('aisTrafficStatus').click();assert.equal(d.getElementById('aisRadius').value,'30');
   w.fetch=async()=>({ok:false,status:429});w.nauticFocusAISPoint({lat:42,lon:-83});await new Promise(r=>setTimeout(r,350));assert.match(d.getElementById('aisTrafficStatus').textContent,/Erreur AIS 429/);assert.ok(!frame.points.length);assert.ok(w.nauticAISWatchSeed().some(r=>r.mmsi==='227123457'));
 
   const C=w.NauticAISCore,r=C.particulars({type:'event',msg_type:'ShipStaticData',mmsi:227123456,message:{MaximumStaticDraught:1.5,AirDraftMeters:3.4}});

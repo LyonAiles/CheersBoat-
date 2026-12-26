@@ -8,7 +8,7 @@ const L={map:()=>leaflet,control:{zoom:()=>({addTo(){}})},tileLayer:()=>{tileReq
 const context={window:{L,nauticClearChart:()=>clears++,nauticRestoreLegacy:()=>restores++},L,
  $:()=>pane,map:null,routeLine:null,points:[],layoutNavigationMap(){},rotateMap(){},enableMapRotation(){},
  options:{},read:()=>({}),lastQuery:0,signButton:{},signs:[],request:0,failed:false,active:false,host:{style:{}},
- vector:null,start:()=>starts++,renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){},lastRender:''};
+ signsEnabled:()=>false,signIndicatorNearGps:()=>false,vector:null,start:()=>starts++,renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){},lastRender:''};
 vm.createContext(context);
 vm.runInContext(app.slice(app.indexOf('const MAX_VECTOR_PITCH='),app.indexOf('let mapPitch=')),context);
 vm.runInContext(app.match(/^function initMap\(\).*$/m)[0],context);

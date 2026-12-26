@@ -21,16 +21,18 @@
   }
   return result.sort((a,b)=>Math.hypot((a.south+a.north)/2-centerLat,((a.west+a.east)/2-centerLon)*.7)-Math.hypot((b.south+b.north)/2-centerLat,((b.west+b.east)/2-centerLon)*.7));
  }
- async function sync({plan,read,fetch,progress,checkpoint,force=false,delay=()=>Promise.resolve()}){
+ async function sync({plan,read,fetch,progress,checkpoint,force=false,delay=()=>Promise.resolve(),shouldContinue=()=>true}){
   let done=0;const entries=[];
   for(const tile of plan){
+   if(!shouldContinue())break;
    let entry=await read(tile.id);
    if(force||!entry||entry.complete===false||entry.id!==tile.id||!Number.isFinite(entry.updated)||!Array.isArray(entry.elements)||Date.now()-entry.updated>age){
+    if(!shouldContinue())break;
     progress({done,total:plan.length,tile,source:'recherche'});
     const result=await fetch(tile,force);entry=result.entry;
     if(!entry||entry.id!==tile.id||!Array.isArray(entry.elements)||!Number.isFinite(entry.updated))throw Error('lot invalide');
     checkpoint(tile.id);entries.push(entry);done++;progress({done,total:plan.length,tile,entry,source:result.source});
-    if(done<plan.length)await delay();
+    if(done<plan.length&&shouldContinue())await delay();
    }else{entries.push(entry);done++;checkpoint(tile.id);progress({done,total:plan.length,tile,entry,source:'locale'});}
   }
   return entries;

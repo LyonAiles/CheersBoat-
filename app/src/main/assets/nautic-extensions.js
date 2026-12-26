@@ -165,6 +165,7 @@ window.nauticClearChart=()=>{
 window.nauticRestoreLegacy=()=>setLayer(state.map);
 // Explicit navigation restart: restore the chart without overwriting its appearance or route.
 window.nauticResumeNavigation=()=>{
+ window.nauticAISResumeNavigation?.();
  window.nauticEndMapInteraction?.();
  const fluvial=window.nauticCancelChartExploration?.();
  const terrestrial=window.nauticLandRoute?.resumeNavigation?.();

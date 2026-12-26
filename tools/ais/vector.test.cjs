@@ -82,16 +82,13 @@ try{
  overview({...area,ids:[]});assert.equal(filters.at(-1),null);
  overview({...area,overviewRadius:10000});assert.equal(filters.at(-1)[0],'all');assert.equal(filters.at(-1)[2][0],'any');assert.equal(filters.at(-1)[2][1][2],10000000);assert.equal(filters.at(-1)[2][2][2],10000000);
  overview(null);assert.ok(!overviewSources.has('nautic-ais-overview')&&!overviewLayers.has('nautic-ais-overview'));
- // Actual pointer sequence: long press selects; short press, drag and pinch do not.
- context.window.addEventListener=dom.window.addEventListener.bind(dom.window);context.window.removeEventListener=dom.window.removeEventListener.bind(dom.window);
- let now=1000,focus=[];context.Date={now:()=>now};context.window.nauticCanFocusAIS=()=>true;context.window.nauticFocusAISPoint=p=>{focus.push(p);return true};context.vector.unproject=()=>({lat:15,lng:-61});host.getBoundingClientRect=()=>({left:0,top:0});
- vm.runInContext('bindAISFocusHold(vector,host)',context);
- const ev=(target,name,id=1,x=50,y=40)=>{const e=new dom.window.Event(name,{bubbles:true,cancelable:true});for(const [k,v]of Object.entries({pointerId:id,button:0,clientX:x,clientY:y}))Object.defineProperty(e,k,{value:v});target.dispatchEvent(e);return e;};
- ev(host,'pointerdown');now+=600;ev(dom.window,'pointerup');assert.equal(focus.length,1);assert.equal(focus[0].lon,-61);assert.ok(ev(host,'click').defaultPrevented);
- ev(host,'pointerdown');now+=100;ev(dom.window,'pointerup');assert.equal(focus.length,1);
- ev(host,'pointerdown');ev(host,'pointermove',1,80);now+=600;ev(dom.window,'pointerup');assert.equal(focus.length,1);
- ev(host,'pointerdown');ev(host,'pointerdown',2);now+=600;ev(dom.window,'pointerup',2);ev(dom.window,'pointerup');assert.equal(focus.length,1);
- // Programmed takeoff lands at roughly 1000 km wide, then long-press camera landing.
+ // The explicit "Point distant" control is now the sole way to select a focus.
+ assert.ok(!s.includes('bindAISFocusHold'));
+ // Failure of the overview provider must not swallow the GPS and distant circles.
+ const addSource=context.vector.addSource;context.vector.addSource=(id,source)=>{if(id==='nautic-ais-overview')throw Error('offline');return addSource(id,source);};
+ assert.equal(overview(area),false);assert.equal(overviewSources.get('nautic-ais-focus-zones').data.features.length,3);
+ context.vector.addSource=addSource;assert.equal(overview(area),true);overview(null);
+ // Programmed takeoff lands at roughly 1000 km wide, then explicit camera landing.
  const calls=[];context.wrap=host;context.mapPitch=70;context.localStorage={getItem:()=>null};context.vector.getCenter=()=>({lat:42,lng:-83});context.vector.getZoom=()=>4;context.vector.getStyle=()=>({layers:[]});context.vector.stop=()=>{};context.vector.easeTo=o=>calls.push(o);context.vector.flyTo=o=>calls.push(o);context.vector.once=()=>{};context.vector.off=()=>{};context.window.nauticAnimationSpeed=()=>1;context.setTimeout=()=>0;context.clearTimeout=()=>{};
  vm.runInContext(s.slice(s.indexOf(' function lightFlight('),s.indexOf(' window.nauticMapZoomBy=')),context);
  assert.equal(context.window.nauticAISTakeoff(),true);assert.equal(calls[0].pitch,0);assert.ok(calls[0].zoom<7);

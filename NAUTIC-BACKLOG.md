@@ -1,5 +1,12 @@
 # Nautic — suivi de la reprise du 19 décembre 2026
 
+## Reprise CheersBoat — 26 décembre 2026
+- Premier lot (préparation, non livré) : retour navigation AIS à 30 km via 1045, historique distant et fantômes indicatifs séparés des alertes locales, sélection distante explicite, cercles indépendants du service de tuiles AIS ; arrêt des nouveaux lots d'ouvrages lorsque 1037 est désactivé et conservation des lots déjà validés en cas de 429.
+- Priorités suivantes : fiabilité des panneaux/ponts/tunnels et couverture locale, mécanique de navigation (PK, destination, courants), sondeur et caméra, ouverture différée (1045 clignotant, carte au bout de 30 secondes sans action), réglages par secteur et accès atelier réservé, simplification et architecture transmissible.
+- Journal animé : export MP4 personnalisé à la demande (archives/envoi, lien CheersBoat). Les pauses interactives restent une fonction du lecteur interne, pas du MP4 seul.
+- Relief MapLibre 3D conservé en option ; comparer ultérieurement d'autres fonds vectoriels. Enrichissement des modèles 3D conservé. Vent animé sur l'eau et suivi de régates différés, pas de chantier graphique coûteux.
+- Publication et compilation uniquement sur MAJ explicite, après lecture du SAV.
+
 ## En suspens sur demande de Lionel
 Reprendre uniquement lorsque les idées et corrections prioritaires seront épuisées :
 - apprentissage de circuits par demi-tours à moins de 15 km, navettes à moins de 2 km, réglages et distinction de routes réellement différentes ;

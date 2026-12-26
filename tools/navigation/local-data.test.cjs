@@ -14,5 +14,10 @@ const assert=require('assert'),D=require('../../app/src/main/assets/nautic-local
  await run();assert.equal(disk.size,3);assert.equal(fetched,4,'resume skips successfully committed first lot');
  let calls=0;await D.sync({plan:plan.slice(0,3),read:key=>disk.get(key),fetch(){calls++},progress(){},checkpoint(){}});assert.equal(calls,0,'fresh local data require no network');
  let partialFetch=0;await D.sync({plan:plan.slice(0,1),read:key=>({...disk.get(key),complete:false}),fetch:async tile=>{partialFetch++;return {entry:disk.get(tile.id),source:'externe'}},progress(){},checkpoint(){}});assert.equal(partialFetch,1,'a partial bootstrap lot must not suppress a full lookup');
+ // Disabling the chart mid-sync saves the completed lot, then stops before the next request.
+ let enabled=true,requests=0;const stopped=[];
+ await D.sync({plan:plan.slice(0,3),read:()=>null,fetch:async tile=>{requests++;enabled=false;return {entry:{id:tile.id,updated:Date.now(),elements:[]},source:'externe'};},progress(){},checkpoint:id=>stopped.push(id),shouldContinue:()=>enabled});
+ assert.equal(requests,1);assert.deepEqual(stopped,[plan[0].id]);
+ await D.sync({plan,read:()=>null,fetch:()=>{throw Error('must not fetch')},progress(){},checkpoint(){},shouldContinue:()=>false});
  console.log('PASS: bounded region, unique lots, restart skips saved lots, fresh local data skip network');
 })().catch(e=>{console.error(e);process.exitCode=1});
