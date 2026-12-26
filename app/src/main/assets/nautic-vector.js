@@ -30,6 +30,51 @@
  const status=document.createElement('button');status.id='nauticWaterwayStatus';status.type='button';status.title='Ouvrages fluviaux · touche la carte pour rechercher ailleurs';status.style.cssText='position:absolute;z-index:740;left:8px;bottom:88px;max-width:65%;font-size:11px;padding:5px 8px';wrap.appendChild(status);
  function notice(text){status.textContent=text;}
  function fallback(message){request++;active=false;failed=true;host.style.display='none';$('map').style.visibility='visible';if(vector){window.nauticWaterOnly?.detach(vector);vector.remove();vector=null;}window.nauticClearChart?.();lastRender='';renderWorks();if(message)notice(message+' · choisir un fond de carte');}
+ // Experimental on-demand relief: no DEM requests in the normal chart mode.
+ function installTerrainTrial(engine){
+  if(typeof engine.setTerrain!=='function'||typeof engine.getTerrain!=='function')return;
+  const sourceId='nautic-terrain-dem';
+  let button=null,group=null,removed=false,wanted=false,epoch=0;
+  const update=(enabled,failed=false)=>{
+   if(!button)return;
+   button.setAttribute('aria-pressed',String(enabled));
+   button.title=failed?'Relief indisponible · réessayer':enabled?'Désactiver le relief 3D':'Activer le relief 3D (essai)';
+   button.setAttribute('aria-label',button.title);
+   button.style.color=enabled?'#087e53':failed?'#a04829':'';
+   button.style.backgroundColor=enabled?'#d9f4e7':'';
+  };
+  function disable(failed=false){
+   wanted=false;epoch++;
+   try{if(engine.getTerrain()?.source===sourceId)engine.setTerrain(null);}catch(_){}
+   try{if(engine.getSource(sourceId)&&engine.getTerrain()?.source!==sourceId)engine.removeSource(sourceId);}catch(_){}
+   update(false,failed);
+  }
+  function onError(event){
+   if(!wanted||(event.sourceId!==sourceId&&event.source?.id!==sourceId&&event.tile?.sourceId!==sourceId))return;
+   const attempt=epoch;
+   setTimeout(()=>{if(!removed&&wanted&&epoch===attempt)disable(true);},0);
+  }
+  const control={
+   onAdd(){
+    group=document.createElement('div');group.className='maplibregl-ctrl maplibregl-ctrl-group';
+    button=document.createElement('button');button.type='button';button.textContent='3D';
+    button.style.cssText='font-size:11px;font-weight:bold;width:32px;height:32px';
+    update(false);
+    button.onclick=event=>{
+     event.stopPropagation();
+     if(wanted){disable();return;}
+     wanted=true;epoch++;
+     try{
+      if(!engine.getSource(sourceId))engine.addSource(sourceId,{type:'raster-dem',url:'https://tiles.mapterhorn.com/tilejson.json',tileSize:512,encoding:'terrarium',attribution:'<a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn · données altimétriques</a>'});
+      engine.setTerrain({source:sourceId,exaggeration:1});update(true);
+     }catch(_){disable(true);}
+    };
+    group.appendChild(button);engine.on('error',onError);return group;
+   },
+   onRemove(){removed=true;wanted=false;epoch++;engine.off('error',onError);group?.remove();button=null;group=null;}
+  };
+  engine.addControl(control,'bottom-right');
+ }
  function library(){if(window.maplibregl)return Promise.resolve();if(loading)return loading;loading=new Promise((resolve,reject)=>{const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css';document.head.appendChild(css);const script=document.createElement('script');script.src='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js';const timeout=setTimeout(()=>reject(Error('chargement trop long')),20000);script.onload=()=>{clearTimeout(timeout);resolve();};script.onerror=()=>{clearTimeout(timeout);reject(Error('bibliothèque indisponible'));};document.head.appendChild(script);}).finally(()=>{loading=null;});return loading;}
  async function start(view=null){const generation=++request;try{await library();if(generation!==request||navigationMapEngine(options.mapEngine)!=='vector')return;host.style.display='block';
   const c=view?.center||map?.getCenter()||{lat:47.5911,lng:2.7521};lastCamera=null;vectorPalette=palette(options.mapPalette);vector=new maplibregl.Map({container:host,style:'https://tiles.openfreemap.org/styles/'+vectorPalette,center:[c.lng,c.lat],zoom:view?.zoom??map?.getZoom()??14,bearing:view?.bearing??0,attributionControl:{compact:true},dragPan:true,pitchWithRotate:false,pitch:view?.pitch??mapPitch,maxPitch:MAX_VECTOR_PITCH});
@@ -107,7 +152,7 @@
     filter:['all',['==','$type','Point'],['has','vigilance']],
     layout:{'icon-image':['concat','nautic-',['get','vigilance']],'icon-size':0.6,
      'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport'}});
-   window.NauticChartLayers?.apply(vector);sync();window.dispatchEvent(new Event('nauticaisready'));
+   window.NauticChartLayers?.apply(vector);installTerrainTrial(vector);sync();window.dispatchEvent(new Event('nauticaisready'));
   });
   vector.on('error',e=>{if(!loaded)notice('Chargement vectoriel…');});
   vector.getCanvas().addEventListener('webglcontextlost',e=>{e.preventDefault();if(generation===request)fallback('Ressources graphiques insuffisantes');});
