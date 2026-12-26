@@ -565,6 +565,9 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_keyboard_dictation","translations":{"fr":"Ouvrir le clavier pour dicter","en":"Open the keyboard for dictation","nl":"Open het toetsenbord om te dicteren"}},
+  {"id":"ui_keyboard_microphone","translations":{"fr":"Touche le micro du clavier ↓","en":"Tap the keyboard microphone ↓","nl":"Tik op de microfoon van het toetsenbord ↓"}},
+  {"id":"ui_arrival_city","translations":{"fr":"Ville d’arrivée","en":"Arrival city","nl":"Aankomstplaats"}},
   {"id":"ui_startup_chart_loading","translations":{"fr":"Chargement de la carte…","en":"Loading chart…","nl":"Kaart laden…"}},
   {"id":"ui_startup_chart_unavailable","translations":{"fr":"Carte indisponible","en":"Chart unavailable","nl":"Kaart niet beschikbaar"}},
   {"id":"ui_diagnostic_essais","translations":{"fr":"Diagnostic et essais","en":"Diagnostics and tests","nl":"Diagnose en tests"}},

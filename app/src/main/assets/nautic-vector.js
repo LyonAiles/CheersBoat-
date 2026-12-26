@@ -262,7 +262,7 @@
   }
  }catch(_){}
  const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
- let routeState=restoreTrip(), selection=null, tripRequest=null, lastSave=0;
+ let routeState=restoreTrip(), selection=null, tripRequest=null, lastSave=0,pendingCityDeparture=null;
  const formatKm=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
  const formatPk=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:3});
  const formatDate=new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'});
@@ -615,6 +615,13 @@
   destinationButton.setAttribute('aria-pressed',String(!!selection));
   wrap.classList.toggle('nautic-select-destination',!!selection);
   destinationStatus.textContent=message;
+  if(!selection&&pendingCityDeparture){
+   const label=window.NauticCatalog?.uiText('Ville d’arrivée')||'Ville d’arrivée';
+   destinationStatus.textContent=label+' · '+pendingCityDeparture.name;
+   destinationStatus.title=label;destinationStatus.style.borderLeft='';destinationStatus.hidden=false;tripProgress.hidden=!tripRequest;
+   return;
+  }
+  destinationStatus.title='Masquer les informations du trajet';
   if(!selection){
    for(const item of (displayed.length?displayed:routeState?[routeState]:[])){
     if(!item.trip)continue;
@@ -760,6 +767,7 @@
 
  destinationButton.onclick=()=>{
   if(selection){selection=null;showDestination(tripSummary());return;}
+  if(pendingCityDeparture){pendingCityDeparture=null;showDestination(tripSummary());}
 
   modal('Destination',
    '<div class="destination-menu"><h3>Navigation fluviale</h3><button type="button" id="tripChange">Itinéraire fluvial</button> <button type="button" id="tripChooseStart">Choisir le départ sur la carte</button> '+
@@ -811,7 +819,7 @@
    routeState=null;saveTrip();renderTrip();
   };
  };
- destinationStatus.onclick=()=>{destinationInfoDismissed=true;destinationStatus.hidden=true;};
+ destinationStatus.onclick=()=>{if(pendingCityDeparture&&!selection){searchCity(pendingCityDeparture);return;}destinationInfoDismissed=true;destinationStatus.hidden=true;};
  function fitTrip(){
   fitPoints(tripFeatures(routeState).flatMap(feature=>feature.geometry.type==='LineString'?
    feature.geometry.coordinates.map(([lon,lat])=>({lat,lon})):[]).concat(routeState.end));
@@ -933,7 +941,8 @@
  }
  let cityRequest=0,cityDeparture=null;
  function searchCity(departure=null){
-  cityDeparture=departure;cityRequest++;
+  cityDeparture=departure;pendingCityDeparture=departure;cityRequest++;
+  showDestination(tripSummary());
   modal('Rechercher une ville','<form id="cityForm"><label>Commune française <input id="cityName" required minlength="2" maxlength="100" type="search"></label> '+
    '<button type="submit">Rechercher</button></form><p id="cityDepartureLabel"></p><p id="cityStatus" role="status"></p><div id="cityResults"></div>');
   const departureLabel=$('cityDepartureLabel');departureLabel.replaceChildren();
@@ -959,21 +968,22 @@
    if(!validPoint({lat,lon})||typeof city.nom!=='string')continue;
    const result=document.createElement('button');
    result.type='button';result.textContent=city.nom+' ('+city.codeDepartement+')';
-   result.onclick=()=>{
+   const focusCity=()=>{
     $('dialog').close();window.nauticMapFreePan=true;
     if(map){map.setView([lat,lon],13,{animate:false});rotateMap();}
     if(active&&vector)vector.jumpTo({center:[lon,lat],zoom:13,padding:{top:0,bottom:0,left:0,right:0}});
    };
+   result.onclick=focusCity;
    const plan=document.createElement('button');
    plan.type='button';plan.textContent='Tracer vers '+city.nom;
    plan.onclick=()=>{
     $('dialog').close();
-    const gps=cityDeparture||currentDeparture()||stableFix;
+    const gps=cityDeparture||currentDeparture()||stableFix;pendingCityDeparture=null;
     if(gps){selection=null;calculateTrip({lat:gps.lat,lon:gps.lon},{lat,lon});}
     else choose('startToCity',{lat,lon});
    };
    const row=document.createElement('p');row.className='city-result-row';
-   row.append(result,' ',plan);if(!cityDeparture){const start=document.createElement('button');start.type='button';start.textContent='Choisir comme départ';start.onclick=()=>{$('dialog').close();searchCity({lat,lon,name:city.nom});};row.append(' ',start);}target.append(row);count++;
+   row.append(result,' ',plan);if(!cityDeparture){const start=document.createElement('button');start.type='button';start.textContent='Choisir comme départ';start.onclick=()=>{cityRequest++;pendingCityDeparture={lat,lon,name:city.nom};focusCity();showDestination(tripSummary());};row.append(' ',start);}target.append(row);count++;
   }
   $('cityStatus').textContent=data.failed?'Recherche de ville indisponible':count?'':'Aucune commune trouvée';
  };
@@ -1031,7 +1041,7 @@
  }
 
  function calculateTrip(start,end,keepExisting=false,exactEnd=false){
-  destinationInfoDismissed=false;
+  pendingCityDeparture=null;destinationInfoDismissed=false;
   if(accessProfile.enabled)accessStatus.hidden=false;
   displayed=[];
   const request={};
@@ -1948,8 +1958,8 @@
   // Stop a pending panorama/gesture and cancel uncommitted selections; keep all computed trips.
   vector?.stop?.();map?.stop?.();clearTimeout(workMoveTimer);
   selectedWorkPoint=null;selectedMapPoint=null;lastWorksCompute=0;lastCamera=null;
-  const restore=!!(selection||displayed.length||routeState||tripRequest);
-  selection=null;displayed=[];
+  const restore=!!(selection||pendingCityDeparture||displayed.length||routeState||tripRequest);
+  pendingCityDeparture=null;selection=null;displayed=[];
   if(tripRequest)tripRequest.keepNavigationView=true;
   if(routeState||tripRequest)destinationInfoDismissed=false;
   window.nauticCancelAISPointSelection?.();window.nauticCloseAISPopups?.();

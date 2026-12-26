@@ -33,7 +33,7 @@ final class NotesPad {
   editor.setText(prefs.getString("draft",""));editor.setSelection(editor.length());
   editor.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){prefs.edit().putString("draft",s.toString()).apply();}public void afterTextChanged(Editable e){}});
   page.addView(editor,new LinearLayout.LayoutParams(-1,0,1));
-  Button voice=new Button(activity);voice.setText(tr("🎙 Dicter une note","🎙 Dictate a note","🎙 Dicteer een notitie"));voice.setAllCaps(false);voice.setContentDescription(tr("Dicter une note avec la reconnaissance vocale Android","Dictate a note with Android speech recognition","Dicteer een notitie met Android-spraakherkenning"));voice.setOnClickListener(v->dictate());page.addView(voice,new LinearLayout.LayoutParams(-1,-2));
+  Button voice=new Button(activity);voice.setText(tr("🎙 Dicter une note","🎙 Dictate a note","🎙 Dicteer een notitie"));voice.setAllCaps(false);voice.setContentDescription(tr("Ouvrir le clavier pour dicter","Open the keyboard for dictation","Open het toetsenbord om te dicteren"));voice.setOnClickListener(v->keyboardDictation());page.addView(voice,new LinearLayout.LayoutParams(-1,-2));
   Button carry=new Button(activity);
   carry.setText(tr("Emporter","Copy and clear","Kopiëren en wissen"));
   carry.setContentDescription(tr("Emporter tout le texte du bloc-notes","Copy all notepad text and clear it","Kopieer alle tekst en wis het notitieblok"));
@@ -61,18 +61,16 @@ final class NotesPad {
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|(locating?WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN:WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE));dialog.show();dialog.getWindow().setLayout(-1,-1);
   if(!locating){editor.requestFocus();editor.postDelayed(()->{if(isShowing())((InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);},180);}
  }
- private void dictate(){
+ private void keyboardDictation(){
   save();
-  Intent request=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,activity.getSharedPreferences("nautic_settings",Context.MODE_PRIVATE).getString("nautic-language","fr"))
-   .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,2500L)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,1800L)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS,3500L)
-   .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Dicte ta note CheersBoat");
-  try{activity.startActivityForResult(request,DICTATION);}
-  catch(ActivityNotFoundException|SecurityException ex){Toast.makeText(activity,NauticLanguage.text(activity,"Reconnaissance vocale indisponible sur cet appareil"),Toast.LENGTH_LONG).show();}
+  if(!isShowing()||editor==null)return;
+  editor.requestFocus();
+  editor.post(()->{
+   if(!isShowing()||editor==null)return;
+   InputMethodManager keyboard=(InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+   if(keyboard!=null)keyboard.showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);
+   Toast.makeText(activity,tr("Touche le micro du clavier ↓","Tap the keyboard microphone ↓","Tik op de microfoon van het toetsenbord ↓"),Toast.LENGTH_LONG).show();
+  });
  }
  private void carryNotes(){
   String text=editor.getText().toString();

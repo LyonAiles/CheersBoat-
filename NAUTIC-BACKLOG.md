@@ -1,3 +1,8 @@
+## 26 décembre — derniers ajustements avant MAJ
+- Bloc-notes : la commande de dictée ouvre le clavier Android sur la note ; le micro du clavier reste à toucher (pas de commande publique Android pour déclencher directement un micro tiers).
+- Destination : après choix d’une ville de départ, recentrer la carte et afficher la commande flottante « Ville d’arrivée » ; une nouvelle recherche ordinaire repart du GPS.
+- Aucun nouveau chantier lourd ; conserver les demandes non validées et les essais terrain AIS, panneaux, ouvrages, sondeur et démarrage.
+
 # Nautic — suivi de la reprise du 19 décembre 2026
 
 ## 26 décembre — accueil demandé après 0.4.501 (préparation)
