@@ -42,11 +42,11 @@ const other={p:{...p,id:'2'},svg:{style:{opacity:''}},distance:1};
 window.NauticCargo3D.update(map,[{...candidate,svg:zoomSvg,scale:1},other]);assert.equal(zoomSvg.style.opacity,'0');assert.equal(other.svg.style.opacity,'');
 window.NauticCargo3D.update(map,[]);assert.equal(svg.style.opacity,'');assert.equal(zoomSvg.style.opacity,'');
 const many=Array.from({length:100},(_,i)=>({p:{...p,id:String(i+10)},svg:{style:{}},distance:i,span:12}));
-const selection=C.selectCandidates(many);assert.equal(selection.length,100,'no fixed 12-vessel limit');assert.ok(selection.every(x=>x.level==='low'));
-assert.ok(C.selectCandidates(many,10000).length<100,'budget limits workload rather than vessel count');
+const selection=C.selectCandidates(many);assert.equal(selection.length,12,'cap simultaneous GLB draws to preserve resources');assert.ok(selection.every(x=>x.level==='low'));
+assert.ok(C.selectCandidates(many,1000).length<12,'triangle budget remains independent of the draw-call ceiling');
 const close={...candidate,span:280};assert.equal(C.selectCandidates([close])[0].level,'high');assert.equal(C.selectCandidates([close],1000)[0].level,'low');
 assert.ok(C.adaptBudget(120000,40)<120000);assert.ok(C.adaptBudget(120000,16)>120000);
-window.NauticCargo3D.update(map,many);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(draws,101);assert.equal(reads,2,'shared VBO per LOD');
+window.NauticCargo3D.update(map,many);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(draws,13);assert.equal(reads,2,'shared VBO per LOD');assert.equal(many[11].svg.style.opacity,'0');assert.notEqual(many[12].svg.style.opacity,'0','boats above the cap keep their pictograms');
 const sailCandidate={p:{...p,id:'sail',cargo3D:{family:'voilier',length:11.5,beam:3.55,opacity:.85}},svg:{style:{}},distance:1,span:70};
 window.NauticCargo3D.update(map,[sailCandidate]);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(sailCandidate.svg.style.opacity,'0');assert.equal(reads,3);
 

@@ -4,7 +4,7 @@
  */
 (function(root){
  'use strict';
- const ID='nautic-ais-cargo-3d',MIN_BUDGET=45000,MAX_BUDGET=240000,INITIAL_BUDGET=120000;
+ const ID='nautic-ais-cargo-3d',MAX_MODELS=12,MIN_BUDGET=45000,MAX_BUDGET=240000,INITIAL_BUDGET=120000;
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
  // Nominal length/beam in metres, actual geometry count for both levels.
  const MODELS={
@@ -41,6 +41,8 @@
  function selectCandidates(candidates,budget=INITIAL_BUDGET,previous=new Map()){
   const ordered=candidates.filter(x=>eligible(x.p)).slice().sort((a,b)=>(b.span??100)-(a.span??100)||a.distance-b.distance),selected=[];let remaining=budget;
   for(const x of ordered){
+   // Bound draw calls independently of triangle count; the other boats retain their SVGs.
+   if(selected.length>=MAX_MODELS)break;
    const spec=MODELS[x.p.cargo3D.family||'cargo'],span=x.span??100,prior=previous.get(x.p.id);
    let level=span>=(prior==='high'?32:46)?'high':'low';
    if(level==='high'&&spec.highCost+180>remaining)level='low';

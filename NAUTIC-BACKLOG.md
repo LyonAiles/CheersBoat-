@@ -1,3 +1,7 @@
+## 26 décembre — SAV 17 h 43 et 17 h 53, avant MAJ
+- Fenêtre AIS : récapitulatif demandé par mail : type de bateau plutôt qu’Arrêt, couleurs liées aux mouvements/fantômes, titres de colonnes alignés, listes et filtres de types, rayon 30 km au 1045, centre distant et cercle indépendant, rechargement distant et inverse au GPS, clic sur bateau pour rapprochement/tour, décollage/atterrissage et filtre des bateaux à afficher. Vérifications terrain toujours ouvertes ; régates en attente.
+- Charge machine 3D : plafonner à 12 modèles GLB simultanés (priorité aux plus grands à l’écran puis à la proximité), en plus du budget adaptatif et des niveaux de détail existants ; tous les autres gardent les pictogrammes et le suivi AIS. Aucun changement de terrain 3D ni des veilles. Gain à mesurer sur appareil.
+
 ## 26 décembre — retour 0.4.502 : objets au bon moment
 - Bateau et vent masqués dans le HTML initial, affichés uniquement après carte prête, position GPS exploitable et placement visible ; vent seulement avec mesure exploitable et récente du secteur. Position sans cap représentée par un point. Courant/flèche de flux masqués pendant le chargement, recalculés après révélation de la carte, et toujours soumis au placement sur l’eau et aux données temporelles.
 - Les commandes restent accessibles pendant l’accueil ; les autres objets cartographiques ne traversent pas le logo. Préparation sans compilation.
