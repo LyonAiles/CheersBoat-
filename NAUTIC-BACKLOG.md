@@ -181,3 +181,8 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 ## 26 décembre — SAV avant MAJ
 - Trois retours #39 regroupés : le rayon AIS lointain 1048 possède désormais un anneau géodésique jusqu'à 10 000 km aux centres GPS/distant, distinct des rayons détaillés et de veille. L'anneau suit le curseur sans requête supplémentaire. La visibilité des boutons est verrouillée avant le premier affichage complet de carte (voir accueil).
 - 1022 : à droite de la portée AIS GPS/distant, synthèse des TA/TE maximaux déclarés relevés parmi les bateaux de la liste filtrée ; les valeurs inconnues ne sont pas inventées. Les maxima individuels restent consultables ; aucun tirant estimé ni garantie de passage.
+
+### Régate — intégration carte principale
+- Le suivi Sydney–Hobart utilise les fiches, la liste AIS, les symboles/modèles 3D et les fantômes existants. Les positions non datées sont signalées, les fantômes sont limités aux relevés récents; aucun apport à la veille GPS.
+- Les commandes de carte restent visibles, le choix sans fond est restauré après la régate. Requête ciblée à la demande avec temporisation et respect du HTTP 429.
+- Mode Globe MapLibre (projection adaptative, sans fond supplémentaire), accessible par le choix du fond de carte, avec retour à la projection locale au zoom. Traces SVG et modèles 3D locaux ne sont pas projetés sur le globe à faible zoom.

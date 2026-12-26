@@ -1091,11 +1091,11 @@ html.nautic-resume-acknowledged #app #mapWrap #nauticMapToolbar #nauticNavigatio
    Descendant visibility is explicit because map libraries set it themselves. */
 html.nautic-startup #mapWrap > :not(#nauticStartupIntro,#nauticMapToolbar),
 html.nautic-startup #mapWrap > :not(#nauticStartupIntro,#nauticMapToolbar) *{visibility:hidden!important}
-html.nautic-startup #nauticMapLowerToolbar{visibility:hidden!important}
+
 html.nautic-startup #app #mapWrap.nautic-no-chart #nauticMapToolbar :is(#compass,#nauticDestination,#mapShops){display:grid!important}
 html.nautic-welcome-only #mapWrap :is(#map,#nauticVectorMap,#mapFallback,#aisTakeoff,#nauticMapScale,.mapFoot,#nauticMapReadouts){visibility:hidden!important}
 html.nautic-welcome-only #mapWrap :is(#map,#nauticVectorMap) *{visibility:hidden!important}
-html.nautic-welcome-only #nauticMapLowerToolbar{visibility:hidden!important}
+
 #mapWrap #nauticStartupIntro button{pointer-events:auto;font-size:clamp(14px,3vw,19px);font-weight:600;min-height:44px;margin-top:12px;padding:8px 26px;background:#124b63e8;border-color:#9cdaeb;color:#fff}
 #mapWrap #nauticStartupIntro #nauticStartupLoading{display:block;color:#e3f7fd;text-align:center;font-size:clamp(10px,2.4vw,16px)}
 #mapWrap #nauticStartupIntro #nauticStartupLoading[hidden]{display:none!important}
@@ -1140,22 +1140,8 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 #dialog #aisTypeFilters label{min-width:0;overflow-wrap:anywhere;min-height:36px}
 #dialog #aisLocalSettings[aria-expanded="true"]{background:#216579;border-color:#a1e2ed}
 
-/* Opt-in race viewer: separate map, never a navigation/safety instrument. */
-#nauticRaceDialog{width:min(720px,96vw);max-height:92dvh;padding:10px}
-#nauticRaceDialog .nautic-race-panel{display:grid;gap:7px}
-#nauticRaceDialog .nautic-race-map{height:clamp(150px,34dvh,380px);border:1px solid #5997a9;border-radius:10px;background:#1a5269;overflow:hidden}
-#nauticRaceDialog .nautic-race-status,#nauticRaceDialog .nautic-race-tile-status{font-size:12px;color:#c5e1eb}
-#nauticRaceDialog .nautic-race-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#nauticRaceDialog .nautic-race-actions small{font-size:11px;color:#c5e1eb}
-#nauticRaceDialog .nautic-race-list{display:grid;gap:3px}
-#nauticRaceDialog .nautic-race-row{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;min-height:44px;padding:5px 8px;background:#103b50}
-#nauticRaceDialog .nautic-race-row small{font-size:11px;text-align:right;color:#c5e1eb}
-#nauticRaceDialog .nautic-race-row:disabled{opacity:.7;cursor:default}
-#nauticRaceDialog .nautic-race-marker{width:38px;height:38px;position:relative}
-#nauticRaceDialog .nautic-race-marker img{width:38px;height:38px;object-fit:contain;filter:drop-shadow(0 1px 2px #123)}
-#nauticRaceDialog .nautic-race-marker span{position:absolute;left:34px;top:10px;background:#082a3de8;color:#fff;border:1px solid;border-radius:4px;padding:2px 4px;white-space:nowrap;font-size:10px}
-#nauticRaceDialog [hidden]{display:none!important}
-@media(orientation:landscape) and (min-width:600px){#nauticRaceDialog .nautic-race-panel{grid-template-columns:1fr 1fr}#nauticRaceDialog .nautic-race-status,#nauticRaceDialog .nautic-race-actions,#nauticRaceDialog .muted,#nauticRaceDialog .nautic-race-tile-status{grid-column:1/-1}#nauticRaceDialog .nautic-race-map{height:clamp(150px,47dvh,380px)}}
-
 #dialog .ais-list-scope-line{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #dialog #aisListMaxDraught{font-size:11px;color:#c1dde8;white-space:nowrap;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+
+/* Toolbar controls remain available even before the chart is shown. */
+#app #mapWrap.nautic-no-chart #nauticMapToolbar .chart-toolbar-button:not([hidden]){display:grid!important;visibility:visible!important}

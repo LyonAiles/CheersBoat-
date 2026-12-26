@@ -12,7 +12,7 @@ const stored=(k,d)=>{try{return Object.assign({},d,JSON.parse(readSetting(k)||'{
 const vectorPalettes=Object.freeze({liberty:'Liberty · actuel',bright:'Bright · coloré',positron:'Positron · sobre',dark:'Dark · nuit',fiord:'Fiord · bleu sombre'});
 const selectedVectorPalette=value=>Object.prototype.hasOwnProperty.call(vectorPalettes,value)?value:'liberty';
 const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'vector',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:false});
-state.mapEngine=navigationMapEngine(state.mapEngine);
+state.mapEngine=navigationMapEngine(state.mapEngine);state.mapProjection=state.mapProjection==='globe'?'globe':'mercator';
 // The active palette is session-only. Discard any legacy stored selection.
 const dayNight=window.NauticDayNight.create();
 state.mapPalette=dayNight.effective(new Date(),latest);
@@ -26,8 +26,10 @@ state.buttons = state.buttons || {};
 state.objectNumbers=false;
 const plugDefaults=[{label:'Prise 1',ip:'192.168.1.102'},{label:'Prise 2',ip:'192.168.1.103'},{label:'Prise 3',ip:'192.168.1.105'}];
 state.smartPlugs=plugDefaults.map((d,i)=>({...d,...(Array.isArray(state.smartPlugs)?state.smartPlugs[i]||{}:{})}));
+let racePreviousEngine=null;
 const persist=()=>{try{
  const {mapPalette:sessionPalette,...savedState}=state;
+ if(racePreviousEngine!==null)savedState.mapEngine=racePreviousEngine;
  const value=JSON.stringify(savedState);
  if(native&&typeof native.writeSetting==='function'){
   if(!native.writeSetting('nautic-extensions',value)||native.readSetting('nautic-extensions')!==value)throw Error('Écriture Android non confirmée');
@@ -191,6 +193,16 @@ window.nauticPrepareStartupMap=()=>{
  if(state.mapEngine==='legacy'&&!layerDefs[state.map]){state.map='osm';persist();}
  window.nauticApplyNavigation?.(state);
 };
+// Race opened from the welcome screen requires a chart but must not overwrite
+// the remembered no-chart preference unless the user explicitly chooses one.
+window.nauticPrepareRaceChart=()=>{
+ if(navigationMapEngine(state.mapEngine)==='none'){racePreviousEngine=state.mapEngine;state.mapEngine='vector';}
+ window.nauticApplyNavigation?.(state);
+};
+window.nauticRestoreRaceChart=()=>{
+ if(racePreviousEngine===null)return;
+ state.mapEngine=racePreviousEngine;racePreviousEngine=null;window.nauticApplyNavigation?.(state);
+};
 // Explicit navigation restart: restore the chart without overwriting its appearance or route.
 window.nauticResumeNavigation=()=>{
  window.nauticAcknowledgeResume?.();
@@ -303,7 +315,7 @@ function mapDialog(){
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
  const displayedTransparency=mapTransparency(state.mapTransparency);
  const colorSettings=[['mapWaterOnly','water','Transparence de l’eau'],['mapGreenOnly','green','Transparence de la végétation'],['mapLightOnly','light','Transparence des zones claires']];
- openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
+ openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><button type="button" id="chooseGlobeMap">${tr("MapLibre · Globe","MapLibre · Globe","MapLibre · Wereldbol")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
  <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice"><option value="auto" ${dayNight.choice==='auto'?'selected':''}>Automatique · jour/nuit</option>${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${dayNight.choice===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label,({liberty:'Liberty · huidig',bright:'Bright · kleurrijk',positron:'Positron · gedempt',dark:'Dark · nacht',fiord:'Fiord · donkerblauw'})[id]||label)}</option>`).join('')}</select><output id="mapPaletteEffective">${vectorPalettes[state.mapPalette]}</output></label>
  <div class="nautic-local-settings-bar"><button type="button" id="mapLocalSettings" aria-label="Paramètres de la carte" aria-expanded="false">⚙</button></div><section id="mapLocalOptions" class="nautic-local-settings" hidden>
  <label>${objectLabel("mapPitch","Inclinaison de la carte")} <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
@@ -318,8 +330,9 @@ function mapDialog(){
  <details id="mapPaletteColors"><summary>Transparence par couleur</summary><p class="muted">Réglages propres à cette palette. Attention : les routes et les libellés du fond peuvent devenir moins visibles. Les couleurs personnalisées priment sur les réglages sélectifs pour les couches concernées.</p><div id="mapPaletteColorRows"></div><button id="mapPaletteColorsReset" type="button">Réinitialiser les couleurs de cette palette</button></details></section>
  <p class="muted">${tr("Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.","Perspective view. OpenSeaMap adds available navigation marks. Internet connection required.","Perspectiefweergave. OpenSeaMap voegt beschikbare vaarwegmarkeringen toe. Internetverbinding vereist.")}</p>`);
  const gear=get('mapLocalSettings'),local=get('mapLocalOptions');gear.onclick=()=>{local.hidden=!local.hidden;gear.setAttribute('aria-expanded',String(!local.hidden));window.nauticNumberObjects?.();};
- get('chooseNoMap').onclick=()=>{state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseVectorMap').onclick=()=>{state.mapEngine='vector';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ get('chooseNoMap').onclick=()=>{window.nauticCloseRace?.();racePreviousEngine=null;state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state);window.nauticShowGlobe?.();dialog.close();};
  get('mapPaletteChoice').onchange=e=>{dayNight.select(e.target.value);updateDayNight();};
  get('mapPaletteColorsReset').onclick=()=>window.nauticWaterOnly?.resetColors(selectedVectorPalette(state.mapPalette));renderPaletteColors();
  for(const [id,kind] of colorSettings){const slider=get(id);slider.oninput=()=>{const percent=Number(slider.value);slider.previousElementSibling.textContent=percent+' %';window.nauticWaterOnly?.setTransparency(percent,kind);};}
@@ -340,7 +353,7 @@ function mapDialog(){
  transparency.onchange=()=>persist();
  const pitchInput=get('mapPitch'),pitchValue=get('mapPitchValue');
  dialog.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{
-  state.map=b.dataset.map;state.mapEngine='legacy';persist();window.nauticApplyNavigation?.(state);
+  racePreviousEngine=null;state.map=b.dataset.map;state.mapEngine='legacy';persist();window.nauticApplyNavigation?.(state);
   pitchInput.max=pitchLimit();pitchInput.value=clampMapPitch(mapPitch,pitchLimit());
   pitchValue.textContent=pitchInput.value+'°';
   dialog.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));

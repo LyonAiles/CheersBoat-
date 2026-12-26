@@ -220,7 +220,7 @@ try {
  assert.equal(get('sondeurSimulationRate').closest('label').hidden,true,'demo speed is hidden');
  assert.equal(get('sondeurToggle').getAttribute('aria-label'),'Sonde');
  w.nauticSondeurSetEnabled(false);
- assert.equal(get('nauticSondeur').hidden,true,'297 owns the whole sonar panel');assert.ok(get('sondeurTemperature').hidden);assert.ok(get('sondeurToggle').hidden);assert.ok(!get('nauticMapToolbar').hidden);
+ assert.equal(get('nauticSondeur').hidden,true,'297 owns the whole sonar panel');assert.ok(get('sondeurTemperature').hidden);assert.ok(!get('sondeurToggle').hidden);assert.ok(get('sondeurToggle').disabled);assert.ok(!get('nauticMapToolbar').hidden);
  assert.deepEqual(calls.at(-1),{enabled:false,beam:8},'297 stops the physical link');
  assert.equal(w.nauticSondeur.addReading(1),false,'disabled sonar cannot trigger readings or alarms');
  w.nauticSondeurSetEnabled(true);assert.equal(get('nauticSondeur').hidden,false);
