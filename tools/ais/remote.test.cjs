@@ -16,13 +16,14 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  for(const id of ['aisRemoteDetails','aisRemoteClear','aisFullDetails'])assert.equal(d.getElementById(id),null);
  assert.equal(d.getElementById('aisLocalSettings').parentElement.className,'dialogTop');
  assert.match(d.getElementById('aisReceptionRows').textContent,/TA 12,00 · TE 3,50 m · max. relevés/);
+ assert.match(d.getElementById('aisListMaxDraught').textContent,/TA 12,00 · TE 3,50 m · max. relevés/);
  assert.match(frame.points[0].label,/TA 12,00 · TE 3,50 m · max. relevés/);
   assert.equal(w.nauticAISWatchSeed().length,0,'remote consultation cannot feed local alerts');assert.equal(w.localStorage.getItem('nautic-ais-journal'),null);
   // The actual GPS watch remains live while remote list and chart stay exclusive.
   let stream;w.EventSource=class{constructor(){stream=this}close(){}};w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:47.2,lon:-1.6,t}}));
   stream.onmessage({data:JSON.stringify({type:'welcome'})});await new Promise(r=>setTimeout(r,350));assert.ok(w.nauticAISWatchSeed().some(r=>r.mmsi==='227123457'));
   d.getElementById('aisTrafficStatus').click();assert.match(d.getElementById('aisReceptionRows').textContent,/Sète cargo/);assert.doesNotMatch(d.getElementById('aisReceptionRows').textContent,/Nantes/);assert.ok(frame.points.every(p=>p.remote));
-  w.dispatchEvent(new w.Event('nauticmapfollow'));await new Promise(r=>setTimeout(r,350));assert.equal(overview.remote,null);assert.ok(frame.points.some(p=>p.id==='227123457'));assert.match(d.getElementById('aisReceptionRows').textContent,/Nantes/);assert.doesNotMatch(d.getElementById('aisReceptionRows').textContent,/Sète cargo/);
+  w.dispatchEvent(new w.Event('nauticmapfollow'));await new Promise(r=>setTimeout(r,350));assert.equal(overview.remote,null);assert.ok(frame.points.some(p=>p.id==='227123457'));assert.match(d.getElementById('aisReceptionRows').textContent,/Nantes/);assert.doesNotMatch(d.getElementById('aisReceptionRows').textContent,/Sète cargo/);assert.equal(d.getElementById('aisListMaxDraught').textContent,'TA — · TE —','maxima reset when switching to list without draughts');
   // The remote ghost is an extrapolation only; the true GPS watch remains separate.
   w.fetch=async()=>({ok:true,json:async()=>({features:[{type:'Feature',id:227123458,geometry:{type:'Point',coordinates:[3.70,43.41]},properties:{mmsi:227123458,name:'Voilier distant',type:36,seen:new Date(t-20000).toISOString(),msg_type:'PositionReport',sog:5,cog:90}}]})});
   w.nauticFocusAISPoint({lat:43.4,lon:3.7});await new Promise(r=>setTimeout(r,350));

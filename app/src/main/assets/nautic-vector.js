@@ -1207,10 +1207,17 @@
  let aisOverviewOwner=null,aisOverviewKey='',aisZonesKey='',aisOverviewAt=0;
  function aisFocusFeatures(area){
   const features=[];
-  for(const [kind,p]of [['gps',area.gps],['remote',area.remote],['warning',area.warning]]){
+  const zones=[['gps',area.gps],['remote',area.remote],['warning',area.warning]];
+  // Draw exactly the radius used by the wide AIS dot filter, independently
+  // of the smaller detailed AIS and safety circles. No additional queries.
+  if(Number.isFinite(area.overviewRadius)&&area.overviewRadius>=10&&area.overviewRadius<=10000){
+   for(const kind of ['gps','remote']){const p=area[kind];if(p&&p.radius!==area.overviewRadius)zones.push([kind+'-overview',{...p,radius:area.overviewRadius}]);}
+  }
+  for(const [kind,p]of zones){
    if(!p)continue;
-   const color=kind==='gps'?'#75e0ef':kind==='warning'?'#ff7850':'#ebba54',coordinates=[];
-   for(let i=0;i<=72;i++){const q=window.NauticAISMotion.advance(p,i*5,p.radius*1000);let lon=q.lon;if(i){const prev=coordinates.at(-1)[0];while(lon-prev>180)lon-=360;while(lon-prev< -180)lon+=360;}coordinates.push([lon,q.lat]);}
+   const color=kind.startsWith('gps')?'#75e0ef':kind==='warning'?'#ff7850':'#ebba54',coordinates=[];
+   const steps=p.radius>500?180:72;
+   for(let i=0;i<=steps;i++){const q=window.NauticAISMotion.advance(p,i*360/steps,p.radius*1000);let lon=q.lon;if(i){const prev=coordinates.at(-1)[0];while(lon-prev>180)lon-=360;while(lon-prev< -180)lon+=360;}coordinates.push([lon,q.lat]);}
    features.push({type:'Feature',geometry:{type:'LineString',coordinates},properties:{color,kind}});
    if(kind==='remote')features.push({type:'Feature',geometry:{type:'Point',coordinates:[p.lon,p.lat]},properties:{color,kind}});
   }
@@ -1222,7 +1229,7 @@
   const clear=()=>{for(const id of [aisZonePoint,aisZoneLine,aisOverviewId])if(vector.getLayer(id))vector.removeLayer(id);for(const id of [aisZonesId,aisOverviewId])if(vector.getSource(id))vector.removeSource(id);aisOverviewKey='';aisZonesKey='';};
   try{
    if(!area){clear();return false;}
-   const zoneKey=JSON.stringify([area.gps&&[area.gps.lat.toFixed(5),area.gps.lon.toFixed(5),area.gps.radius],area.remote,area.warning&&[area.warning.lat.toFixed(5),area.warning.lon.toFixed(5),area.warning.radius]]);
+   const zoneKey=JSON.stringify([area.gps&&[area.gps.lat.toFixed(5),area.gps.lon.toFixed(5),area.gps.radius],area.remote,area.warning&&[area.warning.lat.toFixed(5),area.warning.lon.toFixed(5),area.warning.radius],area.overviewRadius]);
    if(!vector.getSource(aisZonesId)){
     vector.addSource(aisZonesId,{type:'geojson',data:aisFocusFeatures(area)});
     vector.addLayer({id:aisZoneLine,type:'line',source:aisZonesId,filter:['==',['geometry-type'],'LineString'],paint:{'line-color':['get','color'],'line-width':1.5,'line-opacity':.7,'line-dasharray':[3,3]}});

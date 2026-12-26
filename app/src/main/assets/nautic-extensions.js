@@ -11,7 +11,7 @@ const readSetting=(key)=>{try{
 const stored=(k,d)=>{try{return Object.assign({},d,JSON.parse(readSetting(k)||'{}'))}catch(e){return {...d}}};
 const vectorPalettes=Object.freeze({liberty:'Liberty · actuel',bright:'Bright · coloré',positron:'Positron · sobre',dark:'Dark · nuit',fiord:'Fiord · bleu sombre'});
 const selectedVectorPalette=value=>Object.prototype.hasOwnProperty.call(vectorPalettes,value)?value:'liberty';
-const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'none',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:false});
+const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'vector',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:false});
 state.mapEngine=navigationMapEngine(state.mapEngine);
 // The active palette is session-only. Discard any legacy stored selection.
 const dayNight=window.NauticDayNight.create();
@@ -187,10 +187,7 @@ window.nauticClearChart=()=>{
 };
 window.nauticRestoreLegacy=()=>setLayer(state.map);
 window.nauticPrepareStartupMap=()=>{
- if(navigationMapEngine(state.mapEngine)==='none'){
-  state.mapEngine=state.lastMapEngine==='legacy'&&layerDefs[state.map]?'legacy':'vector';
-  persist();
- }
+ // An explicit no-chart preference is a real welcome-screen mode.
  if(state.mapEngine==='legacy'&&!layerDefs[state.map]){state.map='osm';persist();}
  window.nauticApplyNavigation?.(state);
 };

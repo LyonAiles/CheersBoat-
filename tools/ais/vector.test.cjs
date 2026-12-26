@@ -81,6 +81,10 @@ try{
  overview(area);assert.equal(filters.length,1,'unchanged IDs do not reload the tile filter');
  overview({...area,ids:[]});assert.equal(filters.at(-1),null);
  overview({...area,overviewRadius:10000});assert.equal(filters.at(-1)[0],'all');assert.equal(filters.at(-1)[2][0],'any');assert.equal(filters.at(-1)[2][1][2],10000000);assert.equal(filters.at(-1)[2][2][2],10000000);
+ const overviewRings=overviewSources.get('nautic-ais-focus-zones').data.features.filter(f=>f.properties.kind.endsWith('-overview'));assert.equal(overviewRings.length,2);
+ for(const ring of overviewRings){const center=ring.properties.kind.startsWith('gps')?area.gps:area.remote;for(const [lon,lat] of ring.geometry.coordinates)assert.ok(Math.abs(C.distance(center,{lat,lon})-10000000)<1,'overview ring is geodesic to 10000 km');}
+ overview({...area,overviewRadius:1000});const resized=overviewSources.get('nautic-ais-focus-zones').data.features.find(f=>f.properties.kind==='gps-overview');assert.ok(Math.abs(C.distance(area.gps,{lat:resized.geometry.coordinates[0][1],lon:resized.geometry.coordinates[0][0]})-1000000)<1,'changing only overview radius redraws the ring');
+
  overview(null);assert.ok(!overviewSources.has('nautic-ais-overview')&&!overviewLayers.has('nautic-ais-overview'));
  // The explicit "Point distant" control is now the sole way to select a focus.
  assert.ok(!s.includes('bindAISFocusHold'));

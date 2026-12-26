@@ -23,6 +23,11 @@ assert.equal(f.w.document.getElementById('nauticStartupLoading').textContent,'Ch
 f.w.nauticStartupChartState('failed');assert.equal(f.w.document.getElementById('nauticStartupLoading').textContent,'Carte indisponible');assert.ok(f.cls().contains('nautic-startup'));assert.ok(f.w.document.getElementById('nauticStartupIntro'));
 f.w.nauticStartupChartState('loading');f.w.nauticStartupChartState('ready');assert.ok(!f.cls().contains('nautic-startup'));assert.deepEqual(f.calls,['map','visible']);f.dom.window.close();
 f=fixture();f.w.nauticReleaseStartup();assert.deepEqual(f.calls,['map','cameras']);assert.ok(f.cls().contains('nautic-startup'));assert.ok(f.w.document.getElementById('nauticStartupIntro'),'click cannot reveal incomplete map');f.w.nauticStartupChartState('ready');assert.deepEqual(f.calls,['map','cameras','visible']);f.expire();assert.deepEqual(f.calls,['map','cameras','visible']);f.dom.window.close();
+// Explicit no chart remains a welcome state even after a previous ready map.
+f=fixture();f.preload();f.w.nauticStartupChartState('none');assert.ok(f.cls().contains('nautic-welcome-only'));assert.ok(!f.cls().contains('nautic-startup'));assert.ok(f.w.document.getElementById('nauticStartupIntro'));let raceOpened=0;f.w.nauticOpenRace=()=>raceOpened++;f.w.document.getElementById('nauticRaceOpen').click();assert.equal(raceOpened,1);assert.equal(f.w.nauticStartupCameraPending,true);
+f.w.nauticStartupChartState('loading');assert.ok(f.cls().contains('nautic-startup'));assert.ok(f.w.nauticStartupChartHidden);f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);
+f.w.nauticStartupChartState('none');assert.ok(f.w.document.getElementById('nauticStartupIntro'),'no chart restores the welcome');
+f.w.nauticStartupChartState('loading');f.w.nauticStartupChartState('failed');assert.ok(f.w.document.getElementById('nauticStartupIntro'));f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);f.dom.window.close();
 const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
 assert.match(css,/html\.nautic-resume-attention #nauticNavigationResume\{animation:/);
 assert.match(css,/html\.nautic-resume-acknowledged/);
@@ -32,6 +37,10 @@ console.log('PASS logo remains until readiness even after 15 seconds, hidden cha
 const vm=require('node:vm');
 const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');
 const layers=[],states=[];
+const noChart={state:{mapEngine:'none',lastMapEngine:'vector',map:'osm'},layerDefs:{osm:{}},navigationMapEngine:v=>v,window:{nauticApplyNavigation(s){assert.equal(s.mapEngine,'none');}},persist(){assert.fail('explicit none must not be overwritten');}};
+vm.runInNewContext(ext.slice(ext.indexOf('window.nauticPrepareStartupMap='),ext.indexOf('// Explicit navigation restart:')),noChart);noChart.window.nauticPrepareStartupMap();
+assert.match(css,/html\.nautic-startup #mapWrap > :not\(#nauticStartupIntro,#nauticMapToolbar\) \*\{visibility:hidden!important\}/);
+assert.doesNotMatch(css,/html\.nautic-startup[^{}]+#mapZoomIn[^{}]+\{[^}]*visibility:visible/);
 class TileLayer{
  constructor(){this.busy=true;this.events={};layers.push(this);}
  on(names,fn){for(const name of names.split(' '))(this.events[name]??=[]).push(fn);return this;}
