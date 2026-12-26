@@ -186,3 +186,7 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 - Le suivi Sydney–Hobart utilise les fiches, la liste AIS, les symboles/modèles 3D et les fantômes existants. Les positions non datées sont signalées, les fantômes sont limités aux relevés récents; aucun apport à la veille GPS.
 - Les commandes de carte restent visibles, le choix sans fond est restauré après la régate. Requête ciblée à la demande avec temporisation et respect du HTTP 429.
 - Mode Globe MapLibre (projection adaptative, sans fond supplémentaire), accessible par le choix du fond de carte, avec retour à la projection locale au zoom. Traces SVG et modèles 3D locaux ne sont pas projetés sur le globe à faible zoom.
+
+### Régate : globe de départ et flotte complète
+- Globe Europe/Afrique avant le vol automatique vers le GPS ou la régate. Quadrillage à 15° facultatif.
+- 91 noms du registre officiel du 26/12/2026, positions AIS confirmées par identifiant ou rapprochement exact de nom dans la zone, absence de position explicitement signalée. Ligne géographique indicative selon la description officielle, non destinée à la navigation. Tous les concurrents positionnés bénéficient du visuel voilier, GLB si dimensions déclarées suffisantes.

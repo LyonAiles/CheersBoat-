@@ -27,7 +27,7 @@
   const [minL,maxL,minB,maxB]=spec.range;
   return Number.isFinite(m.length)&&m.length>=minL&&m.length<=maxL&&Number.isFinite(m.beam)&&m.beam>=minB&&m.beam<=maxB;
  }
- function displayFamily(r){return family(r?.shipType)||root.NauticAISCore?.presumedFamily?.(r)||null;}
+ function displayFamily(r){if(r?.raceSailboat)return 'voilier';return family(r?.shipType)||root.NauticAISCore?.presumedFamily?.(r)||null;}
  function descriptor(r,opacity){
   const f=displayFamily(r);if(!f)return null;const m={family:f,length:r?.length,beam:r?.beam,opacity};
   // Unknown/lower-bound size must not become a fabricated measured footprint.
