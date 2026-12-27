@@ -5,10 +5,10 @@ try{
  const map={getStyle:()=>({layers}),getLayer:id=>layers.find(l=>l.id===id),setPaintProperty:(id,k,v)=>{calls.push([id,k,v]);}};
  w.eval(fs.readFileSync('app/src/main/assets/nautic-water-key.js','utf8'));const api=w.nauticWaterOnly;
  assert.equal(api.attach(map,host),false,'disabled by default');assert.equal(calls.length,0);
- assert.equal(api.setTransparency(60),true);assert.ok(host.classList.contains('nautic-water-only'));assert.deepEqual(calls,[['water','fill-color',C.KEY],['water','fill-opacity',1]]);
+ assert.equal(api.setTransparency(60),true);assert.ok(host.classList.contains('nautic-water-only'));assert.deepEqual(calls,[['water','fill-color',C.KEY],['water','fill-opacity',1],['water-pattern','fill-pattern',null],['water-pattern','fill-color',C.KEY],['water-pattern','fill-opacity',1]]);
  const mat=w.document.querySelector('feColorMatrix');assert.equal(mat.getAttribute('values'),C.alphaValues(.4));assert.equal(api.getTransparency(),60);w.document.documentElement.style.setProperty('--nautic-chart-opacity','1');assert.equal(mat.getAttribute('values'),C.alphaValues(.4),'general chart opacity does not change water setting');api.setTransparency(100);assert.equal(mat.getAttribute('values'),C.alphaValues(0));assert.equal(w.document.querySelector('feComposite').getAttribute('operator'),'out');
  assert.equal(C.tableFor(C.RGB[0]).split(' ').filter(x=>x==='1').length,3);assert.equal(C.isWater(layers[1]),false);
- api.setTransparency(0);assert.equal(host.classList.contains('nautic-water-only'),false);assert.deepEqual(calls.slice(-2),[['water','fill-color','#abc'],['water','fill-opacity',.8]]);
+ api.setTransparency(0);assert.equal(host.classList.contains('nautic-water-only'),false);assert.ok(calls.some(c=>c[0]==='water'&&c[1]==='fill-color'&&c[2]==='#abc'));assert.ok(calls.some(c=>c[0]==='water-pattern'&&c[1]==='fill-pattern'&&c[2]==='wave'));
  assert.equal(api.getTransparency(),0);api.detach(map);assert.equal(api.attach(map,host),false,'zero persisted after reattach');
  const light={id:'land-background',type:'background',paint:{'background-color':'#f1efe5'}},building={id:'building',type:'fill','source-layer':'building',paint:{'fill-color':'#eee'}};
  layers.push(light,building);
@@ -58,5 +58,9 @@ try{
  api.resetColors('dark');assert.equal(api.paletteColors('dark')[0].percent,30);
  api.detach(night);api.attach(night,host,'liberty');assert.equal(api.paletteColors('liberty')[0].percent,0);
  api.detach(night);
+ const darkWater=[{id:'ocean',type:'fill','source-layer':'water',paint:{'fill-color':'#304050'}},{id:'river',type:'line','source-layer':'waterway',paint:{'line-color':'#283848'}},{id:'land',type:'fill','source-layer':'landcover',paint:{'fill-color':'#304050'}}];
+ const dk={getStyle:()=>({layers:darkWater}),getLayer:id=>darkWater.find(l=>l.id===id),setPaintProperty:(id,k,v)=>calls.push([id,k,v])};
+ api.attach(dk,host,'dark');api.setColorTransparency('dark','#304050',25);calls.length=0;api.setTransparency(60);assert.ok(calls.some(c=>c[0]==='ocean'&&c[1]==='fill-color'&&c[2]===C.KEY));assert.ok(calls.some(c=>c[0]==='river'&&c[1]==='line-color'&&c[2]===C.KEY));assert.ok(!calls.some(c=>c[0]==='land'));
+ api.setSolarShadow(.35);assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);assert.ok(w.document.querySelector('feComponentTransfer[result="waterNightChannels"]'));api.setTransparency(75);assert.equal(w.document.querySelector('feColorMatrix[result="waterNightMask"]').getAttribute('values'),C.alphaValues(.25));api.setSolarShadow(0);assert.equal(w.document.querySelectorAll('feColorMatrix').length,1);api.detach(dk);
  console.log('PASS water opacity independent of chart opacity, persistent 0–100%, restoration, water-only fill eligibility');
 }finally{dom.window.close();}

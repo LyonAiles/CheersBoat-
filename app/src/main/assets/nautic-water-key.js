@@ -3,8 +3,9 @@
 (function(root){
  const RGB=[139,187,233],KEY='#8bbbe9',SETTING='nautic-map-water-transparency',LEGACY='nautic-map-water-only',NS='http://www.w3.org/2000/svg';
  const groups={water:{rgb:RGB,key:KEY,setting:SETTING},green:{rgb:[197,220,174],key:'#c5dcae',setting:'nautic-map-green-transparency'},light:{rgb:[246,241,225],key:'#f6f1e1',setting:'nautic-map-light-transparency'}};
- const tableFor=value=>Array.from({length:256},(_,i)=>Math.abs(i-value)<=1?'1':'0').join(' ');
- const isWater=l=>l?.type==='fill'&&!l.paint?.['fill-pattern']&&(l['source-layer']==='water'||(!l['source-layer']&&/^water(?:$|[_-])/i.test(l.id||'')))&&!/^nautic[-_]/i.test(l.id||'');
+ const tableFor=(value,tolerance=1)=>Array.from({length:256},(_,i)=>Math.abs(i-value)<=tolerance?'1':'0').join(' ');
+ const shadedWater=alpha=>RGB.map((v,i)=>Math.round(v*(1-alpha)+[6,21,44][i]*alpha));
+ const isWater=l=>!!l&&!/^nautic[-_]/i.test(l.id||'')&&((l.type==='fill'&&(l['source-layer']==='water'||(!l['source-layer']&&/^water(?:$|[_-])/i.test(l.id||''))))||(l.type==='line'&&(l['source-layer']==='waterway'||l['source-layer']==='water'||(!l['source-layer']&&/^water(?:way)?(?:$|[_-])/i.test(l.id||'')))));
  const alphaValues=opacity=>{const t=1-Math.max(0,Math.min(1,Number(opacity)));return '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  '+[t,t,t,0,-2*t].join(' ');};
  function parseColor(value){
   if(typeof value!=='string')return null;
@@ -68,11 +69,11 @@
   return [...entries.values()].map(c=>({...c,layers:c.layers.size})).sort((a,b)=>a.key.localeCompare(b.key));
  }
  function applyColors(value,percentages){return mapColors(value,raw=>{const c=colorInfo(raw),percent=c&&Number(percentages[c.key]);return percent>0?'rgba('+c.rgb.join(',')+','+Math.max(0,c.alpha*(1-percent/100)).toFixed(5)+')':raw;});}
- if(typeof module!=='undefined'){module.exports={RGB,KEY,groups,tableFor,isWater,alphaValues,groupFor,parseColor,mapColors,colorInfo,paletteEntries,applyColors};return;}
+ if(typeof module!=='undefined'){module.exports={RGB,KEY,groups,tableFor,isWater,alphaValues,groupFor,parseColor,mapColors,colorInfo,paletteEntries,applyColors,shadedWater};return;}
  const doc=root.document;if(!doc)return;
  const clampPercent=value=>Math.max(0,Math.min(100,Math.round(Number(value)||0)));
  const getTransparency=(kind='water')=>{if(!groups[kind])return 0;const v=root.localStorage.getItem(groups[kind].setting);return v===null?(kind==='water'&&root.localStorage.getItem(LEGACY)==='true'?50:0):clampPercent(v);};
- let attached=null,host=null,saved=[],filter=null,matrices={},changing=false;
+ let attached=null,host=null,saved=[],filter=null,matrices={},changing=false,solarAlpha=0,shadowMatrix=null,shadowChannels=[];
  let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map();
  const storageKey=id=>'nautic-map-palette-colors-'+id;
  function defaults(id){return id==='dark'?{'#0c0c0c':30}:{};}
@@ -98,7 +99,7 @@
  function makeFilter(){
   if(!filter){const svg=make('svg',{width:0,height:0,'aria-hidden':'true'},doc.body);Object.assign(svg.style,{position:'absolute',width:'0',height:'0',pointerEvents:'none'});
    filter=make('filter',{id:'nauticWaterColorKey',x:'0%',y:'0%',width:'100%',height:'100%','color-interpolation-filters':'sRGB'},make('defs',{},svg));}
-  filter.replaceChildren();matrices={};let input='SourceGraphic';
+  filter.replaceChildren();matrices={};shadowMatrix=null;shadowChannels=[];let input='SourceGraphic';
   for(const [kind,g]of Object.entries(groups)){
    if(!saved.some(s=>s.kind===kind))continue;
    const transfer=make('feComponentTransfer',{in:'SourceGraphic',result:kind+'Channels'},filter);
@@ -106,10 +107,18 @@
    matrices[kind]=make('feColorMatrix',{in:kind+'Channels',type:'matrix',values:alphaValues(1-getTransparency(kind)/100),result:kind+'Mask'},filter);
    make('feComposite',{in:input,in2:kind+'Mask',operator:'out',result:kind+'Remainder'},filter);input=kind+'Remainder';
   }
+  // The globe's night veil is composited on the canvas before the colour key.
+  // Match that reserved shade too, without selecting ordinary dark land.
+  if(saved.some(s=>s.kind==='water')&&solarAlpha>.015){
+   const transfer=make('feComponentTransfer',{in:'SourceGraphic',result:'waterNightChannels'},filter);
+   shadowChannels=['R','G','B'].map((channel,i)=>make('feFunc'+channel,{type:'discrete',tableValues:tableFor(shadedWater(solarAlpha)[i],3)},transfer));
+   shadowMatrix=make('feColorMatrix',{in:'waterNightChannels',type:'matrix',values:alphaValues(1-getTransparency('water')/100),result:'waterNightMask'},filter);
+   make('feComposite',{in:input,in2:'waterNightMask',operator:'out',result:'waterNightRemainder'},filter);
+  }
   host?.classList.toggle('nautic-water-only',saved.length>0);
  }
  function restore(kind){
-  const keep=[];for(const item of saved){if(kind&&item.kind!==kind){keep.push(item);continue;}try{if(attached?.getLayer(item.id)){attached.setPaintProperty(item.id,item.colorProp,item.color??null);attached.setPaintProperty(item.id,item.opacityProp,item.opacity??null);}}catch(_){}}
+  const keep=[];for(const item of saved){if(kind&&item.kind!==kind){keep.push(item);continue;}try{if(attached?.getLayer(item.id)){attached.setPaintProperty(item.id,item.colorProp,item.color??null);attached.setPaintProperty(item.id,item.opacityProp,item.opacity??null);for(const [prop,value] of item.extras||[])attached.setPaintProperty(item.id,prop,value??null);}}catch(_){}}
   saved=keep;makeFilter();
  }
  function apply(kind){
@@ -119,9 +128,11 @@
   try{
    for(const k of kinds){
     if(!getTransparency(k)||saved.some(s=>s.kind===k))continue;
-    for(const l of (attached.getStyle()?.layers||[]).filter(l=>!customLayers.has(l.id)&&groupFor(l)===k)){
-     const colorProp=l.type==='background'?'background-color':'fill-color',opacityProp=l.type==='background'?'background-opacity':'fill-opacity';
-     saved.push({kind:k,id:l.id,colorProp,opacityProp,color:l.paint?.[colorProp],opacity:l.paint?.[opacityProp]});
+    for(const l of (attached.getStyle()?.layers||[]).filter(l=>(k==='water'||!customLayers.has(l.id))&&groupFor(l)===k)){
+     const colorProp=l.type+'-color',opacityProp=l.type+'-opacity',extras=[];
+     if(k==='water'){for(const prop of [l.type+'-pattern',l.type==='fill'?'fill-outline-color':'line-gradient'])if(l.paint?.[prop]!==undefined)extras.push([prop,l.paint[prop]]);}
+     saved.push({kind:k,id:l.id,colorProp,opacityProp,color:l.paint?.[colorProp],opacity:l.paint?.[opacityProp],extras});
+     for(const [prop] of extras)attached.setPaintProperty(l.id,prop,prop==='fill-outline-color'?groups[k].key:null);
      attached.setPaintProperty(l.id,colorProp,groups[k].key);attached.setPaintProperty(l.id,opacityProp,1);
     }
    }
@@ -129,13 +140,14 @@
   }catch(_){restore();return false;}finally{changing=false;}
  }
  root.nauticWaterOnly={
-  attach(map,mapHost,id='liberty'){if(attached===map)return apply();if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));colorRows=paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
+  attach(map,mapHost,id='liberty'){if(attached===map)return apply();solarAlpha=0;if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));colorRows=paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
   detach(map){if(attached!==map)return;if(saved.length)restore();restoreCustom();attached=null;host=null;paletteId=null;originalLayers=[];colorRows=[];notifyPalette();},
   paletteColors(id){return id===paletteId?colorRows.map(c=>({...c,percent:clampPercent(values(id)[c.key])})):[];},
   setColorTransparency(id,key,value){if(id!==paletteId||!colorRows.some(c=>c.key===key))return false;const v=values(id),percent=clampPercent(value);if(percent||Object.prototype.hasOwnProperty.call(defaults(id),key))v[key]=percent;else delete v[key];root.localStorage.setItem(storageKey(id),JSON.stringify(v));updatePalette();return true;},
   resetColors(id){if(id!==paletteId)return false;root.localStorage.removeItem(storageKey(id));updatePalette();notifyPalette();return true;},
   getTransparency,
-  setTransparency(value,kind='water'){if(!groups[kind])return false;const percent=clampPercent(value);root.localStorage.setItem(groups[kind].setting,String(percent));if(!percent){if(saved.some(s=>s.kind===kind))restore(kind);return false;}if(!matrices[kind])return apply(kind);matrices[kind].setAttribute('values',alphaValues(1-percent/100));return true;},
+  setSolarShadow(alpha){const next=Math.round(Math.max(0,Math.min(.5,Number(alpha)||0))*100)/100;if(next===solarAlpha)return;const had=solarAlpha>.015;solarAlpha=next;if(!saved.some(s=>s.kind==='water'))return;if(had!==(next>.015)){makeFilter();return;}if(shadowChannels.length)shadowChannels.forEach((el,i)=>el.setAttribute('tableValues',tableFor(shadedWater(next)[i],3)));},
+  setTransparency(value,kind='water'){if(!groups[kind])return false;const percent=clampPercent(value);root.localStorage.setItem(groups[kind].setting,String(percent));if(!percent){if(saved.some(s=>s.kind===kind))restore(kind);return false;}if(!matrices[kind])return apply(kind);matrices[kind].setAttribute('values',alphaValues(1-percent/100));if(kind==='water')shadowMatrix?.setAttribute('values',alphaValues(1-percent/100));return true;},
   active:()=>saved.length>0
  };
 })(typeof window!=='undefined'?window:globalThis);

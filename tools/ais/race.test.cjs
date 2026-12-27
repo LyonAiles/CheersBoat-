@@ -80,13 +80,13 @@ try{
 // A fresh official snapshot covers vessels beyond the AIS receiver.
 const trackerDom=new JSDOM('',{runScripts:'outside-only',pretendToBeVisual:true,url:'https://test.local/'});const tv=trackerDom.window;
 try{
- tv.Date.now=()=>now;let headCentre;tv.nauticFitRaceFleet=(points,centre)=>{headCentre=centre;return true};
+ tv.Date.now=()=>now;let headCentre,framed;tv.nauticFitRaceFleet=(points,centre)=>{headCentre=centre;framed=points;return true};
  tv.fetch=async url=>({ok:true,status:200,json:async()=>url.includes('news.json')?tracker:url.includes('catalog.json')?{version:1,races:[]}:response});
  for(const n of ['nautic-ais-core','nautic-race'])tv.eval(fs.readFileSync('app/src/main/assets/'+n+'.js','utf8'));
  tv.nauticOpenRace();await wait();const combined=tv.NauticRace.rows();
  assert.equal(combined.filter(b=>b.name==='First Light').length,1);assert.equal(combined.find(b=>b.name==='First Light').officialRank,1);
  assert.ok(combined.find(b=>b.name==='Wild Thing 100').raceVisible);assert.ok(!combined.some(b=>b.name==='Mako'));
- assert.equal(headCentre.lat,-40);assert.equal(headCentre.lon,149);assert.equal(tv.NauticRace.retired('Mako'),true);
+ assert.ok(framed.some(p=>p.name==='Alive'),'wide fleet framing includes the distant third boat');assert.equal(headCentre.lat,-40);assert.equal(headCentre.lon,149);assert.equal(tv.NauticRace.retired('Mako'),true);
  tv.nauticStopRace();
 }finally{trackerDom.window.close();}
 console.log('PASS race integrated into AIS chart, card, sailboat 3D, ghost, journal, GPS isolation and backoff');

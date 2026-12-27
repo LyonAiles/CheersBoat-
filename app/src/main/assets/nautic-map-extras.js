@@ -15,6 +15,8 @@
    }if(chosen)chosen.id=id;
   }
   const group=host?.querySelector('.maplibregl-ctrl-zoom-out')?.parentElement;if(group&&!group.querySelector('#aisTakeoff')){const b=document.createElement('button');b.type='button';b.id='aisTakeoff';b.textContent='↟';b.title='Décollage AIS';b.setAttribute('aria-label','Décollage AIS');b.style.cssText='font-size:23px;font-weight:bold;color:inherit';b.onclick=e=>{e.preventDefault();e.stopPropagation();window.nauticAISTakeoff?.();};group.append(b);}
+  if(group&&!group.querySelector('#aisLanding80')){const b=document.createElement('button');b.type='button';b.id='aisLanding80';b.textContent='↡';b.title='Atterrissage à 80°';b.setAttribute('aria-label','Atterrissage à 80°');b.style.cssText='font-size:23px;font-weight:bold;color:inherit';b.onclick=e=>{e.preventDefault();e.stopPropagation();window.nauticAISLand80?.();};group.append(b);}
+  const landing=group?.querySelector('#aisLanding80');if(landing){const title=window.NauticCatalog?.lookup?.(1063)?.translations?.[window.NauticCatalog?.language?.()]?.name||'Atterrissage à 80°';landing.title=title;landing.setAttribute('aria-label',title);}
  };
  for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,stop,true);
  document.addEventListener('visibilitychange',stop);window.nauticBindMapZoom();

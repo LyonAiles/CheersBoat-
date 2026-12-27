@@ -110,14 +110,14 @@ try{
  context.vector.addSource=addSource;assert.equal(overview(area),true);overview(null);
  // Programmed takeoff lands at roughly 1000 km wide, then explicit camera landing.
  const calls=[];context.wrap=host;context.mapPitch=70;context.localStorage={getItem:()=>null};context.vector.getCenter=()=>({lat:42,lng:-83});context.vector.getZoom=()=>4;context.vector.getStyle=()=>({layers:[]});context.vector.stop=()=>{};context.vector.easeTo=o=>calls.push(o);context.vector.flyTo=o=>calls.push(o);context.vector.once=()=>{};context.vector.off=()=>{};context.window.nauticAnimationSpeed=()=>1;context.setTimeout=()=>0;context.clearTimeout=()=>{};
- context.flyChartTo=o=>{calls.push(o);return true;};
+ context.flyChartTo=o=>{calls.push(o);return true;};context.cancelStartupFlight=()=>{};context.cancelChartFlight=()=>{};
  vm.runInContext(s.slice(s.indexOf(' function lightFlight('),s.indexOf(' window.nauticMapZoomBy=')),context);
  assert.equal(context.window.nauticAISTakeoff(),true);assert.equal(calls[0].pitch,0);assert.ok(calls[0].zoom<7);
  assert.equal(context.window.nauticAISLand({lat:15,lon:-61}),true);assert.equal(calls[1].zoom,13);assert.equal(calls[1].pitch,70);assert.equal(calls[1].center[0],-61);
- // Race landing uses a closer, steep 3D field and reserves title space.
- context.startupGlobe=false;context.vector.cameraForBounds=(_bounds,opts)=>{assert.equal(opts.pitch,60);assert.ok(opts.padding.top>opts.padding.bottom);return {zoom:9};};
+ // Race landing frames the fleet in a moderate 3D field and reserves title space.
+ context.startupGlobe=false;context.vector.cameraForBounds=(_bounds,opts)=>{assert.equal(opts.pitch,48);assert.ok(opts.padding.top>opts.padding.bottom);return {zoom:9};};
  assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05}]),true);
- assert.equal(calls.at(-1).pitch,60);assert.ok(calls.at(-1).padding.top>calls.at(-1).padding.bottom);
+ assert.equal(calls.at(-1).pitch,48);assert.ok(calls.at(-1).padding.top>calls.at(-1).padding.bottom);assert.equal(calls.at(-1).zoom,8.65);context.chartDistance=()=>0;assert.equal(context.window.nauticAISLand80(),true);assert.equal(calls.at(-1).pitch,80);
  // Three nearly coincident leaders: real coordinates are unchanged, cards
  // remain below the title and do not overlap one another.
  Object.defineProperty(host,'clientWidth',{value:430});Object.defineProperty(host,'clientHeight',{value:600});

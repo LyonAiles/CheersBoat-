@@ -245,12 +245,12 @@
    if(rows.size)phase='Dernières positions disponibles';
   }catch(_){/* Corrupt or unavailable cache is ignored. */}
  }
- // Approach the head of the race, not the median of the fleet.
+ // Frame the fleet around its geographic midpoint, with the head favoured slightly.
  function fit(){
   if(!opened||newsRequest&&!official.size)return false;
   const visible=materialize().filter(r=>r.raceVisible),head=headOfRace(visible);if(!head.length&&request)return false;
   const centre=head[0]?{lat:head[0].lat,lon:head[0].lon}:null;
-  const bounds=head.length?head:course.slice(0,2).map(([lon,lat])=>({lon,lat}));
+  const bounds=visible.length?visible:course.slice(0,2).map(([lon,lat])=>({lon,lat}));
   const flight=++flightGeneration;landed=false;dismissedLeaders.clear();
   const arrived=()=>{if(opened&&flight===flightGeneration){landed=true;notify();speakLatest();watchNews();}};
   if(root.nauticFitRaceFleet?.(bounds,centre,arrived)){fitted=true;return true;}return false;
