@@ -52,6 +52,19 @@ w.Date.now=()=>now+R.poll+1;const refreshed=feature(503180620,'2026-12-26T08:01:
 w.nauticOpenRace();await wait();assert.ok(frame.geo.features.some(f=>f.properties.raceTrace==='measured'));assert.ok(frame.geo.features.some(f=>f.properties.raceTrace==='estimated'));const beforeTravel=restored;w.nauticLeaveRaceForTravel();assert.equal(restored,beforeTravel);assert.equal(w.NauticRace.active(),false);assert.equal(w.NauticRace.tracking(),true);assert.equal(frame.points.length,0);assert.ok(!frame.geo.features.some(f=>f.properties.raceTrace));
 w.Date.now=()=>now+R.poll*2+2;w.fetch=async()=>{calls++;return {ok:false,status:429,headers:{get:()=>1200}};};w.nauticOpenRace();await wait();assert.equal(calls,7);assert.match(w.NauticRace.phase(),/429/);w.nauticCloseRace();
 w.Date.now=()=>now+R.poll*2+600002;w.nauticOpenRace();assert.equal(calls,7,'Retry-After is respected across reopen');w.nauticStopRace();assert.equal(w.NauticRace.tracking(),false);w.Date.now=()=>now+R.poll*2+1800002;w.nauticRaceForeground(true);assert.equal(calls,7,'no request after explicit stop');
+// A second WebView restores actual cached observations, not guessed ones.
+const cacheKey='cheersboat-race-fixes-v1:sydney-hobart-2026',cache=w.localStorage.getItem(cacheKey);assert.ok(cache);
+const restarted=new JSDOM('',{runScripts:'outside-only',pretendToBeVisual:true,url:'https://test.local/'});const v=restarted.window;
+try{
+ v.Date.now=()=>now+2*86400000;v.localStorage.setItem(cacheKey,cache);v.nauticFitRaceFleet=()=>true;
+ v.fetch=async()=>({ok:false,status:503});
+ for(const n of ['nautic-ais-core','nautic-race'])v.eval(fs.readFileSync('app/src/main/assets/'+n+'.js','utf8'));
+ v.nauticOpenRace();const cached=v.NauticRace.rows().find(r=>r.mmsi==='503180620');
+ assert.ok(cached&&cached.raceVisible&&cached.raceDated);assert.equal(cached.raceOpacity,.38);assert.equal(cached.estimatedRank,null);assert.equal(cached.lon,151.51);
+ v.NauticRace.dismissLeader('503180620');assert.equal(v.NauticRace.leaderDismissed('503180620'),true);
+ v.nauticCloseRace();v.nauticOpenRace();assert.equal(v.NauticRace.leaderDismissed('503180620'),false);
+ v.nauticStopRace();
+}finally{restarted.window.close();}
 console.log('PASS race integrated into AIS chart, card, sailboat 3D, ghost, journal, GPS isolation and backoff');
 }finally{dom.window.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -37,6 +37,13 @@ assert.equal(shallow.y,200);
 assert.equal(front.frontWaveGeometry(3.1,2.9,3,420,300),null);
 assert.equal(front.frontWaveGeometry(null,2,3,420,300),null);
 assert.equal(front.frontWaveGeometry(2,null,3,420,300).bend,0);
+const decor=front.frontDecor(150);
+assert.equal(JSON.stringify(decor),JSON.stringify(front.frontDecor(150)),'same position gives stable scenery');
+const counts=new Set(Array.from({length:80},(_,i)=>front.frontDecor(i*8).length));assert.ok(counts.size>3,'independent random arrivals give variable counts');
+assert.ok(Array.from({length:80},(_,i)=>front.frontDecor(i*8)).flat().some(d=>d.plant));
+assert.ok(Array.from({length:80},(_,i)=>front.frontDecor(i*8)).flat().some(d=>!d.plant));
+assert.ok(decor.every(d=>d.age>=0&&d.age<=1&&d.fade>=0&&d.fade<=1));
+const before=front.frontDecor(150),after=front.frontDecor(150.01);for(const d of before.filter(d=>d.age<.999)){assert.ok(after.some(e=>Math.abs(e.age-d.age-.01/60)<1e-8&&e.lane===d.lane&&e.plant===d.plant),'individual object remains stable while moving');}
 const speedContext={replay:null,document:{hidden:false},quietDemo:false,Date:{now:()=>10000},frontFix:{t:9990,acc:8,speed:2},settings:{simulationRate:1},timer:1};
 vm.createContext(speedContext);vm.runInContext(src.slice(src.indexOf('  function frontSpeed()'),src.indexOf("  window.addEventListener('nauticgpsfix'")),speedContext);
 assert.equal(speedContext.frontSpeed(),2);speedContext.frontFix.speed=0;assert.equal(speedContext.frontSpeed(),0);

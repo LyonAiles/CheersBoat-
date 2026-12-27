@@ -58,7 +58,7 @@
  }
  function appearance(row,now=Date.now()){
   const age=Math.max(0,now-row.time);
-  return {visible:age<=day,opacity:!row.dated ? .8 : age<=300000 ? 1 : age<=3600000 ? .9 : .75};
+  return {visible:age<=day||(row.time>=courseStart&&age<=3*day),opacity:age>day?.38:!row.dated?.8:age<=300000?1:age<=3600000?.9:.75};
  }
  function reportCadence(observations){
   const times=[...new Set(observations.map(p=>p.time).filter(Number.isFinite))].sort((a,b)=>a-b).slice(-9),gaps=[];
@@ -122,7 +122,8 @@
  const doc=root.document;
  if(!doc)return;
  const C=root.NauticAISCore;
- let rows=new Map(),request=null,timer=0,nextAllowed=0,opened=false,tracking=false,foreground=true,generation=0,fitted=false,landed=false,flightGeneration=0,phase='Recherche…',directCursor=0;
+ let rows=new Map(),request=null,timer=0,nextAllowed=0,opened=false,tracking=false,foreground=true,generation=0,fitted=false,landed=false,flightGeneration=0,phase='Recherche…',directCursor=0,cacheLoaded=false;
+ const dismissedLeaders=new Set();
  // The session is opt-in. Leaving the chart does not stop reception.
  // A reduced WebView may be throttled or suspended by Android; no extra service.
  const isActive=()=>tracking;
@@ -138,7 +139,7 @@
  function merge(raw,old,now){
   const metadata=C?.featureParticulars(raw.feature,old?.ais||{})||{};
   const hullType=raw.feature?.properties?.hull_type??raw.feature?.properties?.hullType??old?.ais.hullType;
-  if(!raw.dated&&old?.raw.dated&&now-old.raw.time<=day)return {...old,ais:{...old.ais,...Object.fromEntries(['length','beam','lengthAtLeast','beamAtLeast','shipType'].filter(k=>metadata[k]!==undefined).map(k=>[k,metadata[k]])),hullType}};
+  if(!raw.dated&&old?.raw.dated&&appearance(old.raw,now).visible)return {...old,ais:{...old.ais,...Object.fromEntries(['length','beam','lengthAtLeast','beamAtLeast','shipType'].filter(k=>metadata[k]!==undefined).map(k=>[k,metadata[k]])),hullType}};
   const prior=old?.raw.dated?old.ais:null;
   // A static message may contain cached coordinates, not a timed position.
   // Never use it to create a measured displacement or a ghost.
@@ -151,6 +152,41 @@
   const history=observations.slice(-180);
   return {raw,observations:history,trackCache:null,ais:{...metadata,...ais,name:boat.name,hullType,raceSailboat:true,maxDraught:C?.maxDraught(old?.ais.maxDraught||{},metadata)||{}}};
  }
+ // The local race cache stores only received AIS fixes and identities,
+ // not extrapolations. Each edition is isolated. Older identities can be
+ // queried again, but the display still follows the age policy in appearance.
+ const raceCacheKey=()=> 'cheersboat-race-fixes-v1:'+selectedId;
+ function saveRaceCache(){
+  try{
+   const now=Date.now(),limit=rows.size>200?24:80,entries=[...rows.values()].filter(e=>now-e.raw.time<=7*day).slice(0,1000).map(e=>({name:e.raw.boat.name,feature:e.raw.feature,observations:e.observations.filter(p=>now-p.time<=6*3600000).slice(-limit)}));
+   root.localStorage.setItem(raceCacheKey(),JSON.stringify({version:1,nextAllowed,directCursor,entries}));
+  }catch(_){/* Storage unavailable or full: live tracking still works. */}
+ }
+ function restoreRaceCache(){
+  if(cacheLoaded)return;cacheLoaded=true;
+  try{
+   const now=Date.now(),data=JSON.parse(root.localStorage.getItem(raceCacheKey())||'null');
+   if(data?.version!==1||!Array.isArray(data.entries))return;
+   const seen=new Set();
+   for(const e of data.entries.slice(0,1000)){
+    const id=String(e.feature?.properties?.mmsi??e.feature?.id),boat=byName.get(normalize(e.name));
+    if(!boat||!/^\d{9}$/.test(id)||boat.id&&boat.id!==id||(seen.has(boat.name)||rows.has(id)))continue;
+    const raw=read({type:'FeatureCollection',features:[e.feature]},now,new Map([[id,boat]])).get(id);
+    if(!raw||now-raw.time>7*day)continue;
+    seen.add(boat.name);
+    const entry=merge(raw,null,now);
+    if(raw.dated&&Array.isArray(e.observations)){
+     entry.observations=e.observations.filter(p=>Number.isFinite(p?.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p?.lon)&&Math.abs(p.lon)<=180&&Number.isFinite(p?.time)&&p.time>=courseStart&&p.time<=raw.time&&now-p.time<=6*3600000).sort((a,b)=>a.time-b.time).slice(-179);
+     if(!entry.observations.length||entry.observations.at(-1).time<raw.time)entry.observations.push({lat:raw.lat,lon:raw.lon,time:raw.time});
+     const previous=entry.observations.filter(p=>p.time<raw.time).at(-1);if(previous)entry.ais.previous=previous;
+    }
+    rows.set(id,entry);
+   }
+   if(Number.isFinite(data.nextAllowed)&&data.nextAllowed>now&&data.nextAllowed<now+2*3600000)nextAllowed=Math.max(nextAllowed,data.nextAllowed);
+   if(Number.isSafeInteger(data.directCursor)&&data.directCursor>=0)directCursor=data.directCursor;
+   if(rows.size)phase='Dernières positions disponibles';
+  }catch(_){/* Corrupt or unavailable cache is ignored. */}
+ }
  // The race centre is the robust median of the received fleet, rather
  // than one distant vessel or the full theoretical route.
  function fit(){
@@ -161,7 +197,7 @@
   let bounds=course.map(([lon,lat])=>({lon,lat})),centre=null;
   if(fleetPoints.length){centre={lat:median(fleetPoints.map(p=>p.lat)),lon:median(fleetPoints.map(p=>p.lon))};
    const ordered=fleetPoints.slice().sort((a,b)=>C.distance(a,centre)-C.distance(b,centre)),n=Math.max(1,Math.ceil(ordered.length*.8));bounds=ordered.slice(0,n);for(const leader of visible.filter(r=>r.estimatedRank>=1&&r.estimatedRank<=3))if(!bounds.includes(leader))bounds.push(leader);}
-  const flight=++flightGeneration;landed=false;
+  const flight=++flightGeneration;landed=false;dismissedLeaders.clear();
   const arrived=()=>{if(opened&&flight===flightGeneration){landed=true;notify();}};
   if(root.nauticFitRaceFleet?.(bounds,centre,arrived)){fitted=true;return true;}return false;
  }
@@ -197,13 +233,13 @@
    if(!phase.startsWith('HTTP 429'))phase=successful?(received.size?'Dernières positions disponibles':'Aucune position reçue'):'Relevé indisponible';
    if(!fitted)fit();
   }catch(_){if(token===generation)phase='Relevé indisponible';}
-  finally{clearTimeout(deadline);if(token===generation){request=null;notify();schedule();}}
+  finally{clearTimeout(deadline);if(token===generation){request=null;saveRaceCache();notify();schedule();}}
  }
  function close(keepChart=false){if(!opened)return;opened=false;fitted=false;landed=false;flightGeneration++;root.nauticCloseAISPopups?.();if(keepChart!==true)root.nauticRestoreRaceChart?.();notify(true);}
  function stop(){tracking=false;cancel();close();notify(true);}
  function open(){
   if(opened){fitted=false;fit();return;}
-  opened=true;tracking=true;fitted=false;root.nauticMapFreePan=true;root.nauticAISRaceStart?.();
+  restoreRaceCache();opened=true;tracking=true;fitted=false;root.nauticMapFreePan=true;root.nauticAISRaceStart?.();
   root.nauticPrepareRaceChart?.();notify();
   // Move an already loaded chart immediately to the race area, then fit
   // received positions once (later refreshes respect the user's camera).
@@ -218,7 +254,7 @@
   if(entry.trackCache?.key!==key){const coords=trackSegments(entry.observations||[],now).map(segment=>segment.map(p=>[p.lon,p.lat]));entry.trackCache={key,coords};}
   return entry.trackCache.coords;
  }
- root.NauticRace={get title(){return title},get logo(){return logo},get fleet(){return fleet},get course(){return course},centre:currentCentre,leaderCards:()=>opened&&landed,tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,fit,close};
+ root.NauticRace={get title(){return title},get logo(){return logo},get fleet(){return fleet},get course(){return course},centre:currentCentre,leaderCards:()=>opened&&landed,leaderDismissed:id=>dismissedLeaders.has(String(id)),dismissLeader:id=>dismissedLeaders.add(String(id)),tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,fit,close};
  const catalogUrl='https://raw.githubusercontent.com/LyonAiles/CheersBoat-/race-catalog/catalog.json';
  let listing=catalogue(null),selectedId=fallback.id,catalogAt=0,loading=null;
  function cached(){try{return JSON.parse(root.localStorage.getItem('cheersboat-race-catalog-v1')||'null');}catch(_){return null;}}
@@ -228,7 +264,7 @@
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
   loading=Promise.resolve().then(()=>root.fetch(catalogUrl,{signal:controller.signal,cache:'no-cache'})).then(r=>{if(!r.ok)throw Error('catalogue');return r.json();}).then(data=>{if(data?.version!==1||!Array.isArray(data.races))throw Error('catalogue');listing=catalogue(data);try{root.localStorage.setItem('cheersboat-race-catalog-v1',JSON.stringify(data));}catch(_){}return listing;}).catch(()=>listing).finally(()=>{clearTimeout(timeout);loading=null;});return loading;
  }
- function choose(r){if(!r.fleet||Date.parse(r.start)>Date.now())return;if(r.id!==selectedId){const waitUntil=nextAllowed;cancel();close(true);rows=new Map();directCursor=0;nextAllowed=waitUntil;configure(r);selectedId=r.id;phase='Recherche…';}open();root.nauticWelcomeRaceChosen?.();}
+ function choose(r){if(!r.fleet||Date.parse(r.start)>Date.now())return;if(r.id!==selectedId){const waitUntil=nextAllowed;if(cacheLoaded)saveRaceCache();cancel();close(true);rows=new Map();cacheLoaded=false;directCursor=0;nextAllowed=waitUntil;configure(r);selectedId=r.id;phase='Recherche…';}open();root.nauticWelcomeRaceChosen?.();}
  function renderWelcome(panel){
   if(!panel)return;
   function render(){
@@ -258,5 +294,5 @@
  root.addEventListener('nauticaisready',()=>{if(opened&&!fitted&&(rows.size||!request&&phase!=='Recherche…'))fit();});
  root.addEventListener('nauticstartupmap',()=>{if(opened&&!fitted&&(rows.size||!request&&phase!=='Recherche…'))fit();});
  root.addEventListener('nauticmapfollow',close);
- root.addEventListener('pagehide',()=>{tracking=false;cancel();});
+ root.addEventListener('pagehide',()=>{if(cacheLoaded)saveRaceCache();tracking=false;cancel();});
 })(typeof window==='undefined'?globalThis:window);

@@ -113,7 +113,21 @@ try{
  vm.runInContext(s.slice(s.indexOf(' function lightFlight('),s.indexOf(' window.nauticMapZoomBy=')),context);
  assert.equal(context.window.nauticAISTakeoff(),true);assert.equal(calls[0].pitch,0);assert.ok(calls[0].zoom<7);
  assert.equal(context.window.nauticAISLand({lat:15,lon:-61}),true);assert.equal(calls[1].zoom,13);assert.equal(calls[1].pitch,70);assert.equal(calls[1].center[0],-61);
+ // Race landing preserves a broad, shallow 3D field and reserves title space.
+ context.startupGlobe=false;context.vector.cameraForBounds=(_bounds,opts)=>{assert.equal(opts.pitch,35);assert.ok(opts.padding.top>opts.padding.bottom);return {zoom:9};};
+ assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05}]),true);
+ assert.equal(calls.at(-1).pitch,35);assert.ok(calls.at(-1).padding.top>calls.at(-1).padding.bottom);
+ // Three nearly coincident leaders: real coordinates are unchanged, cards
+ // remain below the title and do not overlap one another.
+ Object.defineProperty(host,'clientWidth',{value:430});Object.defineProperty(host,'clientHeight',{value:600});
+ context.vector.getCenter=()=>({lat:48.85,lng:2.3});context.vector.getZoom=()=>10;context.vector.getBounds=()=>({contains:()=>true});context.vector.project=()=>({x:215,y:330});
+ const dismissed=new Set();context.window.NauticRace={leaderCards:()=>true,leaderDismissed:id=>dismissed.has(id),dismissLeader:id=>dismissed.add(id)};
+ const cluster=[1,2,3].map(rank=>({...directional,id:'leader'+rank,raceSailboat:true,estimatedRank:rank,raceLeader:'≈'+rank+' Boat',label:rank+'°\nBoat '+rank+'\n12 × 4 m'}));
+ assert.equal(context.window.nauticVectorAIS({features:[]},cluster),true);
+ const boxes=markers.slice(-3).map(m=>{const el=m.el,l=el.querySelector('.nautic-race-leader');assert.ok(l&&l.style.visibility!=='hidden');return {x:215-parseFloat(el.style.width)/2+parseFloat(l.style.left),y:330-parseFloat(el.style.height)/2+parseFloat(l.style.top),w:parseFloat(l.style.width),h:parseFloat(l.style.maxHeight)};});
+ for(let i=0;i<boxes.length;i++){assert.ok(boxes[i].y>=204);for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y);}}
+ const clicked=markers.slice(-3)[0].el;clicked.querySelector('.nautic-race-leader').click();assert.ok(dismissed.has('leader1'));events.get('move')();assert.equal(clicked.querySelector('.nautic-race-leader'),null);
  console.log('PASS vector silhouettes, stable markers, SVG trail contrast, camera/tilt reprojection, map replacement and chart-only transparency');
 }finally{dom.window.close()}
 
-const titleSource=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');assert.ok(titleSource.indexOf('installRaceTitle(vector)')<titleSource.indexOf("vector.addSource('nautic-race-course'"));assert.ok(titleSource.includes("'icon-ignore-placement':true"));
+const titleSource=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');assert.ok(titleSource.indexOf('installRaceTitle(vector)')<titleSource.indexOf("vector.addSource('nautic-race-course'"));assert.ok(titleSource.includes("top:25%;transform:translate(-50%,-50%)"));
