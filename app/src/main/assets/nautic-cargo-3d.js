@@ -30,22 +30,23 @@
  function displayFamily(r){if(r?.raceSailboat)return 'voilier';return family(r?.shipType)||root.NauticAISCore?.presumedFamily?.(r)||null;}
  function descriptor(r,opacity){
   const f=displayFamily(r);if(!f)return null;const m={family:f,length:r?.length,beam:r?.beam,opacity};
+  if(r?.raceSailboat){const spec=MODELS.voilier;return {...m,length:Number.isFinite(m.length)&&m.length>=3&&m.length<=120&&!r.lengthAtLeast?m.length:spec.length,beam:Number.isFinite(m.beam)&&m.beam>=1&&m.beam<=30&&!r.beamAtLeast?m.beam:spec.beam,race:true};}
   // Unknown/lower-bound size must not become a fabricated measured footprint.
   // Those boats still receive the same family thumbnail in the symbol renderer.
   return !r.lengthAtLeast&&!r.beamAtLeast&&dimensions(m)?m:null;
  }
- function eligible(p){return !!(p?.cargo3D&&!p.ghost&&Number.isFinite(p.hullCourse)&&dimensions(p.cargo3D));}
+ function eligible(p){return !!(p?.cargo3D&&(p.raceSailboat||!p.ghost&&Number.isFinite(p.hullCourse))&&dimensions(p.cargo3D));}
  function heightFactor(m){const spec=MODELS[m.family||'cargo'];return clamp(Math.sqrt(m.length/spec.length*m.beam/spec.beam),.55,2.5);}
  // The same triangle budget covers all families. A small charge per draw also
  // accounts for state/CPU overhead. Prioritize visible size, then proximity.
  function selectCandidates(candidates,budget=INITIAL_BUDGET,previous=new Map()){
-  const ordered=candidates.filter(x=>eligible(x.p)).slice().sort((a,b)=>(b.span??100)-(a.span??100)||a.distance-b.distance),selected=[];let remaining=budget;
+  const ordered=candidates.filter(x=>eligible(x.p)).slice().sort((a,b)=>(b.span??100)-(a.span??100)||a.distance-b.distance),selected=[];let remaining=Math.max(budget,ordered.filter(x=>x.p.raceSailboat).length*402);
   for(const x of ordered){
    // Bound draw calls independently of triangle count; the other boats retain their SVGs.
-   if(selected.length>=MAX_MODELS)break;
+   if(!x.p.raceSailboat&&selected.filter(y=>!y.p.raceSailboat).length>=MAX_MODELS)continue;
    const spec=MODELS[x.p.cargo3D.family||'cargo'],span=x.span??100,prior=previous.get(x.p.id);
    let level=span>=(prior==='high'?32:46)?'high':'low';
-   if(level==='high'&&spec.highCost+180>remaining)level='low';
+   if(level==='high'&&spec.highCost+180>remaining-(ordered.filter(y=>y.p.raceSailboat).length*402))level='low';
    const cost=spec[level+'Cost']+180;if(cost>remaining)continue;
    selected.push({...x,level,asset:spec[level],cost});remaining-=cost;
   }
@@ -60,6 +61,14 @@
  }
  // Extend distant models to a readable symbol without shrinking close-range geometry.
  // A 64x ceiling avoids disproportionate models on continental/world views.
+ function raceSpan(m,zoom,mpp){return Math.max(26+Math.max(0,Math.min(24,(zoom-8)*4)),m.length/Math.max(.00001,mpp));}
+ // Clip-space rendering of the actual GLB: works across globe and Mercator,
+ // and retains an oblique view of the sails even at zero map pitch.
+ function raceMatrix(screen,m,span){
+  const w=Math.max(1,screen.width),h=Math.max(1,screen.height),r=screen.angle*Math.PI/180,c=Math.cos(r),d=Math.sin(r),tilt=Math.max(38,Math.min(70,screen.pitch||0))*Math.PI/180;
+  const s=span/MODELS.voilier.length,b=s*m.beam/MODELS.voilier.beam/(m.length/MODELS.voilier.length),v=s*Math.sqrt(m.beam/MODELS.voilier.beam/(m.length/MODELS.voilier.length)),cp=Math.cos(tilt),sp=Math.sin(tilt);
+  return [-c*b*2/w,d*b*cp*2/h,d*b*sp*.00001,0, 0,v*sp*2/h,-v*cp*.00001,0, d*s*2/w,c*s*cp*2/h,c*s*sp*.00001,0, screen.x*2/w-1,1-screen.y*2/h,-.98,1];
+ }
  function displayScale(span){return Number.isFinite(span)&&span>0?clamp(22/span,1,64):0;}
  // Restricted GLB 2.0 reader for the original Nautic asset. Fail closed if its layout changes.
  // Flatten into one immutable interleaved VBO (position, normal, linear RGB, hull tint mask).
@@ -169,9 +178,9 @@
       const p=x.p,m=p.cargo3D,f=m.family||'cargo',spec=MODELS[f],g=geometry(s,gl,x.asset)||geometry(s,gl,spec.low);
       if(!g)continue;
       const o=mercator.fromLngLat([p.lon,p.lat],0),worldX=o.x+Math.round(center-o.x);gl.bindVertexArray(g.vao);
-      gl.uniformMatrix4fv(s.uniforms.mvp,false,mul(matrix,modelMatrix(o,p.hullCourse,m.length,m.beam,worldX,x.scale??1,f)));
+      gl.uniformMatrix4fv(s.uniforms.mvp,false,x.screen?raceMatrix(x.screen,m,x.span):mul(matrix,modelMatrix(o,p.hullCourse,m.length,m.beam,worldX,x.scale??1,f)));
       gl.uniform3fv(s.uniforms.ais,rgb(p.color));gl.uniform3f(s.uniforms.inverseScale,spec.beam/m.beam,1/heightFactor(m),spec.length/m.length);
-      gl.uniform1f(s.uniforms.opacity,clamp(m.opacity??1,.4,1));gl.drawArrays(gl.TRIANGLES,0,g.count);drawn.push(x);
+      gl.uniform1f(s.uniforms.opacity,clamp(m.opacity??1,p.ghost?.04:.4,1));gl.drawArrays(gl.TRIANGLES,0,g.count);drawn.push(x);
      }
      restore(s);s.hidden=drawn.map(x=>x.svg);s.drawnIds=new Set(drawn.map(x=>x.p.id));for(const x of s.hidden)x.style.opacity='0';
     }catch(_){s.failed=true;restore(s);}
@@ -199,6 +208,6 @@
    map.triggerRepaint();
   }catch(_){s.failed=true;restore(s);}
  }
- const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,MODELS};
+ const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS};
  if(typeof module!=='undefined')module.exports=api;else root.NauticCargo3D=api;
 })(typeof window!=='undefined'?window:globalThis);

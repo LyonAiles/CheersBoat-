@@ -137,10 +137,15 @@
   const parts=[finite(m.airDraft,100)&&m.airDraft>0?'TA '+fmt(m.airDraft):'',finite(m.draft,25.5)&&m.draft>0?'TE '+(m.draftAtLeast?'≥ ':'')+fmt(m.draft):''].filter(Boolean);
   return parts.length?parts.join(' · ')+' m · '+translate('max. relevés'):'';
  }
+ function raceHullType(r){
+  const value=String(r?.hullType||'').trim().toLowerCase();
+  return /^(monocoque|monohull)$/.test(value)?'Monocoque':/^(multicoque|multihull|catamaran|trimaran)$/.test(value)?'Multicoque':'';
+ }
  function vesselCard(r,relation='',status='',translate=value=>value){
   const name=String(r?.name||r?.mmsi||'Bateau').replace(/[\r\n]+/g,' ').trim(),type=r?.raceSailboat?'Voilier':shipTypeLabel(r?.shipType),number=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1});
   const len=finite(r?.length,1022)&&r.length>0,beam=finite(r?.beam,126)&&r.beam>0;
   const dimensions=len&&beam?(r.lengthAtLeast?'≥ ':'')+number(r.length)+' × '+(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m':len?(r.lengthAtLeast?'≥ ':'')+number(r.length)+' m (L)':beam?(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m (l)':'';
+  if(r?.raceSailboat)return [name,raceHullType(r)&&translate(raceHullType(r)),dimensions&&(root.NauticUnits?.text(dimensions)||dimensions)].filter(Boolean).join('\n');
   const metres=Number.isFinite(r?.distance)?r.distance:null,distance=metres===null?'':metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km',speed=Number.isFinite(r?.speed)?r.speed.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' km/h':'';
   const depth=draughtSummary(r,translate);
   return [name+(relation?' · '+translate(relation):''),type==='non renseigné'?'':translate(type==='Passagers'?'Bateau passager':type),dimensions&&(root.NauticUnits?.text(dimensions)||dimensions),depth,status&&translate(status),distance&&(root.NauticUnits?.text(translate(distance))||translate(distance)),speed&&(root.NauticUnits?.text(translate(speed))||translate(speed))].filter(Boolean).join('\n');
@@ -162,5 +167,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,presumedFamily,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard,maxDraught,draughtSummary};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,presumedFamily,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard,raceHullType,maxDraught,draughtSummary};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);

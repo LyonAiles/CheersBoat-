@@ -60,7 +60,7 @@ try{
  const styleTest={globeOverviewPending:false,startupGlobe:false,applyGlobe(){},syncGlobeOverlays(){},options:{},vector:oldVector,vectorPalette:'liberty',palette:v=>['liberty','bright','positron','dark','fiord'].includes(v)?v:'liberty',lastQuery:0,signButton:{},signs:[],navigationMapEngine:v=>v,request:0,failed:false,active:true,host:{style:{}},$:()=>({style:{}}),window:{nauticWaterOnly:{detach:m=>{assert.equal(m,oldVector);detached=true}}},start:view=>{startedView=view},lastCamera:null,lastRender:'',renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){}};
  vm.createContext(styleTest);vm.runInContext(s.slice(s.indexOf(' function signsEnabled()'),s.indexOf(' function mapWorks()')),styleTest);vm.runInContext(s.slice(s.indexOf(' function settings(next)'),s.indexOf(' window.nauticApplyNavigation=settings;')),styleTest);
  styleTest.settings({mapEngine:'vector',mapPalette:'liberty'});assert.equal(startedView,null,'unchanged palette does not reload the map');
- styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.ok(detached&&removed);assert.equal(startedView.center,oldView.center);assert.equal(startedView.zoom,11);assert.equal(startedView.bearing,43);assert.equal(startedView.pitch,55);
+ styleTest.chartFlightActive=true;styleTest.paletteDeferred=false;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.equal(startedView,null);assert.equal(styleTest.paletteDeferred,true);styleTest.chartFlightActive=false;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.ok(detached&&removed);assert.equal(startedView.center,oldView.center);assert.equal(startedView.zoom,11);assert.equal(startedView.bearing,43);assert.equal(startedView.pitch,55);
  assert.ok(s.includes("style:'https://tiles.openfreemap.org/styles/'+vectorPalette"));
  const projectionCalls=[],globeEngine={getProjection:()=>({type:projectionCalls.at(-1)||'mercator'}),setProjection:p=>projectionCalls.push(p.type),stop(){},easeTo:o=>{globeEngine.camera=o;}};
  const projectionTest={active:true,vector:globeEngine,window:{addEventListener(){}},wrap:{addEventListener(){}},clearTimeout(){}};
@@ -71,7 +71,7 @@ try{
  projectionTest.vector=flightEngine;projectionTest.options={mapProjection:'globe'};let arrived=false;
  assert.equal(projectionTest.flyChartTo({center:[-1,47],zoom:16,pitch:70,bearing:12,padding:{top:0,bottom:0,left:0,right:0}},()=>arrived=true),true);
  assert.equal(flightStages.length,3);assert.equal(flightStages[0].zoom,1.55);assert.equal(flightStages[1].zoom,1.55);assert.equal(flightStages[2].pitch,70);assert.ok(arrived);
- assert.equal(projectionTest.gridGeo().features.length,68);assert.equal(projectionTest.applyGlobe(globeEngine,'mercator'),true);assert.equal(projectionCalls.at(-1),'mercator');
+ const night=projectionTest.solarNightGeo(Date.parse('2026-12-27T12:00:00Z'));assert.ok(night.features.length>10);const shadow=night.features.flatMap(f=>f.geometry.coordinates.flat());assert.ok(shadow.every(([x,y])=>Math.abs(x)<=180&&Math.abs(y)<=85.052));const noon=night.features.find(f=>f.geometry.coordinates[0][0][0]===0);assert.ok(noon.geometry.coordinates[0].every(p=>p[1]>50),'winter noon at Greenwich: northern polar night only');assert.equal(projectionTest.gridGeo().features.length,68);assert.equal(projectionTest.applyGlobe(globeEngine,'mercator'),true);assert.equal(projectionCalls.at(-1),'mercator');
 
  // Geographically distant vessels can project into exactly the same horizon
  // pixels; hide by chart scale, retain the cached record and restore on pan.

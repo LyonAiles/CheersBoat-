@@ -59,3 +59,6 @@ assert.equal(aisCore.presumedFamily({length:12,lengthAtLeast:true}), null);
 assert.equal(aisCore.presumedFamily({length:60,shipType:52}), null);
 assert.match(aisCore.vesselDetails({length:60}), /Type déclaré : non renseigné/);
 assert.equal(aisCore.vesselIcon({length:60}).category,'cargo');
+
+const raceDescriptor=C.descriptor({raceSailboat:true},1);assert.equal(raceDescriptor.family,'voilier');assert.ok(C.eligible({raceSailboat:true,hullCourse:null,cargo3D:raceDescriptor}));assert.ok(C.raceSpan(raceDescriptor,14,10)>C.raceSpan(raceDescriptor,8,100));assert.ok(C.raceSpan(raceDescriptor,19,.1)>C.raceSpan(raceDescriptor,14,10));
+const fleet=Array.from({length:182},(_,i)=>({p:{...p,id:'race'+i,raceSailboat:true,ghost:i%2===0,hullCourse:null,cargo3D:raceDescriptor},span:26,distance:i,svg:{style:{}}}));assert.equal(C.selectCandidates(fleet,45000).length,182);assert.ok(C.selectCandidates(fleet,45000).every(x=>x.level==='low'));assert.ok(C.raceMatrix({width:400,height:600,x:200,y:300,angle:45,pitch:0},raceDescriptor,30).every(Number.isFinite));

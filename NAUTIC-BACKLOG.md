@@ -194,3 +194,11 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 ### Globe et AIS — ajustements
 - Globe MapLibre sélectionné au démarrage (choix carte plate toujours accessible). Vols lointains : décollage à altitude du globe, rotation, descente avec inclinaison mémorisée. Reprise GPS animée. Cœur de la régate centré sur médiane des positions disponibles.
 - Image voilier de profil en vue d’ensemble, opacité lisible des positions anciennes, pas de fantôme sur relevé non récent ou incertain. Fiches AIS sans champs inconnus; cercles GPS masqués lorsque centre distant de plus de 50 km.
+
+
+### Régate : vols, modèles et lumière solaire
+- Préparation suivante : différer le changement de palette pendant le vol, conserver centre, inclinaison, direction et marges à l’arrivée.
+- Modèles GLB des voiliers systématiques pour la flotte visible, y compris les silhouettes neutres sans cap et dimensions génériques de rendu non affichées comme mesures. LOD léger et taille croissante au zoom; les fantômes restent des extrapolations transparentes à partir de positions datées récentes et d’un mouvement crédible.
+- Fiche régate : nom, coque uniquement si renseignée, dimensions disponibles. Éclairage du globe calculé localement à partir du temps UTC, désactivable sous le numéro 1057.
+
+- Suivi après première ouverture de la régate : réception toutes les 2 min tant que l’application est au premier plan, toutes les 5 min si réduite et que le WebView reste actif. Retour GPS sans arrêter la collecte; commande d’arrêt dédiée. Historique daté en mémoire (6 h / 180 positions par bateau), sans mélange avec les données de sécurité. Android peut suspendre le WebView.
