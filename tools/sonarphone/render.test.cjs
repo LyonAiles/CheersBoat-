@@ -18,7 +18,23 @@ c.animateScroll(400);assert.equal(animations.length,0,'live arrival does not tra
 c.settings.demo='relief';c.animateScroll(200);assert.equal(frames.size,0,'live input never animates virtual relief');
 c.get=()=>({dataset:{}});c.settings.demo='bars';c.settings.scrollSteps=4;
 c.animateScroll(400);assert.equal(animations[0].options.duration,400,'demo animation stays isolated');
-assert(src.includes("const reliefDemo = settings.demo === 'relief' && !get('sondeurTitle').dataset.live;"),'real input always uses contiguous columns');
+assert(src.includes("const reliefDemo = settings.demo === 'relief' && !get('sondeurTitle').dataset.live;"),'the former relief demo is still isolated from real readings');
 assert(src.includes('const offset = simulated ?'),'lateral inventions remain confined to demo');
 assert(src.includes('if (!missing && depth < settings.max)'),'optional decorative stones and plants remain available on real readings');
+// Frontal geometry uses exactly the measured central depth, reverses
+// curvature as the seabed rises and does not invent a missing/hors-scale echo.
+const front={};vm.createContext(front);vm.runInContext(src.slice(src.indexOf('  function frontWaveGeometry('),src.indexOf('  let frontFix=')),front);
+const deep=front.frontWaveGeometry(2.2,2,3,420,300),shallow=front.frontWaveGeometry(2,2.2,3,420,300);
+assert.ok(deep.bend>0&&shallow.bend<0);
+assert.ok(Math.abs((deep.edge+deep.control)/2-220)<1e-8);
+assert.equal(shallow.y,200);
+assert.equal(front.frontWaveGeometry(3.1,2.9,3,420,300),null);
+assert.equal(front.frontWaveGeometry(null,2,3,420,300),null);
+assert.equal(front.frontWaveGeometry(2,null,3,420,300).bend,0);
+const speedContext={replay:null,document:{hidden:false},quietDemo:false,Date:{now:()=>10000},frontFix:{t:9990,acc:8,speed:2},settings:{simulationRate:1},timer:1};
+vm.createContext(speedContext);vm.runInContext(src.slice(src.indexOf('  function frontSpeed()'),src.indexOf("  window.addEventListener('nauticgpsfix'")),speedContext);
+assert.equal(speedContext.frontSpeed(),2);speedContext.frontFix.speed=0;assert.equal(speedContext.frontSpeed(),0);
+speedContext.frontFix={t:-1000,acc:10,speed:2};assert.equal(speedContext.frontSpeed(),0);
+speedContext.frontFix={t:9990,acc:60,speed:2};assert.equal(speedContext.frontSpeed(),0);
+speedContext.quietDemo=true;assert.equal(speedContext.frontSpeed(),1.4);speedContext.replay={};assert.equal(speedContext.frontSpeed(),0);
 console.log('PASS: fixed contiguous widths, viewport coverage, no live translations and separate demo animation');

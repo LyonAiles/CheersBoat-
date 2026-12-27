@@ -33,6 +33,7 @@
       <label>Prudence · seuil de notification <input id="sondeurCaution" type="number" min="0.1" max="30" step="0.01"> m</label>
       <label>Tirant d’eau <input id="sondeurDraft" type="number" min="0.1" max="30" step="0.01"> m</label>
       <label>Seuil d’alerte <input id="sondeurAlert" type="number" min="0.1" max="2" step="0.01"> m</label>
+      <label class="sondeur-wide-setting">Affichage du fond <select id="sondeurFrontView"><option value="bars">Barres</option><option value="front">Onde frontale</option></select></label>
       <label hidden><input id="sondeurAuto" type="checkbox"> Fond automatique au seuil de prudence</label>
       <h3>Profil graphique CheersBoat</h3>
       <label class="sondeur-slider">Transparence <output id="sondeurAlphaValue"></output><input id="sondeurAlpha" type="range" min="0" max="90"></label>
@@ -92,6 +93,7 @@
       <div class="sondeur-scale">
         <div class="sondeur-depth-marks" aria-hidden="true"></div>
         <canvas class="sondeur-relief" aria-hidden="true"></canvas>
+        <small class="sondeur-front-caption" hidden>Décor simulé</small>
         <div class="sondeur-bars" aria-hidden="true"></div>
         <div class="sondeur-extension" aria-hidden="true"></div>
         <svg class="sondeur-hull-outline" viewBox="0 0 120 60" preserveAspectRatio="none" aria-hidden="true">
@@ -130,7 +132,7 @@
   reservedSettings.id = 'sondeurReservedSettings';
   reservedSettings.hidden = true;
   reservedSettings.setAttribute('inert','');
-  const publicIds = new Set(['sonarPhoneStatus','sondeurCaution','sondeurDraft','sondeurAlert']);
+  const publicIds = new Set(['sonarPhoneStatus','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView']);
   for (const element of [...settingsPanel.children]) {
     const control = element.matches('label') ? element.querySelector('input,select') : element;
     const publicHeading = element.matches('h3') &&
@@ -224,7 +226,8 @@
     draft: clamp(saved.draft === 1.35 && !saved.draftUpdated ? 1.50 : saved.draft, 0.1, 30, 1.50),
     draftUpdated: true,
     width: visualProfile.width,
-    auto: saved.auto === true
+    auto: saved.auto === true,
+    frontView: saved.frontView === 'front' ? 'front' : 'bars'
   };
   for (const [key, input] of Object.entries(inputs)) input.value = settings[key];
 
@@ -765,13 +768,89 @@
     }
   }
 
+  // One measured depth at the centre, with a lightly curved visual surface.
+  // The sign of the curvature follows changes in depth, never a lateral echo.
+  function frontWaveGeometry(depth, previous, max, width, height) {
+    if (!Number.isFinite(depth) || depth < 0 || depth > max || !(max > 0)) return null;
+    const y = height * depth / max;
+    const delta = Number.isFinite(previous) ? depth - previous : 0;
+    const limit = Math.min(height * .045, y, height - y);
+    const bend = Math.max(-limit, Math.min(limit, delta / max * height * .32));
+    return {y, edge:y-bend, control:y+bend, bend, width, height};
+  }
+  let frontFix=null, frontDistance=0, frontFrame=null, frontLast=0;
+  const frontCaption=panel.querySelector('.sondeur-front-caption');
+  function frontSpeed() {
+    if (replay || document.hidden) return 0;
+    if (quietDemo) return timer !== null ? 1.4 * settings.simulationRate : 0;
+    return frontFix && Date.now()-frontFix.t<10000 && frontFix.acc<=35 && Number.isFinite(frontFix.speed) && frontFix.speed>=.15
+      ? Math.min(20,frontFix.speed) : 0;
+  }
+  window.addEventListener('nauticgpsfix',event=>{frontFix=event.detail; if(settings.frontView==='front'&&!plot.hidden) scheduleFront();});
+  function stopFront(){if(frontFrame!==null)cancelAnimationFrame(frontFrame);frontFrame=null;frontLast=0;}
+  function scheduleFront(){
+    if(frontFrame!==null||settings.frontView!=='front'||plot.hidden||document.hidden||!frontSpeed()||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    frontLast=performance.now();
+    const tick=now=>{
+      frontFrame=null;
+      if(settings.frontView!=='front'||plot.hidden||document.hidden||!frontSpeed()){frontLast=0;return;}
+      if(now-frontLast>=65){frontDistance+=frontSpeed()*Math.min(.25,(now-frontLast)/1000);frontLast=now;drawFront();}
+      frontFrame=requestAnimationFrame(tick);
+    };
+    frontFrame=requestAnimationFrame(tick);
+  }
+  function drawFront(){
+    const w=relief.clientWidth,h=relief.clientHeight,ctx=reliefContext;
+    if(!w||!h||!ctx)return;
+    const ratio=Math.min(window.devicePixelRatio||1,2),pw=Math.round(w*ratio),ph=Math.round(h*ratio);
+    if(relief.width!==pw)relief.width=pw;if(relief.height!==ph)relief.height=ph;
+    ctx.setTransform(pw/w,0,0,ph/h,0,0);ctx.clearRect(0,0,w,h);
+    const entry=replay?history.at(-1):currentReading||history.at(-1);
+    if(!entry||entry.missing)return; // No new surface is invented when the echo is missing.
+    const prev=history.at(-2),g=frontWaveGeometry(entry.depth,prev&&!prev.missing?prev.depth:null,settings.max,w,h);
+    if(!g||g.y>=h)return;
+    const surface=x=>g.edge+4*g.bend*(x/w)*(1-x/w);
+    ctx.beginPath();ctx.moveTo(0,g.edge);ctx.quadraticCurveTo(w/2,g.control,w,g.edge);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();
+    const gradient=ctx.createLinearGradient(0,Math.max(0,Math.min(g.y,g.edge)),0,h);
+    gradient.addColorStop(0,'#999da0');gradient.addColorStop(.31,'#64686a');gradient.addColorStop(.70,'#27292b');gradient.addColorStop(1,'#000000');
+    ctx.fillStyle=gradient;ctx.fill();
+    // Decorative details advect along the ground towards the viewer. They
+    // are not detected rocks, vegetation, or predictions of unseen depth.
+    ctx.save();ctx.clip();
+    const spacing=3.3,travel=frontDistance;
+    for(let i=0;i<18;i++){
+      const segment=Math.floor(travel/spacing)+i-17;
+      const age=(travel-segment*spacing)/(18*spacing);
+      if(age<0||age>1)continue;
+      const seed=(Math.imul(segment+1789,2654435761)>>>0)/4294967296;
+      const lane=((seed*47)%1-.5)*.8,scale=.24+.95*age;
+      const x=w/2+w*lane*(.30+.70*age),top=surface(x),y=top+(h-top)*(.06+.88*age*age);
+      const size=Math.max(2,Math.min(11,w*.025))*scale;
+      if(seed<.58){
+        ctx.beginPath();ctx.ellipse(x,y,size*1.35,size*.66,0,0,Math.PI*2);ctx.fillStyle='#41474a';ctx.fill();
+        ctx.beginPath();ctx.ellipse(x-size*.17,y-size*.18,size*.83,size*.30,-.10,0,Math.PI*2);ctx.fillStyle='#777b7b';ctx.fill();
+      }else{
+        ctx.strokeStyle='#52635b';ctx.lineWidth=Math.max(.7,size*.13);ctx.lineCap='round';
+        for(const offset of [-1,-.35,.35,1]){ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+offset*size*.45,y-size*.8,x+offset*size,y-size*(1.15-Math.abs(offset)*.22));ctx.stroke();}
+      }
+    }
+    ctx.restore();
+    // The central crest is the one actual measurement; threshold colours
+    // remain in the original depth readout and draft indicator.
+    ctx.beginPath();ctx.moveTo(0,g.edge);ctx.quadraticCurveTo(w/2,g.control,w,g.edge);ctx.strokeStyle='#c2c6c7';ctx.lineWidth=1;ctx.stroke();
+  }
+  const frontView=get('sondeurFrontView');frontView.value=settings.frontView;
+  frontView.addEventListener('change',()=>{settings.frontView=frontView.value==='front'?'front':'bars';stopFront();saveSettings();refreshView();});
   let barCache = new WeakMap(),barCacheKey = null;
   function draw() {return window.nauticResources?window.nauticResources.measure('Sonde',drawSonar):drawSonar();}
   function drawSonar() {
-    plot.style.opacity = String(1 - settings.alpha / 100);
+    const front=settings.frontView==='front';
+    plot.style.opacity = front?'0.83':String(1 - settings.alpha / 100);
+    plot.classList.toggle('sondeur-front-view',front);frontCaption.hidden=!front;
+    if(!front)stopFront();
     const reliefDemo = settings.demo === 'relief' && !get('sondeurTitle').dataset.live;
     plot.classList.toggle('sondeur-relief-demo', reliefDemo);
-    if (reliefDemo) {
+    if (reliefDemo && !front) {
       drawRelief();
       return;
     }
@@ -788,6 +867,7 @@
       mark.textContent = format.format(depth);
       return mark;
     })); }
+    if(front){drawFront();scheduleFront();return;}
     get('sondeurAlphaValue').textContent = settings.alpha + ' %';
     get('sondeurWidthValue').textContent = settings.width + ' px';
     const visible = visibleBarEntries(history, bars.clientWidth, displayPeriod());
@@ -1030,7 +1110,8 @@
   for (const control of [waveColor, waveThickness, wideMarks, waterSpace]) control.disabled=true;
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
-      if (!plot.hidden && plot.classList.contains('sondeur-relief-demo')) drawRelief();
+      if(!plot.hidden&&settings.frontView==='front')drawFront();
+      else if (!plot.hidden && plot.classList.contains('sondeur-relief-demo')) drawRelief();
     }).observe(plot);
   }
   function simulationTick() {
@@ -1165,7 +1246,7 @@
     plot.style.setProperty('--sondeur-bar-width', settings.width + 'px');
     plot.style.setProperty('--sondeur-half-bar', (settings.width / 2) + 'px');
     plot.style.setProperty('--sondeur-draft-position', (settings.draft / settings.max * 100) + '%');
-    if (!plot.hidden) draw();
+    if (!plot.hidden) draw();else stopFront();
   }
   auto.addEventListener('change', () => {
     settings.auto = auto.checked;
@@ -1215,6 +1296,7 @@
   toggle.addEventListener('contextmenu', event => event.preventDefault());
   refreshView();
   document.addEventListener('visibilitychange', () => {
+    if(document.hidden)stopFront();else if(settings.frontView==='front'&&!plot.hidden){drawFront();scheduleFront();}
     if (document.hidden) {
       // A cancelled, unrecognised search must not leave 297 stuck in live mode.
       if(initialProbe!==null)stopSondeCompletely();

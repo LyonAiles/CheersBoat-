@@ -100,7 +100,7 @@
  const doc=root.document;
  if(!doc)return;
  const C=root.NauticAISCore;
- let rows=new Map(),request=null,timer=0,nextAllowed=0,opened=false,tracking=false,foreground=true,generation=0,fitted=false,phase='Recherche…',directCursor=0;
+ let rows=new Map(),request=null,timer=0,nextAllowed=0,opened=false,tracking=false,foreground=true,generation=0,fitted=false,landed=false,flightGeneration=0,phase='Recherche…',directCursor=0;
  // The session is opt-in. Leaving the chart does not stop reception.
  // A reduced WebView may be throttled or suspended by Android; no extra service.
  const isActive=()=>tracking;
@@ -138,8 +138,10 @@
   const median=values=>{const a=values.slice().sort((x,y)=>x-y),i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2;};
   let bounds=course.map(([lon,lat])=>({lon,lat})),centre=null;
   if(fleetPoints.length){centre={lat:median(fleetPoints.map(p=>p.lat)),lon:median(fleetPoints.map(p=>p.lon))};
-   const ordered=fleetPoints.slice().sort((a,b)=>C.distance(a,centre)-C.distance(b,centre)),n=Math.max(1,Math.ceil(ordered.length*.8));bounds=ordered.slice(0,n);}
-  if(root.nauticFitRaceFleet?.(bounds,centre)){fitted=true;return true;}return false;
+   const ordered=fleetPoints.slice().sort((a,b)=>C.distance(a,centre)-C.distance(b,centre)),n=Math.max(1,Math.ceil(ordered.length*.8));bounds=ordered.slice(0,n);for(const leader of visible.filter(r=>r.estimatedRank>=1&&r.estimatedRank<=3))if(!bounds.includes(leader))bounds.push(leader);}
+  const flight=++flightGeneration;landed=false;
+  const arrived=()=>{if(opened&&flight===flightGeneration){landed=true;notify();}};
+  if(root.nauticFitRaceFleet?.(bounds,centre,arrived)){fitted=true;return true;}return false;
  }
  function cancel(){clearTimeout(timer);timer=0;generation++;request?.abort();request=null;}
  function schedule(){clearTimeout(timer);if(!isActive())return;timer=setTimeout(refresh,Math.max(1000,nextAllowed-Date.now()));}
@@ -175,7 +177,7 @@
   }catch(_){if(token===generation)phase='Relevé indisponible';}
   finally{clearTimeout(deadline);if(token===generation){request=null;notify();schedule();}}
  }
- function close(){if(!opened)return;opened=false;fitted=false;root.nauticCloseAISPopups?.();root.nauticRestoreRaceChart?.();notify(true);}
+ function close(){if(!opened)return;opened=false;fitted=false;landed=false;flightGeneration++;root.nauticCloseAISPopups?.();root.nauticRestoreRaceChart?.();notify(true);}
  function stop(){tracking=false;cancel();close();notify(true);}
  function open(){
   if(opened){fit();return;}
@@ -194,7 +196,19 @@
   if(entry.trackCache?.key!==key){const coords=trackSegments(entry.observations||[],now).map(segment=>segment.map(p=>[p.lon,p.lat]));entry.trackCache={key,coords};}
   return entry.trackCache.coords;
  }
- root.NauticRace={title,logo,tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,fleet,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,course,fit,close};
+ root.NauticRace={title,logo,leaderCards:()=>opened&&landed,tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,fleet,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,course,fit,close};
+ // One original event identity for every entrance, with a readable fallback
+ // when the official image cannot load (offline, server unavailable).
+ function decorateButton(button){
+  if(!button||button.querySelector('.nautic-race-entry-logo'))return;
+  const fallback=doc.createElement('span');fallback.textContent=button.textContent;
+  const img=doc.createElement('img');img.className='nautic-race-entry-logo';img.alt=title;img.referrerPolicy='no-referrer';img.hidden=true;
+  button.replaceChildren(fallback,img);
+  img.onload=()=>{img.hidden=false;fallback.hidden=true;};
+  img.onerror=()=>{img.hidden=true;fallback.hidden=false;};img.src=logo;
+ }
+ root.NauticRace.decorateButton=decorateButton;
+ for(const id of ['nauticRaceOpen','mapRaceRecenter'])decorateButton(doc.getElementById(id));
  root.nauticOpenRace=open;root.nauticCloseRace=close;root.nauticStopRace=stop;
  root.nauticRaceInitialView=()=>opened?{center:{lat:20,lng:5},zoom:1.55,pitch:0,bearing:0}:null;
  root.nauticRaceForeground=value=>{foreground=String(value)!=='false';if(!tracking)return;if(foreground){notify();refresh();}schedule();};

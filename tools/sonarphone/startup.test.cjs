@@ -184,7 +184,9 @@ try {
  assert.deepEqual([...get('sondeurSettings').querySelectorAll('h3')].filter(el=>!el.closest('[hidden]')).map(el=>el.textContent),['Liaison SonarPhone SP200A','Profondeur et seuils']);
  for(const id of ['sondeurAlert','sondeurCaution','sondeurDraft','sonarPhoneStatus'])assert.ok(!reserved.contains(get(id)),id+' stays public');
  assert.ok(get('sonarPhoneConnect').disabled&&get('sondeurDemoStart').disabled);
- const callsBeforeSettings=calls.length;get('sonarPhoneConnect').click();get('sondeurDemoStart').click();assert.equal(calls.length,callsBeforeSettings,'legacy buttons cannot start or stop sonar');
+ const callsBeforeSettings=calls.length;
+ const frontView=get('sondeurFrontView');assert.ok(!reserved.contains(frontView)&&!frontView.disabled);assert.equal(frontView.value,'bars');
+ frontView.value='front';frontView.dispatchEvent(new w.Event('change'));assert.equal(JSON.parse(w.localStorage.getItem('nautic-sondeur-settings')).frontView,'front');assert.equal(calls.length,callsBeforeSettings,'front selection is display-only');frontView.value='bars';frontView.dispatchEvent(new w.Event('change'));get('sonarPhoneConnect').click();get('sondeurDemoStart').click();assert.equal(calls.length,callsBeforeSettings,'legacy buttons cannot start or stop sonar');
  get('sondeurOptions').click();assert.ok(get('sondeurSettings').hidden);
  get('sondeurOptions').click();assert.ok(!get('sondeurSettings').hidden);
  general.close();general.dispatchEvent(new w.Event('close'));assert.ok(get('sondeurSettings').hidden);

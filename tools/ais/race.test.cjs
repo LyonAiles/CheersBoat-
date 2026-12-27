@@ -17,26 +17,27 @@ assert.equal(R.predictionLifetime(360),360);assert.equal(R.predictionLifetime(60
 assert.equal(R.trackSegments(samples,now)[0].length,3);assert.equal(R.trackSegments([...samples,{time:now+60000,lat:0,lon:0}],now+60000)[0].length,3);
 assert.equal(R.retryDelay({headers:{get:()=>null}},now),600000);assert.equal(R.retryDelay({headers:{get:()=>1200}},now),1200000);
 (async()=>{
-const dom=new JSDOM('<div id="mapWrap"></div><dialog id="dialog"><div class="dialogTop"><h2>AIS</h2><button id="dialogClose">×</button></div><div id="dialogContent"></div></dialog>',{runScripts:'outside-only',pretendToBeVisual:true,url:'https://test.local/'});const w=dom.window,d=w.document;
+const dom=new JSDOM('<div id="mapWrap"><button id="nauticRaceOpen">Régate</button><button id="mapRaceRecenter">⛵</button></div><dialog id="dialog"><div class="dialogTop"><h2>AIS</h2><button id="dialogClose">×</button></div><div id="dialogContent"></div></dialog>',{runScripts:'outside-only',pretendToBeVisual:true,url:'https://test.local/'});const w=dom.window,d=w.document;
 try{
 w.Date.now=()=>now;
 const dialog=d.getElementById('dialog');dialog.close=()=>dialog.removeAttribute('open');w.modal=(_,html)=>{d.querySelector('.dialogTop #aisLocalSettings')?.remove();d.getElementById('dialogContent').innerHTML=html;dialog.setAttribute('open','');};
-let calls=0,fits=[],prepared=0,restored=0,frame,overview,focused;
-w.nauticPrepareRaceChart=()=>prepared++;w.nauticRestoreRaceChart=()=>restored++;w.nauticFitRaceFleet=points=>{fits.push(points);return true;};
+let calls=0,fits=[],land,prepared=0,restored=0,frame,overview,focused;
+w.nauticPrepareRaceChart=()=>prepared++;w.nauticRestoreRaceChart=()=>restored++;w.nauticFitRaceFleet=(points,centre,onLand)=>{fits.push(points);land=onLand;return true;};
 w.nauticVectorAIS=(geo,points)=>{frame={geo,points};return true};w.nauticAISOverview=area=>overview=area;w.nauticFocusAISVessel=p=>{focused=p;return true};
 response.features[0].properties.type=36;response.features[0].properties.length=12;response.features[0].properties.beam=4;
 w.fetch=async (url)=>{assert.ok([R.url,...R.areaUrls].includes(url));calls++;return {ok:true,status:200,json:async()=>url===R.url?response:{type:'FeatureCollection',features:url===R.areaUrls[0]?[named]:[]}};};
 for(const n of ['nautic-ais-core','nautic-ais-motion','nautic-ais-journal','nautic-cargo-3d','nautic-ais','nautic-race'])w.eval(fs.readFileSync('app/src/main/assets/'+n+'.js','utf8'));
 const wait=()=>new Promise(r=>setTimeout(r,350));
+for(const id of ['nauticRaceOpen','mapRaceRecenter']){const img=d.querySelector('#'+id+' img');assert.equal(img.src,R.logo);assert.equal(img.hidden,true);img.onload();assert.equal(img.hidden,false);img.onerror();assert.equal(img.hidden,true);}
 assert.equal(calls,0,'no race request at startup');w.nauticOpenRace();await wait();
 assert.equal(calls,3);assert.equal(prepared,1);assert.equal(w.NauticRace.active(),true);assert.equal(d.getElementById('nauticRaceDialog'),null);
-assert.equal(frame.points.filter(p=>!p.ghost).length,3,'stale coordinates do not appear');const sail=frame.points.find(p=>p.id==='503180620');assert.equal(sail.cargo3D.family,'voilier');assert.equal(frame.points.filter(p=>p.raceLeader).length,3);assert.ok(frame.points.filter(p=>p.raceLeader).every(p=>/^≈[123] /.test(p.raceLeader)&&!p.ghost));assert.equal(w.NauticRace.rows().filter(p=>p.estimatedRank!==null).length,3);assert.equal(sail.label,'First Light\n12 × 4 m');assert.ok(w.NauticCargo3D.eligible(frame.points.find(p=>p.id==='503204210')));assert.ok(w.NauticCargo3D.eligible(frame.points.find(p=>p.id==='503180620-ghost')));
+assert.equal(frame.points.filter(p=>!p.ghost).length,3,'stale coordinates do not appear');const sail=frame.points.find(p=>p.id==='503180620');assert.equal(sail.cargo3D.family,'voilier');assert.equal(frame.points.filter(p=>p.raceLeader).length,3);assert.ok(frame.points.filter(p=>p.raceLeader).every(p=>/^≈[123] /.test(p.raceLeader)&&!p.ghost));assert.equal(w.NauticRace.rows().filter(p=>p.estimatedRank!==null).length,3);assert.match(sail.label,/^≈[123] First Light\n12 × 4 m$/);assert.equal(w.NauticRace.leaderCards(),false);land();assert.equal(w.NauticRace.leaderCards(),true);assert.ok(w.NauticCargo3D.eligible(frame.points.find(p=>p.id==='503204210')));assert.ok(w.NauticCargo3D.eligible(frame.points.find(p=>p.id==='503180620-ghost')));
 assert.ok(frame.points.some(p=>p.id==='503180620-ghost'));assert.ok(!frame.points.some(p=>p.id==='503204210-ghost'));assert.ok(!frame.points.some(p=>p.id==='503075540'));assert.equal(overview,null);assert.equal(w.nauticAISWatchSeed().length,0);
 assert.equal(fits.length,1);assert.equal(fits[0].length,3,'fleet heart chosen after actual received positions');assert.match(frame.points.find(p=>p.id==='503999111').html(0,null,16,true),/models\/voilier_profile.png/);
 d.getElementById('aisTrafficStatus').click();assert.equal(d.getElementById('aisRaceLogo').src,R.logo);assert.equal(d.getElementById('nauticRaceFromAIS'),null);assert.doesNotMatch(d.getElementById('aisReceptionRows').textContent,/Dernière position connue|Position ancienne/);assert.match(d.getElementById('aisReceptionRows').textContent,/First Light · 12 × 4 m/);assert.match(d.getElementById('aisReceptionRows').textContent,/Wild Thing 100/);assert.equal(d.getElementById('aisReceptionRows').children.length,91);assert.match(d.getElementById('aisListScope').textContent,/4\/91/);
 d.querySelector('[data-mmsi="503180620"]').click();assert.equal(focused.mmsi,'503180620');assert.equal(dialog.open,false);
 w.nauticRaceForeground(false);w.nauticRaceForeground(true);assert.equal(calls,3,'no extra request before interval');
-w.nauticAISResumeNavigation();await wait();assert.equal(w.NauticRace.active(),false);assert.equal(restored,1);assert.equal(frame.points.length,0);assert.equal(w.NauticRace.tracking(),true,'return to navigation leaves the race collecting');
+w.nauticAISResumeNavigation();await wait();assert.equal(w.NauticRace.active(),false);assert.equal(w.NauticRace.leaderCards(),false);assert.equal(restored,1);assert.equal(frame.points.length,0);assert.equal(w.NauticRace.tracking(),true,'return to navigation leaves the race collecting');
 assert.equal(w.NauticRace.observations('503180620').length,1);
 w.nauticOpenRace();assert.equal(calls,3,'close/reopen cannot bypass cadence');w.nauticCloseRace();
 // The session remains active without its map. Re-entering the foreground

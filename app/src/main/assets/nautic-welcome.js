@@ -18,6 +18,7 @@
   if(state==='none'){
    finished=false;clearTimeout(timer);root.nauticStartupChartHidden=true;
    if(!intro.isConnected)wrap.append(intro);
+   root.NauticRace?.decorateButton?.(race);
    doc.documentElement.classList.remove('nautic-startup');doc.documentElement.classList.add('nautic-welcome-only');
    loading.hidden=true;return;
   }

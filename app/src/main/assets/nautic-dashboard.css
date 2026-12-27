@@ -1148,3 +1148,8 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 
 #app #mapWrap #mapRaceRecenter{position:absolute;box-sizing:border-box;z-index:751;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;right:auto;bottom:auto;border:1px solid #6da0b5;border-radius:10px;color:#e1f6ff;font-size:19px;line-height:1}
 #app #mapWrap #mapRaceRecenter[hidden]{display:none!important}
+
+#mapWrap #nauticStartupIntro #nauticRaceOpen:has(.nautic-race-entry-logo:not([hidden])){padding:5px 12px;background:#f8faf8;border-color:#cfe5df}
+#mapWrap #nauticRaceOpen .nautic-race-entry-logo{display:block;width:clamp(116px,30vw,186px);max-height:80px;object-fit:contain}
+#mapWrap #mapRaceRecenter .nautic-race-entry-logo{display:block;width:100%;height:100%;object-fit:contain;background:#f8faf8;border-radius:8px}
+#mapWrap .nautic-race-entry-logo[hidden],#mapWrap #nauticRaceOpen span[hidden],#mapWrap #mapRaceRecenter span[hidden]{display:none!important}

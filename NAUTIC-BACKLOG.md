@@ -210,3 +210,7 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 - Logo officiel 2026 identifié dans le guide médias CYCA et affiché sur demande à l’ouverture de la fenêtre AIS régate par son URL publique, sans redistribution du fichier dans l'APK. Source : https://www.rolexsydneyhobart.com/media/media-information/
 
 - Traces régate : segments entre relevés datés (6 h / 180 par bateau), interrompus en cas de trou important ou saut incohérent; prolongement estimé pointillé, durée adaptée à la cadence moyenne observée. Collecte partagée ralentie si plusieurs cadences connues sont toutes supérieures à 2 min. Raccourci 1059 sous retour GPS; ancien accès AIS 1054 retiré.
+
+- Identité de la course : logo officiel commun aux deux accès (accueil et retour carte), repli texte hors connexion; titre déplacé au-dessus de la flotte. Rang indicatif dans chaque fiche. Les trois premières fiches compactes se développent à la fin du vol, les leaders sont inclus dans le cadrage.
+
+- Sondeur : deuxième affichage 1060, onde frontale unique centrée à la profondeur reçue, courbure signée selon la variation, dégradé gris-noir. Décor explicite simulé animé par vitesse GPS valide, à l’arrêt sans mouvement; absence d’écho sans fond inventé. Barres conservées et préférences mémorisées.

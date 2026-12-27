@@ -35,6 +35,7 @@ try{
  }
  context.window.nauticVectorAIS(geo,[{...directional,raceSailboat:true,estimatedRank:1,raceLeader:'≈1 Test',cargo3D:cargo.descriptor({raceSailboat:true},1)}]);
  assert.equal(markers[0].el.querySelector('.nautic-race-leader').textContent,'≈1 Test');
+ context.window.NauticRace={leaderCards:()=>true};context.window.nauticVectorAIS(geo,[{...directional,label:'≈1 Test\nMonocoque\n12 m',raceSailboat:true,estimatedRank:1,raceLeader:'≈1 Test'}]);assert.equal(markers[0].el.querySelector('.nautic-race-leader').textContent,'≈1 Test\nMonocoque\n12 m');delete context.window.NauticRace;
  context.window.nauticVectorAIS(geo,[directional]);assert.equal(markers[0].el.querySelector('.nautic-race-leader'),null);delete context.window.NauticCargo3D;
  assert.ok(markers.at(-1).removed);markers.pop(); // discard the test-only ghost from the mock history
  camera.zoom=18;

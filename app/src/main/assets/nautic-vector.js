@@ -150,16 +150,16 @@
   if(!active||!vector||!vector.getSource?.(raceTitleId))return;
   const c=vector.getCenter(),zoom=vector.getZoom(),show=window.NauticRace?.active()&&zoom<13&&chartDistance({lat:c.lat,lon:c.lng},{lat:-38,lon:150})<3000000;
   // Only update when the camera settles or the race changes, never per frame.
-  const key=show?[c.lng.toFixed(5),c.lat.toFixed(5),host.clientWidth,Math.round(zoom*10)].join(':'):'';
+  const key=show?[c.lng.toFixed(5),c.lat.toFixed(5),host.clientWidth,host.clientHeight,Math.round(zoom*10)].join(':'):'';
   if(vector._nauticRaceTitleKey===key)return;vector._nauticRaceTitleKey=key;
   vector.getSource(raceTitleId).setData({type:'FeatureCollection',features:show?[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[c.lng,c.lat]}}]:[]});
-  if(show)vector.setLayoutProperty(raceTitleId,'icon-size',Math.min(1,(host.clientWidth||430)*(zoom<3?Math.max(.35,Math.min(.92,.5*2**(zoom-1.55))):.92)/960));
+  if(show){vector.setLayoutProperty(raceTitleId,'icon-size',Math.min(1,(host.clientWidth||430)*(zoom<3?Math.max(.35,Math.min(.92,.5*2**(zoom-1.55))):.92)/960));vector.setPaintProperty(raceTitleId,'icon-translate',[0,-Math.round((host.clientHeight||600)*.24)]);}
  }
  function installRaceTitle(engine){
   try{const img=raceTitleImage(window.NauticRace?.title||'Sydney–Hobart 2026');if(!img)return;
    engine.addImage(raceTitleId,img);
    engine.addSource(raceTitleId,{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-   engine.addLayer({id:raceTitleId,type:'symbol',source:raceTitleId,maxzoom:13,layout:{'icon-image':raceTitleId,'icon-size':.4,'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport'},paint:{'icon-opacity':['interpolate',['linear'],['zoom'],1,.32,5,.30,10,.23,13,0]}});
+   engine.addLayer({id:raceTitleId,type:'symbol',source:raceTitleId,maxzoom:13,layout:{'icon-image':raceTitleId,'icon-size':.4,'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport'},paint:{'icon-translate-anchor':'viewport','icon-translate':[0,-120],'icon-opacity':['interpolate',['linear'],['zoom'],1,.32,5,.30,10,.23,13,0]}});
    engine.on('moveend',syncRaceTitle);engine.on('resize',syncRaceTitle);syncRaceTitle();
   }catch(_){/* Optional title must never prevent navigation. */}
  }
@@ -1320,8 +1320,10 @@
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
    el.style.visibility=underCompass?'hidden':'';
    let leader=el.querySelector('.nautic-race-leader');
-   if(p.raceLeader&&!p.ghost&&!underCompass){if(!leader){leader=document.createElement('span');leader.className='nautic-race-leader';leader.style.cssText='position:absolute;pointer-events:none;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;font:700 11px/16px sans-serif;color:#f6fcff;text-shadow:0 1px 3px #001c2e;background:#123d52b3;border-radius:4px;padding:0 4px';el.append(leader);}if(leader.textContent!==p.raceLeader)leader.textContent=p.raceLeader;
-    leaders.push({el,leader,q,rank:p.estimatedRank,w:Math.min(180,Math.max(55,p.raceLeader.length*6+8))});
+   if(p.raceLeader&&!p.ghost&&!underCompass){if(!leader){leader=document.createElement('span');leader.className='nautic-race-leader';leader.style.cssText='position:absolute;pointer-events:none;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;font:700 11px/16px sans-serif;color:#f6fcff;text-shadow:0 1px 3px #001c2e;background:#123d52b3;border-radius:4px;padding:0 4px';el.append(leader);}const expanded=window.NauticRace?.leaderCards?.()===true,caption=expanded?p.label:p.raceLeader;
+    if(leader.textContent!==caption)leader.textContent=caption;
+    leader.style.whiteSpace=expanded?'pre-line':'nowrap';leader.style.padding=expanded?'3px 6px':'0 4px';leader.style.border=expanded?'1px solid '+(p.color||'#8fcfe7'):'none';leader.style.background=expanded?'#123d52df':'#123d52b3';
+    const lines=caption.split('\n');leaders.push({el,leader,q,rank:p.estimatedRank,w:Math.min(180,Math.max(55,...lines.map(x=>x.length*6+14))),h:expanded?lines.length*16+8:16});
    }else leader?.remove();
    // The actual GLB stays selected across zoom and pitch changes. Measure both
    // axes so a bow-on cargo at steep pitch also keeps a readable model.
@@ -1350,9 +1352,11 @@
   // with the other leading labels and keeping within the map viewport.
   const used=[],widthLimit=host.clientWidth||bounds?.width||430,heightLimit=host.clientHeight||bounds?.height||600;
   for(const item of leaders.sort((a,b)=>a.rank-b.rank)){
-   const {el,leader,q,w}=item,hw=(parseFloat(el.style.width)||28)/2,hh=(parseFloat(el.style.height)||32)/2,h=16;
-   const near=[[q.x-w/2,q.y+hh+3],[q.x+hw+4,q.y-8],[q.x-hw-w-4,q.y-8],[q.x-w/2,q.y-hh-h-3],[q.x-w/2,q.y+hh+h+5],[q.x-w/2,q.y+hh+2*h+7]];
-   const candidates=near.map(([x,y])=>({x:Math.max(3,Math.min(widthLimit-w-3,x)),y:Math.max(3,Math.min(heightLimit-h-3,y)),w,h}));
+   const {el,leader,q,w,h}=item,hw=(parseFloat(el.style.width)||28)/2,hh=(parseFloat(el.style.height)||32)/2;
+   leader.style.width=w+'px';leader.style.boxSizing='border-box';
+   const near=[[q.x-w/2,q.y+hh+3],[q.x+hw+4,q.y-h/2],[q.x-hw-w-4,q.y-h/2],[q.x-w/2,q.y-hh-h-3],[q.x-w/2,q.y+hh+h+5],[q.x-w/2,q.y+hh+2*h+7]];
+   const topLimit=toolbar?.height&&bounds?Math.max(3,toolbar.bottom-bounds.top+4):3;
+   const candidates=near.map(([x,y])=>({x:Math.max(3,Math.min(widthLimit-w-3,x)),y:Math.max(topLimit,Math.min(heightLimit-h-3,y)),w,h}));
    const box=candidates.find(a=>!used.some(b=>a.x<b.x+b.w+2&&a.x+a.w+2>b.x&&a.y<b.y+b.h+2&&a.y+a.h+2>b.y))||candidates.at(-1);used.push(box);
    leader.style.left=(box.x-q.x+hw)+'px';leader.style.top=(box.y-q.y+hh)+'px';
   }
@@ -2138,7 +2142,7 @@
  
  // Takeoff and landing are camera-only; GPS, alerts and route remain untouched.
  // Fleet overview uses the existing chart, respecting user pan after first fit.
- window.nauticFitRaceFleet=(points,centre=null)=>{
+ window.nauticFitRaceFleet=(points,centre=null,onLand=null)=>{
   const valid=(points||[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
   if(!valid.length||wrap.classList.contains('nautic-no-chart')||window.nauticStartupChartHidden)return false;
   window.nauticMapFreePan=true;
@@ -2146,9 +2150,9 @@
    const south=Math.min(...valid.map(p=>p.lat)),north=Math.max(...valid.map(p=>p.lat)),west=Math.min(...valid.map(p=>p.lon)),east=Math.max(...valid.map(p=>p.lon));
    const c=centre||{lat:(south+north)/2,lon:(west+east)/2},dy=Math.max(.04,Math.abs(north-c.lat),Math.abs(south-c.lat)),dx=Math.max(.04,Math.abs(east-c.lon),Math.abs(west-c.lon));
    const camera=vector.cameraForBounds?.([[c.lon-dx,c.lat-dy],[c.lon+dx,c.lat+dy]],{padding:48,maxZoom:11,bearing:0,pitch:0});
-   return flyChartTo({center:[c.lon,c.lat],zoom:Number.isFinite(camera?.zoom)?Math.min(11,camera.zoom):9,pitch:mapPitch,bearing:0,padding:{top:0,bottom:0,left:0,right:0}},null,startupGlobe);
+   return flyChartTo({center:[c.lon,c.lat],zoom:Number.isFinite(camera?.zoom)?Math.min(11,camera.zoom):9,pitch:mapPitch,bearing:0,padding:{top:0,bottom:0,left:0,right:0}},()=>{onLand?.();paintAISMarkers();},startupGlobe);
   }
-  if(navigationMapEngine(options.mapEngine)==='legacy'&&map){map.fitBounds(valid.map(p=>[p.lat,p.lon]),{padding:[40,40],maxZoom:12});return true;}
+  if(navigationMapEngine(options.mapEngine)==='legacy'&&map){map.fitBounds(valid.map(p=>[p.lat,p.lon]),{padding:[40,40],maxZoom:12});onLand?.();return true;}
   return false;
  };
  window.nauticAISTakeoff=()=>{
