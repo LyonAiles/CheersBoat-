@@ -2,11 +2,11 @@
   "version": 1,
   "race": "sydney-hobart-2026",
   "source": "https://www.rolexsydneyhobart.com/race/2026/results/",
-  "asOf": "2026-12-27T09:40:00+00:00",
+  "asOf": "2026-12-27T16:20:00+00:00",
   "leaders": [
     "Tribeca LOYAL",
     "InfoTrack",
-    "Wild Thing 100"
+    "Palm Beach XI"
   ],
   "retired": [
     "Foggy Dew (DH)",
@@ -16,714 +16,714 @@
     {
       "name": "Tribeca LOYAL",
       "rank": 1,
-      "lat": -40.483333333333334,
-      "lon": 150.9,
-      "speed": 16.9,
-      "course": 177.0
+      "lat": -41.61666666666667,
+      "lon": 149.81666666666666,
+      "speed": 15.3,
+      "course": 233.0
     },
     {
       "name": "InfoTrack",
       "rank": 2,
-      "lat": -40.45,
-      "lon": 151.05,
-      "speed": 16.3,
-      "course": 194.0
-    },
-    {
-      "name": "Wild Thing 100",
-      "rank": 3,
-      "lat": -39.9,
-      "lon": 150.93333333333334,
-      "speed": 14.6,
-      "course": 185.0
+      "lat": -41.53333333333333,
+      "lon": 149.98333333333332,
+      "speed": 14.4,
+      "course": 240.0
     },
     {
       "name": "Palm Beach XI",
-      "rank": 4,
-      "lat": -40.166666666666664,
-      "lon": 151.5,
-      "speed": 11.7,
-      "course": 189.0
+      "rank": 3,
+      "lat": -41.13333333333333,
+      "lon": 150.46666666666667,
+      "speed": 14.2,
+      "course": 250.0
     },
     {
-      "name": "URM Group",
-      "rank": 5,
-      "lat": -39.416666666666664,
-      "lon": 150.75,
-      "speed": 10.9,
-      "course": 202.0
+      "name": "Wild Thing 100",
+      "rank": 4,
+      "lat": -40.78333333333333,
+      "lon": 150.03333333333333,
+      "speed": 14.0,
+      "course": 277.0
     },
     {
       "name": "Ichi Ban",
+      "rank": 5,
+      "lat": -40.55,
+      "lon": 150.81666666666666,
+      "speed": 12.9,
+      "course": 169.0
+    },
+    {
+      "name": "URM Group",
       "rank": 6,
-      "lat": -39.06666666666667,
-      "lon": 150.93333333333334,
-      "speed": 16.0,
-      "course": 192.0
+      "lat": -40.1,
+      "lon": 150.03333333333333,
+      "speed": 9.0,
+      "course": 263.0
     },
     {
       "name": "Moneypenny",
       "rank": 7,
-      "lat": -38.916666666666664,
-      "lon": 150.7,
-      "speed": 14.3,
-      "course": 199.0
+      "lat": -39.88333333333333,
+      "lon": 150.16666666666666,
+      "speed": 10.4,
+      "course": 259.0
     },
     {
       "name": "Alive",
       "rank": 8,
-      "lat": -38.68333333333333,
-      "lon": 150.53333333333333,
-      "speed": 10.4,
-      "course": 194.0
+      "lat": -39.68333333333333,
+      "lon": 150.0,
+      "speed": 8.7,
+      "course": 151.0
     },
     {
       "name": "No Limit",
       "rank": 9,
-      "lat": -38.4,
-      "lon": 150.48333333333332,
-      "speed": 9.9,
-      "course": 193.0
+      "lat": -39.36666666666667,
+      "lon": 150.01666666666668,
+      "speed": 7.5,
+      "course": 207.0
     },
     {
       "name": "KD5",
       "rank": 10,
-      "lat": -38.0,
-      "lon": 150.5,
-      "speed": 12.1,
-      "course": 182.0
+      "lat": -39.11666666666667,
+      "lon": 150.36666666666667,
+      "speed": 9.4,
+      "course": 203.0
     },
     {
       "name": "Smuggler",
       "rank": 11,
-      "lat": -37.85,
-      "lon": 150.65,
-      "speed": 11.9,
-      "course": 171.0
+      "lat": -39.0,
+      "lon": 150.7,
+      "speed": 11.4,
+      "course": 193.0
     },
     {
       "name": "Islero",
       "rank": 12,
-      "lat": -37.9,
-      "lon": 150.91666666666666,
-      "speed": 10.7,
-      "course": 202.0
+      "lat": -39.0,
+      "lon": 150.71666666666667,
+      "speed": 9.6,
+      "course": 203.0
     },
     {
       "name": "Antipodes",
       "rank": 13,
-      "lat": -37.71666666666667,
-      "lon": 151.63333333333333,
-      "speed": 7.6,
-      "course": 178.0
-    },
-    {
-      "name": "Sticky",
-      "rank": 14,
-      "lat": -37.61666666666667,
-      "lon": 151.46666666666667,
-      "speed": 7.4,
-      "course": 216.0
+      "lat": -38.5,
+      "lon": 151.21666666666667,
+      "speed": 8.4,
+      "course": 159.0
     },
     {
       "name": "Gusto",
+      "rank": 14,
+      "lat": -38.28333333333333,
+      "lon": 150.76666666666668,
+      "speed": 10.7,
+      "course": 189.0
+    },
+    {
+      "name": "Sticky",
       "rank": 15,
-      "lat": -37.46666666666667,
-      "lon": 151.15,
-      "speed": 5.3,
-      "course": 234.0
+      "lat": -38.25,
+      "lon": 151.03333333333333,
+      "speed": 9.1,
+      "course": 190.0
     },
     {
       "name": "BACK 2 BLACK",
       "rank": 16,
-      "lat": -37.25,
-      "lon": 150.81666666666666,
-      "speed": 6.2,
-      "course": 235.0
-    },
-    {
-      "name": "Burning Palms",
-      "rank": 17,
-      "lat": -37.25,
-      "lon": 151.61666666666667,
-      "speed": 6.1,
-      "course": 203.0
-    },
-    {
-      "name": "Minerva",
-      "rank": 18,
-      "lat": -37.233333333333334,
-      "lon": 151.63333333333333,
-      "speed": 5.7,
-      "course": 212.0
+      "lat": -37.96666666666667,
+      "lon": 150.5,
+      "speed": 10.4,
+      "course": 171.0
     },
     {
       "name": "Yendys",
-      "rank": 19,
-      "lat": -37.25,
-      "lon": 151.75,
-      "speed": 2.9,
-      "course": 204.0
-    },
-    {
-      "name": "MRV",
-      "rank": 20,
-      "lat": -37.13333333333333,
-      "lon": 151.6,
-      "speed": 4.0,
-      "course": 201.0
-    },
-    {
-      "name": "Caol Ila",
-      "rank": 21,
-      "lat": -36.983333333333334,
-      "lon": 151.13333333333333,
-      "speed": 1.0,
-      "course": 296.0
-    },
-    {
-      "name": "Ambition",
-      "rank": 22,
-      "lat": -36.916666666666664,
-      "lon": 150.93333333333334,
-      "speed": 5.6,
-      "course": 237.0
-    },
-    {
-      "name": "Vixen Racing",
-      "rank": 23,
-      "lat": -37.083333333333336,
-      "lon": 151.5,
-      "speed": 3.2,
-      "course": 211.0
+      "rank": 17,
+      "lat": -37.88333333333333,
+      "lon": 151.45,
+      "speed": 3.5,
+      "course": 219.0
     },
     {
       "name": "First Light (DH)",
-      "rank": 24,
-      "lat": -37.53333333333333,
-      "lon": 152.66666666666666,
-      "speed": 6.2,
-      "course": 207.0
-    },
-    {
-      "name": "Cockatoo",
-      "rank": 25,
-      "lat": -37.5,
-      "lon": 152.61666666666667,
-      "speed": 4.8,
-      "course": 250.0
-    },
-    {
-      "name": "Min River (DH)",
-      "rank": 26,
-      "lat": -37.53333333333333,
-      "lon": 152.71666666666667,
-      "speed": 5.8,
-      "course": 198.0
+      "rank": 18,
+      "lat": -38.2,
+      "lon": 152.23333333333332,
+      "speed": 8.4,
+      "course": 210.0
     },
     {
       "name": "Free Bowl of Soup",
+      "rank": 19,
+      "lat": -38.15,
+      "lon": 152.2,
+      "speed": 6.3,
+      "course": 162.0
+    },
+    {
+      "name": "Burning Palms",
+      "rank": 20,
+      "lat": -37.75,
+      "lon": 151.2,
+      "speed": 4.2,
+      "course": 223.0
+    },
+    {
+      "name": "Min River (DH)",
+      "rank": 21,
+      "lat": -38.1,
+      "lon": 152.18333333333334,
+      "speed": 6.4,
+      "course": 198.0
+    },
+    {
+      "name": "Minerva",
+      "rank": 22,
+      "lat": -37.733333333333334,
+      "lon": 151.31666666666666,
+      "speed": 3.2,
+      "course": 214.0
+    },
+    {
+      "name": "Cockatoo",
+      "rank": 23,
+      "lat": -38.06666666666667,
+      "lon": 152.21666666666667,
+      "speed": 6.1,
+      "course": 202.0
+    },
+    {
+      "name": "MRV",
+      "rank": 24,
+      "lat": -37.6,
+      "lon": 151.05,
+      "speed": 4.2,
+      "course": 212.0
+    },
+    {
+      "name": "Ragtime",
+      "rank": 25,
+      "lat": -38.083333333333336,
+      "lon": 152.38333333333333,
+      "speed": 7.1,
+      "course": 242.0
+    },
+    {
+      "name": "Caol Ila",
+      "rank": 26,
+      "lat": -37.46666666666667,
+      "lon": 150.78333333333333,
+      "speed": 5.5,
+      "course": 181.0
+    },
+    {
+      "name": "Ambition",
       "rank": 27,
-      "lat": -37.5,
-      "lon": 152.68333333333334,
-      "speed": 5.4,
-      "course": 174.0
+      "lat": -37.38333333333333,
+      "lon": 150.6,
+      "speed": 6.9,
+      "course": 190.0
     },
     {
-      "name": "Pretty Woman",
+      "name": "Vixen Racing",
       "rank": 28,
-      "lat": -37.016666666666666,
-      "lon": 151.46666666666667,
-      "speed": 5.4,
-      "course": 266.0
+      "lat": -37.45,
+      "lon": 151.06666666666666,
+      "speed": 5.1,
+      "course": 227.0
     },
     {
-      "name": "V5",
+      "name": "Chutzpah",
       "rank": 29,
-      "lat": -36.93333333333333,
-      "lon": 151.28333333333333,
-      "speed": 3.7,
-      "course": 287.0
+      "lat": -37.81666666666667,
+      "lon": 152.11666666666667,
+      "speed": 7.5,
+      "course": 215.0
     },
     {
       "name": "Tempo",
       "rank": 30,
-      "lat": -36.833333333333336,
-      "lon": 150.93333333333334,
-      "speed": 3.6,
-      "course": 226.0
-    },
-    {
-      "name": "Kraken Sails Toecutter",
-      "rank": 31,
-      "lat": -37.016666666666666,
-      "lon": 151.58333333333334,
-      "speed": 3.9,
-      "course": 253.0
-    },
-    {
-      "name": "Chutzpah",
-      "rank": 32,
-      "lat": -37.36666666666667,
-      "lon": 152.55,
-      "speed": 2.0,
-      "course": 220.0
-    },
-    {
-      "name": "Ragtime",
-      "rank": 33,
-      "lat": -37.55,
-      "lon": 153.0,
-      "speed": 2.9,
-      "course": 234.0
-    },
-    {
-      "name": "Unicoin",
-      "rank": 34,
-      "lat": -37.28333333333333,
-      "lon": 152.46666666666667,
-      "speed": 1.9,
-      "course": 144.0
-    },
-    {
-      "name": "Kanreki",
-      "rank": 35,
-      "lat": -37.233333333333334,
-      "lon": 152.4,
-      "speed": 2.0,
-      "course": 208.0
-    },
-    {
-      "name": "Cadence & Co Odin",
-      "rank": 36,
-      "lat": -37.233333333333334,
-      "lon": 152.45,
-      "speed": 2.2,
-      "course": 253.0
-    },
-    {
-      "name": "Hutchies Yeah Baby",
-      "rank": 37,
-      "lat": -36.78333333333333,
-      "lon": 151.23333333333332,
-      "speed": 2.7,
-      "course": 280.0
-    },
-    {
-      "name": "Making Waves Kayle",
-      "rank": 38,
-      "lat": -36.666666666666664,
-      "lon": 150.86666666666667,
-      "speed": 2.7,
-      "course": 212.0
+      "lat": -37.266666666666666,
+      "lon": 150.51666666666668,
+      "speed": 8.4,
+      "course": 182.0
     },
     {
       "name": "Calibre 12",
-      "rank": 39,
-      "lat": -37.416666666666664,
-      "lon": 152.91666666666666,
-      "speed": 2.8,
-      "course": 187.0
+      "rank": 31,
+      "lat": -37.9,
+      "lon": 152.36666666666667,
+      "speed": 7.8,
+      "course": 216.0
     },
     {
-      "name": "Pacman (DH)",
-      "rank": 40,
-      "lat": -37.3,
-      "lon": 152.7,
-      "speed": 2.4,
-      "course": 249.0
-    },
-    {
-      "name": "Brittany Double (DH)",
-      "rank": 41,
-      "lat": -37.3,
-      "lon": 152.71666666666667,
-      "speed": 3.8,
-      "course": 235.0
-    },
-    {
-      "name": "Sintara",
-      "rank": 42,
-      "lat": -37.28333333333333,
-      "lon": 152.7,
-      "speed": 3.1,
-      "course": 249.0
-    },
-    {
-      "name": "Llama II",
-      "rank": 43,
-      "lat": -37.35,
-      "lon": 152.85,
-      "speed": 5.1,
-      "course": 202.0
-    },
-    {
-      "name": "Veloce",
-      "rank": 44,
-      "lat": -37.083333333333336,
-      "lon": 152.25,
-      "speed": 4.8,
-      "course": 201.0
+      "name": "Pretty Woman",
+      "rank": 32,
+      "lat": -37.36666666666667,
+      "lon": 151.03333333333333,
+      "speed": 4.3,
+      "course": 216.0
     },
     {
       "name": "Wings",
-      "rank": 45,
-      "lat": -37.3,
-      "lon": 152.86666666666667,
-      "speed": 6.3,
-      "course": 188.0
-    },
-    {
-      "name": "Shimmer",
-      "rank": 46,
-      "lat": -37.15,
-      "lon": 152.63333333333333,
-      "speed": 1.2,
+      "rank": 33,
+      "lat": -37.88333333333333,
+      "lon": 152.5,
+      "speed": 6.6,
       "course": 213.0
     },
     {
-      "name": "PRCM Employment Hero",
-      "rank": 47,
-      "lat": -36.516666666666666,
-      "lon": 150.8,
-      "speed": 5.5,
+      "name": "Llama II",
+      "rank": 34,
+      "lat": -37.88333333333333,
+      "lon": 152.5,
+      "speed": 6.9,
+      "course": 208.0
+    },
+    {
+      "name": "Sintara",
+      "rank": 35,
+      "lat": -37.8,
+      "lon": 152.33333333333334,
+      "speed": 6.9,
+      "course": 215.0
+    },
+    {
+      "name": "V5",
+      "rank": 36,
+      "lat": -37.25,
+      "lon": 150.86666666666667,
+      "speed": 3.0,
+      "course": 188.0
+    },
+    {
+      "name": "Unicoin",
+      "rank": 37,
+      "lat": -37.61666666666667,
+      "lon": 151.98333333333332,
+      "speed": 4.8,
+      "course": 240.0
+    },
+    {
+      "name": "Pacman (DH)",
+      "rank": 38,
+      "lat": -37.7,
+      "lon": 152.23333333333332,
+      "speed": 5.2,
+      "course": 230.0
+    },
+    {
+      "name": "Cadence & Co Odin",
+      "rank": 39,
+      "lat": -37.65,
+      "lon": 152.11666666666667,
+      "speed": 5.9,
+      "course": 202.0
+    },
+    {
+      "name": "Brittany Double (DH)",
+      "rank": 40,
+      "lat": -37.733333333333334,
+      "lon": 152.33333333333334,
+      "speed": 6.6,
+      "course": 219.0
+    },
+    {
+      "name": "Kraken Sails Toecutter",
+      "rank": 41,
+      "lat": -37.3,
+      "lon": 151.16666666666666,
+      "speed": 3.4,
       "course": 205.0
     },
     {
-      "name": "Tenacity",
-      "rank": 48,
-      "lat": -36.56666666666667,
-      "lon": 150.98333333333332,
-      "speed": 1.4,
-      "course": 169.0
-    },
-    {
-      "name": "Le Tiroflan",
-      "rank": 49,
-      "lat": -36.516666666666666,
-      "lon": 150.85,
-      "speed": 3.8,
-      "course": 168.0
-    },
-    {
-      "name": "Mudgee Concrete",
-      "rank": 50,
-      "lat": -36.53333333333333,
-      "lon": 150.91666666666666,
-      "speed": 4.6,
+      "name": "Kanreki",
+      "rank": 42,
+      "lat": -37.61666666666667,
+      "lon": 152.21666666666667,
+      "speed": 3.9,
       "course": 190.0
     },
     {
+      "name": "PRCM Employment Hero",
+      "rank": 43,
+      "lat": -37.0,
+      "lon": 150.36666666666667,
+      "speed": 7.3,
+      "course": 185.0
+    },
+    {
+      "name": "Shimmer",
+      "rank": 44,
+      "lat": -37.53333333333333,
+      "lon": 152.33333333333334,
+      "speed": 3.7,
+      "course": 218.0
+    },
+    {
+      "name": "Making Waves Kayle",
+      "rank": 45,
+      "lat": -36.916666666666664,
+      "lon": 150.7,
+      "speed": 7.1,
+      "course": 211.0
+    },
+    {
+      "name": "PhillipCapital Faster Forward",
+      "rank": 46,
+      "lat": -36.833333333333336,
+      "lon": 150.31666666666666,
+      "speed": 6.3,
+      "course": 199.0
+    },
+    {
+      "name": "Veloce",
+      "rank": 47,
+      "lat": -37.21666666666667,
+      "lon": 151.85,
+      "speed": 1.8,
+      "course": 232.0
+    },
+    {
+      "name": "Navy One",
+      "rank": 48,
+      "lat": -37.4,
+      "lon": 152.36666666666667,
+      "speed": 4.0,
+      "course": 205.0
+    },
+    {
       "name": "Ariel",
+      "rank": 49,
+      "lat": -37.016666666666666,
+      "lon": 151.36666666666667,
+      "speed": 5.1,
+      "course": 173.0
+    },
+    {
+      "name": "GWM Pennant Hills",
+      "rank": 50,
+      "lat": -36.733333333333334,
+      "lon": 150.33333333333334,
+      "speed": 9.3,
+      "course": 172.0
+    },
+    {
+      "name": "Love & War",
       "rank": 51,
-      "lat": -36.71666666666667,
-      "lon": 151.58333333333334,
-      "speed": 2.6,
-      "course": 224.0
+      "lat": -36.75,
+      "lon": 150.41666666666666,
+      "speed": 8.1,
+      "course": 182.0
     },
     {
       "name": "Wots Next",
       "rank": 52,
-      "lat": -36.5,
-      "lon": 150.85,
-      "speed": 5.7,
-      "course": 202.0
+      "lat": -36.78333333333333,
+      "lon": 150.6,
+      "speed": 7.4,
+      "course": 177.0
+    },
+    {
+      "name": "Le Tiroflan",
+      "rank": 53,
+      "lat": -36.8,
+      "lon": 150.66666666666666,
+      "speed": 8.2,
+      "course": 179.0
+    },
+    {
+      "name": "Prime Example",
+      "rank": 54,
+      "lat": -36.733333333333334,
+      "lon": 150.46666666666667,
+      "speed": 7.4,
+      "course": 182.0
+    },
+    {
+      "name": "Clockwork",
+      "rank": 55,
+      "lat": -36.68333333333333,
+      "lon": 150.3,
+      "speed": 8.8,
+      "course": 180.0
+    },
+    {
+      "name": "Mudgee Concrete",
+      "rank": 56,
+      "lat": -36.733333333333334,
+      "lon": 150.61666666666667,
+      "speed": 7.3,
+      "course": 186.0
     },
     {
       "name": "Verite (DH)",
-      "rank": 53,
-      "lat": -36.5,
-      "lon": 150.88333333333333,
-      "speed": 4.8,
-      "course": 178.0
+      "rank": 57,
+      "lat": -36.7,
+      "lon": 150.61666666666667,
+      "speed": 7.7,
+      "course": 258.0
     },
     {
-      "name": "Vertigo",
-      "rank": 54,
+      "name": "Tenacity",
+      "rank": 58,
+      "lat": -36.7,
+      "lon": 150.61666666666667,
+      "speed": 7.9,
+      "course": 253.0
+    },
+    {
+      "name": "BCI Origami",
+      "rank": 59,
       "lat": -36.63333333333333,
-      "lon": 151.36666666666667,
-      "speed": 3.4,
-      "course": 221.0
+      "lon": 150.3,
+      "speed": 8.2,
+      "course": 183.0
+    },
+    {
+      "name": "Flying Fish Arctos",
+      "rank": 60,
+      "lat": -36.6,
+      "lon": 150.28333333333333,
+      "speed": 9.2,
+      "course": 174.0
     },
     {
       "name": "Employment Hero Alliance (DH)",
-      "rank": 55,
-      "lat": -36.65,
-      "lon": 151.51666666666668,
-      "speed": 5.1,
-      "course": 212.0
+      "rank": 61,
+      "lat": -36.86666666666667,
+      "lon": 151.3,
+      "speed": 4.4,
+      "course": 253.0
+    },
+    {
+      "name": "Midnight Rambler (DH)",
+      "rank": 62,
+      "lat": -37.38333333333333,
+      "lon": 152.7,
+      "speed": 6.0,
+      "course": 204.0
+    },
+    {
+      "name": "Abracadabra",
+      "rank": 63,
+      "lat": -36.583333333333336,
+      "lon": 150.23333333333332,
+      "speed": 7.5,
+      "course": 183.0
+    },
+    {
+      "name": "Hutchies Yeah Baby",
+      "rank": 64,
+      "lat": -36.75,
+      "lon": 150.95,
+      "speed": 6.1,
+      "course": 264.0
     },
     {
       "name": "She's the Culprit",
-      "rank": 56,
-      "lat": -36.483333333333334,
-      "lon": 150.9,
-      "speed": 4.0,
-      "course": 166.0
-    },
-    {
-      "name": "Beautemps",
-      "rank": 57,
-      "lat": -36.483333333333334,
-      "lon": 150.98333333333332,
-      "speed": 0.9,
-      "course": 202.0
-    },
-    {
-      "name": "Supernova",
-      "rank": 58,
-      "lat": -36.46666666666667,
-      "lon": 151.0,
-      "speed": 4.6,
-      "course": 233.0
+      "rank": 65,
+      "lat": -36.666666666666664,
+      "lon": 150.76666666666668,
+      "speed": 5.8,
+      "course": 189.0
     },
     {
       "name": "Jupiter (DH)",
-      "rank": 59,
-      "lat": -36.46666666666667,
-      "lon": 150.96666666666667,
-      "speed": 3.9,
-      "course": 201.0
+      "rank": 66,
+      "lat": -36.63333333333333,
+      "lon": 150.71666666666667,
+      "speed": 6.4,
+      "course": 188.0
     },
     {
-      "name": "Blue Planet (DH)",
-      "rank": 60,
+      "name": "Magic (DH)",
+      "rank": 67,
+      "lat": -36.583333333333336,
+      "lon": 150.56666666666666,
+      "speed": 7.3,
+      "course": 184.0
+    },
+    {
+      "name": "Challenge",
+      "rank": 68,
       "lat": -36.516666666666666,
-      "lon": 151.23333333333332,
-      "speed": 1.7,
-      "course": 247.0
+      "lon": 150.4,
+      "speed": 8.9,
+      "course": 192.0
     },
     {
-      "name": "Disko Trooper (DH)",
-      "rank": 61,
-      "lat": -36.45,
-      "lon": 151.01666666666668,
-      "speed": 4.7,
-      "course": 234.0
-    },
-    {
-      "name": "Navy One",
-      "rank": 62,
-      "lat": -37.03333333333333,
-      "lon": 152.7,
-      "speed": 6.5,
-      "course": 203.0
-    },
-    {
-      "name": "Magellan",
-      "rank": 63,
-      "lat": -36.483333333333334,
-      "lon": 151.2,
-      "speed": 3.0,
-      "course": 278.0
+      "name": "Beautemps",
+      "rank": 69,
+      "lat": -36.56666666666667,
+      "lon": 150.66666666666666,
+      "speed": 5.1,
+      "course": 192.0
     },
     {
       "name": "OrderXpress Mondo",
-      "rank": 64,
-      "lat": -36.416666666666664,
-      "lon": 150.98333333333332,
-      "speed": 2.7,
-      "course": 232.0
+      "rank": 70,
+      "lat": -36.55,
+      "lon": 150.58333333333334,
+      "speed": 6.5,
+      "course": 188.0
     },
     {
-      "name": "GWM Pennant Hills",
-      "rank": 65,
-      "lat": -36.36666666666667,
-      "lon": 150.76666666666668,
-      "speed": 5.2,
-      "course": 221.0
-    },
-    {
-      "name": "Love & War",
-      "rank": 66,
-      "lat": -36.35,
-      "lon": 150.78333333333333,
-      "speed": 3.6,
-      "course": 220.0
-    },
-    {
-      "name": "Wyuna",
-      "rank": 67,
-      "lat": -36.4,
-      "lon": 151.11666666666667,
-      "speed": 0.9,
+      "name": "Vertigo",
+      "rank": 71,
+      "lat": -36.666666666666664,
+      "lon": 151.16666666666666,
+      "speed": 2.4,
       "course": 250.0
     },
     {
-      "name": "Cyan Moon",
-      "rank": 68,
-      "lat": -36.46666666666667,
-      "lon": 151.31666666666666,
-      "speed": 3.4,
-      "course": 208.0
+      "name": "Supernova",
+      "rank": 72,
+      "lat": -36.56666666666667,
+      "lon": 150.78333333333333,
+      "speed": 3.7,
+      "course": 218.0
+    },
+    {
+      "name": "Top Cat",
+      "rank": 73,
+      "lat": -36.45,
+      "lon": 150.36666666666667,
+      "speed": 9.3,
+      "course": 187.0
+    },
+    {
+      "name": "Disko Trooper (DH)",
+      "rank": 74,
+      "lat": -36.55,
+      "lon": 150.86666666666667,
+      "speed": 2.6,
+      "course": 255.0
+    },
+    {
+      "name": "Roaring Forty (DH)",
+      "rank": 75,
+      "lat": -36.45,
+      "lon": 150.4,
+      "speed": 6.2,
+      "course": 200.0
+    },
+    {
+      "name": "Fontana",
+      "rank": 76,
+      "lat": -36.43333333333333,
+      "lon": 150.36666666666667,
+      "speed": 7.5,
+      "course": 187.0
+    },
+    {
+      "name": "Blue Planet (DH)",
+      "rank": 77,
+      "lat": -36.516666666666666,
+      "lon": 151.08333333333334,
+      "speed": 1.6,
+      "course": 275.0
+    },
+    {
+      "name": "Magellan",
+      "rank": 78,
+      "lat": -36.483333333333334,
+      "lon": 151.06666666666666,
+      "speed": 0.9,
+      "course": 0.0
+    },
+    {
+      "name": "Akonga",
+      "rank": 79,
+      "lat": -36.516666666666666,
+      "lon": 151.3,
+      "speed": 4.2,
+      "course": 222.0
+    },
+    {
+      "name": "Wyuna",
+      "rank": 80,
+      "lat": -36.4,
+      "lon": 150.9,
+      "speed": 2.3,
+      "course": 259.0
     },
     {
       "name": "Inner Circle",
-      "rank": 69,
-      "lat": -36.38333333333333,
-      "lon": 151.15,
-      "speed": 0.8,
+      "rank": 81,
+      "lat": -36.416666666666664,
+      "lon": 150.98333333333332,
+      "speed": 1.1,
       "course": 0.0
     },
     {
       "name": "Wild Oats",
-      "rank": 70,
-      "lat": -36.36666666666667,
-      "lon": 151.11666666666667,
-      "speed": 1.2,
-      "course": 274.0
-    },
-    {
-      "name": "PhillipCapital Faster Forward",
-      "rank": 71,
-      "lat": -36.25,
-      "lon": 150.68333333333334,
-      "speed": 6.2,
-      "course": 204.0
-    },
-    {
-      "name": "Challenge",
-      "rank": 72,
-      "lat": -36.3,
-      "lon": 150.9,
-      "speed": 3.4,
-      "course": 264.0
-    },
-    {
-      "name": "Akonga",
-      "rank": 73,
-      "lat": -36.43333333333333,
-      "lon": 151.48333333333332,
-      "speed": 4.5,
-      "course": 197.0
-    },
-    {
-      "name": "Midnight Rambler (DH)",
-      "rank": 74,
-      "lat": -36.916666666666664,
-      "lon": 152.83333333333334,
-      "speed": 5.7,
-      "course": 135.0
-    },
-    {
-      "name": "Magic (DH)",
-      "rank": 75,
-      "lat": -36.2,
-      "lon": 150.73333333333332,
-      "speed": 4.8,
-      "course": 204.0
-    },
-    {
-      "name": "Clockwork",
-      "rank": 76,
-      "lat": -36.1,
-      "lon": 150.53333333333333,
-      "speed": 5.1,
-      "course": 199.0
+      "rank": 82,
+      "lat": -36.38333333333333,
+      "lon": 150.86666666666667,
+      "speed": 2.6,
+      "course": 238.0
     },
     {
       "name": "Rising Sun",
-      "rank": 77,
-      "lat": -36.233333333333334,
-      "lon": 151.1,
-      "speed": 5.6,
-      "course": 207.0
-    },
-    {
-      "name": "Prime Example",
-      "rank": 78,
-      "lat": -36.15,
-      "lon": 150.8,
-      "speed": 6.8,
-      "course": 227.0
-    },
-    {
-      "name": "Flying Fish Arctos",
-      "rank": 79,
-      "lat": -36.1,
-      "lon": 150.61666666666667,
-      "speed": 5.4,
-      "course": 177.0
-    },
-    {
-      "name": "BCI Origami",
-      "rank": 80,
-      "lat": -36.1,
-      "lon": 150.65,
-      "speed": 3.5,
-      "course": 195.0
-    },
-    {
-      "name": "Abracadabra",
-      "rank": 81,
-      "lat": -36.083333333333336,
-      "lon": 150.63333333333333,
-      "speed": 4.0,
-      "course": 199.0
-    },
-    {
-      "name": "Top Cat",
-      "rank": 82,
-      "lat": -36.016666666666666,
-      "lon": 150.65,
-      "speed": 3.4,
-      "course": 177.0
-    },
-    {
-      "name": "Roaring Forty (DH)",
       "rank": 83,
-      "lat": -36.05,
-      "lon": 150.83333333333334,
-      "speed": 3.9,
-      "course": 183.0
+      "lat": -36.36666666666667,
+      "lon": 150.91666666666666,
+      "speed": 1.6,
+      "course": 157.0
     },
     {
-      "name": "Titoki (DH)",
+      "name": "Cyan Moon",
       "rank": 84,
-      "lat": -36.11666666666667,
-      "lon": 151.41666666666666,
-      "speed": 5.3,
-      "course": 252.0
+      "lat": -36.4,
+      "lon": 151.11666666666667,
+      "speed": 2.0,
+      "course": 281.0
     },
     {
-      "name": "Fontana",
+      "name": "Inukshuk (DH)",
       "rank": 85,
-      "lat": -35.93333333333333,
-      "lon": 150.68333333333334,
-      "speed": 5.3,
-      "course": 223.0
+      "lat": -36.21666666666667,
+      "lon": 150.43333333333334,
+      "speed": 6.1,
+      "course": 189.0
     },
     {
       "name": "Troubadour",
       "rank": 86,
-      "lat": -35.95,
-      "lon": 151.05,
-      "speed": 5.9,
-      "course": 214.0
-    },
-    {
-      "name": "Inukshuk (DH)",
-      "rank": 87,
-      "lat": -35.85,
-      "lon": 150.71666666666667,
-      "speed": 5.7,
-      "course": 204.0
+      "lat": -36.25,
+      "lon": 150.7,
+      "speed": 5.6,
+      "course": 192.0
     },
     {
       "name": "Western Morning",
+      "rank": 87,
+      "lat": -36.11666666666667,
+      "lon": 150.48333333333332,
+      "speed": 6.5,
+      "course": 171.0
+    },
+    {
+      "name": "Titoki (DH)",
       "rank": 88,
-      "lat": -35.75,
-      "lon": 150.81666666666666,
-      "speed": 6.8,
-      "course": 211.0
+      "lat": -36.15,
+      "lon": 150.93333333333334,
+      "speed": 2.3,
+      "course": 258.0
     },
     {
       "name": "Carpe Diem X",
       "rank": 89,
-      "lat": -35.53333333333333,
-      "lon": 150.7,
-      "speed": 5.7,
-      "course": 172.0
+      "lat": -36.0,
+      "lon": 150.5,
+      "speed": 6.8,
+      "course": 155.0
     },
     {
       "name": "Foggy Dew (DH)",
@@ -734,5 +734,5 @@
       "retired": true
     }
   ],
-  "id": "6ecc8bc52f271d5d40d9d9ba861d137d"
+  "id": "6b674125175f2d37eb3010492ecd5d34"
 }
