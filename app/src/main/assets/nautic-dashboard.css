@@ -1162,3 +1162,11 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 #mapWrap .nautic-welcome-race-label{overflow-wrap:anywhere;white-space:normal;text-align:center}
 #mapWrap #nauticWelcomeRaces small{font-size:9px;font-weight:400;opacity:.8}
 #mapWrap #nauticStartupIntro.nautic-welcome-waiting > :not(#nauticStartupLoading){display:none!important}
+
+/* Welcome tide clock: independent of the map projection, no navigation arrow. */
+#mapWrap #nauticWelcomeTide{position:absolute;left:4%;right:4%;bottom:3%;pointer-events:none}
+#mapWrap #nauticWelcomeTide[hidden]{display:none!important}
+#mapWrap .nautic-welcome-tide-track{position:relative;height:clamp(18px,4vh,24px);overflow:hidden;border:1px solid #6da0b5;border-radius:20px;background:#368ed0a8;box-shadow:inset 0 1px 5px #0a263999}
+#mapWrap .nautic-welcome-tide-bubble{position:absolute;inset-block:0;width:71.111%;border-radius:100px;pointer-events:none}
+#mapWrap .nautic-welcome-tide-label{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-shadow:0 1px 3px #07293c;font:600 11px/1 sans-serif}
+#mapWrap #nauticStartupIntro:has(#nauticWelcomeTide:not([hidden])) .nautic-welcome-gallery{bottom:calc(3% + 32px)}

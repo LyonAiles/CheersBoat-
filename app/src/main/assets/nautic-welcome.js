@@ -13,6 +13,7 @@
  const mapImage=doc.createElement('span');mapImage.className='nautic-welcome-race-mark';mapImage.textContent='🌍';mapImage.setAttribute('aria-hidden','true');
  const mapLabel=doc.createElement('span');mapLabel.className='nautic-welcome-race-label';mapLabel.textContent='Carte';mapButton.append(mapImage,mapLabel);choices.append(mapButton);
  const races=doc.createElement('div');races.id='nauticWelcomeRaces';races.setAttribute('aria-label','Régates');choices.append(races);
+ const tidal=doc.createElement('div');tidal.id='nauticWelcomeTide';tidal.hidden=true;tidal.innerHTML='<div class="nautic-welcome-tide-track"><span class="nautic-welcome-tide-bubble"></span><span class="nautic-welcome-tide-label"></span></div>';intro.append(tidal);
  const loading=doc.createElement('small');loading.id='nauticStartupLoading';loading.hidden=true;loading.setAttribute('role','status');intro.append(loading);wrap.append(intro);
  let timer=0,preloaded=false,state='loading',holding=true,visible=true;
  const tr=value=>root.NauticCatalog?.uiText(value)||value;
@@ -43,7 +44,7 @@
   if(visible&&holding){arm();refreshRaces();return;}
   visible=true;holding=true;root.nauticStartupChartHidden=true;
   if(!intro.isConnected)wrap.append(intro);
-  refreshRaces();render();arm();
+  refreshRaces();render();root.dispatchEvent(new Event('nauticwelcomeopen'));arm();
  };
  // A race chosen before a map is loaded releases the cover only when the
  // selected chart is ready. A previously loaded map needs no reload.

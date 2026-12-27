@@ -41,7 +41,7 @@
  function loadWaterways(){const bridge=window.NauticAndroid,ref=lastReference,point=ref?.point;if(!bridge?.tidalWaterways||!point||ref.viewport&&C.distance(point,C.station)>9500||context?.edge&&context.edge.directionKnown!==false&&['river','tidal_channel'].includes(context.edge.waterwayKind)&&(!context.nantesReference||context.kind==='nantes')||now()-osmAttempt<30*60000||osmCenter&&C.distance(point,osmCenter)<3500&&now()-osmAttempt<6*3600000)return;osmAttempt=now();osmCenter={lat:Math.round(point.lat*100)/100,lon:Math.round(point.lon*100)/100};try{bridge.tidalWaterways(++osmRequest,osmCenter.lat,osmCenter.lon,context?.kind==='nantes');}catch(_){}}
 
  window.nauticTidalWaterwaysResult=raw=>{try{const r=JSON.parse(raw);if(r.request!==osmRequest||!Array.isArray(r.elements))return;osm=C.osmEdges(r.elements);lastCtx=0;paint();}catch(_){}};
- function load(){if(!nantesReference()||pending||now()-lastAttempt<(tides.length?20:5)*60000||document.hidden||!foreground)return;lastAttempt=now();const bridge=window.NauticAndroid;if(!bridge?.tidalCurrentNantes)return;pending=true;const id=++request;try{bridge.tidalCurrentNantes(id,!tides.length||now()-tidesReceived>12*3600000||tides.at(-1)?.time-now()<18*3600000);}catch(_){pending=false;}setTimeout(()=>{if(request===id)pending=false;},40000);}
+ function load(local=nantesReference()){if(!local||pending||now()-lastAttempt<(tides.length?20:5)*60000||document.hidden||!foreground)return;lastAttempt=now();const bridge=window.NauticAndroid;if(!bridge?.tidalCurrentNantes)return;pending=true;const id=++request;try{bridge.tidalCurrentNantes(id,!tides.length||now()-tidesReceived>12*3600000||tides.at(-1)?.time-now()<18*3600000);}catch(_){pending=false;}setTimeout(()=>{if(request===id)pending=false;},40000);}
  window.nauticTidalCurrentResult=raw=>{try{const r=JSON.parse(raw);if(r.request!==request)return;pending=false;if(typeof r.html==='string'){const parsed=C.fromHtml(r.html,DOMParser);if(parsed.length){tides=parsed;tidesReceived=now();try{localStorage.setItem(tideCacheKey,JSON.stringify({tides,received:tidesReceived}));}catch(_){}}}const flow=C.flows(r.flow);if(flow.length){obs=flow;received=now();}events=C.reversals(tides,obs);paint();}catch(_){pending=false;}};
  const visible=el=>{if(!el||el.hidden||el===chip||el===marker)return false;const css=getComputedStyle(el);return css.display!=='none'&&css.visibility!=='hidden'&&el.getBoundingClientRect().width>0;};
  const rect=(el)=>el.getBoundingClientRect();const intersects=(a,b,pad=3)=>a.left<b.right+pad&&a.right>b.left-pad&&a.top<b.bottom+pad&&a.bottom>b.top-pad;
@@ -122,7 +122,23 @@
   if(visibleRiver&&context.anchor&&Number.isFinite(context.anchor.lat)&&Number.isFinite(context.anchor.lon))focusPoint={lat:context.anchor.lat,lon:context.anchor.lon};
   return {visibleRiver,drawn:false};
  }
- function paint(){if(!foreground||document.hidden||window.nauticStartupChartHidden||wrap.classList.contains('nautic-no-chart')||window.nauticMapInteracting||window.nauticTidalCameraMoving?.()){hide();return;}detect();if(!lastReference){hide();return;}loadWaterways();if(!context){hide();return;}load();const t=now(),state=context.kind==='nantes'&&(lastReference.viewport||freshFix())&&received&&t-received<=2*3600000&&t-obs.at(-1)?.t<=2*3600000?C.forecast(events,t):null;
+ // The welcome clock follows the boat's valid GPS, not the hidden map or
+ // the remote race being inspected. Reuse the same cached data and request cadence.
+ function paintWelcome(){
+  const bar=document.getElementById('nauticWelcomeTide');if(!bar)return;
+  bar.hidden=true;if(!foreground||document.hidden||!window.nauticStartupChartHidden||!validFix())return;
+  const local=C.context(fix,[])?.kind==='nantes';if(!local)return;
+  load(local);const t=now(),state=freshFix()&&received&&t-received<=2*3600000&&t-obs.at(-1)?.t<=2*3600000?C.forecast(events,t):null,phase=C.tidalPhase(tides,t);
+  const current=C.currentBubble(state,t),bubble=current.mode==='unknown'?C.tideBubble(phase,t):current;if(bubble.mode==='unknown')return;
+  const comet=C.cometStyle(bubble),gradient=bar.querySelector('.nautic-welcome-tide-bubble'),track=bar.querySelector('.nautic-welcome-tide-track'),label=bar.querySelector('.nautic-welcome-tide-label');
+  const stops=[0,.15,.30,.50,.68,.85,1];
+  gradient.style.left=(Math.min(comet.x1,comet.x2)/90*100)+'%';
+  gradient.style.background='linear-gradient(to '+(comet.x2>comet.x1?'right':'left')+', '+comet.stops.map((v,i)=>'rgba(255,41,41,'+v.toFixed(3)+') '+stops[i]*100+'%').join(', ')+')';
+  gradient.style.opacity=String(comet.redOpacity);gradient.style.filter=comet.redBlur>.05?'blur('+comet.redBlur+'px)':'none';track.style.backgroundColor='rgba(54,142,208,'+comet.blueOpacity+')';
+  const text=current.mode==='turning'?'Étale prob.':current.mode==='established'?(state.prev.direction==='flot'?'Flot estim.':'Jusant estim.'):(phase.rising?'Marée : flux':'Marée : reflux');
+  label.textContent=window.NauticCatalog?.uiText?.(text)||text;bar.dataset.clock=bubble.mode==='tide'?'tide':'current';bar.hidden=false;
+ }
+ function paint(){paintWelcome();if(!foreground||document.hidden||window.nauticStartupChartHidden||wrap.classList.contains('nautic-no-chart')||window.nauticMapInteracting||window.nauticTidalCameraMoving?.()){hide();return;}detect();if(!lastReference){hide();return;}loadWaterways();if(!context){hide();return;}load();const t=now(),state=context.kind==='nantes'&&(lastReference.viewport||freshFix())&&received&&t-received<=2*3600000&&t-obs.at(-1)?.t<=2*3600000?C.forecast(events,t):null;
   const published=nantesReference()?C.nextPublishedTide(tides,t):null,phase=nantesReference()?C.tidalPhase(tides,t):null;
   // A mapped tidal river alone is not tide information. Until real hours or
   // a valid current estimate exist, display neither the label nor the arrow.
@@ -153,8 +169,8 @@
   if(textFor(actual)!==textFor(predicted)){setLabel(actual);placeChip(b,placement.drawn?[...used,rect(marker)]:used);}
 
  }
- window.addEventListener('nauticgpsfix',e=>{fix=e.detail;if(now()-lastCtx>=5000){detect();paint();}});window.addEventListener('nauticmapbusy',hide);window.addEventListener('nautictidalmapstart',hide);window.addEventListener('nautictidalmapend',()=>{lastCtx=0;paint();});window.addEventListener('nauticmapidle',()=>{lastCtx=0;paint();});window.addEventListener('nautictidalviewport',()=>{lastCtx=0;paint();});window.addEventListener('nauticmapfollow',()=>{lastCtx=0;paint();});window.addEventListener('nauticstartupmap',()=>{lastCtx=0;paint();});window.addEventListener('resize',paint);window.addEventListener('nautic-language-change',paint);document.addEventListener('visibilitychange',paint);window.addEventListener('nauticvisibility',paint);
+ window.addEventListener('nauticgpsfix',e=>{fix=e.detail;paintWelcome();if(now()-lastCtx>=5000){detect();paint();}});window.addEventListener('nauticmapbusy',hide);window.addEventListener('nautictidalmapstart',hide);window.addEventListener('nautictidalmapend',()=>{lastCtx=0;paint();});window.addEventListener('nauticmapidle',()=>{lastCtx=0;paint();});window.addEventListener('nautictidalviewport',()=>{lastCtx=0;paint();});window.addEventListener('nauticmapfollow',()=>{lastCtx=0;paint();});window.addEventListener('nauticstartupmap',()=>{lastCtx=0;paint();});window.addEventListener('nauticwelcomeopen',paint);window.addEventListener('resize',paint);window.addEventListener('nautic-language-change',paint);document.addEventListener('visibilitychange',paint);window.addEventListener('nauticvisibility',paint);
  // Native activity explicitly marks the dashboard foreground state, even in a paused WebView.
- window.nauticTidalForeground=v=>{foreground=v===true||v==='true';if(foreground)paint();else hide();};
+ window.nauticTidalForeground=v=>{foreground=v===true||v==='true';if(foreground)paint();else{hide();paintWelcome();}};
  (window.nauticEvery||setInterval)(paint,5000,true);
 })();

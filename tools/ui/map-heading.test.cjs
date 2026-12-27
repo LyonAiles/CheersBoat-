@@ -12,6 +12,6 @@ const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8'),but
 // A palette reload carries the complete camera and explicitly restores it
 // after applying the new style's projection (not a second race landing).
 assert.match(source,/const view=\{center:vector\.getCenter\(\),zoom:vector\.getZoom\(\),bearing:vector\.getBearing\(\),pitch:vector\.getPitch\(\),padding:vector\.getPadding\?\.\(\),preserveCamera:true\}/);
-assert.match(source,/applyGlobe\(vector,startupGlobe\?'globe':options\.mapProjection\);if\(view\?\.preserveCamera\)\{vector\.jumpTo\(\{center:\[view\.center\.lng,view\.center\.lat\],zoom:view\.zoom,bearing:view\.bearing,pitch:view\.pitch,padding:view\.padding\}\)/);
-assert.match(source,/applyGlobe\(engine,options\.mapProjection\);engine\.jumpTo\(\{\.\.\.target\}\);chartFlightActive=false/);
+assert.match(source,/applyGlobe\(vector,startupGlobe\?'globe':chartProjection\(\)\);if\(view\?\.preserveCamera\)\{vector\.jumpTo\(\{center:\[view\.center\.lng,view\.center\.lat\],zoom:view\.zoom,bearing:view\.bearing,pitch:view\.pitch,padding:view\.padding\}\)/);
+assert.match(source,/applyGlobe\(engine,raceTravel\?'mercator':chartProjection\(\)\);engine\.jumpTo\(\{\.\.\.target\}\);chartFlightActive=false/);
 console.log('PASS camera restoration after projection/palette change and final landing');

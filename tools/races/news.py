@@ -41,6 +41,20 @@ class Results(HTMLParser):
         if tag == 'tr' and self.row is not None:
             self.rows.append((self.row, ' '.join((self.yacht or '').split()))); self.row = None; self.link = False
 
+def coordinates(text):
+    # Organizer's displayed degrees/minutes, not an extrapolation from AIS.
+    m=re.search(r"(\d{1,2})\s*°\s*(\d{1,2}(?:\.\d+)?)\s*['′’]\s*([NS])\s+(\d{1,3})\s*°\s*(\d{1,2}(?:\.\d+)?)\s*['′’]\s*([EW])",text,re.I)
+    if not m:return None
+    a,am,ns,b,bm,ew=m.groups();am,bm=float(am),float(bm)
+    if am>=60 or bm>=60:return None
+    lat=(int(a)+am/60)*(-1 if ns.upper()=='S' else 1);lon=(int(b)+bm/60)*(-1 if ew.upper()=='W' else 1)
+    return (lat,lon) if -50<=lat<=-25 and 140<=lon<=165 else None
+
+def number(text,minimum,maximum):
+    try:v=float(text)
+    except (ValueError,TypeError):return None
+    return v if minimum<=v<=maximum else None
+
 def parse(html, now):
     p = Results(); p.feed(html)
     text = ' '.join(' '.join(p.parts).split())
@@ -49,17 +63,24 @@ def parse(html, now):
     if not m: raise ValueError('missing results time')
     stamp = dt.datetime.strptime(m[1],'%d %b %Y, %I:%M:%S %p').replace(tzinfo=ZoneInfo('Australia/Sydney')).astimezone(dt.timezone.utc)
     if not dt.timedelta(minutes=-10) <= now-stamp <= dt.timedelta(hours=6): raise ValueError('stale results')
-    rank, retired = {}, set()
+    rank, retired, boats = {}, set(), {}
     for cells,name in p.rows:
         name=name.rstrip(' *').strip()
         if not name or len(name)>100 or not cells: continue
-        if any(re.fullmatch(r'(?:RET|RETIRED|DNF|WITHDRAWN)(?:\s*[-–]\s*(?:AT SEA|IN PORT))?',v,re.I) for v in cells): retired.add(name); continue
+        if any(re.fullmatch(r'(?:RET|RETIRED|DNF|WITHDRAWN)(?:\s*[-–]\s*(?:AT SEA|IN PORT))?',v,re.I) for v in cells):
+            retired.add(name);boats[name]={'name':name,'retired':True};continue
+        order=int(cells[0]) if cells[0].isdigit() and 1<=int(cells[0])<=1000 else None
+        boat={'name':name,'rank':order};pos=coordinates(cells[2]) if len(cells)>2 else None
+        if pos:
+            boat.update(lat=pos[0],lon=pos[1],speed=number(cells[5],0,60) if len(cells)>5 else None,course=number(cells[6],0,359.999) if len(cells)>6 else None)
+        if name in boats:raise ValueError('duplicate yacht')
+        boats[name]=boat
         if cells[0] in ('1','2','3'):
             i=int(cells[0]);
             if i in rank and rank[i]!=name: raise ValueError('ambiguous rank')
             rank[i]=name
     if set(rank)!={1,2,3} or len(set(rank.values()))!=3: raise ValueError('incomplete podium')
-    return {'version':1,'race':RACE,'source':SOURCE,'asOf':stamp.isoformat(),'leaders':[rank[i] for i in (1,2,3)],'retired':sorted(retired)}
+    return {'version':1,'race':RACE,'source':SOURCE,'asOf':stamp.isoformat(),'leaders':[rank[i] for i in (1,2,3)],'retired':sorted(retired),'boats':list(boats.values())}
 
 def results_url(now):
     # The latest slot may be offered before its results arrive. Select the
@@ -92,7 +113,7 @@ def update(path, now):
     # Retirements once confirmed remain confirmed; a missing row is not a reversal.
     data['retired']=sorted(set(data['retired'])|set(old.get('retired',[])))
     if all(data[k]==old.get(k) for k in ('race','leaders','retired')): data['id']=old['id']
-    else: data['id']=hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()[:32]
+    else: data['id']=hashlib.sha256(json.dumps({k:data[k] for k in ('race','asOf','leaders','retired')},sort_keys=True).encode()).hexdigest()[:32]
     path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
 
 if __name__=='__main__':

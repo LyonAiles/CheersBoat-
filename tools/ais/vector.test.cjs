@@ -60,7 +60,7 @@ try{
  // geographic camera and reattaching all chart overlays on load.
  const oldView={center:{lat:47.2,lng:-1.5},zoom:11,bearing:43,pitch:55};let startedView=null,detached=false,removed=false;
  const oldVector={getCenter:()=>oldView.center,getZoom:()=>oldView.zoom,getBearing:()=>oldView.bearing,getPitch:()=>oldView.pitch,remove:()=>{removed=true},getLayer:()=>null};
- const styleTest={globeOverviewPending:false,startupGlobe:false,applyGlobe(){},syncGlobeOverlays(){},options:{},vector:oldVector,vectorPalette:'liberty',palette:v=>['liberty','bright','positron','dark','fiord'].includes(v)?v:'liberty',lastQuery:0,signButton:{},signs:[],navigationMapEngine:v=>v,request:0,failed:false,active:true,host:{style:{}},$:()=>({style:{}}),window:{nauticWaterOnly:{detach:m=>{assert.equal(m,oldVector);detached=true}}},start:view=>{startedView=view},lastCamera:null,lastRender:'',renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){}};
+ const styleTest={chartProjection:()=>styleTest.options.mapProjection,globeOverviewPending:false,startupGlobe:false,applyGlobe(){},syncGlobeOverlays(){},options:{},vector:oldVector,vectorPalette:'liberty',palette:v=>['liberty','bright','positron','dark','fiord'].includes(v)?v:'liberty',lastQuery:0,signButton:{},signs:[],navigationMapEngine:v=>v,request:0,failed:false,active:true,host:{style:{}},$:()=>({style:{}}),window:{nauticWaterOnly:{detach:m=>{assert.equal(m,oldVector);detached=true}}},start:view=>{startedView=view},lastCamera:null,lastRender:'',renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){}};
  vm.createContext(styleTest);vm.runInContext(s.slice(s.indexOf(' function signsEnabled()'),s.indexOf(' function mapWorks()')),styleTest);vm.runInContext(s.slice(s.indexOf(' function settings(next)'),s.indexOf(' window.nauticApplyNavigation=settings;')),styleTest);
  styleTest.settings({mapEngine:'vector',mapPalette:'liberty'});assert.equal(startedView,null,'unchanged palette does not reload the map');
  styleTest.chartFlightActive=true;styleTest.paletteDeferred=false;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.equal(startedView,null);assert.equal(styleTest.paletteDeferred,true);styleTest.chartFlightActive=false;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.ok(detached&&removed);assert.equal(startedView.center,oldView.center);assert.equal(startedView.zoom,11);assert.equal(startedView.bearing,43);assert.equal(startedView.pitch,55);
@@ -114,10 +114,10 @@ try{
  vm.runInContext(s.slice(s.indexOf(' function lightFlight('),s.indexOf(' window.nauticMapZoomBy=')),context);
  assert.equal(context.window.nauticAISTakeoff(),true);assert.equal(calls[0].pitch,0);assert.ok(calls[0].zoom<7);
  assert.equal(context.window.nauticAISLand({lat:15,lon:-61}),true);assert.equal(calls[1].zoom,13);assert.equal(calls[1].pitch,70);assert.equal(calls[1].center[0],-61);
- // Race landing preserves a broad, shallow 3D field and reserves title space.
- context.startupGlobe=false;context.vector.cameraForBounds=(_bounds,opts)=>{assert.equal(opts.pitch,35);assert.ok(opts.padding.top>opts.padding.bottom);return {zoom:9};};
+ // Race landing uses a closer, steep 3D field and reserves title space.
+ context.startupGlobe=false;context.vector.cameraForBounds=(_bounds,opts)=>{assert.equal(opts.pitch,60);assert.ok(opts.padding.top>opts.padding.bottom);return {zoom:9};};
  assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05}]),true);
- assert.equal(calls.at(-1).pitch,35);assert.ok(calls.at(-1).padding.top>calls.at(-1).padding.bottom);
+ assert.equal(calls.at(-1).pitch,60);assert.ok(calls.at(-1).padding.top>calls.at(-1).padding.bottom);
  // Three nearly coincident leaders: real coordinates are unchanged, cards
  // remain below the title and do not overlap one another.
  Object.defineProperty(host,'clientWidth',{value:430});Object.defineProperty(host,'clientHeight',{value:600});

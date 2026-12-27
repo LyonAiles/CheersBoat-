@@ -74,6 +74,12 @@ w.nauticMapTidalView=()=>nantes;w.dispatchEvent(new w.Event('nautictidalviewport
 w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.86,lon:2.35,t:time+12000,acc:8}}));
 w.dispatchEvent(new w.Event('nautictidalviewport'));assert.equal(arrows.hidden,false,'free pan does not depend on the boat position');
 
+// The welcome tide bar is GPS-local, independent of the chart's position.
+const welcome=w.document.createElement('div');welcome.id='nauticWelcomeTide';welcome.hidden=true;welcome.innerHTML='<div class="nautic-welcome-tide-track"><span class="nautic-welcome-tide-bubble"></span><span class="nautic-welcome-tide-label"></span></div>';w.document.querySelector('#mapWrap').append(welcome);
+w.nauticStartupChartHidden=true;w.nauticMapTidalView=()=>nantes;w.dispatchEvent(new w.Event('nauticwelcomeopen'));assert.equal(welcome.hidden,true,'distant GPS must not use a tide from the map viewport');
+w.nauticMapTidalView=()=>({lat:-40,lon:150});w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{...nantes,t:time+12000,acc:8}}));
+assert.equal(welcome.hidden,false);assert.equal(welcome.dataset.clock,'tide');assert.match(welcome.textContent,/Marée : flux/);assert.equal(arrows.hidden,true);assert.equal(welcome.querySelector('svg'),null);assert.equal(calls,1,'welcome reuses the same coast data');
+w.nauticStartupChartHidden=false;w.nauticMapTidalView=()=>nantes;w.dispatchEvent(new w.Event('nauticstartupmap'));assert.equal(welcome.hidden,true);
 let cameraMoving=true;w.nauticTidalCameraMoving=()=>cameraMoving;w.dispatchEvent(new w.Event('nautictidalmapstart'));assert.equal(arrows.hidden,true,'hide before programmatic map movement');w.dispatchEvent(new w.Event('nautictidalviewport'));assert.equal(arrows.hidden,true,'do not redraw during inertia or zoom');cameraMoving=false;w.dispatchEvent(new w.Event('nautictidalmapend'));assert.equal(arrows.hidden,false,'reappear only after camera settles');
 w.nauticTidalForeground('false');assert.equal(chip.hidden,true);assert.equal(w.document.querySelector('#nauticTidalArrows').hidden,true);ui.window.close();dom.window.close();
 console.log('PASS tidal source parsing, local time and midnight, flow delay, range checks, uncertain inversion, estuary inference, passive display');

@@ -7,7 +7,7 @@
  let known={'First Light':'503180620','Min River':'503204210','Disko Trooper':'503097760','Wild Thing 100':'503118290','Roaring Forty':'503075540'};
  const colors=['#61c9f3','#f9c86b','#7ce1af','#f297a4','#c6b6ff','#58dfcf','#ffab77'];
  let fleet=names.map((name,i)=>({name,id:known[name]||null,color:colors[i%colors.length]}));
- const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(DH\)$/i,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const normalize=s=>String(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(DH\)$/i,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  let byName=new Map(fleet.map(b=>[normalize(b.name),b]));
  const base='https://ais.openwaters.io/v1/vessels?';
  let url=base+'mmsi='+Object.values(known).join(',');
@@ -128,7 +128,20 @@
   if(n)message+=lang==='en'?` Confirmed retirements: ${retired}${n>3?` and ${n-3} others`:''}.`:lang==='nl'?` Bevestigde opgaven: ${retired}${n>3?` en ${n-3} andere`:''}.`:` Abandons confirmés : ${retired}${n>3?` et ${n-3} autres`:''}.`;
   return message.length<=450?{id:data.id,message}:null;
  }
- const api={fleet,url,areaUrls,course,title,logo,catalogue,validateRace,raceProgress,estimatedRanks,read,appearance,racePrediction,reportCadence,predictionLifetime,trackSegments,retryDelay,directBatch,poll,backgroundPoll,day,newsBulletin};
+ // The organizer gives a separate position feed for competitors without AIS.
+ // IDs are local race keys, not invented MMSIs; deduplicate by roster name.
+ function officialFleet(data,race,now=Date.now()){
+  const time=Date.parse(data?.asOf);
+  if(data?.version!==1||race!=='sydney-hobart-2026'||data.race!==race||data.source!==newsSource||!Number.isFinite(time)||time<courseStart||time>now+600000||now-time>6*3600000||!Array.isArray(data.boats)||data.boats.length>1000)return null;
+  const records=new Map(),ranks=new Set();
+  for(const b of data.boats){if(typeof b?.name!=='string'||!b.name.trim()||b.name.length>100)continue;const key=normalize(b.name);if(!key||records.has(key))continue;
+   const rank=Number.isInteger(b.rank)&&b.rank>0&&b.rank<=1000?b.rank:null;if(rank&&ranks.has(rank))return null;if(rank)ranks.add(rank);
+   const retired=b.retired===true||data.retired?.some?.(n=>normalize(n)===key),position=!retired&&Number.isFinite(b.lat)&&Number.isFinite(b.lon)&&b.lat>=-50&&b.lat<=-25&&b.lon>=140&&b.lon<=165;
+   records.set(key,{name:b.name,key,time,rank,retired:!!retired,position,lat:position?b.lat:null,lon:position?b.lon:null,speed:Number.isFinite(b.speed)&&b.speed>=0&&b.speed<=60?b.speed*1.852:null,course:Number.isFinite(b.course)&&b.course>=0&&b.course<360?b.course:null});
+  }for(const name of Array.isArray(data.retired)?data.retired:[]){if(typeof name!=='string'||!name.trim()||name.length>100)continue;const key=normalize(name);if(!records.has(key))records.set(key,{name,key,time,rank:null,retired:true,position:false,lat:null,lon:null,speed:null,course:null});}return records.size?records:null;
+ }
+ function headOfRace(entries){const live=entries.filter(r=>r.raceVisible&&!r.raceRetired&&Number.isFinite(r.lat)&&Number.isFinite(r.lon));const ranked=live.filter(r=>r.estimatedRank>0).sort((a,b)=>a.estimatedRank-b.estimatedRank);const ordered=ranked.length?ranked:live.slice().sort((a,b)=>raceProgress(a).remaining-raceProgress(b).remaining);if(!ordered.length)return [];const lead=ordered[0];return [lead,...ordered.slice(1,3).filter(p=>gapDistance(lead,p)<=45000)];}
+ const api={fleet,url,areaUrls,course,title,logo,catalogue,validateRace,raceProgress,estimatedRanks,read,appearance,racePrediction,reportCadence,predictionLifetime,trackSegments,retryDelay,directBatch,poll,backgroundPoll,day,newsBulletin,officialFleet,headOfRace};
  if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
  const doc=root.document;
  if(!doc)return;
@@ -136,24 +149,29 @@
  let rows=new Map(),request=null,timer=0,nextAllowed=0,opened=false,tracking=false,foreground=true,generation=0,fitted=false,landed=false,flightGeneration=0,phase='Recherche…',directCursor=0,cacheLoaded=false;
  const dismissedLeaders=new Set();
  // No extra AIS call, no speech while the navigation screen is in use.
- let newsTimer=0,newsRequest=null,newsLastCheck=0,newsLastRace='';
+ let newsTimer=0,newsRequest=null,newsLastCheck=0,newsLastRace='',official=new Map(),officialHistory=new Map(),latestNews=null;
  const newsInterval=15*60000;
  function stopNews(){clearTimeout(newsTimer);newsTimer=0;newsRequest?.abort();newsRequest=null;root.NauticAndroid?.stopRaceComment?.();}
  function watchNews(){
   clearTimeout(newsTimer);newsTimer=0;
-  if(!opened||!landed||!foreground||doc.hidden||!root.NauticAndroid?.speakRaceComment||selectedId!=='sydney-hobart-2026')return;
+  if(!opened||!foreground||doc.hidden||selectedId!=='sydney-hobart-2026')return;
   if(newsRequest)return;
   const wait=newsLastRace===selectedId?newsInterval-(Date.now()-newsLastCheck):0;
   if(wait>0){newsTimer=setTimeout(watchNews,wait);return;}
   newsLastRace=selectedId;newsLastCheck=Date.now();const race=selectedId,ctl=new AbortController();newsRequest=ctl;
   const deadline=setTimeout(()=>ctl.abort(),5000);
   root.fetch('https://raw.githubusercontent.com/LyonAiles/CheersBoat-/race-catalog/news.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>r.ok?r.json():null).then(data=>{
-   if(newsRequest!==ctl||!opened||!landed||!foreground||doc.hidden||race!==selectedId)return;
-   const lang=root.NauticCatalog?.language?.()||'fr',bulletin=newsBulletin(data,race,lang);
-   if(bulletin)root.NauticAndroid.speakRaceComment(race,bulletin.id,bulletin.message,lang);
-  }).catch(()=>{}).finally(()=>{clearTimeout(deadline);if(newsRequest===ctl){newsRequest=null;watchNews();}});
+   if(newsRequest!==ctl||!opened||!foreground||doc.hidden||race!==selectedId)return;
+   latestNews=data;const records=officialFleet(data,race);if(records){official=records;
+    for(const [key,b] of official){if(!b.position)continue;const history=officialHistory.get(key)||[];if(!history.length||history.at(-1).time<b.time)history.push({lat:b.lat,lon:b.lon,time:b.time});officialHistory.set(key,history.filter(p=>Date.now()-p.time<=6*3600000).slice(-180));}
+    try{root.localStorage.setItem('cheersboat-race-official:'+race,JSON.stringify(data));}catch(_){}notify();
+   }speakLatest();
+  }).catch(()=>{}).finally(()=>{clearTimeout(deadline);if(newsRequest===ctl){newsRequest=null;if(!fitted&&(official.size||rows.size||!request))fit();watchNews();}});
  }
 
+ function speakLatest(){if(!landed||!opened||!foreground||doc.hidden||!latestNews)return;const lang=root.NauticCatalog?.language?.()||'fr',bulletin=newsBulletin(latestNews,selectedId,lang);if(bulletin)root.NauticAndroid?.speakRaceComment?.(selectedId,bulletin.id,bulletin.message,lang);}
+ function restoreOfficial(){try{const data=JSON.parse(root.localStorage.getItem('cheersboat-race-official:'+selectedId)||'null'),records=officialFleet(data,selectedId);if(records){official=records;latestNews=data;}}catch(_){}}
+ function roster(){if(!official.size)return fleet;const all=[...official.values()].map((b,i)=>({...byName.get(b.key),name:b.name,color:byName.get(b.key)?.color||colors[i%colors.length]}));return official.size>=fleet.length?all:[...all,...fleet.filter(b=>!official.has(normalize(b.name)))];}
  // The session is opt-in. Leaving the chart does not stop reception.
  // A reduced WebView may be throttled or suspended by Android; no extra service.
  const isActive=()=>tracking;
@@ -163,8 +181,18 @@
  function notify(force=false){if(!opened&&!force)return;root.dispatchEvent(new Event('nautic-race-change'));}
  function materialize(now=Date.now()){
   const entries=[...rows.values()].map(({raw,ais})=>({...ais,raceDated:raw.dated,raceOpacity:appearance(raw,now).opacity,raceVisible:appearance(raw,now).visible,reportMean:reportCadence(rows.get(raw.id)?.observations||[])}));
-  const ranks=estimatedRanks(entries,now);
-  return entries.map(r=>({...r,estimatedRank:ranks.get(String(r.mmsi))??null}));
+  const byKey=new Map(entries.map(r=>[normalize(r.name),r]));
+  for(const b of official.values()){
+   const previous=byKey.get(b.key),history=officialHistory.get(b.key)||[],fresh=now-b.time<=6*3600000;
+   if(b.retired){if(previous)byKey.delete(b.key);continue;}
+   if(!fresh)continue;
+   if(b.position&&(!previous||!previous.raceDated||previous.time<b.time)){
+    const id=previous?.mmsi||byName.get(b.key)?.id||'race-'+b.key;
+    byKey.set(b.key,{...previous,mmsi:id,name:b.name,lat:b.lat,lon:b.lon,time:b.time,speed:b.speed,course:b.course,heading:null,previous:history.at(-2),raceSailboat:true,raceDated:true,raceVisible:true,raceOpacity:appearance({time:b.time,dated:true},now).opacity,reportMean:reportCadence(history),raceTracker:true,officialRank:b.rank});
+   }else if(previous)byKey.set(b.key,{...previous,name:b.name,officialRank:b.rank});
+  }
+  const merged=[...byKey.values()],ranks=estimatedRanks(merged,now),hasOfficial=merged.some(r=>r.officialRank>0);
+  return merged.map(r=>({...r,estimatedRank:r.officialRank??(hasOfficial?null:ranks.get(String(r.mmsi))??null)}));
  }
  function merge(raw,old,now){
   const metadata=C?.featureParticulars(raw.feature,old?.ais||{})||{};
@@ -217,18 +245,14 @@
    if(rows.size)phase='Dernières positions disponibles';
   }catch(_){/* Corrupt or unavailable cache is ignored. */}
  }
- // The race centre is the robust median of the received fleet, rather
- // than one distant vessel or the full theoretical route.
+ // Approach the head of the race, not the median of the fleet.
  function fit(){
-  if(!opened)return false;
-  const visible=materialize().filter(r=>r.raceVisible),dated=visible.filter(r=>r.raceDated);
-  const recent=dated.filter(r=>Date.now()-r.time<=3600000),fleetPoints=recent.length>=3?recent:dated.length>=3?dated:visible;
-  const median=values=>{const a=values.slice().sort((x,y)=>x-y),i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2;};
-  let bounds=course.map(([lon,lat])=>({lon,lat})),centre=null;
-  if(fleetPoints.length){centre={lat:median(fleetPoints.map(p=>p.lat)),lon:median(fleetPoints.map(p=>p.lon))};
-   const ordered=fleetPoints.slice().sort((a,b)=>C.distance(a,centre)-C.distance(b,centre)),n=Math.max(1,Math.ceil(ordered.length*.8));bounds=ordered.slice(0,n);for(const leader of visible.filter(r=>r.estimatedRank>=1&&r.estimatedRank<=3))if(!bounds.includes(leader))bounds.push(leader);}
+  if(!opened||newsRequest&&!official.size)return false;
+  const visible=materialize().filter(r=>r.raceVisible),head=headOfRace(visible);if(!head.length&&request)return false;
+  const centre=head[0]?{lat:head[0].lat,lon:head[0].lon}:null;
+  const bounds=head.length?head:course.slice(0,2).map(([lon,lat])=>({lon,lat}));
   const flight=++flightGeneration;landed=false;dismissedLeaders.clear();
-  const arrived=()=>{if(opened&&flight===flightGeneration){landed=true;notify();watchNews();}};
+  const arrived=()=>{if(opened&&flight===flightGeneration){landed=true;notify();speakLatest();watchNews();}};
   if(root.nauticFitRaceFleet?.(bounds,centre,arrived)){fitted=true;return true;}return false;
  }
  function cancel(){clearTimeout(timer);timer=0;generation++;request?.abort();request=null;}
@@ -263,28 +287,28 @@
    if(!phase.startsWith('HTTP 429'))phase=successful?(received.size?'Dernières positions disponibles':'Aucune position reçue'):'Relevé indisponible';
    if(!fitted)fit();
   }catch(_){if(token===generation)phase='Relevé indisponible';}
-  finally{clearTimeout(deadline);if(token===generation){request=null;saveRaceCache();notify();schedule();}}
+  finally{clearTimeout(deadline);if(token===generation){request=null;if(!fitted)fit();saveRaceCache();notify();schedule();}}
  }
  function close(keepChart=false){if(!opened)return;stopNews();opened=false;fitted=false;landed=false;flightGeneration++;root.nauticCloseAISPopups?.();if(keepChart!==true)root.nauticRestoreRaceChart?.();notify(true);}
  function stop(){tracking=false;cancel();close();notify(true);}
  function open(){
   if(opened){fitted=false;fit();return;}
-  restoreRaceCache();opened=true;tracking=true;fitted=false;root.nauticMapFreePan=true;root.nauticAISRaceStart?.();
-  root.nauticPrepareRaceChart?.();notify();
+  restoreRaceCache();restoreOfficial();opened=true;tracking=true;fitted=false;root.nauticMapFreePan=true;root.nauticAISRaceStart?.();
+  watchNews();root.nauticPrepareRaceChart?.();notify();
   // Move an already loaded chart immediately to the race area, then fit
   // received positions once (later refreshes respect the user's camera).
-  if(rows.size||Date.now()<nextAllowed)fit();
+  if(official.size||rows.size||Date.now()<nextAllowed)fit();
   refresh();schedule();
  }
  function tracks(id,now=Date.now()){
-  const entry=rows.get(String(id));if(!entry)return [];
+  const entry=rows.get(String(id)),keyName=entry?normalize(entry.ais.name):String(id).startsWith('race-')?String(id).slice(5):normalize(fleet.find(b=>b.id===String(id))?.name||'');const b=official.get(keyName);if(b?.position&&now-b.time<=6*3600000&&(!entry?.raw.dated||entry.raw.time<b.time))return trackSegments(officialHistory.get(keyName)||[],now).map(segment=>segment.map(p=>[p.lon,p.lat]));if(!entry)return [];
   // One cached geometry per boat per minute, no rebuilding hundreds of
   // points for each one-second ghost redraw.
   const key=Math.floor(now/60000);
   if(entry.trackCache?.key!==key){const coords=trackSegments(entry.observations||[],now).map(segment=>segment.map(p=>[p.lon,p.lat]));entry.trackCache={key,coords};}
   return entry.trackCache.coords;
  }
- root.NauticRace={get title(){return title},get logo(){return logo},get fleet(){return fleet},get course(){return course},centre:currentCentre,leaderCards:()=>opened&&landed,leaderDismissed:id=>dismissedLeaders.has(String(id)),dismissLeader:id=>dismissedLeaders.add(String(id)),tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,fit,close};
+ root.NauticRace={get title(){return title},get logo(){return logo},get fleet(){return roster()},get course(){return course},centre:currentCentre,leaderCards:()=>opened&&landed,leaderDismissed:id=>dismissedLeaders.has(String(id)),dismissLeader:id=>dismissedLeaders.add(String(id)),tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,phase:()=>[...official.values()].some(b=>b.position&&Date.now()-b.time<=6*3600000)?'Positions officielles et AIS':phase,retired:name=>official.get(normalize(name))?.retired===true,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||roster().find(b=>b.id===id||'race-'+normalize(b.name)===id)?.color,fit,close};
  const catalogUrl='https://raw.githubusercontent.com/LyonAiles/CheersBoat-/race-catalog/catalog.json';
  let listing=catalogue(null),selectedId=fallback.id,catalogAt=0,loading=null;
  function cached(){try{return JSON.parse(root.localStorage.getItem('cheersboat-race-catalog-v1')||'null');}catch(_){return null;}}
@@ -294,7 +318,7 @@
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
   loading=Promise.resolve().then(()=>root.fetch(catalogUrl,{signal:controller.signal,cache:'no-cache'})).then(r=>{if(!r.ok)throw Error('catalogue');return r.json();}).then(data=>{if(data?.version!==1||!Array.isArray(data.races))throw Error('catalogue');listing=catalogue(data);try{root.localStorage.setItem('cheersboat-race-catalog-v1',JSON.stringify(data));}catch(_){}return listing;}).catch(()=>listing).finally(()=>{clearTimeout(timeout);loading=null;});return loading;
  }
- function choose(r){if(!r.fleet||Date.parse(r.start)>Date.now())return;if(r.id!==selectedId){const waitUntil=nextAllowed;if(cacheLoaded)saveRaceCache();cancel();close(true);rows=new Map();cacheLoaded=false;directCursor=0;nextAllowed=waitUntil;configure(r);selectedId=r.id;phase='Recherche…';}open();root.nauticWelcomeRaceChosen?.();}
+ function choose(r){if(!r.fleet||Date.parse(r.start)>Date.now())return;if(r.id!==selectedId){const waitUntil=nextAllowed;if(cacheLoaded)saveRaceCache();cancel();close(true);rows=new Map();official=new Map();officialHistory=new Map();latestNews=null;cacheLoaded=false;directCursor=0;nextAllowed=waitUntil;configure(r);selectedId=r.id;phase='Recherche…';}open();root.nauticWelcomeRaceChosen?.();}
  function renderWelcome(panel){
   if(!panel)return;
   function render(){
@@ -321,8 +345,8 @@
  root.nauticRaceInitialView=()=>opened?{center:{lat:20,lng:5},zoom:1.55,pitch:0,bearing:0}:null;
  root.nauticRaceForeground=value=>{foreground=String(value)!=='false';if(!foreground)stopNews();else watchNews();if(!tracking)return;if(foreground){notify();refresh();}schedule();};
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stopNews();else watchNews();if(!tracking)return;if(!doc.hidden){notify();refresh();}schedule();});
- root.addEventListener('nauticaisready',()=>{if(opened&&!fitted&&(rows.size||!request&&phase!=='Recherche…'))fit();});
- root.addEventListener('nauticstartupmap',()=>{if(opened&&!fitted&&(rows.size||!request&&phase!=='Recherche…'))fit();});
+ root.addEventListener('nauticaisready',()=>{if(opened&&!fitted&&(official.size||rows.size||!request&&phase!=='Recherche…'))fit();});
+ root.addEventListener('nauticstartupmap',()=>{if(opened&&!fitted&&(official.size||rows.size||!request&&phase!=='Recherche…'))fit();});
  root.addEventListener('nauticmapfollow',close);
  root.addEventListener('pagehide',()=>{stopNews();if(cacheLoaded)saveRaceCache();tracking=false;cancel();});
 })(typeof window==='undefined'?globalThis:window);
