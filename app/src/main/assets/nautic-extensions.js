@@ -322,6 +322,7 @@ function setChartPitch(value,save=false){
  if(save&&navigationPitchBackup===null){state.mapPitch=mapPitch;persist();}
  return mapPitch;
 }
+window.nauticSetChartPitch=value=>setChartPitch(value);
 window.nauticAdjustMapPitch=delta=>setChartPitch(mapPitch+(delta===5?5:delta===-5?-5:0),true);
 // The land itinerary and the 5 km shop overview share a temporary flat view.
 function temporaryFlatView(owner,active){
