@@ -117,13 +117,43 @@
   names=r.fleet.map(b=>b.name);known=Object.fromEntries(r.fleet.filter(b=>b.mmsi).map(b=>[b.name,b.mmsi]));fleet=names.map((name,i)=>({name,id:known[name]||null,color:colors[i%colors.length]}));byName=new Map(fleet.map(b=>[normalize(b.name),b]));url=base+'mmsi='+Object.values(known).join(',');areaUrls=areas.map(b=>base+'bbox='+b+'&kind=vessel&type=0,36,37&max_age=24h&max_age_moving=24h');return true;
  }
  const currentCentre=()=>({lat:course.reduce((n,p)=>n+p[1],0)/course.length,lon:course.reduce((n,p)=>n+p[0],0)/course.length});
- const api={fleet,url,areaUrls,course,title,logo,catalogue,validateRace,raceProgress,estimatedRanks,read,appearance,racePrediction,reportCadence,predictionLifetime,trackSegments,retryDelay,directBatch,poll,backgroundPoll,day};
+ // The bulletin uses the organizer's separate, dated results, not our
+ // incomplete AIS positions. Never turn a missing signal into an abandonment.
+ const newsSource='https://www.rolexsydneyhobart.com/race/2026/results/';
+ function newsBulletin(data,race,lang='fr',now=Date.now()){
+  const date=Date.parse(data?.asOf), names=x=>Array.isArray(x)&&x.every(s=>typeof s==='string'&&s.trim()&&s.length<=100);
+  if(data?.version!==1||race!=='sydney-hobart-2026'||data.race!==race||data.source!==newsSource||!(/^[a-f0-9]{32}$/).test(data.id)||!Number.isFinite(date)||date>now+600000||now-date>6*3600000||!names(data.leaders)||data.leaders.length!==3||new Set(data.leaders).size!==3||!names(data.retired)||data.retired.length>100)return null;
+  const [a,b,c]=data.leaders,retired=data.retired.slice(0,3).join(', '),n=data.retired.length;
+  let message=lang==='en'?`Sydney to Hobart. Official standings on the water: ${a} leads, ahead of ${b} and ${c}.`:lang==='nl'?`Sydney Hobart. Officieel klassement op het water: ${a} leidt, voor ${b} en ${c}.`:`Sydney Hobart. Au classement officiel sur l'eau, ${a} mène devant ${b} et ${c}.`;
+  if(n)message+=lang==='en'?` Confirmed retirements: ${retired}${n>3?` and ${n-3} others`:''}.`:lang==='nl'?` Bevestigde opgaven: ${retired}${n>3?` en ${n-3} andere`:''}.`:` Abandons confirmés : ${retired}${n>3?` et ${n-3} autres`:''}.`;
+  return message.length<=450?{id:data.id,message}:null;
+ }
+ const api={fleet,url,areaUrls,course,title,logo,catalogue,validateRace,raceProgress,estimatedRanks,read,appearance,racePrediction,reportCadence,predictionLifetime,trackSegments,retryDelay,directBatch,poll,backgroundPoll,day,newsBulletin};
  if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
  const doc=root.document;
  if(!doc)return;
  const C=root.NauticAISCore;
  let rows=new Map(),request=null,timer=0,nextAllowed=0,opened=false,tracking=false,foreground=true,generation=0,fitted=false,landed=false,flightGeneration=0,phase='Recherche…',directCursor=0,cacheLoaded=false;
  const dismissedLeaders=new Set();
+ // No extra AIS call, no speech while the navigation screen is in use.
+ let newsTimer=0,newsRequest=null,newsLastCheck=0,newsLastRace='';
+ const newsInterval=15*60000;
+ function stopNews(){clearTimeout(newsTimer);newsTimer=0;newsRequest?.abort();newsRequest=null;root.NauticAndroid?.stopRaceComment?.();}
+ function watchNews(){
+  clearTimeout(newsTimer);newsTimer=0;
+  if(!opened||!landed||!foreground||doc.hidden||!root.NauticAndroid?.speakRaceComment||selectedId!=='sydney-hobart-2026')return;
+  if(newsRequest)return;
+  const wait=newsLastRace===selectedId?newsInterval-(Date.now()-newsLastCheck):0;
+  if(wait>0){newsTimer=setTimeout(watchNews,wait);return;}
+  newsLastRace=selectedId;newsLastCheck=Date.now();const race=selectedId,ctl=new AbortController();newsRequest=ctl;
+  const deadline=setTimeout(()=>ctl.abort(),5000);
+  root.fetch('https://raw.githubusercontent.com/LyonAiles/CheersBoat-/race-catalog/news.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>r.ok?r.json():null).then(data=>{
+   if(newsRequest!==ctl||!opened||!landed||!foreground||doc.hidden||race!==selectedId)return;
+   const lang=root.NauticCatalog?.language?.()||'fr',bulletin=newsBulletin(data,race,lang);
+   if(bulletin)root.NauticAndroid.speakRaceComment(race,bulletin.id,bulletin.message,lang);
+  }).catch(()=>{}).finally(()=>{clearTimeout(deadline);if(newsRequest===ctl){newsRequest=null;watchNews();}});
+ }
+
  // The session is opt-in. Leaving the chart does not stop reception.
  // A reduced WebView may be throttled or suspended by Android; no extra service.
  const isActive=()=>tracking;
@@ -198,7 +228,7 @@
   if(fleetPoints.length){centre={lat:median(fleetPoints.map(p=>p.lat)),lon:median(fleetPoints.map(p=>p.lon))};
    const ordered=fleetPoints.slice().sort((a,b)=>C.distance(a,centre)-C.distance(b,centre)),n=Math.max(1,Math.ceil(ordered.length*.8));bounds=ordered.slice(0,n);for(const leader of visible.filter(r=>r.estimatedRank>=1&&r.estimatedRank<=3))if(!bounds.includes(leader))bounds.push(leader);}
   const flight=++flightGeneration;landed=false;dismissedLeaders.clear();
-  const arrived=()=>{if(opened&&flight===flightGeneration){landed=true;notify();}};
+  const arrived=()=>{if(opened&&flight===flightGeneration){landed=true;notify();watchNews();}};
   if(root.nauticFitRaceFleet?.(bounds,centre,arrived)){fitted=true;return true;}return false;
  }
  function cancel(){clearTimeout(timer);timer=0;generation++;request?.abort();request=null;}
@@ -235,7 +265,7 @@
   }catch(_){if(token===generation)phase='Relevé indisponible';}
   finally{clearTimeout(deadline);if(token===generation){request=null;saveRaceCache();notify();schedule();}}
  }
- function close(keepChart=false){if(!opened)return;opened=false;fitted=false;landed=false;flightGeneration++;root.nauticCloseAISPopups?.();if(keepChart!==true)root.nauticRestoreRaceChart?.();notify(true);}
+ function close(keepChart=false){if(!opened)return;stopNews();opened=false;fitted=false;landed=false;flightGeneration++;root.nauticCloseAISPopups?.();if(keepChart!==true)root.nauticRestoreRaceChart?.();notify(true);}
  function stop(){tracking=false;cancel();close();notify(true);}
  function open(){
   if(opened){fitted=false;fit();return;}
@@ -289,10 +319,10 @@
  // no-chart preference remains persisted by the navigation settings.
  root.nauticLeaveRaceForTravel=()=>close(true);
  root.nauticRaceInitialView=()=>opened?{center:{lat:20,lng:5},zoom:1.55,pitch:0,bearing:0}:null;
- root.nauticRaceForeground=value=>{foreground=String(value)!=='false';if(!tracking)return;if(foreground){notify();refresh();}schedule();};
- doc.addEventListener('visibilitychange',()=>{if(!tracking)return;if(!doc.hidden){notify();refresh();}schedule();});
+ root.nauticRaceForeground=value=>{foreground=String(value)!=='false';if(!foreground)stopNews();else watchNews();if(!tracking)return;if(foreground){notify();refresh();}schedule();};
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stopNews();else watchNews();if(!tracking)return;if(!doc.hidden){notify();refresh();}schedule();});
  root.addEventListener('nauticaisready',()=>{if(opened&&!fitted&&(rows.size||!request&&phase!=='Recherche…'))fit();});
  root.addEventListener('nauticstartupmap',()=>{if(opened&&!fitted&&(rows.size||!request&&phase!=='Recherche…'))fit();});
  root.addEventListener('nauticmapfollow',close);
- root.addEventListener('pagehide',()=>{if(cacheLoaded)saveRaceCache();tracking=false;cancel();});
+ root.addEventListener('pagehide',()=>{stopNews();if(cacheLoaded)saveRaceCache();tracking=false;cancel();});
 })(typeof window==='undefined'?globalThis:window);

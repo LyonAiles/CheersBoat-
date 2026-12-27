@@ -9,3 +9,9 @@ assert.ok(app.includes('now>manualRotationUntil&&userMapRotation&&(!window.nauti
 console.log('PASS classic/vector exploration bearing freeze, GPS-centred alignment, explicit recenter follow and conditional rotation decay');
 
 const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8'),button={setAttribute(k,v){this[k]=v}},icon={map:{getZoom:()=>16},recenter:button};vm.createContext(icon);vm.runInContext(ext.slice(ext.indexOf('function updateRecenterIcon('),ext.indexOf('window.nauticRecenterZoom=')),icon);icon.updateRecenterIcon(16);assert.equal(button.textContent,'⊖');icon.updateRecenterIcon(11);assert.equal(button.textContent,'⊕');assert.ok(button['aria-label'].includes('vue rapprochée'));
+// A palette reload carries the complete camera and explicitly restores it
+// after applying the new style's projection (not a second race landing).
+assert.match(source,/const view=\{center:vector\.getCenter\(\),zoom:vector\.getZoom\(\),bearing:vector\.getBearing\(\),pitch:vector\.getPitch\(\),padding:vector\.getPadding\?\.\(\),preserveCamera:true\}/);
+assert.match(source,/applyGlobe\(vector,startupGlobe\?'globe':options\.mapProjection\);if\(view\?\.preserveCamera\)\{vector\.jumpTo\(\{center:\[view\.center\.lng,view\.center\.lat\],zoom:view\.zoom,bearing:view\.bearing,pitch:view\.pitch,padding:view\.padding\}\)/);
+assert.match(source,/applyGlobe\(engine,options\.mapProjection\);engine\.jumpTo\(\{\.\.\.target\}\);chartFlightActive=false/);
+console.log('PASS camera restoration after projection/palette change and final landing');

@@ -5,6 +5,13 @@ assert.ok(R.catalogue({version:1,races:[candidate]},now).some(r=>r.id==='test-ra
 assert.equal(R.validateRace({...candidate,source:'javascript:alert(1)'}),null);
 assert.equal(R.validateRace({...candidate,fleet:[{name:'A'},{name:'B'}],areas:[[0,0,45,45]],course:[[0,0],[1,1]]}).fleet,undefined);
 assert.equal(R.validateRace({...candidate,fleet:[{name:'A'},{name:'B'}],areas:[[0,0,2,2]],course:[[0,0],[1,1]]}).fleet.length,2);
+const official={version:1,race:'sydney-hobart-2026',source:'https://www.rolexsydneyhobart.com/race/2026/results/',asOf:new Date(now-60000).toISOString(),id:'0123456789abcdef0123456789abcdef',leaders:['A','B','C'],retired:['D']};
+assert.match(R.newsBulletin(official,official.race,'fr',now).message,/A mène devant B et C.*D/);
+assert.equal(R.newsBulletin(official,'other-race','fr',now),null);
+assert.equal(R.newsBulletin(official,official.race,'fr',now+7*3600000),null);
+assert.equal(R.newsBulletin({...official,leaders:['A','B','B']},official.race,'fr',now),null);
+assert.equal(R.newsBulletin({...official,source:'https://example.org/'},official.race,'fr',now),null);
+assert.ok(!R.newsBulletin({...official,retired:[]},official.race,'fr',now).message.includes('Abandons'));
 const feature=(id,seen,msg_type='StandardClassBPositionReport',xy=[151.5,-34])=>({id,geometry:{type:'Point',coordinates:xy},properties:{mmsi:id,seen,msg_type,sog:4.5,cog:120}});
 const response={type:'FeatureCollection',features:[
  feature(503180620,'2026-12-26T07:59:00Z'),feature(503204210,'2026-12-26T06:00:00Z','StaticDataReport'),

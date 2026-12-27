@@ -338,7 +338,8 @@ function renderNavigationHeading(){
  const value=$('headingValue');if(!value)return;
  value.textContent=heading==null?'—°':(navigationHeadingEstimated?'≈':'')+Math.round(heading)%360+'°';
 }
-function resumeNavigationAtGps(){
+function resumeNavigationAtGps(direct=false){
+ if(direct)window.nauticCancelCameraFlight?.();
  const now=Date.now();
  userMapRotation=0;manualRotationUntil=0;rotationGesture=null;headingCandidate=null;
  const fresh=navigationFixValid(latest)&&Number.isFinite(latest.t)&&now-latest.t>=0&&now-latest.t<=30000&&Number.isFinite(latest.acc)&&latest.acc>=0&&latest.acc<=35;
@@ -357,7 +358,7 @@ function resumeNavigationAtGps(){
   map.stop?.();map.setView([p.lat,p.lon],Math.max(map.getMinZoom?.()??0,Math.min(map.getMaxZoom?.()??22,zoom)),{animate:false});
   mapPositioned=true;rotateMap();
  }
- if(window.nauticAnimatedRecenter?.(p,zoom)!==true){window.nauticMapFreePan=false;window.nauticResetVectorView?.(p,zoom);window.nauticResumeMapFollow?.();}
+ if(direct||window.nauticAnimatedRecenter?.(p,zoom)!==true){window.nauticMapFreePan=false;window.nauticResetVectorView?.(p,zoom);window.nauticResumeMapFollow?.();}
  window.nauticRecenterZoom?.(zoom);
  if(!fresh)weatherReadout('mapGps','Dernière position GPS');
  return true;

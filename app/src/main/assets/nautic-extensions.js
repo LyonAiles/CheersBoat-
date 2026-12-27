@@ -255,7 +255,7 @@ window.nauticResumeNavigation=()=>{
   window.nauticChartSelection(state.mapEngine);persist();
  }
  if(!terrestrial)setChartPitch(MAX_VECTOR_PITCH);
- resumeNavigationAtGps();
+ resumeNavigationAtGps(true);
  if(current==='none'||window.nauticVectorStatus?.().failed||current==='legacy'&&!chosenLayer){if(state.mapEngine==='legacy'&&!layerDefs[state.map])state.map='osm';window.nauticApplyNavigation?.(state);}
  // Recover the two navigation-essential display gates, not the detailed safety settings.
  for(const key of ['works','alerts'])if(window.NauticChartLayers?.enabled(key)===false)window.NauticChartLayers.set(key,true);
