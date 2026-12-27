@@ -270,7 +270,7 @@
   const sonarGraph=doc.getElementById('mapWrap')?.classList.contains('sondeur-deployed');
   const visibleEntries=entries.filter(e=>!omitted.has(e.id)&&!['nauticSonarMenu','nauticLanguageFrench','nauticLanguageEnglish'].includes(e.id)&&!(sonarGraph&&chartCovered.has(e.id))).map(e=>{
    // Target the actual phone button under its canonical number 35, without a second 811.
-   const node=e.id==='nauticCallsSlot'?(doc.getElementById('dashboardPhone')||e.node):e.id===languageId?(doc.getElementById('nauticLanguageFlags')||e.node):e.node;
+   const node=e.id==='nauticCallsSlot'?(doc.getElementById('dashboardPhone')||e.node):e.id===languageId?(doc.getElementById('nauticLanguageFlags')||e.node):e.id==='nauticStartupIntro'?(e.node?.querySelector('.nautic-welcome-brand')||e.node):e.node;
    const r=e.id==='mapWrap'?((sonarGraph?visibleRect(node.querySelector('.sondeur-plot'),dialog):null)||visibleRect(doc.getElementById('nauticVectorMap'),dialog)||visibleRect(doc.getElementById('map'),dialog)||visibleRect(node,dialog)):visibleRect(node,dialog);
    return {...e,node,r};
   }).filter(e=>e.r);

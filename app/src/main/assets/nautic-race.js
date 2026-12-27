@@ -272,8 +272,8 @@
    for(const r of listing){
     const button=doc.createElement('button');button.type='button';button.className='nautic-welcome-race';button.dataset.raceId=r.id;
     const future=Date.parse(r.start)>Date.now();button.disabled=!r.fleet||future;
-    const mark=doc.createElement('span');mark.className='nautic-welcome-race-mark';mark.textContent='⛵';mark.setAttribute('aria-hidden','true');button.append(mark);
-    if(r.logo){const img=doc.createElement('img');img.className='nautic-race-entry-logo';img.alt='';img.hidden=true;img.referrerPolicy='no-referrer';img.onload=()=>{img.hidden=false;mark.hidden=true;};img.onerror=()=>{img.hidden=true;mark.hidden=false;};img.src=r.logo;button.append(img);}
+    const mark=doc.createElement('img');mark.className='nautic-welcome-race-mark';mark.src='models/voilier_profile.png';mark.alt='';mark.setAttribute('aria-hidden','true');button.append(mark);
+    if(r.logo){const img=doc.createElement('img');img.className='nautic-race-entry-logo';img.alt='';img.hidden=true;img.referrerPolicy='no-referrer';img.onload=()=>{img.hidden=false;mark.hidden=true;};img.onerror=()=>{img.hidden=true;mark.hidden=false;};img.src=r.logo;button.prepend(img);}
     const label=doc.createElement('span');label.className='nautic-welcome-race-label';label.textContent=r.title;button.append(label);
     if(button.disabled){const info=doc.createElement('small');info.textContent=future?new Date(r.start).toLocaleDateString('fr-FR'):'Suivi non disponible';button.append(info);}
     button.onclick=()=>choose(r);

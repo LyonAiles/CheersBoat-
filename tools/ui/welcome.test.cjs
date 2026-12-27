@@ -10,7 +10,7 @@ function fixture(){
  return {dom,w,calls,expire:()=>timeout(),preload:()=>w.document.dispatchEvent(new w.Event('DOMContentLoaded')),cls:()=>w.document.documentElement.classList};
 }
 let f=fixture();assert.equal(f.w.nauticStartupPending,true);assert.equal(f.w.nauticStartupCameraPending,true);
-assert.match(f.w.document.getElementById('nauticStartupIntro').textContent,/⚓ CheersBoat/);
+assert.match(f.w.document.querySelector('.nautic-welcome-brand').textContent,/⚓ CheersBoat/);assert.ok(f.w.document.querySelector('#nauticWelcomeMap .nautic-welcome-race-mark'));assert.equal(f.w.document.querySelector('#nauticWelcomeMap .nautic-welcome-race-label').textContent,'Carte');
 assert.ok(f.w.document.getElementById('nauticWelcomeRaces'));assert.equal(f.w.document.getElementById('nauticRaceOpen'),null);
 assert.ok(f.cls().contains('nautic-resume-attention'));
 f.preload();assert.equal(f.w.nauticStartupPending,false);assert.deepEqual(f.calls,['map']);assert.ok(f.cls().contains('nautic-startup'));
@@ -29,6 +29,7 @@ f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('n
 f.w.nauticOpenWelcome();f.w.nauticWelcomeRaceChosen();assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);
 f.w.nauticStartupChartState('none');assert.ok(f.w.document.getElementById('nauticStartupIntro'),'no chart restores the welcome');f.w.nauticStartupChartState('loading');f.w.nauticWelcomeRaceChosen();f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);f.dom.window.close();
 const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
+assert.match(css,/nautic-welcome-brand\{position:absolute;top:50%;left:50%/);assert.match(css,/nautic-welcome-race\{[^}]*background:transparent/);
 assert.match(css,/html\.nautic-resume-attention #nauticNavigationResume\{animation:/);
 assert.match(css,/html\.nautic-resume-acknowledged/);
 const vector=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');

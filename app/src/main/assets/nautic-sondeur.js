@@ -774,11 +774,11 @@
     if (!Number.isFinite(depth) || depth < 0 || depth > max || !(max > 0) || !(width>0)) return null;
     const y = height * depth / max;
     const delta = Number.isFinite(previous) ? depth - previous : 0;
-    const limit = Math.min(height * .15, y, height - y);
-    const bend = Math.max(-limit*.65, Math.min(limit*.65, delta / max * height * .64));
+    const limit = Math.min(height * .09, y, height - y);
+    const bend = Math.max(-limit*.65, Math.min(limit*.65, delta / max * height * .40));
     // Broad, smooth visual undulations, anchored exactly at the real
     // sample. Their amplitude vanishes near the measurement bounds.
-    const amplitude=limit*.35;
+    const amplitude=limit*.28;
     const surface=x=>{
       const t=(x-width/2)/(width/2);
       return y-bend*t*t+amplitude*(Math.sin(Math.PI*t+phase)-Math.sin(phase))*.5;
@@ -792,10 +792,10 @@
     const cell=.75,range=60,first=Math.floor((travel-range)/cell)-1,last=Math.floor(travel/cell)+1,out=[];
     for(let i=first;i<=last;i++){
       const key=i*101+1837;
-      if(hash(key)>.10)continue;
+      if(hash(key)>.12)continue;
       const age=(travel-(i+hash(key+17))*cell)/range;
       if(age<0||age>1)continue;
-      out.push({age,lane:(hash(key+31)-.5)*.88,size:.55+hash(key+49),plant:hash(key+67)>.58,shape:hash(key+83),fade:Math.min(1,age*12,(1-age)*12)});
+      out.push({age,lane:(hash(key+31)-.5)*.88,size:.55+hash(key+49),plant:hash(key+67)>.47,shape:hash(key+83),fade:Math.min(1,age*12,(1-age)*12)});
     }
     return out;
   }

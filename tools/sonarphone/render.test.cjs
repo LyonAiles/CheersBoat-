@@ -33,6 +33,10 @@ for(const phase of [0,.5,1.5,3.8,6]){
  for(let x=0;x<=420;x++)assert.ok(wave.surface(x)>=0&&wave.surface(x)<=300);
 }
 assert.notEqual(deep.surface(105),deep.surface(315));
+for(const phase of [0,.5,1.5,3.8,6]){
+ const wave=front.frontWaveGeometry(1.5,1.5,3,420,300,phase);
+ for(let x=0;x<=420;x++)assert.ok(Math.abs(wave.surface(x)-150)<=300*.09*.28+1e-8,'gentler decorative undulations');
+}
 assert.equal(shallow.y,200);
 assert.equal(front.frontWaveGeometry(3.1,2.9,3,420,300),null);
 assert.equal(front.frontWaveGeometry(null,2,3,420,300),null);
@@ -42,6 +46,9 @@ assert.equal(JSON.stringify(decor),JSON.stringify(front.frontDecor(150)),'same p
 const counts=new Set(Array.from({length:80},(_,i)=>front.frontDecor(i*8).length));assert.ok(counts.size>3,'independent random arrivals give variable counts');
 assert.ok(Array.from({length:80},(_,i)=>front.frontDecor(i*8)).flat().some(d=>d.plant));
 assert.ok(Array.from({length:80},(_,i)=>front.frontDecor(i*8)).flat().some(d=>!d.plant));
+const sample=Array.from({length:400},(_,i)=>front.frontDecor(i*60)).flat();
+const plants=sample.filter(d=>d.plant).length;
+assert.ok(plants/sample.length>.48&&plants/sample.length<.62,'slightly more plants without suppressing stones');
 assert.ok(decor.every(d=>d.age>=0&&d.age<=1&&d.fade>=0&&d.fade<=1));
 const before=front.frontDecor(150),after=front.frontDecor(150.01);for(const d of before.filter(d=>d.age<.999)){assert.ok(after.some(e=>Math.abs(e.age-d.age-.01/60)<1e-8&&e.lane===d.lane&&e.plant===d.plant),'individual object remains stable while moving');}
 const speedContext={replay:null,document:{hidden:false},quietDemo:false,Date:{now:()=>10000},frontFix:{t:9990,acc:8,speed:2},settings:{simulationRate:1},timer:1};
