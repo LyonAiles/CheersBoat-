@@ -6,6 +6,9 @@ on:
       - main
     paths-ignore:
       - tools/github-storage/**
+      - tools/races/news.py
+      - tools/races/news.test.py
+      - .github/workflows/race-news.yml
       - .github/workflows/storage-maintenance.yml
       - .github/workflows/android-apk.yml
   workflow_dispatch:
