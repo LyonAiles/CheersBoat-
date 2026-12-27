@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "race": "sydney-hobart-2026",
+  "source": "https://www.rolexsydneyhobart.com/race/2026/results/",
+  "asOf": "2026-12-27T09:10:00+00:00",
+  "leaders": [
+    "Tribeca LOYAL",
+    "InfoTrack",
+    "Wild Thing 100"
+  ],
+  "retired": [
+    "Foggy Dew (DH)",
+    "Mako"
+  ],
+  "id": "6ecc8bc52f271d5d40d9d9ba861d137d"
+}
