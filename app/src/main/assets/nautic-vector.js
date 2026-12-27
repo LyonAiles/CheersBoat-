@@ -86,7 +86,57 @@
   if(!paletteDeferred)return;paletteDeferred=false;
   setTimeout(()=>{if(chartFlightActive){paletteDeferred=true;return;}if(active&&vector)settings(options);},0);
  }
- function cancelChartFlight(stop=false){cameraFlightEpoch++;clearTimeout(raceOrbitTimer);clearTimeout(flightPaletteTimer);raceOrbitTimer=flightPaletteTimer=0;flightHighProjection=false;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
+ // Capture one rendered frame at the solar boundary. Keep it visible
+ // while MapLibre replaces its style; no second WebGL context is needed.
+ let paletteFrame=null;
+ function clearPaletteFrame(){
+  const frame=paletteFrame;paletteFrame=null;
+  if(frame){clearTimeout(frame.timer);for(const anim of frame.animations||[])anim.cancel?.();frame.node.remove();frame.filterRoot?.remove();}
+  if(typeof host!=='undefined')host.classList?.remove('nautic-palette-dissolve');
+ }
+ function capturePaletteFrame(engine,valid,done){
+  const source=engine.getCanvas?.();
+  if(!source?.width||!source?.height||!engine.triggerRepaint||typeof document==='undefined'){done();return;}
+  let finished=false,timer=0;
+  const capture=()=>{
+   if(finished)return;finished=true;clearTimeout(timer);engine.off?.('render',capture);
+   if(!valid())return;
+   try{
+    clearPaletteFrame();
+    const node=document.createElement('canvas');node.width=source.width;node.height=source.height;
+    const context=node.getContext('2d');if(!context)throw Error('capture impossible');
+    context.drawImage(source,0,0);
+    const style=window.getComputedStyle(source);
+    node.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none';
+    node.style.opacity=style.opacity;node.style.filter=style.filter;node.setAttribute('aria-hidden','true');
+    paletteFrame={node,animations:[],timer:0};
+    // The water-key SVG is rewritten for the incoming palette. Freeze its
+    // old coefficients too, or the retained bitmap may flash opaque water.
+    const filter=style.filter?.includes('nauticWaterColorKey')&&document.getElementById?.('nauticWaterColorKey');
+    if(filter){
+     const root=document.createElementNS('http://www.w3.org/2000/svg','svg'),copy=filter.cloneNode(true);
+     root.setAttribute('width','0');root.setAttribute('height','0');root.setAttribute('aria-hidden','true');root.style.position='absolute';
+     copy.id='nauticPaletteFrameKey';root.appendChild(copy);document.body.appendChild(root);paletteFrame.filterRoot=root;node.style.filter='url(#nauticPaletteFrameKey)';
+    }
+    host.appendChild(node);host.classList.add('nautic-palette-dissolve');
+   }catch(_){clearPaletteFrame();}
+   done();
+  };
+  engine.once('render',capture);timer=setTimeout(()=>{
+   if(finished)return;finished=true;engine.off?.('render',capture);if(valid())done();
+  },350);engine.triggerRepaint();
+ }
+ function dissolvePaletteFrame(engine,done){
+  const frame=paletteFrame;
+  if(!frame){done();return;}
+  const incoming=engine.getCanvas?.();
+  host.classList.remove('nautic-palette-dissolve');
+  if(!incoming?.animate||!frame.node.animate){clearPaletteFrame();done();return;}
+  const duration=1100,opacity=window.getComputedStyle(incoming).opacity||'1';
+  frame.animations=[incoming.animate([{opacity:0},{opacity}],{duration,easing:'ease-in-out'}),frame.node.animate([{opacity:frame.node.style.opacity||'1'},{opacity:0}],{duration,easing:'ease-in-out',fill:'forwards'})];
+  frame.timer=setTimeout(()=>{if(paletteFrame!==frame)return;clearPaletteFrame();done();},duration);
+ }
+ function cancelChartFlight(stop=false){cameraFlightEpoch++;clearPaletteFrame();clearTimeout(raceOrbitTimer);clearTimeout(flightPaletteTimer);raceOrbitTimer=flightPaletteTimer=0;flightHighProjection=false;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
  function chartDistance(a,b){
   const rad=Math.PI/180,dy=(b.lat-a.lat)*rad,dx=(b.lon-a.lon)*rad;
   const h=Math.sin(dy/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dx/2)**2;
@@ -126,18 +176,23 @@
   // engine can be destroyed; retain the flight token and rebind after load.
   flightHighProjection=true;applyGlobe(engine,'globe');
   function settleHighPalette(point,next){
-   if(!valid())return;chartFlightActive=false;
-   window.nauticRefreshDayNightAtLocation?.(point);flushDeferredPalette();
-   const deadline=Date.now()+20000;
-   function resume(){
-    if(token!==cameraFlightEpoch)return;
-    const paletteReady=typeof vectorPalette==='undefined'||typeof palette!=='function'||vectorPalette===palette(options.mapPalette);
-    if(active&&vector&&paletteReady&&!paletteDeferred&&vector.isStyleLoaded?.()!==false&&(vector.areTilesLoaded?.()!==false||Date.now()>=deadline)&&!vector.isMoving?.()){
-     engine=vector;chartFlightActive=true;next();return;
-    }
-    if(Date.now()<deadline)flightPaletteTimer=setTimeout(resume,180);
-    else{flightHighProjection=false;chartFlightActive=false;}
-   }resume();
+   if(!valid())return;
+   const wanted=window.nauticPaletteForLocation?.(point);
+   function change(){
+    if(!valid())return;chartFlightActive=false;
+    window.nauticRefreshDayNightAtLocation?.(point);flushDeferredPalette();
+    const deadline=Date.now()+20000;
+    function resume(){
+     if(token!==cameraFlightEpoch)return;
+     const paletteReady=typeof vectorPalette==='undefined'||typeof palette!=='function'||vectorPalette===palette(options.mapPalette);
+     if(active&&vector&&paletteReady&&!paletteDeferred&&vector.isStyleLoaded?.()!==false&&(vector.areTilesLoaded?.()!==false||Date.now()>=deadline)&&!vector.isMoving?.()){
+      engine=vector;chartFlightActive=true;dissolvePaletteFrame(engine,()=>{if(valid())next();});return;
+     }
+     if(Date.now()<deadline)flightPaletteTimer=setTimeout(resume,180);
+     else{clearPaletteFrame();flightHighProjection=false;chartFlightActive=false;}
+    }resume();
+   }
+   if((wanted&&wanted!==vectorPalette)||paletteDeferred)capturePaletteFrame(engine,valid,change);else change();
   }
   const highLanding=()=>settleHighPalette(dest,land);
   const crossing=flightSolarCrossing({lat:origin.lat,lon:origin.lng},dest);
@@ -155,16 +210,28 @@
   function wait(){
    if(!valid())return;
    if(!active||!vector||chartFlightActive||paletteDeferred||vectorPalette!==palette(options.mapPalette)||vector.isMoving?.()||vector.isStyleLoaded?.()===false||(vector.areTilesLoaded?.()===false&&Date.now()<deadline)){if(Date.now()<deadline)raceOrbitTimer=setTimeout(wait,250);return;}
-   const engine=vector,centre=engine.getCenter(),zoom=engine.getZoom(),pitch=engine.getPitch(),bearing=engine.getBearing(),padding=engine.getPadding?.();
-   chartFlightActive=true;let quarter=0;
-   function step(){
-    if(!valid()||engine!==vector){chartFlightActive=false;flushDeferredPalette();return;}
-    if(quarter===4){chartFlightActive=false;flushDeferredPalette();after?.();return;}
-    quarter++;engine.once('moveend',()=>{if(token===cameraFlightEpoch)step();});
-    engine.easeTo({center:[centre.lng,centre.lat],zoom,pitch,bearing:bearing+quarter*90,padding,duration:2300,easing:t=>t});
-   }step();
+   rotateChartOrbit(vector,valid,after);
   }raceOrbitTimer=setTimeout(wait,350);
  }
+ // Four quarters are intentional: a direct 360° bearing is normalized to
+ // zero by MapLibre. Both the race flyover and the manual button use this.
+ function rotateChartOrbit(engine,valid,after){
+  const centre=engine.getCenter(),zoom=engine.getZoom(),pitch=engine.getPitch(),bearing=engine.getBearing(),padding=engine.getPadding?.();
+  const epoch=cameraFlightEpoch;chartFlightActive=true;let quarter=0;
+  function step(){
+   if(epoch!==cameraFlightEpoch)return;
+   if(!valid()||engine!==vector){chartFlightActive=false;flushDeferredPalette();return;}
+   if(quarter===4){chartFlightActive=false;flushDeferredPalette();after?.();return;}
+   quarter++;engine.once('moveend',step);
+   engine.easeTo({center:[centre.lng,centre.lat],zoom,pitch,bearing:bearing+quarter*90,padding,duration:2300,easing:t=>t});
+  }step();
+ }
+ window.nauticRotateChart=()=>{
+  if(!active||!vector||window.nauticStartupChartHidden||wrap.classList?.contains('nautic-no-chart'))return false;
+  cancelStartupFlight();cancelChartFlight(true);const token=cameraFlightEpoch,engine=vector;
+  rotateChartOrbit(engine,()=>token===cameraFlightEpoch&&engine===vector&&active);
+  return true;
+ };
  // Solar declination and apparent solar longitude (UTC, no network). The
  // terminator is the intersection of the solar hemisphere with the Earth.
  function solarNightGeo(time=Date.now()){
@@ -369,8 +436,8 @@
   vector.on('movestart',()=>{if(active)tidalMotion(true);});vector.on('moveend',()=>{if(active)tidalMotion(false);});
   vector.on('moveend',viewportWorks);vector.on('moveend',()=>window.dispatchEvent(new Event('nautic-weather-map-settled')));
   vector.on('dragstart',e=>{if((e.originalEvent?.touches?.length||window.nauticMapPointerCount||0)<2)window.nauticMapFreePan=true;});vector.on('move',()=>{window.nauticNorthBearing?.(vector.getBearing());if(window.nauticMapFreePan)positionBoat();});
-  vector.on('rotate',()=>{if(window.nauticMapInteracting){userMapRotation=(heading??0)-vector.getBearing();manualRotationUntil=Date.now()+8000;}});
-  vector.on('rotateend',e=>{if(e.originalEvent||window.nauticMapInteracting){userMapRotation=(heading??0)-vector.getBearing();manualRotationUntil=Date.now()+8000;}});
+  vector.on('rotate',()=>{if(!chartFlightActive&&window.nauticMapInteracting){userMapRotation=(heading??0)-vector.getBearing();manualRotationUntil=Date.now()+8000;}});
+  vector.on('rotateend',e=>{if(!chartFlightActive&&(e.originalEvent||window.nauticMapInteracting)){userMapRotation=(heading??0)-vector.getBearing();manualRotationUntil=Date.now()+8000;}});
   let resumeAfterZoom=false;
   vector.on('zoomstart',e=>{resumeAfterZoom=!!(e.originalEvent||window.nauticMapInteracting)&&!window.nauticMapFreePan;});
   vector.on('zoomend',e=>{window.nauticRecenterZoom?.(vector.getZoom());if(e.originalEvent||window.nauticMapInteracting){if(map)map.setZoom(vector.getZoom());if(resumeAfterZoom)window.nauticResumeMapFollow?.();}resumeAfterZoom=false;});

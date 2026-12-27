@@ -1170,3 +1170,6 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 #mapWrap .nautic-welcome-tide-bubble{position:absolute;inset-block:0;width:71.111%;border-radius:100px;pointer-events:none}
 #mapWrap .nautic-welcome-tide-label{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-shadow:0 1px 3px #07293c;font:600 11px/1 sans-serif}
 #mapWrap #nauticStartupIntro:has(#nauticWelcomeTide:not([hidden])) .nautic-welcome-gallery{bottom:calc(3% + 32px)}
+
+/* Keep the outgoing globe frame visible until the incoming palette is ready. */
+#nauticVectorMap.nautic-palette-dissolve .maplibregl-canvas{visibility:hidden!important}

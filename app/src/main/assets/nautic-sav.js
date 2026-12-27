@@ -12,7 +12,7 @@
  const headerAnchors=new Set(['nauticSettingsButton','nauticExitButton']);
  const sonarAnchors=new Set(['sondeurReplay','sondeurDepth','sondeurTemperature','sondeurToggle','sondeurOptions','sondeurPlay']);
  const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus','windWidget','nauticMapScale','nauticTidalStatus']);
- const chartToolbarTarget=node=>['aisTakeoff','aisLanding80','mapFlatten'].includes(node?.id)||!!node?.closest('#nauticMapLowerToolbar>button')||!!node?.closest('.nautic-chart-toolbar')&&!!node.closest('.chart-toolbar-slot,.sondeur-tools');
+ const chartToolbarTarget=node=>['aisTakeoff','aisLanding80','mapFlatten','mapRotate360'].includes(node?.id)||!!node?.closest('#nauticMapLowerToolbar>button')||!!node?.closest('.nautic-chart-toolbar')&&!!node.closest('.chart-toolbar-slot,.sondeur-tools');
  const chartCovered=new Set(['windWidget','mapGps','mapRecenter','mapRaceRecenter','mapZoomIn','mapZoomOut','nauticMapScale','nauticWeatherSky','aisTrafficStatus','nauticTidalStatus','nauticWaterwayStatus','nauticDestinationStatus','nauticAccessibleStatus','nauticSignButton']);
  const languageId='nauticLanguageDutch';
  const mapAnchors=new Set(['mapRecenter','mapRaceRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);

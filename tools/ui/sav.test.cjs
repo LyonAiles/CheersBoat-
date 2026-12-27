@@ -99,8 +99,8 @@ try{
  const lower=entry('nauticMapLowerToolbar',null,rect(3,680,387,25));const quickIds=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops','mapQuickTransports','mapQuickOtherPOI','mapQuickPitchUp','mapQuickPitchDown'];
  for(let i=0;i<8;i++)entry(quickIds[i],1037+i,rect(4+i*48,681,46,22),lower,'button');w.NauticSAV.render(portrait);
  for(let i=0;i<8;i++){const n=1037+i;assert.ok(chip(n));assert.deepEqual(center(markerRect(chip(n))),center(portrait.find(e=>e.number===n).r),'lower menu badge is centered');}
- const flightIds=['aisTakeoff','aisLanding80','mapFlatten'],flightNums=[1051,1063,1064];
- for(let i=0;i<3;i++)entry(flightIds[i],flightNums[i],rect(348,485+i*44,38,38),map,'button');w.NauticSAV.render(portrait);
+ const flightIds=['aisTakeoff','aisLanding80','mapFlatten','mapRotate360'],flightNums=[1051,1063,1064,1065];
+ for(let i=0;i<flightIds.length;i++)entry(flightIds[i],flightNums[i],rect(348,485+i*44,38,38),map,'button');w.NauticSAV.render(portrait);
  for(const n of flightNums){const target=portrait.find(e=>e.number===n);assert.ok(chip(n));assert.deepEqual(center(markerRect(chip(n))),center(target.r),'flight badge on its own button');target.node.remove();portrait.splice(portrait.indexOf(target),1);}
  portrait.splice(portrait.findIndex(e=>e.number===1037),8);lower.remove();
  map.classList.add('sondeur-deployed');w.NauticSAV.render(portrait);assert.equal(chip(54),null,'no recenter badge behind sonar graph');map.classList.remove('sondeur-deployed');

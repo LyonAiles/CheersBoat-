@@ -81,6 +81,12 @@ try{
  projectionTest.setTimeout=fn=>{queued=fn;return 5;};const beforeOrbit=flightStages.length;projectionTest.queueRaceOrbit();queued();assert.equal(flightStages.length,beforeOrbit,'no orbit on the old palette');
  projectionTest.vectorPalette='dark';const initialBearing=flightCamera.bearing;queued();assert.equal(flightStages.length,beforeOrbit+4);assert.deepEqual(flightStages.slice(-4).map(x=>x.bearing),[initialBearing+90,initialBearing+180,initialBearing+270,initialBearing+360]);assert.ok(flightStages.slice(-4).every(x=>x.zoom===16&&x.pitch===35));
  projectionTest.queueRaceOrbit();projectionTest.cancelChartFlight();queued();assert.equal(flightStages.length,beforeOrbit+4,'human cancellation prevents queued orbit');
+ // Independent rotation is available outside races and retains the camera.
+ delete projectionTest.window.NauticRace;const manualStart=flightStages.length;const manualBearing=flightCamera.bearing;
+ assert.equal(projectionTest.window.nauticRotateChart(),true);
+ assert.equal(flightStages.length,manualStart+4);
+ assert.deepEqual(flightStages.slice(-4).map(x=>x.bearing),[manualBearing+90,manualBearing+180,manualBearing+270,manualBearing+360]);
+ assert.ok(flightStages.slice(-4).every(x=>x.zoom===16&&x.pitch===35));
  // A day/night style replacement occurs at globe altitude before descent.
  let changedHigh=false,arrivedAfter=false;
  projectionTest.window.nauticRefreshDayNightAtLocation=point=>{changedHigh=flightCamera.zoom===1.55&&flightCamera.pitch===0;assert.equal(point.lat,-34);projectionTest.options.mapPalette='liberty';projectionTest.active=false;};
@@ -98,6 +104,20 @@ try{
  delete projectionTest.window.nauticRefreshDayNightAtLocation;delete projectionTest.window.nauticPaletteForLocation;
 
 
+ // The old globe survives style replacement as one bitmap. No blank
+ // canvas is exposed; after the destination is ready it crossfades.
+ const frameClasses=new Set(),animations=[];let copied=false,removedFrame=false,captureDone=false,fadeDone=false;
+ const animate=(frames,opts)=>{animations.push({frames,opts});return {cancel(){}}};
+ const oldCanvas={width:400,height:600,animate},frameNode={style:{},setAttribute(){},getContext:()=>({drawImage:c=>{assert.equal(c,oldCanvas);copied=true;}}),animate,remove(){removedFrame=true;}};
+ projectionTest.host={classList:{add:x=>frameClasses.add(x),remove:x=>frameClasses.delete(x)},appendChild:n=>assert.equal(n,frameNode)};
+ projectionTest.document={createElement:()=>frameNode};projectionTest.window.getComputedStyle=()=>({opacity:'.45',filter:'none'});
+ const captureEngine={getCanvas:()=>oldCanvas,once:(name,fn)=>{assert.equal(name,'render');end=fn;},off(){},triggerRepaint(){const f=end;end=null;f();}};
+ projectionTest.capturePaletteFrame(captureEngine,()=>true,()=>captureDone=true);
+ assert.ok(copied&&captureDone&&frameClasses.has('nautic-palette-dissolve'));assert.equal(removedFrame,false);
+ projectionTest.dissolvePaletteFrame(captureEngine,()=>fadeDone=true);
+ assert.equal(frameClasses.size,0);assert.equal(animations.length,2);assert.equal(fadeDone,false);assert.equal(removedFrame,false);
+ queued();assert.ok(fadeDone&&removedFrame);
+ delete projectionTest.host;delete projectionTest.document;delete projectionTest.window.getComputedStyle;
  const night=projectionTest.solarNightGeo(Date.parse('2026-12-27T12:00:00Z'));assert.ok(night.features.length>10);const shadow=night.features.flatMap(f=>f.geometry.coordinates.flat());assert.ok(shadow.every(([x,y])=>Math.abs(x)<=180&&Math.abs(y)<=85.052));const noon=night.features.find(f=>f.geometry.coordinates[0][0][0]===0);assert.ok(noon.geometry.coordinates[0].every(p=>p[1]>50),'winter noon at Greenwich: northern polar night only');assert.equal(projectionTest.gridGeo().features.length,68);assert.equal(projectionTest.applyGlobe(globeEngine,'mercator'),true);assert.equal(projectionCalls.at(-1),'mercator');
 
  // Geographically distant vessels can project into exactly the same horizon
