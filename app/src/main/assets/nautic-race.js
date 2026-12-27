@@ -3,22 +3,23 @@
 (function(root){
  'use strict';
  // Official 2026 entry list (91 names, 26 Dec): https://www.rolexsydneyhobart.com/race/2026/yachts
- const names=['Abracadabra','Akonga','Alive','Ambition','Antipodes','Ariel','BACK 2 BLACK','BCI Origami','Beautemps','Blue Planet','Brittany Double','Burning Palms','Cadence & Co Odin','Calibre 12','Caol Ila','Carpe Diem X','Challenge','Chutzpah','Clockwork','Cockatoo','Cyan Moon','Disko Trooper','Employment Hero Alliance','First Light','Flying Fish Arctos','Foggy Dew','Fontana','Free Bowl of Soup','Gusto','GWM Pennant Hills','Hutchies Yeah Baby','Ichi Ban','InfoTrack','Inner Circle','Inukshuk','Islero','Jupiter','Kanreki','KD5','Kraken Sails Toecutter','Le Tiroflan','Llama II','Love & War','Magellan','Magic','Making Waves Kayle','Mako','Midnight Rambler','Minerva','Min River','Moneypenny','MRV','Mudgee Concrete','Navy One','No Limit','OrderXpress Mondo','Pacman','Palm Beach XI','PhillipCapital Faster Forward','PRCM Employment Hero','Pretty Woman','Prime Example','Ragtime','Rising Sun','Roaring Forty','She’s the Culprit','Shimmer','Sintara','Smuggler','Sticky','Supernova','Tempo','Tenacity','Titoki','Top Cat','Tribeca LOYAL','Troubadour','Unicoin','URM Group','V5','Veloce','Verite','Vertigo','Vixen Racing','Western Morning','Wild Oats','Wild Thing 100','Wings','Wots Next','Wyuna','Yendys'];
- const known={'First Light':'503180620','Min River':'503204210','Disko Trooper':'503097760','Wild Thing 100':'503118290','Roaring Forty':'503075540'};
+ let names=['Abracadabra','Akonga','Alive','Ambition','Antipodes','Ariel','BACK 2 BLACK','BCI Origami','Beautemps','Blue Planet','Brittany Double','Burning Palms','Cadence & Co Odin','Calibre 12','Caol Ila','Carpe Diem X','Challenge','Chutzpah','Clockwork','Cockatoo','Cyan Moon','Disko Trooper','Employment Hero Alliance','First Light','Flying Fish Arctos','Foggy Dew','Fontana','Free Bowl of Soup','Gusto','GWM Pennant Hills','Hutchies Yeah Baby','Ichi Ban','InfoTrack','Inner Circle','Inukshuk','Islero','Jupiter','Kanreki','KD5','Kraken Sails Toecutter','Le Tiroflan','Llama II','Love & War','Magellan','Magic','Making Waves Kayle','Mako','Midnight Rambler','Minerva','Min River','Moneypenny','MRV','Mudgee Concrete','Navy One','No Limit','OrderXpress Mondo','Pacman','Palm Beach XI','PhillipCapital Faster Forward','PRCM Employment Hero','Pretty Woman','Prime Example','Ragtime','Rising Sun','Roaring Forty','She’s the Culprit','Shimmer','Sintara','Smuggler','Sticky','Supernova','Tempo','Tenacity','Titoki','Top Cat','Tribeca LOYAL','Troubadour','Unicoin','URM Group','V5','Veloce','Verite','Vertigo','Vixen Racing','Western Morning','Wild Oats','Wild Thing 100','Wings','Wots Next','Wyuna','Yendys'];
+ let known={'First Light':'503180620','Min River':'503204210','Disko Trooper':'503097760','Wild Thing 100':'503118290','Roaring Forty':'503075540'};
  const colors=['#61c9f3','#f9c86b','#7ce1af','#f297a4','#c6b6ff','#58dfcf','#ffab77'];
- const fleet=names.map((name,i)=>({name,id:known[name]||null,color:colors[i%colors.length]}));
+ let fleet=names.map((name,i)=>({name,id:known[name]||null,color:colors[i%colors.length]}));
  const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(DH\)$/i,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
- const byName=new Map(fleet.map(b=>[normalize(b.name),b]));
+ let byName=new Map(fleet.map(b=>[normalize(b.name),b]));
  const base='https://ais.openwaters.io/v1/vessels?';
- const url=base+'mmsi='+Object.values(known).join(',');
+ let url=base+'mmsi='+Object.values(known).join(',');
  // Two bounded queries cover the race corridor. No AIS positions are manufactured.
- const areaUrls=['-38.5,149,-32.5,156','-44.5,145.5,-38.5,154'].map(b=>base+'bbox='+b+'&kind=vessel&type=0,36,37&max_age=24h&max_age_moving=24h');
+ let areas=[[-38.5,149,-32.5,156],[-44.5,145.5,-38.5,154]];
+ let areaUrls=areas.map(b=>base+'bbox='+b+'&kind=vessel&type=0,36,37&max_age=24h&max_age_moving=24h');
  // Approximate reference itinerary following the official course description, not a navigation route.
- const course=[[151.27,-33.83],[151.42,-33.85],[151.65,-34.2],[151.25,-35.1],[150.7,-36.2],[150.15,-37.15],[149.45,-38.5],[148.9,-40.3],[148.4,-42],[148.22,-43.27],[147.95,-43.36],[147.62,-43.25],[147.43,-43.08],[147.34,-42.89]];
- const title='Sydney–Hobart 2026',logo='https://images.cycaracing.com/crops%28600%2C0%29/media/3452156/rolex_sydney_hobart_event_logo_year_rgb.png';
+ let course=[[151.27,-33.83],[151.42,-33.85],[151.65,-34.2],[151.25,-35.1],[150.7,-36.2],[150.15,-37.15],[149.45,-38.5],[148.9,-40.3],[148.4,-42],[148.22,-43.27],[147.95,-43.36],[147.62,-43.25],[147.43,-43.08],[147.34,-42.89]];
+ let title='Sydney–Hobart 2026',logo='https://images.cycaracing.com/crops%28600%2C0%29/media/3452156/rolex_sydney_hobart_event_logo_year_rgb.png';
  // Estimated line-honours order, NOT handicap or official results. Project
  // known positions onto the indicative course, penalizing off-track distance.
- const courseStart=Date.parse('2026-12-26T02:00:00Z'),rad=Math.PI/180,metre=6371000*rad;
+ let courseStart=Date.parse('2026-12-26T02:00:00Z');const rad=Math.PI/180,metre=6371000*rad;
  function raceProgress(p){
   if(!Number.isFinite(p?.lat)||!Number.isFinite(p?.lon))return null;
   let elapsed=0,best=null;
@@ -43,7 +44,7 @@
    const named=byName.get(normalize(p.name)),boat=fleet.find(b=>b.id===id)||learned.get(id)||(!named?.id?named:null);
    if(!boat||!/^\d{9}$/.test(id)||f?.geometry?.type!=='Point'||!Array.isArray(xy)||!Number.isFinite(xy[0])||!Number.isFinite(xy[1])||Math.abs(xy[0])>180||Math.abs(xy[1])>90||!Number.isFinite(time)||time>now+30000)continue;
    const dated=positionTypes.has(p.msg_type),speed=Number.isFinite(p.sog)&&p.sog>=0&&p.sog<102.3?p.sog:null,course=Number.isFinite(p.cog)&&p.cog>=0&&p.cog<360?p.cog:null;
-   if(!boat.id&&(xy[0]<145.5||xy[0]>156||xy[1]<-44.5||xy[1]>-32.5))continue;
+   if(!boat.id&&!learned.has(id)&&!areas.some(([south,west,north,east])=>xy[0]>=west&&xy[0]<=east&&xy[1]>=south&&xy[1]<=north))continue;
    if(claimed.has(boat.name)&&claimed.get(boat.name)!==id){ambiguous.add(boat.name);out.delete(claimed.get(boat.name));continue;}if(ambiguous.has(boat.name))continue;claimed.set(boat.name,id);
    const row={id,boat,lat:xy[1],lon:xy[0],time,dated,speed,course,feature:f};
    if(!out.has(id)||dated&&!out.get(id).dated||dated===out.get(id).dated&&out.get(id).time<time)out.set(id,row);
@@ -53,7 +54,7 @@
  function directBatch(ids,cursor=0){
   const pool=[...new Set([...Object.values(known),...ids])].filter(id=>/^\d{9}$/.test(id));
   const take=Math.min(5,pool.length),batch=Array.from({length:take},(_,i)=>pool[(cursor+i)%pool.length]);
-  return {url:base+'mmsi='+batch.join(','),next:cursor+take};
+  return {url:batch.length?base+'mmsi='+batch.join(','):null,next:cursor+take};
  }
  function appearance(row,now=Date.now()){
   const age=Math.max(0,now-row.time);
@@ -95,7 +96,28 @@
   const raw=response?.headers?.get?.('Retry-After'),seconds=raw===null||raw===undefined||raw===''?NaN:Number(raw),date=Date.parse(raw);
   return Math.max(600000,Number.isFinite(seconds)?seconds*1000:Number.isFinite(date)?date-now:0);
  }
- const api={fleet,url,areaUrls,course,title,logo,raceProgress,estimatedRanks,read,appearance,racePrediction,reportCadence,predictionLifetime,trackSegments,retryDelay,directBatch,poll,backgroundPoll,day};
+ const fallback={id:'sydney-hobart-2026',title,logo,start:new Date(courseStart).toISOString(),end:'2027-01-03',score:100,source:'https://www.rolexsydneyhobart.com/race/2026/yachts',fleet:names.map(name=>({name,mmsi:known[name]})),areas,course};
+ const secureUrl=x=>typeof x==='string'&&/^https:\/\/[^\s]+$/.test(x);
+ function validateRace(r){
+  if(!r||!/^[-a-z0-9]{1,100}$/.test(r.id)||typeof r.title!=='string'||!r.title.trim()||r.title.length>140||!secureUrl(r.source)||!Number.isFinite(Date.parse(r.start))||!Number.isFinite(Date.parse(r.end))||Date.parse(r.end)<Date.parse(r.start))return null;
+  const clean={id:r.id,title:r.title,start:r.start,end:r.end,source:r.source,logo:secureUrl(r.logo)?r.logo:'',score:Math.max(0,Math.min(100,Number(r.score)||0))};
+  const bounds=a=>Array.isArray(a)&&a.length===4&&a.every(Number.isFinite)&&a[0]>=-90&&a[2]<=90&&a[1]>=-180&&a[3]<=180&&a[0]<a[2]&&a[1]<a[3]&&a[2]-a[0]<=15&&a[3]-a[1]<=15;
+  if(Array.isArray(r.fleet)&&r.fleet.length>=2&&r.fleet.length<=1000&&r.fleet.every(b=>typeof b?.name==='string'&&b.name.trim()&&b.name.length<=100)&&Array.isArray(r.areas)&&r.areas.length>=1&&r.areas.length<=2&&r.areas.every(bounds)&&Array.isArray(r.course)&&r.course.length>=2&&r.course.length<=250&&r.course.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90)){
+   clean.fleet=[...new Map(r.fleet.map(b=>[normalize(b.name),{name:b.name,mmsi:/^\d{9}$/.test(b.mmsi)?String(b.mmsi):null}])).values()];clean.areas=r.areas;clean.course=r.course;
+  }
+  return clean;
+ }
+ function catalogue(data,now=Date.now()){
+  const seed=[{id:'rorc-ima-transatlantic-race-2027',title:'RORC & IMA Transatlantic Race 2027',start:'2027-01-10',end:'2027-02-05',score:95,source:'https://rorctransatlantic.rorc.org/'}];
+  const all=[fallback,...seed,...(data?.version===1&&Array.isArray(data.races)?data.races.slice(0,150):[])].map(validateRace).filter(Boolean);
+  return [...new Map(all.map(r=>[r.id,r])).values()].filter(r=>Date.parse(r.end)+86400000>=now&&Date.parse(r.start)<=now+60*86400000).sort((a,b)=>(Number(Date.parse(b.start)<=now)-Number(Date.parse(a.start)<=now))||b.score-a.score||Date.parse(a.start)-Date.parse(b.start));
+ }
+ function configure(r){
+  if(!r?.fleet)return false;title=r.title;logo=r.logo;courseStart=Date.parse(r.start);course=r.course;areas=r.areas;
+  names=r.fleet.map(b=>b.name);known=Object.fromEntries(r.fleet.filter(b=>b.mmsi).map(b=>[b.name,b.mmsi]));fleet=names.map((name,i)=>({name,id:known[name]||null,color:colors[i%colors.length]}));byName=new Map(fleet.map(b=>[normalize(b.name),b]));url=base+'mmsi='+Object.values(known).join(',');areaUrls=areas.map(b=>base+'bbox='+b+'&kind=vessel&type=0,36,37&max_age=24h&max_age_moving=24h');return true;
+ }
+ const currentCentre=()=>({lat:course.reduce((n,p)=>n+p[1],0)/course.length,lon:course.reduce((n,p)=>n+p[0],0)/course.length});
+ const api={fleet,url,areaUrls,course,title,logo,catalogue,validateRace,raceProgress,estimatedRanks,read,appearance,racePrediction,reportCadence,predictionLifetime,trackSegments,retryDelay,directBatch,poll,backgroundPoll,day};
  if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
  const doc=root.document;
  if(!doc)return;
@@ -156,7 +178,7 @@
    // any requests to the existing two corridor queries.
    const learned=new Map([...rows].map(([id,e])=>[id,e.raw.boat])),direct=directBatch(learned.keys(),directCursor);
    directCursor=direct.next;
-   for(const endpoint of [direct.url,...areaUrls]){
+   for(const endpoint of [direct.url,...areaUrls].filter(Boolean)){
     if(token!==generation||!isActive())return;
     try{
      const response=await root.fetch(endpoint,{signal:controller.signal,cache:'no-store'});
@@ -177,7 +199,7 @@
   }catch(_){if(token===generation)phase='Relevé indisponible';}
   finally{clearTimeout(deadline);if(token===generation){request=null;notify();schedule();}}
  }
- function close(){if(!opened)return;opened=false;fitted=false;landed=false;flightGeneration++;root.nauticCloseAISPopups?.();root.nauticRestoreRaceChart?.();notify(true);}
+ function close(keepChart=false){if(!opened)return;opened=false;fitted=false;landed=false;flightGeneration++;root.nauticCloseAISPopups?.();if(keepChart!==true)root.nauticRestoreRaceChart?.();notify(true);}
  function stop(){tracking=false;cancel();close();notify(true);}
  function open(){
   if(opened){fit();return;}
@@ -196,20 +218,42 @@
   if(entry.trackCache?.key!==key){const coords=trackSegments(entry.observations||[],now).map(segment=>segment.map(p=>[p.lon,p.lat]));entry.trackCache={key,coords};}
   return entry.trackCache.coords;
  }
- root.NauticRace={title,logo,leaderCards:()=>opened&&landed,tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,fleet,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,course,fit,close};
+ root.NauticRace={get title(){return title},get logo(){return logo},get fleet(){return fleet},get course(){return course},centre:currentCentre,leaderCards:()=>opened&&landed,tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,fit,close};
  // One original event identity for every entrance, with a readable fallback
  // when the official image cannot load (offline, server unavailable).
  function decorateButton(button){
-  if(!button||button.querySelector('.nautic-race-entry-logo'))return;
-  const fallback=doc.createElement('span');fallback.textContent=button.textContent;
+  if(!button)return;const previous=button.querySelector('.nautic-race-entry-logo');if(previous?.alt===title)return;
+  const fallback=doc.createElement('span');fallback.textContent=button.id==='mapRaceRecenter'?'⛵':'Régate';
   const img=doc.createElement('img');img.className='nautic-race-entry-logo';img.alt=title;img.referrerPolicy='no-referrer';img.hidden=true;
   button.replaceChildren(fallback,img);
   img.onload=()=>{img.hidden=false;fallback.hidden=true;};
-  img.onerror=()=>{img.hidden=true;fallback.hidden=false;};img.src=logo;
+  img.onerror=()=>{img.hidden=true;fallback.hidden=false;};if(logo)img.src=logo;
  }
  root.NauticRace.decorateButton=decorateButton;
  for(const id of ['nauticRaceOpen','mapRaceRecenter'])decorateButton(doc.getElementById(id));
+ const catalogUrl='https://raw.githubusercontent.com/LyonAiles/CheersBoat-/race-catalog/catalog.json';
+ let listing=catalogue(null),selectedId=fallback.id,catalogAt=0,loading=null;
+ function cached(){try{return JSON.parse(root.localStorage.getItem('cheersboat-race-catalog-v1')||'null');}catch(_){return null;}}
+ listing=catalogue(cached());
+ function loadCatalogue(){
+  if(loading)return loading;if(catalogAt&&Date.now()-catalogAt<6*3600000)return Promise.resolve(listing);catalogAt=Date.now();
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
+  loading=root.fetch(catalogUrl,{signal:controller.signal,cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('catalogue');return r.json();}).then(data=>{if(data?.version!==1||!Array.isArray(data.races))throw Error('catalogue');listing=catalogue(data);try{root.localStorage.setItem('cheersboat-race-catalog-v1',JSON.stringify(data));}catch(_){}return listing;}).catch(()=>listing).finally(()=>{clearTimeout(timeout);loading=null;});return loading;
+ }
+ function choose(r){if(!r.fleet||Date.parse(r.start)>Date.now())return;if(r.id!==selectedId){const waitUntil=nextAllowed;cancel();close(true);rows=new Map();directCursor=0;nextAllowed=waitUntil;configure(r);selectedId=r.id;phase='Recherche…';for(const id of ['nauticRaceOpen','mapRaceRecenter'])decorateButton(doc.getElementById(id));}open();}
+ function showCatalogue(){
+  const old=doc.getElementById('nauticRaceDialog');old?.remove();
+  const panel=doc.createElement('div');panel.id='nauticRaceDialog';panel.style.cssText='position:fixed;inset:12% 5%;max-width:560px;margin:auto;z-index:99999;background:#07364b;color:white;border:1px solid #65b5d5;border-radius:14px;padding:14px;overflow:auto;box-shadow:0 10px 40px #0009';
+  const heading=doc.createElement('h2');heading.textContent='Régates';panel.append(heading);const closeButton=doc.createElement('button');closeButton.textContent='Fermer';closeButton.onclick=()=>panel.remove();panel.append(closeButton);
+  const items=doc.createElement('div');panel.append(items);doc.body.append(panel);
+  function render(){items.textContent='';for(const r of listing){const line=doc.createElement('div');line.style.cssText='border-top:1px solid #53899a;margin-top:12px;padding:8px 0';const button=doc.createElement('button');button.textContent=r.title;button.style.cssText='display:block;width:100%;padding:10px';button.disabled=!r.fleet||Date.parse(r.start)>Date.now();button.onclick=()=>{panel.remove();choose(r);};line.append(button);const info=doc.createElement('div');info.textContent=new Date(r.start).toLocaleDateString('fr-FR')+(button.disabled?' · '+(Date.parse(r.start)>Date.now()?'À venir':'Suivi non disponible'):'');line.append(info);if(r.logo){const img=doc.createElement('img');img.src=r.logo;img.alt=r.title;img.style.cssText='max-width:70px;max-height:42px';img.onerror=()=>img.remove();line.append(img);}items.append(line);}if(!listing.length)items.textContent='Aucune régate disponible.';}
+  render();loadCatalogue().then(()=>{if(panel.isConnected)render();});
+ }
+ root.NauticRace.catalogue=()=>listing.slice();root.nauticChooseRace=showCatalogue;
  root.nauticOpenRace=open;root.nauticCloseRace=close;root.nauticStopRace=stop;
+ // Keep the loaded chart available for a commanded flight; the previous
+ // no-chart preference remains persisted by the navigation settings.
+ root.nauticLeaveRaceForTravel=()=>close(true);
  root.nauticRaceInitialView=()=>opened?{center:{lat:20,lng:5},zoom:1.55,pitch:0,bearing:0}:null;
  root.nauticRaceForeground=value=>{foreground=String(value)!=='false';if(!tracking)return;if(foreground){notify();refresh();}schedule();};
  doc.addEventListener('visibilitychange',()=>{if(!tracking)return;if(!doc.hidden){notify();refresh();}schedule();});

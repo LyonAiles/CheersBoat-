@@ -25,7 +25,7 @@ const dom=new JSDOM('<div id="app"><div id="mapWrap"></div></div>',{url:'https:/
  assert.equal(get('sondeurReplayTime').textContent,'12:31:45 · sans écho');
  delete w.NauticAndroid.sonarPhoneConnect;get('sondeurToggle').click();
  assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');
- assert.equal(d.querySelector('.sondeur-plot').hidden,false);
+ assert.equal(d.querySelector('.sondeur-plot').hidden,false);assert.ok(d.querySelector('.sondeur-plot').classList.contains('sondeur-front-view'));
  assert.equal(w.nauticSondeurRunning(),false);
  assert.equal(w.nauticSondeur.addReading(1),false);
  assert.equal(get('sondeurSimulationRate').closest('label').hidden,true);

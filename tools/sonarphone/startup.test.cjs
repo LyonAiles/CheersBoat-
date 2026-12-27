@@ -254,7 +254,7 @@ try {
  assert.equal(probe,null,'no discovery timeout when Android confirms there is no compatible Wi-Fi');
  assert.equal(calls.filter(c=>c?.enabled===true).length,beforeOffline,'no native connection attempted on missing network');
  assert.equal(get('sondeurDepth').dataset.demo,'true');assert.ok(!get('sondeurDepth').hidden);
- assert.ok(bars.children.length>=100,'an immediately visible demo graph, even in quiet mode');
+ assert.ok(w.document.querySelector('.sondeur-plot').classList.contains('sondeur-front-view'),'the automatic demonstration uses the single frontal wave');assert.equal(JSON.parse(w.localStorage.getItem('nautic-sondeur-settings')).frontView,'bars','demo does not alter the real-sonar preference');
  assert.equal(get('sondeurDepthValue').textContent,'2,30','first fictitious sample is displayed immediately');
  assert.ok(demoTick);demoTick();assert.notEqual(get('sondeurDepthValue').textContent,'2,30','demo continues despite quiet/map-interaction flags');
  w.setInterval=originalInterval;

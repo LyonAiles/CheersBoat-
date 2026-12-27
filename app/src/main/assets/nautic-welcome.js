@@ -5,7 +5,7 @@
  root.nauticStartupPending=true;root.nauticStartupCameraPending=true;root.nauticStartupChartHidden=true;
  doc.documentElement.classList.add('nautic-startup','nautic-startup-cameras','nautic-resume-attention');
  const intro=doc.createElement('div');intro.id='nauticStartupIntro';intro.innerHTML='<strong><span aria-hidden="true">⚓</span> CheersBoat</strong><small>Navigation · AIS · Sondeur · Caméras</small>';wrap.append(intro);
- const race=doc.createElement('button');race.id='nauticRaceOpen';race.type='button';race.textContent='Régate';race.onclick=()=>root.nauticOpenRace?.();intro.append(race);
+ const race=doc.createElement('button');race.id='nauticRaceOpen';race.type='button';race.textContent='Régate';race.onclick=()=>root.nauticChooseRace?root.nauticChooseRace():root.nauticOpenRace?.();intro.append(race);
  const loading=doc.createElement('small');loading.id='nauticStartupLoading';loading.hidden=true;loading.setAttribute('role','status');intro.append(loading);
  let timer=0,preloaded=false,delayed=false,state='loading',finished=false;
  const tr=value=>root.NauticCatalog?.uiText(value)||value;

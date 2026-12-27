@@ -214,3 +214,6 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 - Identité de la course : logo officiel commun aux deux accès (accueil et retour carte), repli texte hors connexion; titre déplacé au-dessus de la flotte. Rang indicatif dans chaque fiche. Les trois premières fiches compactes se développent à la fin du vol, les leaders sont inclus dans le cadrage.
 
 - Sondeur : deuxième affichage 1060, onde frontale unique centrée à la profondeur reçue, courbure signée selon la variation, dégradé gris-noir. Décor explicite simulé animé par vitesse GPS valide, à l’arrêt sans mouvement; absence d’écho sans fond inventé. Barres conservées et préférences mémorisées.
+
+- Régate : titre centré au quart supérieur de la carte (projection réelle du point d’ancrage), rang indicatif sur une ligne indépendante des noms, sortie immédiate des calques de course au départ vers une autre position sans arrêter les relevés. Les vols vers la flotte et vers un concurrent conservent le contexte de régate.
+- Démo automatique sans sonde : onde frontale imposée à la place des barres ; aucun changement de la préférence de la sonde réelle.

@@ -780,20 +780,21 @@
   }
   let frontFix=null, frontDistance=0, frontFrame=null, frontLast=0;
   const frontCaption=panel.querySelector('.sondeur-front-caption');
+  const frontMode=()=>quietDemo||settings.frontView==='front';
   function frontSpeed() {
     if (replay || document.hidden) return 0;
     if (quietDemo) return timer !== null ? 1.4 * settings.simulationRate : 0;
     return frontFix && Date.now()-frontFix.t<10000 && frontFix.acc<=35 && Number.isFinite(frontFix.speed) && frontFix.speed>=.15
       ? Math.min(20,frontFix.speed) : 0;
   }
-  window.addEventListener('nauticgpsfix',event=>{frontFix=event.detail; if(settings.frontView==='front'&&!plot.hidden) scheduleFront();});
+  window.addEventListener('nauticgpsfix',event=>{frontFix=event.detail; if(frontMode()&&!plot.hidden) scheduleFront();});
   function stopFront(){if(frontFrame!==null)cancelAnimationFrame(frontFrame);frontFrame=null;frontLast=0;}
   function scheduleFront(){
-    if(frontFrame!==null||settings.frontView!=='front'||plot.hidden||document.hidden||!frontSpeed()||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    if(frontFrame!==null||!frontMode()||plot.hidden||document.hidden||!frontSpeed()||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
     frontLast=performance.now();
     const tick=now=>{
       frontFrame=null;
-      if(settings.frontView!=='front'||plot.hidden||document.hidden||!frontSpeed()){frontLast=0;return;}
+      if(!frontMode()||plot.hidden||document.hidden||!frontSpeed()){frontLast=0;return;}
       if(now-frontLast>=65){frontDistance+=frontSpeed()*Math.min(.25,(now-frontLast)/1000);frontLast=now;drawFront();}
       frontFrame=requestAnimationFrame(tick);
     };
@@ -844,7 +845,7 @@
   let barCache = new WeakMap(),barCacheKey = null;
   function draw() {return window.nauticResources?window.nauticResources.measure('Sonde',drawSonar):drawSonar();}
   function drawSonar() {
-    const front=settings.frontView==='front';
+    const front=frontMode();
     plot.style.opacity = front?'0.83':String(1 - settings.alpha / 100);
     plot.classList.toggle('sondeur-front-view',front);frontCaption.hidden=!front;
     if(!front)stopFront();
@@ -1110,7 +1111,7 @@
   for (const control of [waveColor, waveThickness, wideMarks, waterSpace]) control.disabled=true;
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
-      if(!plot.hidden&&settings.frontView==='front')drawFront();
+      if(!plot.hidden&&frontMode())drawFront();
       else if (!plot.hidden && plot.classList.contains('sondeur-relief-demo')) drawRelief();
     }).observe(plot);
   }
@@ -1296,7 +1297,7 @@
   toggle.addEventListener('contextmenu', event => event.preventDefault());
   refreshView();
   document.addEventListener('visibilitychange', () => {
-    if(document.hidden)stopFront();else if(settings.frontView==='front'&&!plot.hidden){drawFront();scheduleFront();}
+    if(document.hidden)stopFront();else if(frontMode()&&!plot.hidden){drawFront();scheduleFront();}
     if (document.hidden) {
       // A cancelled, unrecognised search must not leave 297 stuck in live mode.
       if(initialProbe!==null)stopSondeCompletely();

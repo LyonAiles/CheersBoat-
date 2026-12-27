@@ -143,6 +143,7 @@ recenter.onclick=()=>{
  gpsFollowTarget={...latest};smoothCenter={lat:latest.lat,lon:latest.lon};
  manualRotationUntil=0;userMapRotation=0;
  if(window.nauticAnimatedRecenter?.(latest,zoom)){updateRecenterIcon(zoom);return;}
+ window.nauticLeaveRaceForTravel?.();
  map.setView([latest.lat,latest.lon],Math.min(map.getMaxZoom(),Math.max(map.getMinZoom(),zoom)),{animate:true,duration:.9/(window.nauticAnimationSpeed?.()||1)});
  rotateMap();window.nauticResumeMapFollow?.();
  updateRecenterIcon(zoom);
@@ -150,7 +151,8 @@ recenter.onclick=()=>{
 // Keep the race shortcut directly below the GPS return, including when
 // the toolbar moves in landscape. Hide until both controls have a position.
 const raceReturn=document.createElement('button');raceReturn.id='mapRaceRecenter';raceReturn.type='button';raceReturn.hidden=true;raceReturn.title='Retour à la régate';raceReturn.setAttribute('aria-label',raceReturn.title);raceReturn.textContent='⛵';mapWrap.append(raceReturn);
-raceReturn.onclick=()=>{window.nauticCloseAISPopups?.();window.nauticOpenRace?.();};
+raceReturn.onclick=()=>{window.nauticCloseAISPopups?.();if(window.NauticRace?.tracking())window.nauticOpenRace?.();else if(window.nauticChooseRace)window.nauticChooseRace();else window.nauticOpenRace?.();};
+raceReturn.oncontextmenu=e=>{e.preventDefault();window.nauticChooseRace?.();};
 let raceReturnFrame=0;
 function positionRaceReturn(){
  if(raceReturnFrame)return;
