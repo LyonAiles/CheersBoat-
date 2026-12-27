@@ -133,11 +133,42 @@
   return {type:'FeatureCollection',features};
  }
  function raceCourseGeo(){const coords=window.NauticRace?.active()?window.NauticRace.course:[];return {type:'FeatureCollection',features:coords?.length?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:coords}}]:[]};}
+ // The curved title is a transparent sprite in the map style, before the
+ // race route and custom 3D layer. It cannot intercept chart touches.
+ function raceTitleImage(title){
+  const canvas=document.createElement('canvas');canvas.width=960;canvas.height=240;
+  const ctx=canvas.getContext('2d');if(!ctx)return null;
+  ctx.font='900 72px sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  const letters=[...String(title).toUpperCase()],gap=7,widths=letters.map(ch=>ctx.measureText(ch).width+gap),total=widths.reduce((a,b)=>a+b,0),scale=Math.min(1,870/Math.max(1,total));
+  ctx.save();ctx.translate(480,118);ctx.scale(scale,scale);ctx.fillStyle='#f0f8ff';ctx.shadowColor='#16435f';ctx.shadowBlur=6;
+  let x=-total/2;
+  for(let i=0;i<letters.length;i++){const dx=x+widths[i]/2;ctx.save();ctx.translate(dx,dx*dx/3100);ctx.rotate(Math.atan(dx/1550));ctx.fillText(letters[i],0,0);ctx.restore();x+=widths[i];}
+  ctx.restore();return ctx.getImageData(0,0,canvas.width,canvas.height);
+ }
+ const raceTitleId='nautic-race-title';
+ function syncRaceTitle(){
+  if(!active||!vector||!vector.getSource?.(raceTitleId))return;
+  const c=vector.getCenter(),zoom=vector.getZoom(),show=window.NauticRace?.active()&&zoom<13&&chartDistance({lat:c.lat,lon:c.lng},{lat:-38,lon:150})<3000000;
+  // Only update when the camera settles or the race changes, never per frame.
+  const key=show?[c.lng.toFixed(5),c.lat.toFixed(5),host.clientWidth,Math.round(zoom*10)].join(':'):'';
+  if(vector._nauticRaceTitleKey===key)return;vector._nauticRaceTitleKey=key;
+  vector.getSource(raceTitleId).setData({type:'FeatureCollection',features:show?[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[c.lng,c.lat]}}]:[]});
+  if(show)vector.setLayoutProperty(raceTitleId,'icon-size',Math.min(1,(host.clientWidth||430)*(zoom<3?Math.max(.35,Math.min(.92,.5*2**(zoom-1.55))):.92)/960));
+ }
+ function installRaceTitle(engine){
+  try{const img=raceTitleImage(window.NauticRace?.title||'Sydney–Hobart 2026');if(!img)return;
+   engine.addImage(raceTitleId,img);
+   engine.addSource(raceTitleId,{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+   engine.addLayer({id:raceTitleId,type:'symbol',source:raceTitleId,maxzoom:13,layout:{'icon-image':raceTitleId,'icon-size':.4,'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport'},paint:{'icon-opacity':['interpolate',['linear'],['zoom'],1,.32,5,.30,10,.23,13,0]}});
+   engine.on('moveend',syncRaceTitle);engine.on('resize',syncRaceTitle);syncRaceTitle();
+  }catch(_){/* Optional title must never prevent navigation. */}
+ }
  function syncGlobeOverlays(){
   if(!active||!vector)return;
   if(vector.getLayer('nautic-solar-night'))vector.setLayoutProperty('nautic-solar-night','visibility',options.mapProjection==='globe'&&options.globeNight!==false?'visible':'none');
   if(vector.getLayer('nautic-globe-grid'))vector.setLayoutProperty('nautic-globe-grid','visibility',options.globeGrid?'visible':'none');
   vector.getSource('nautic-race-course')?.setData(raceCourseGeo());
+  syncRaceTitle();
  }
  // Start globe is visible before a single flight. GPS arriving later triggers it,
  // but manual interaction cancels the pending automatic camera move.
@@ -186,6 +217,14 @@
    vector.addLayer({id:'nautic-solar-night',type:'fill',source:'nautic-solar-night',maxzoom:6,layout:{visibility:options.globeNight!==false&&options.mapProjection==='globe'?'visible':'none'},paint:{'fill-color':'#06152c','fill-opacity':['interpolate',['linear'],['zoom'],1,.50,4,.43,6,0],'fill-antialias':false}});
    vector.addSource('nautic-globe-grid',{type:'geojson',data:gridGeo()});
    vector.addLayer({id:'nautic-globe-grid',type:'line',source:'nautic-globe-grid',maxzoom:6,layout:{visibility:options.globeGrid?'visible':'none'},paint:{'line-color':'#75b8c2','line-width':.8,'line-opacity':['interpolate',['linear'],['zoom'],1,.6,5,.25]}});
+   installRaceTitle(vector);
+   for(const kind of ['measured','estimated']){
+    const id='nautic-race-track-'+kind;
+    vector.addSource(id,{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    const paint={'line-color':['get','color'],'line-width':kind==='measured'?1.7:1.9,'line-opacity':['get','lineOpacity']};
+    if(kind==='estimated')paint['line-dasharray']=[2,2];
+    vector.addLayer({id,type:'line',source:id,layout:{'line-cap':'round','line-join':'round'},paint});
+   }
    vector.addSource('nautic-race-course',{type:'geojson',data:raceCourseGeo()});
    vector.addLayer({id:'nautic-race-course',type:'line',source:'nautic-race-course',paint:{'line-color':'#f6ce65','line-width':2,'line-opacity':.8,'line-dasharray':[3,3]}});
    vector.addSource('nautic-route',{type:'geojson',data:routeData()});vector.addLayer({id:'nautic-route',type:'line',source:'nautic-route',paint:{'line-color':'#20bce9','line-width':4}});
@@ -1238,7 +1277,7 @@
   if(!active||!vector)return;
   const zoom=vector.getZoom(),bearing=vector.getBearing(),bounds=host.getBoundingClientRect?.(),compass=document.getElementById('compass')?.getBoundingClientRect?.(),toolbar=document.querySelector('#mapWrap .sondeur-tools')?.getBoundingClientRect?.();
   const M=window.NauticAISMotion,C=window.NauticAISCore,centre=vector.getCenter(),view={lat:centre.lat,lon:centre.lng},width=bounds?.width||host.clientWidth,chartBounds=vector.getBounds();
-  const cargoCandidates=[],cargo=window.NauticCargo3D;
+  const cargoCandidates=[],leaders=[],cargo=window.NauticCargo3D;
   for(const p of aisPoints){
    const marker=aisMarkers.get(p.id);if(!marker)continue;const el=marker.getElement(),display=C.chartDisplay(p,view,zoom,width);
    const q=vector.project([p.lon,p.lat]);
@@ -1280,6 +1319,10 @@
    el.style.width=size[0]+'px';el.style.height=size[1]+'px';
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
    el.style.visibility=underCompass?'hidden':'';
+   let leader=el.querySelector('.nautic-race-leader');
+   if(p.raceLeader&&!p.ghost&&!underCompass){if(!leader){leader=document.createElement('span');leader.className='nautic-race-leader';leader.style.cssText='position:absolute;pointer-events:none;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;font:700 11px/16px sans-serif;color:#f6fcff;text-shadow:0 1px 3px #001c2e;background:#123d52b3;border-radius:4px;padding:0 4px';el.append(leader);}if(leader.textContent!==p.raceLeader)leader.textContent=p.raceLeader;
+    leaders.push({el,leader,q,rank:p.estimatedRank,w:Math.min(180,Math.max(55,p.raceLeader.length*6+8))});
+   }else leader?.remove();
    // The actual GLB stays selected across zoom and pitch changes. Measure both
    // axes so a bow-on cargo at steep pitch also keeps a readable model.
    if(!underCompass&&svg&&p.raceSailboat&&cargo?.eligible(p)){
@@ -1302,6 +1345,16 @@
      el.style.height=Math.max(size[1],Math.min(bounds?.height||220,220,Math.ceil(height*scale+24)))+'px';
     }
    }
+  }
+  // Three labels only. Choose a nearby free position, avoiding overlap
+  // with the other leading labels and keeping within the map viewport.
+  const used=[],widthLimit=host.clientWidth||bounds?.width||430,heightLimit=host.clientHeight||bounds?.height||600;
+  for(const item of leaders.sort((a,b)=>a.rank-b.rank)){
+   const {el,leader,q,w}=item,hw=(parseFloat(el.style.width)||28)/2,hh=(parseFloat(el.style.height)||32)/2,h=16;
+   const near=[[q.x-w/2,q.y+hh+3],[q.x+hw+4,q.y-8],[q.x-hw-w-4,q.y-8],[q.x-w/2,q.y-hh-h-3],[q.x-w/2,q.y+hh+h+5],[q.x-w/2,q.y+hh+2*h+7]];
+   const candidates=near.map(([x,y])=>({x:Math.max(3,Math.min(widthLimit-w-3,x)),y:Math.max(3,Math.min(heightLimit-h-3,y)),w,h}));
+   const box=candidates.find(a=>!used.some(b=>a.x<b.x+b.w+2&&a.x+a.w+2>b.x&&a.y<b.y+b.h+2&&a.y+a.h+2>b.y))||candidates.at(-1);used.push(box);
+   leader.style.left=(box.x-q.x+hw)+'px';leader.style.top=(box.y-q.y+hh)+'px';
   }
   cargo?.update(vector,cargoCandidates);
  }
@@ -1384,9 +1437,21 @@
   if(!active||!vector||!vector.getSource('nautic-works')){window.nauticCloseVectorAISPopups();for(const m of aisMarkers.values())m.remove();aisMarkers.clear();aisPoints=[];aisTrailOverlay?.replaceChildren();window.NauticCargo3D?.update(vector,[]);return false;}
   try{
    if(aisTrailOverlay?.parentNode!==host){aisTrailOverlay?.remove();aisTrailOverlay=document.createElementNS('http://www.w3.org/2000/svg','svg');aisTrailOverlay.setAttribute('class','nautic-ais-trails-overlay');aisTrailOverlay.setAttribute('aria-hidden','true');aisTrailOverlay.style.cssText='position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:1;opacity:1';host.append(aisTrailOverlay);}
-   aisTrailData=geo;aisTrailCamera=null;paintAISTrails();
+   let raceNative=false;
+   for(const kind of ['measured','estimated']){
+    const id='nautic-race-track-'+kind,source=vector.getSource(id);if(!source)continue;
+    raceNative=true;
+    const features=(geo.features||[]).filter(f=>f.properties?.raceTrace===kind);
+    // Geometry references are cached by the race module. Only resend measured
+    // tracks after a real change, not with every animated ghost frame.
+    const old=vector['_nauticRaceTracks_'+kind];
+    if(!old||old.length!==features.length||features.some((f,i)=>f.geometry.coordinates!==old[i].geometry.coordinates||f.properties.lineOpacity!==old[i].properties.lineOpacity||f.properties.color!==old[i].properties.color)){
+     source.setData({type:'FeatureCollection',features});vector['_nauticRaceTracks_'+kind]=features;
+    }
+   }
+   aisTrailData=raceNative?{...geo,features:(geo.features||[]).filter(f=>!f.properties?.raceTrace)}:geo;aisTrailCamera=null;paintAISTrails();
    const ids=new Set(points.map(p=>p.id));for(const [id,m]of aisMarkers)if(!ids.has(id)){m.getElement()._nauticOpenPopup?.remove();m.remove();aisMarkers.delete(id);}
-   for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const q=marker.getLngLat();if(window.nauticSelectAISPoint?.({lat:q.lat,lon:q.lng}))return;aisPopup(marker);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();el.title=p.label;el.style.zIndex=p.ghost?'5':'10';}
+   for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const q=marker.getLngLat();if(window.nauticSelectAISPoint?.({lat:q.lat,lon:q.lng}))return;aisPopup(marker);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();el.title=p.label;el.style.zIndex=p.ghost?'5':p.raceLeader?String(30-p.estimatedRank):'10';}
    aisPoints=points;paintAISMarkers();
    return true;
   }catch(_){return false;}

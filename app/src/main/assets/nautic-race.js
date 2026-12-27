@@ -15,6 +15,25 @@
  const areaUrls=['-38.5,149,-32.5,156','-44.5,145.5,-38.5,154'].map(b=>base+'bbox='+b+'&kind=vessel&type=0,36,37&max_age=24h&max_age_moving=24h');
  // Approximate reference itinerary following the official course description, not a navigation route.
  const course=[[151.27,-33.83],[151.42,-33.85],[151.65,-34.2],[151.25,-35.1],[150.7,-36.2],[150.15,-37.15],[149.45,-38.5],[148.9,-40.3],[148.4,-42],[148.22,-43.27],[147.95,-43.36],[147.62,-43.25],[147.43,-43.08],[147.34,-42.89]];
+ const title='Sydney–Hobart 2026',logo='https://images.cycaracing.com/crops%28600%2C0%29/media/3452156/rolex_sydney_hobart_event_logo_year_rgb.png';
+ // Estimated line-honours order, NOT handicap or official results. Project
+ // known positions onto the indicative course, penalizing off-track distance.
+ const courseStart=Date.parse('2026-12-26T02:00:00Z'),rad=Math.PI/180,metre=6371000*rad;
+ function raceProgress(p){
+  if(!Number.isFinite(p?.lat)||!Number.isFinite(p?.lon))return null;
+  let elapsed=0,best=null;
+  for(let i=1;i<course.length;i++){
+   const a=course[i-1],b=course[i],k=Math.cos((a[1]+b[1])*rad/2)*metre,dx=(b[0]-a[0])*k,dy=(b[1]-a[1])*metre,x=(p.lon-a[0])*k,y=(p.lat-a[1])*metre,len=Math.hypot(dx,dy),t=Math.max(0,Math.min(1,(x*dx+y*dy)/(len*len))),d=Math.hypot(x-t*dx,y-t*dy);
+   if(!best||d<best.offset)best={progress:elapsed+t*len,offset:d};
+   elapsed+=len;
+  }
+  return best&&best.offset<=100000?{...best,remaining:elapsed-best.progress+best.offset}:null;
+ }
+ function estimatedRanks(rows,now=Date.now()){
+  const ranked=rows.filter(r=>r.raceVisible!==false&&Number.isFinite(r.time)&&r.time>=courseStart&&now-r.time<=86400000).map(r=>({r,measure:raceProgress(r)})).filter(x=>x.measure);
+  ranked.sort((a,b)=>a.measure.remaining-b.measure.remaining||Number(b.r.raceDated)-Number(a.r.raceDated)||b.r.time-a.r.time||String(a.r.mmsi).localeCompare(String(b.r.mmsi)));
+  return new Map(ranked.map(({r},i)=>[String(r.mmsi),i+1]));
+ }
  const poll=120000,backgroundPoll=300000,day=86400000,positionTypes=new Set(['PositionReport','StandardClassBPositionReport','ExtendedClassBPositionReport','LongRangeAisBroadcastMessage']);
  function read(data,now=Date.now(),learned=new Map()){
   const out=new Map(),claimed=new Map(),ambiguous=new Set();
@@ -40,12 +59,31 @@
   const age=Math.max(0,now-row.time);
   return {visible:age<=day,opacity:!row.dated ? .8 : age<=300000 ? 1 : age<=3600000 ? .9 : .75};
  }
+ function reportCadence(observations){
+  const times=[...new Set(observations.map(p=>p.time).filter(Number.isFinite))].sort((a,b)=>a-b).slice(-9),gaps=[];
+  for(let i=1;i<times.length;i++){const gap=(times[i]-times[i-1])/1000;if(gap>=2&&gap<=1800)gaps.push(gap);}
+  return gaps.length?gaps.reduce((a,b)=>a+b,0)/gaps.length:null;
+ }
+ function predictionLifetime(mean,max=1800){return Math.min(max,Number.isFinite(mean)?Math.max(120,mean):300);}
+ function gapDistance(a,b){const rad=Math.PI/180,h=Math.sin((b.lat-a.lat)*rad/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((b.lon-a.lon)*rad/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));}
+ // Split a measured track on long gaps or implausible jumps. Connecting
+ // distinct AIS fixes with straight lines is only an interpolation.
+ function trackSegments(observations,now=Date.now(),mean=reportCadence(observations)){
+  const pts=observations.filter(p=>Number.isFinite(p.time)&&p.time>=courseStart&&now-p.time<=6*3600000&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(-180),segments=[];let run=[];
+  const maxGap=Math.max(300,Math.min(1800,3*(mean??120)));
+  for(const p of pts){const a=run.at(-1),dt=a?(p.time-a.time)/1000:0;
+   if(a&&(dt<=0||dt>maxGap||gapDistance(a,p)/dt*3.6>100)){if(run.length>1)segments.push(run);run=[];}
+   run.push(p);
+  }
+  if(run.length>1)segments.push(run);
+  return segments;
+ }
  function racePrediction(r,M,now=Date.now(),lifetime=300){
   if(!r?.raceDated||!Number.isFinite(r.time))return null;
   const age=(now-r.time)/1000;if(age<.5||age>lifetime)return null;
   let speed=r.speed,course=r.course;
   const prev=r.previous,dt=prev?(r.time-prev.time)/1000:0;
-  if(prev&&dt>=2&&dt<=900){
+  if(prev&&dt>=2&&dt<=Math.max(900,lifetime*2)){
    const rad=Math.PI/180,h=Math.sin((r.lat-prev.lat)*rad/2)**2+Math.cos(prev.lat*rad)*Math.cos(r.lat*rad)*Math.sin((r.lon-prev.lon)*rad/2)**2,distance=12742000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
    if(Number.isFinite(distance)&&distance>=10&&distance/dt*3.6<=100){if(!Number.isFinite(course))course=M.bearing(prev,r);if(!Number.isFinite(speed))speed=distance/dt*3.6;}
   }
@@ -57,7 +95,7 @@
   const raw=response?.headers?.get?.('Retry-After'),seconds=raw===null||raw===undefined||raw===''?NaN:Number(raw),date=Date.parse(raw);
   return Math.max(600000,Number.isFinite(seconds)?seconds*1000:Number.isFinite(date)?date-now:0);
  }
- const api={fleet,url,areaUrls,course,read,appearance,racePrediction,retryDelay,directBatch,poll,backgroundPoll,day};
+ const api={fleet,url,areaUrls,course,title,logo,raceProgress,estimatedRanks,read,appearance,racePrediction,reportCadence,predictionLifetime,trackSegments,retryDelay,directBatch,poll,backgroundPoll,day};
  if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
  const doc=root.document;
  if(!doc)return;
@@ -66,9 +104,15 @@
  // The session is opt-in. Leaving the chart does not stop reception.
  // A reduced WebView may be throttled or suspended by Android; no extra service.
  const isActive=()=>tracking;
- const interval=()=>foreground&&!doc.hidden?poll:backgroundPoll;
+ // The corridor request serves everyone: only slow the collection when
+ // several boats have known cadences and none needs the two-minute poll.
+ const interval=()=>{if(!foreground||doc.hidden)return backgroundPoll;const means=[...rows.values()].map(e=>reportCadence(e.observations||[])).filter(Number.isFinite);return means.length>=3&&means.every(n=>n>120)?Math.min(backgroundPoll,Math.round(means.reduce((a,b)=>a+b,0)/means.length*1000)):poll;};
  function notify(force=false){if(!opened&&!force)return;root.dispatchEvent(new Event('nautic-race-change'));}
- function materialize(now=Date.now()){return [...rows.values()].map(({raw,ais})=>({...ais,raceDated:raw.dated,raceOpacity:appearance(raw,now).opacity,raceVisible:appearance(raw,now).visible}));}
+ function materialize(now=Date.now()){
+  const entries=[...rows.values()].map(({raw,ais})=>({...ais,raceDated:raw.dated,raceOpacity:appearance(raw,now).opacity,raceVisible:appearance(raw,now).visible,reportMean:reportCadence(rows.get(raw.id)?.observations||[])}));
+  const ranks=estimatedRanks(entries,now);
+  return entries.map(r=>({...r,estimatedRank:ranks.get(String(r.mmsi))??null}));
+ }
  function merge(raw,old,now){
   const metadata=C?.featureParticulars(raw.feature,old?.ais||{})||{};
   const hullType=raw.feature?.properties?.hull_type??raw.feature?.properties?.hullType??old?.ais.hullType;
@@ -83,7 +127,7 @@
   if(raw.dated&&(!observations.length||raw.time>observations.at(-1).time))observations.push({lat:raw.lat,lon:raw.lon,time:raw.time});
   // Remember real positions, not estimates or static-message coordinates.
   const history=observations.slice(-180);
-  return {raw,observations:history,ais:{...metadata,...ais,name:boat.name,hullType,raceSailboat:true,maxDraught:C?.maxDraught(old?.ais.maxDraught||{},metadata)||{}}};
+  return {raw,observations:history,trackCache:null,ais:{...metadata,...ais,name:boat.name,hullType,raceSailboat:true,maxDraught:C?.maxDraught(old?.ais.maxDraught||{},metadata)||{}}};
  }
  // The race centre is the robust median of the received fleet, rather
  // than one distant vessel or the full theoretical route.
@@ -142,7 +186,15 @@
   if(rows.size||Date.now()<nextAllowed)fit();
   refresh();schedule();
  }
- root.NauticRace={active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,fleet,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,course,fit,close};
+ function tracks(id,now=Date.now()){
+  const entry=rows.get(String(id));if(!entry)return [];
+  // One cached geometry per boat per minute, no rebuilding hundreds of
+  // points for each one-second ghost redraw.
+  const key=Math.floor(now/60000);
+  if(entry.trackCache?.key!==key){const coords=trackSegments(entry.observations||[],now).map(segment=>segment.map(p=>[p.lon,p.lat]));entry.trackCache={key,coords};}
+  return entry.trackCache.coords;
+ }
+ root.NauticRace={title,logo,tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,fleet,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,course,fit,close};
  root.nauticOpenRace=open;root.nauticCloseRace=close;root.nauticStopRace=stop;
  root.nauticRaceInitialView=()=>opened?{center:{lat:20,lng:5},zoom:1.55,pitch:0,bearing:0}:null;
  root.nauticRaceForeground=value=>{foreground=String(value)!=='false';if(!tracking)return;if(foreground){notify();refresh();}schedule();};

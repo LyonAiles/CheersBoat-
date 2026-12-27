@@ -13,9 +13,9 @@
  const sonarAnchors=new Set(['sondeurReplay','sondeurDepth','sondeurTemperature','sondeurToggle','sondeurOptions','sondeurPlay']);
  const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus','windWidget','nauticMapScale','nauticTidalStatus']);
  const chartToolbarTarget=node=>!!node?.closest('#nauticMapLowerToolbar>button')||!!node?.closest('.nautic-chart-toolbar')&&!!node.closest('.chart-toolbar-slot,.sondeur-tools');
- const chartCovered=new Set(['windWidget','mapGps','mapRecenter','mapZoomIn','mapZoomOut','nauticMapScale','nauticWeatherSky','aisTrafficStatus','nauticTidalStatus','nauticWaterwayStatus','nauticDestinationStatus','nauticAccessibleStatus','nauticSignButton']);
+ const chartCovered=new Set(['windWidget','mapGps','mapRecenter','mapRaceRecenter','mapZoomIn','mapZoomOut','nauticMapScale','nauticWeatherSky','aisTrafficStatus','nauticTidalStatus','nauticWaterwayStatus','nauticDestinationStatus','nauticAccessibleStatus','nauticSignButton']);
  const languageId='nauticLanguageDutch';
- const mapAnchors=new Set(['mapRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
+ const mapAnchors=new Set(['mapRecenter','mapRaceRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
  let helpButton=null;
  function syncHelp(){
   for(const button of [helpButton,...doc.querySelectorAll('.nautic-sav-dialog-help')].filter(Boolean)){

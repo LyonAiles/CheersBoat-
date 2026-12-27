@@ -33,7 +33,9 @@ try{
   assert.equal(candidates[0].p.id,model.id);
   assert.ok(candidates[0].scale>=1);
  }
- context.window.nauticVectorAIS(geo,[directional]);delete context.window.NauticCargo3D;
+ context.window.nauticVectorAIS(geo,[{...directional,raceSailboat:true,estimatedRank:1,raceLeader:'≈1 Test',cargo3D:cargo.descriptor({raceSailboat:true},1)}]);
+ assert.equal(markers[0].el.querySelector('.nautic-race-leader').textContent,'≈1 Test');
+ context.window.nauticVectorAIS(geo,[directional]);assert.equal(markers[0].el.querySelector('.nautic-race-leader'),null);delete context.window.NauticCargo3D;
  assert.ok(markers.at(-1).removed);markers.pop(); // discard the test-only ghost from the mock history
  camera.zoom=18;
  const realProjection=vector.project;camera.pitch=70;
@@ -112,3 +114,5 @@ try{
  assert.equal(context.window.nauticAISLand({lat:15,lon:-61}),true);assert.equal(calls[1].zoom,13);assert.equal(calls[1].pitch,70);assert.equal(calls[1].center[0],-61);
  console.log('PASS vector silhouettes, stable markers, SVG trail contrast, camera/tilt reprojection, map replacement and chart-only transparency');
 }finally{dom.window.close()}
+
+const titleSource=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');assert.ok(titleSource.indexOf('installRaceTitle(vector)')<titleSource.indexOf("vector.addSource('nautic-race-course'"));assert.ok(titleSource.includes("'icon-ignore-placement':true"));

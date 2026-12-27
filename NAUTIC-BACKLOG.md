@@ -202,3 +202,11 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 - Fiche régate : nom, coque uniquement si renseignée, dimensions disponibles. Éclairage du globe calculé localement à partir du temps UTC, désactivable sous le numéro 1057.
 
 - Suivi après première ouverture de la régate : réception toutes les 2 min tant que l’application est au premier plan, toutes les 5 min si réduite et que le WebView reste actif. Retour GPS sans arrêter la collecte; commande d’arrêt dédiée. Historique daté en mémoire (6 h / 180 positions par bateau), sans mélange avec les données de sécurité. Android peut suspendre le WebView.
+
+
+### Régate : classement et identité
+- Rang indicatif calculé localement à partir des positions connues sur le parcours approximatif (pas de temps compensé ni de classement officiel). Les trois premiers seulement reçoivent une étiquette à côté de leur modèle; aucun rang inventé pour une position non localisée ou hors parcours.
+- Titre courbé et translucide dans la couche MapLibre sous les voiliers, sans bloquer la carte; masqué au zoom de navigation.
+- Logo officiel 2026 identifié dans le guide médias CYCA et affiché sur demande à l’ouverture de la fenêtre AIS régate par son URL publique, sans redistribution du fichier dans l'APK. Source : https://www.rolexsydneyhobart.com/media/media-information/
+
+- Traces régate : segments entre relevés datés (6 h / 180 par bateau), interrompus en cas de trou important ou saut incohérent; prolongement estimé pointillé, durée adaptée à la cadence moyenne observée. Collecte partagée ralentie si plusieurs cadences connues sont toutes supérieures à 2 min. Raccourci 1059 sous retour GPS; ancien accès AIS 1054 retiré.

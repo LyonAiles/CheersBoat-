@@ -147,6 +147,26 @@ recenter.onclick=()=>{
  rotateMap();window.nauticResumeMapFollow?.();
  updateRecenterIcon(zoom);
 };
+// Keep the race shortcut directly below the GPS return, including when
+// the toolbar moves in landscape. Hide until both controls have a position.
+const raceReturn=document.createElement('button');raceReturn.id='mapRaceRecenter';raceReturn.type='button';raceReturn.hidden=true;raceReturn.title='Retour à la régate';raceReturn.setAttribute('aria-label',raceReturn.title);raceReturn.textContent='⛵';mapWrap.append(raceReturn);
+raceReturn.onclick=()=>{window.nauticCloseAISPopups?.();window.nauticOpenRace?.();};
+let raceReturnFrame=0;
+function positionRaceReturn(){
+ if(raceReturnFrame)return;
+ raceReturnFrame=requestAnimationFrame(()=>{
+  raceReturnFrame=0;const b=recenter.getBoundingClientRect(),w=mapWrap.getBoundingClientRect();
+  const visible=!window.nauticStartupChartHidden&&!window.nauticStartupPending&&!mapWrap.classList.contains('nautic-no-chart')&&b.width>0&&b.height>0&&b.bottom+38<=w.bottom&&getComputedStyle(recenter).visibility!=='hidden';
+  if(!visible){raceReturn.hidden=true;return;}
+  raceReturn.style.left=Math.round(b.left-w.left-mapWrap.clientLeft+(b.width-32)/2)+'px';
+  raceReturn.style.top=Math.round(b.bottom-w.top-mapWrap.clientTop+6)+'px';
+  raceReturn.hidden=false;
+ });
+}
+if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(positionRaceReturn);observer.observe(mapWrap);observer.observe(recenter);}
+if(typeof MutationObserver==='function'){const observer=new MutationObserver(positionRaceReturn);observer.observe(mapWrap,{attributes:true,attributeFilter:['class','style']});observer.observe(recenter,{attributes:true,attributeFilter:['class','style','hidden']});}
+for(const event of ['resize','orientationchange','nauticstartupmap','nauticaisready','nautic-race-change'])window.addEventListener(event,positionRaceReturn);
+positionRaceReturn();
 const layers=document.createElement('button');layers.id='mapLayers';layers.textContent='▤';layers.title='Fond de carte';mapWrap.append(layers);
 const layerDefs={osm:{label:'OpenStreetMap',url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',maxZoom:19,attr:'© OpenStreetMap'},topo:{label:'Topographique',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',maxZoom:17,attr:'© OpenTopoMap'},sat:{label:'Satellite',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'© Esri'},
  streets:{label:'Routière Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'Tiles © Esri · HERE · Garmin · contributeurs'},
