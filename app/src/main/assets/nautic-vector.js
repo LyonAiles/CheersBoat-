@@ -207,10 +207,10 @@
  async function start(view=null){if(!view&&window.nauticStartupChartHidden&&!globeOverviewPending){startupGlobe=true;window.nauticMapFreePan=true;view=globeStart;}else view=view||window.nauticRaceInitialView?.();if(globeOverviewPending)view={...(view||{}),zoom:globeStart.zoom,pitch:0,bearing:0};window.nauticStartupChartState?.('loading');const generation=++request;try{await library();if(generation!==request||navigationMapEngine(options.mapEngine)!=='vector')return;host.style.display='block';
   const c=view?.center||map?.getCenter()||{lat:47.5911,lng:2.7521};lastCamera=null;vectorPalette=palette(options.mapPalette);vector=new maplibregl.Map({container:host,style:'https://tiles.openfreemap.org/styles/'+vectorPalette,center:[c.lng,c.lat],zoom:view?.zoom??map?.getZoom()??14,bearing:view?.bearing??0,attributionControl:{compact:true},dragPan:true,pitchWithRotate:false,pitch:view?.pitch??mapPitch,padding:view?.padding,maxPitch:MAX_VECTOR_PITCH});
   vector.touchZoomRotate?.enableRotation();vector.dragRotate?.enable();
-  vector.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');let loaded=false,startupTileError=false;
+  vector.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');let loaded=false,startupTileError=false,startupReady=false;
   window.nauticBindMapZoom?.();
   const timeout=setTimeout(()=>{if(!loaded&&generation===request)fallback('Fond vectoriel indisponible');},25000);
-  if(window.nauticStartupChartHidden)setTimeout(()=>{if(window.nauticStartupChartHidden&&generation===request)fallback('Fond vectoriel indisponible');},45000);
+  if(window.nauticStartupChartHidden)setTimeout(()=>{if(!startupReady&&window.nauticStartupChartHidden&&generation===request)fallback('Fond vectoriel indisponible');},45000);
   vector.on('load',async()=>{if(generation!==request)return;
    const attribution=host.querySelector('details.maplibregl-ctrl-attrib');
    attribution?.classList.remove('maplibregl-compact-show');
@@ -298,14 +298,13 @@
    window.NauticChartLayers?.apply(vector);installTerrainTrial(vector);if(globeOverviewPending&&options.mapProjection==='globe')showGlobeOverview();sync();window.dispatchEvent(new Event('nauticaisready'));
    // 'load' alone is too early: the visible tiles and our style sources must
    // be settled. Render is a fallback if the animated overlays prevent idle.
-   if(window.nauticStartupChartHidden){
+   {
     const engine=vector;
     const ready=()=>{
      if(generation!==request||vector!==engine)return;
-     if(!window.nauticStartupChartHidden){engine.off('idle',ready);engine.off('render',ready);return;}
      if(engine.isStyleLoaded?.()!==true||engine.areTilesLoaded?.()!==true||engine.isMoving?.()){window.nauticStartupChartState?.('loading');return;}
      if(startupTileError){fallback('Fond vectoriel incomplet');return;}
-     window.nauticStartupChartState?.('ready');
+     startupReady=true;engine.off('idle',ready);engine.off('render',ready);window.nauticStartupChartState?.('ready');
     };
     engine.on('idle',ready);engine.on('render',ready);engine.triggerRepaint();
    }

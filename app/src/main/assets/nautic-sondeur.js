@@ -770,13 +770,20 @@
 
   // One measured depth at the centre, with a lightly curved visual surface.
   // The sign of the curvature follows changes in depth, never a lateral echo.
-  function frontWaveGeometry(depth, previous, max, width, height) {
-    if (!Number.isFinite(depth) || depth < 0 || depth > max || !(max > 0)) return null;
+  function frontWaveGeometry(depth, previous, max, width, height, phase=0) {
+    if (!Number.isFinite(depth) || depth < 0 || depth > max || !(max > 0) || !(width>0)) return null;
     const y = height * depth / max;
     const delta = Number.isFinite(previous) ? depth - previous : 0;
-    const limit = Math.min(height * .045, y, height - y);
-    const bend = Math.max(-limit, Math.min(limit, delta / max * height * .32));
-    return {y, edge:y-bend, control:y+bend, bend, width, height};
+    const limit = Math.min(height * .15, y, height - y);
+    const bend = Math.max(-limit*.65, Math.min(limit*.65, delta / max * height * .64));
+    // Broad, smooth visual undulations, anchored exactly at the real
+    // sample. Their amplitude vanishes near the measurement bounds.
+    const amplitude=limit*.35;
+    const surface=x=>{
+      const t=(x-width/2)/(width/2);
+      return y-bend*t*t+amplitude*(Math.sin(Math.PI*t+phase)-Math.sin(phase))*.5;
+    };
+    return {y,bend,width,height,surface};
   }
   let frontFix=null, frontDistance=0, frontFrame=null, frontLast=0;
   const frontCaption=panel.querySelector('.sondeur-front-caption');
@@ -808,11 +815,12 @@
     ctx.setTransform(pw/w,0,0,ph/h,0,0);ctx.clearRect(0,0,w,h);
     const entry=replay?history.at(-1):currentReading||history.at(-1);
     if(!entry||entry.missing)return; // No new surface is invented when the echo is missing.
-    const prev=history.at(-2),g=frontWaveGeometry(entry.depth,prev&&!prev.missing?prev.depth:null,settings.max,w,h);
+    const prev=history.at(-2),g=frontWaveGeometry(entry.depth,prev&&!prev.missing?prev.depth:null,settings.max,w,h,frontDistance*.045);
     if(!g||g.y>=h)return;
-    const surface=x=>g.edge+4*g.bend*(x/w)*(1-x/w);
-    ctx.beginPath();ctx.moveTo(0,g.edge);ctx.quadraticCurveTo(w/2,g.control,w,g.edge);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();
-    const gradient=ctx.createLinearGradient(0,Math.max(0,Math.min(g.y,g.edge)),0,h);
+    const surface=g.surface;
+    const trace=()=>{ctx.beginPath();ctx.moveTo(0,surface(0));for(let i=1;i<=64;i++){const x=w*i/64;ctx.lineTo(x,surface(x));}};
+    trace();ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();
+    const gradient=ctx.createLinearGradient(0,Math.min(...Array.from({length:65},(_,i)=>surface(w*i/64))),0,h);
     gradient.addColorStop(0,'#999da0');gradient.addColorStop(.31,'#64686a');gradient.addColorStop(.70,'#27292b');gradient.addColorStop(1,'#000000');
     ctx.fillStyle=gradient;ctx.fill();
     // Decorative details advect along the ground towards the viewer. They
@@ -838,7 +846,7 @@
     ctx.restore();
     // The central crest is the one actual measurement; threshold colours
     // remain in the original depth readout and draft indicator.
-    ctx.beginPath();ctx.moveTo(0,g.edge);ctx.quadraticCurveTo(w/2,g.control,w,g.edge);ctx.strokeStyle='#c2c6c7';ctx.lineWidth=1;ctx.stroke();
+    trace();ctx.strokeStyle='#c2c6c7';ctx.lineWidth=1;ctx.stroke();
   }
   const frontView=get('sondeurFrontView');frontView.value=settings.frontView;
   frontView.addEventListener('change',()=>{settings.frontView=frontView.value==='front'?'front':'bars';stopFront();saveSettings();refreshView();});

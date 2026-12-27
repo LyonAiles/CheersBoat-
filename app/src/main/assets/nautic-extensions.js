@@ -150,9 +150,8 @@ recenter.onclick=()=>{
 };
 // Keep the race shortcut directly below the GPS return, including when
 // the toolbar moves in landscape. Hide until both controls have a position.
-const raceReturn=document.createElement('button');raceReturn.id='mapRaceRecenter';raceReturn.type='button';raceReturn.hidden=true;raceReturn.title='Retour à la régate';raceReturn.setAttribute('aria-label',raceReturn.title);raceReturn.textContent='⛵';mapWrap.append(raceReturn);
-raceReturn.onclick=()=>{window.nauticCloseAISPopups?.();if(window.NauticRace?.tracking())window.nauticOpenRace?.();else if(window.nauticChooseRace)window.nauticChooseRace();else window.nauticOpenRace?.();};
-raceReturn.oncontextmenu=e=>{e.preventDefault();window.nauticChooseRace?.();};
+const raceReturn=document.createElement('button');raceReturn.id='mapRaceRecenter';raceReturn.type='button';raceReturn.hidden=true;raceReturn.title='Écran d’accueil';raceReturn.setAttribute('aria-label',raceReturn.title);raceReturn.textContent='⌂';mapWrap.append(raceReturn);
+raceReturn.onclick=()=>{window.nauticCloseAISPopups?.();window.nauticOpenWelcome?.();};
 let raceReturnFrame=0;
 function positionRaceReturn(){
  if(raceReturnFrame)return;
@@ -213,6 +212,13 @@ window.nauticRestoreLegacy=()=>setLayer(state.map);
 window.nauticPrepareStartupMap=()=>{
  // An explicit no-chart preference is a real welcome-screen mode.
  if(state.mapEngine==='legacy'&&!layerDefs[state.map]){state.map='osm';persist();}
+ window.nauticApplyNavigation?.(state);
+};
+// When the welcome expires without a choice, use the last actual map.
+window.nauticWelcomeReturnMap=()=>{
+ if(navigationMapEngine(state.mapEngine)!=='none')return;
+ state.mapEngine=navigationMapEngine(state.lastMapEngine)==='legacy'?'legacy':'vector';
+ if(state.mapEngine==='legacy'&&!layerDefs[state.map])state.map='osm';
  window.nauticApplyNavigation?.(state);
 };
 // Race opened from the welcome screen requires a chart but must not overwrite

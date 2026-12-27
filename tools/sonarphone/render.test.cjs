@@ -26,7 +26,13 @@ assert(src.includes('if (!missing && depth < settings.max)'),'optional decorativ
 const front={};vm.createContext(front);vm.runInContext(src.slice(src.indexOf('  function frontWaveGeometry('),src.indexOf('  let frontFix=')),front);
 const deep=front.frontWaveGeometry(2.2,2,3,420,300),shallow=front.frontWaveGeometry(2,2.2,3,420,300);
 assert.ok(deep.bend>0&&shallow.bend<0);
-assert.ok(Math.abs((deep.edge+deep.control)/2-220)<1e-8);
+assert.equal(deep.surface(210),220);
+for(const phase of [0,.5,1.5,3.8,6]){
+ const wave=front.frontWaveGeometry(2.2,2,3,420,300,phase);
+ assert.equal(wave.surface(210),220);
+ for(let x=0;x<=420;x++)assert.ok(wave.surface(x)>=0&&wave.surface(x)<=300);
+}
+assert.notEqual(deep.surface(105),deep.surface(315));
 assert.equal(shallow.y,200);
 assert.equal(front.frontWaveGeometry(3.1,2.9,3,420,300),null);
 assert.equal(front.frontWaveGeometry(null,2,3,420,300),null);

@@ -100,7 +100,7 @@
  const secureUrl=x=>typeof x==='string'&&/^https:\/\/[^\s]+$/.test(x);
  function validateRace(r){
   if(!r||!/^[-a-z0-9]{1,100}$/.test(r.id)||typeof r.title!=='string'||!r.title.trim()||r.title.length>140||!secureUrl(r.source)||!Number.isFinite(Date.parse(r.start))||!Number.isFinite(Date.parse(r.end))||Date.parse(r.end)<Date.parse(r.start))return null;
-  const clean={id:r.id,title:r.title,start:r.start,end:r.end,source:r.source,logo:secureUrl(r.logo)?r.logo:'',score:Math.max(0,Math.min(100,Number(r.score)||0))};
+  const clean={id:r.id,title:r.title,start:r.start,end:r.end,source:r.source,logo:secureUrl(r.logo)?r.logo:/^rorc-caribbean-600-\d{4}$/.test(r.id)?'https://rorc.org/files/downloads/RC600-LOGO-WB.png':'',score:Math.max(0,Math.min(100,Number(r.score)||0))};
   const bounds=a=>Array.isArray(a)&&a.length===4&&a.every(Number.isFinite)&&a[0]>=-90&&a[2]<=90&&a[1]>=-180&&a[3]<=180&&a[0]<a[2]&&a[1]<a[3]&&a[2]-a[0]<=15&&a[3]-a[1]<=15;
   if(Array.isArray(r.fleet)&&r.fleet.length>=2&&r.fleet.length<=1000&&r.fleet.every(b=>typeof b?.name==='string'&&b.name.trim()&&b.name.length<=100)&&Array.isArray(r.areas)&&r.areas.length>=1&&r.areas.length<=2&&r.areas.every(bounds)&&Array.isArray(r.course)&&r.course.length>=2&&r.course.length<=250&&r.course.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90)){
    clean.fleet=[...new Map(r.fleet.map(b=>[normalize(b.name),{name:b.name,mmsi:/^\d{9}$/.test(b.mmsi)?String(b.mmsi):null}])).values()];clean.areas=r.areas;clean.course=r.course;
@@ -202,7 +202,7 @@
  function close(keepChart=false){if(!opened)return;opened=false;fitted=false;landed=false;flightGeneration++;root.nauticCloseAISPopups?.();if(keepChart!==true)root.nauticRestoreRaceChart?.();notify(true);}
  function stop(){tracking=false;cancel();close();notify(true);}
  function open(){
-  if(opened){fit();return;}
+  if(opened){fitted=false;fit();return;}
   opened=true;tracking=true;fitted=false;root.nauticMapFreePan=true;root.nauticAISRaceStart?.();
   root.nauticPrepareRaceChart?.();notify();
   // Move an already loaded chart immediately to the race area, then fit
@@ -219,18 +219,6 @@
   return entry.trackCache.coords;
  }
  root.NauticRace={get title(){return title},get logo(){return logo},get fleet(){return fleet},get course(){return course},centre:currentCentre,leaderCards:()=>opened&&landed,tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,phase:()=>phase,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||fleet.find(b=>b.id===id)?.color,fit,close};
- // One original event identity for every entrance, with a readable fallback
- // when the official image cannot load (offline, server unavailable).
- function decorateButton(button){
-  if(!button)return;const previous=button.querySelector('.nautic-race-entry-logo');if(previous?.alt===title)return;
-  const fallback=doc.createElement('span');fallback.textContent=button.id==='mapRaceRecenter'?'⛵':'Régate';
-  const img=doc.createElement('img');img.className='nautic-race-entry-logo';img.alt=title;img.referrerPolicy='no-referrer';img.hidden=true;
-  button.replaceChildren(fallback,img);
-  img.onload=()=>{img.hidden=false;fallback.hidden=true;};
-  img.onerror=()=>{img.hidden=true;fallback.hidden=false;};if(logo)img.src=logo;
- }
- root.NauticRace.decorateButton=decorateButton;
- for(const id of ['nauticRaceOpen','mapRaceRecenter'])decorateButton(doc.getElementById(id));
  const catalogUrl='https://raw.githubusercontent.com/LyonAiles/CheersBoat-/race-catalog/catalog.json';
  let listing=catalogue(null),selectedId=fallback.id,catalogAt=0,loading=null;
  function cached(){try{return JSON.parse(root.localStorage.getItem('cheersboat-race-catalog-v1')||'null');}catch(_){return null;}}
@@ -238,18 +226,28 @@
  function loadCatalogue(){
   if(loading)return loading;if(catalogAt&&Date.now()-catalogAt<6*3600000)return Promise.resolve(listing);catalogAt=Date.now();
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
-  loading=root.fetch(catalogUrl,{signal:controller.signal,cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('catalogue');return r.json();}).then(data=>{if(data?.version!==1||!Array.isArray(data.races))throw Error('catalogue');listing=catalogue(data);try{root.localStorage.setItem('cheersboat-race-catalog-v1',JSON.stringify(data));}catch(_){}return listing;}).catch(()=>listing).finally(()=>{clearTimeout(timeout);loading=null;});return loading;
+  loading=Promise.resolve().then(()=>root.fetch(catalogUrl,{signal:controller.signal,cache:'no-cache'})).then(r=>{if(!r.ok)throw Error('catalogue');return r.json();}).then(data=>{if(data?.version!==1||!Array.isArray(data.races))throw Error('catalogue');listing=catalogue(data);try{root.localStorage.setItem('cheersboat-race-catalog-v1',JSON.stringify(data));}catch(_){}return listing;}).catch(()=>listing).finally(()=>{clearTimeout(timeout);loading=null;});return loading;
  }
- function choose(r){if(!r.fleet||Date.parse(r.start)>Date.now())return;if(r.id!==selectedId){const waitUntil=nextAllowed;cancel();close(true);rows=new Map();directCursor=0;nextAllowed=waitUntil;configure(r);selectedId=r.id;phase='Recherche…';for(const id of ['nauticRaceOpen','mapRaceRecenter'])decorateButton(doc.getElementById(id));}open();}
- function showCatalogue(){
-  const old=doc.getElementById('nauticRaceDialog');old?.remove();
-  const panel=doc.createElement('div');panel.id='nauticRaceDialog';panel.style.cssText='position:fixed;inset:12% 5%;max-width:560px;margin:auto;z-index:99999;background:#07364b;color:white;border:1px solid #65b5d5;border-radius:14px;padding:14px;overflow:auto;box-shadow:0 10px 40px #0009';
-  const heading=doc.createElement('h2');heading.textContent='Régates';panel.append(heading);const closeButton=doc.createElement('button');closeButton.textContent='Fermer';closeButton.onclick=()=>panel.remove();panel.append(closeButton);
-  const items=doc.createElement('div');panel.append(items);doc.body.append(panel);
-  function render(){items.textContent='';for(const r of listing){const line=doc.createElement('div');line.style.cssText='border-top:1px solid #53899a;margin-top:12px;padding:8px 0';const button=doc.createElement('button');button.textContent=r.title;button.style.cssText='display:block;width:100%;padding:10px';button.disabled=!r.fleet||Date.parse(r.start)>Date.now();button.onclick=()=>{panel.remove();choose(r);};line.append(button);const info=doc.createElement('div');info.textContent=new Date(r.start).toLocaleDateString('fr-FR')+(button.disabled?' · '+(Date.parse(r.start)>Date.now()?'À venir':'Suivi non disponible'):'');line.append(info);if(r.logo){const img=doc.createElement('img');img.src=r.logo;img.alt=r.title;img.style.cssText='max-width:70px;max-height:42px';img.onerror=()=>img.remove();line.append(img);}items.append(line);}if(!listing.length)items.textContent='Aucune régate disponible.';}
+ function choose(r){if(!r.fleet||Date.parse(r.start)>Date.now())return;if(r.id!==selectedId){const waitUntil=nextAllowed;cancel();close(true);rows=new Map();directCursor=0;nextAllowed=waitUntil;configure(r);selectedId=r.id;phase='Recherche…';}open();root.nauticWelcomeRaceChosen?.();}
+ function renderWelcome(panel){
+  if(!panel)return;
+  function render(){
+   panel.replaceChildren();
+   for(const r of listing){
+    const button=doc.createElement('button');button.type='button';button.className='nautic-welcome-race';button.dataset.raceId=r.id;
+    const future=Date.parse(r.start)>Date.now();button.disabled=!r.fleet||future;
+    const mark=doc.createElement('span');mark.className='nautic-welcome-race-mark';mark.textContent='⛵';mark.setAttribute('aria-hidden','true');button.append(mark);
+    if(r.logo){const img=doc.createElement('img');img.className='nautic-race-entry-logo';img.alt='';img.hidden=true;img.referrerPolicy='no-referrer';img.onload=()=>{img.hidden=false;mark.hidden=true;};img.onerror=()=>{img.hidden=true;mark.hidden=false;};img.src=r.logo;button.append(img);}
+    const label=doc.createElement('span');label.className='nautic-welcome-race-label';label.textContent=r.title;button.append(label);
+    if(button.disabled){const info=doc.createElement('small');info.textContent=future?new Date(r.start).toLocaleDateString('fr-FR'):'Suivi non disponible';button.append(info);}
+    button.onclick=()=>choose(r);
+    panel.append(button);
+   }
+  }
   render();loadCatalogue().then(()=>{if(panel.isConnected)render();});
  }
- root.NauticRace.catalogue=()=>listing.slice();root.nauticChooseRace=showCatalogue;
+ root.NauticRace.catalogue=()=>listing.slice();root.NauticRace.renderWelcome=renderWelcome;
+ renderWelcome(doc.getElementById('nauticWelcomeRaces'));
  root.nauticOpenRace=open;root.nauticCloseRace=close;root.nauticStopRace=stop;
  // Keep the loaded chart available for a commanded flight; the previous
  // no-chart preference remains persisted by the navigation settings.
