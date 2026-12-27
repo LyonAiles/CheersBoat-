@@ -80,23 +80,37 @@
  const globeStart={center:{lat:20,lng:5},zoom:1.55,pitch:0,bearing:0};
  // One cancellable camera itinerary for distant targets: rise to the
  // original globe altitude, turn towards the destination, then descend.
- let cameraFlightEpoch=0,chartFlightActive=false,paletteDeferred=false,raceLandingProjection=false,steepLandingProjection=false,raceOrbitTimer=0;
- const chartProjection=()=>steepLandingProjection||raceLandingProjection&&window.NauticRace?.active?.()===true?'mercator':options.mapProjection;
+ let cameraFlightEpoch=0,chartFlightActive=false,paletteDeferred=false,raceLandingProjection=false,steepLandingProjection=false,raceOrbitTimer=0,flightHighProjection=false,flightPaletteTimer=0;
+ const chartProjection=()=>flightHighProjection?'globe':steepLandingProjection||raceLandingProjection&&window.NauticRace?.active?.()===true?'mercator':options.mapProjection;
  function flushDeferredPalette(){
   if(!paletteDeferred)return;paletteDeferred=false;
   setTimeout(()=>{if(chartFlightActive){paletteDeferred=true;return;}if(active&&vector)settings(options);},0);
  }
- function cancelChartFlight(stop=false){cameraFlightEpoch++;clearTimeout(raceOrbitTimer);raceOrbitTimer=0;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
+ function cancelChartFlight(stop=false){cameraFlightEpoch++;clearTimeout(raceOrbitTimer);clearTimeout(flightPaletteTimer);raceOrbitTimer=flightPaletteTimer=0;flightHighProjection=false;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
  function chartDistance(a,b){
   const rad=Math.PI/180,dy=(b.lat-a.lat)*rad,dx=(b.lon-a.lon)*rad;
   const h=Math.sin(dy/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dx/2)**2;
   return 12742000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
  }
- function flyChartTo(target,finish,forceGlobe=false,raceTravel=false){
+ // Locate a solar boundary on the high-altitude route, using the same
+ // automatic palette calculation as the local chart (manual modes never switch).
+ function flightSolarCrossing(origin,dest){
+  const classify=window.nauticPaletteForLocation,date=new Date();
+  const from=classify?.(origin,date),to=classify?.(dest,date);
+  if(!from||!to||from===to)return null;
+  const dx=((dest.lon-origin.lon+540)%360)-180;
+  const point=f=>({lat:origin.lat+(dest.lat-origin.lat)*f,lon:((origin.lon+dx*f+540)%360)-180});
+  let lo=0,hi=1;
+  for(let i=1;i<=32;i++)if(classify(point(i/32),date)===to){lo=(i-1)/32;hi=i/32;break;}
+  for(let i=0;i<16;i++){const m=(lo+hi)/2;if(classify(point(m),date)===to)hi=m;else lo=m;}
+  const fraction=Math.min(1,hi+.005);
+  return {...point(fraction),fraction};
+ }
+ function flyChartTo(target,finish,forceGlobe=false,raceTravel=false,localApproach=false){
   if(!active||!vector||!Array.isArray(target.center)||!target.center.every(Number.isFinite))return false;
   if(!raceTravel)window.nauticLeaveRaceForTravel?.();
-  const engine=vector,origin=engine.getCenter(),dest={lon:target.center[0],lat:target.center[1]};
-  const far=forceGlobe||chartDistance({lat:origin.lat,lon:origin.lng},dest)>300000||engine.getZoom()<3;
+  let engine=vector;const origin=engine.getCenter(),dest={lon:target.center[0],lat:target.center[1]};
+  const far=!localApproach&&(forceGlobe||chartDistance({lat:origin.lat,lon:origin.lng},dest)>300000||engine.getZoom()<3);
   cancelStartupFlight();cancelChartFlight(true);const token=cameraFlightEpoch;chartFlightActive=true;steepLandingProjection=target.pitch>=75;
   window.nauticMapFreePan=true;
   const valid=()=>token===cameraFlightEpoch&&engine===vector&&active;
@@ -106,27 +120,46 @@
    if(!valid())return;const c0=engine.getCenter();if(Math.abs(c0.lat-camera.center[1])<1e-6&&Math.abs(((c0.lng-camera.center[0]+540)%360)-180)<1e-6&&Math.abs(engine.getZoom()-camera.zoom)<.001&&Math.abs(engine.getPitch()-camera.pitch)<.001&&Math.abs(engine.getBearing()-camera.bearing)<.001){engine.jumpTo?.(camera);next?.();return;}engine.once('moveend',()=>{if(!valid())return;const c=engine.getCenter();if(Math.abs(c.lat-camera.center[1])>.03||Math.abs(((c.lng-camera.center[0]+540)%360)-180)>.03||Math.abs(engine.getZoom()-camera.zoom)>.35){if(raceTravel){if(final){engine.jumpTo(camera);next?.();}else land();return;}chartFlightActive=false;flushDeferredPalette();return;}next?.();});
    engine.easeTo(camera);
   }
-  function land(){if(raceTravel||steepLandingProjection){if(raceTravel)raceLandingProjection=true;applyGlobe(engine,'mercator');}stage({...target,duration:duration(far?2200:1400)},()=>{applyGlobe(engine,raceTravel?'mercator':chartProjection());engine.jumpTo({...target});chartFlightActive=false;finish?.();flushDeferredPalette();},true);}
+  function land(){flightHighProjection=false;if(raceTravel||steepLandingProjection){if(raceTravel)raceLandingProjection=true;applyGlobe(engine,'mercator');}stage({...target,duration:duration(far?2200:1400)},()=>{applyGlobe(engine,raceTravel?'mercator':chartProjection());engine.jumpTo({...target});chartFlightActive=false;finish?.();flushDeferredPalette();},true);}
   if(!far){land();return true;}
-  applyGlobe(engine,'globe');
-  const turn=()=>stage({center:target.center,zoom:globeStart.zoom,pitch:0,bearing:0,padding:empty,duration:duration(2200)},land);
+  // Stop high over the destination for any palette replacement. The old
+  // engine can be destroyed; retain the flight token and rebind after load.
+  flightHighProjection=true;applyGlobe(engine,'globe');
+  function settleHighPalette(point,next){
+   if(!valid())return;chartFlightActive=false;
+   window.nauticRefreshDayNightAtLocation?.(point);flushDeferredPalette();
+   const deadline=Date.now()+20000;
+   function resume(){
+    if(token!==cameraFlightEpoch)return;
+    const paletteReady=typeof vectorPalette==='undefined'||typeof palette!=='function'||vectorPalette===palette(options.mapPalette);
+    if(active&&vector&&paletteReady&&!paletteDeferred&&vector.isStyleLoaded?.()!==false&&(vector.areTilesLoaded?.()!==false||Date.now()>=deadline)&&!vector.isMoving?.()){
+     engine=vector;chartFlightActive=true;next();return;
+    }
+    if(Date.now()<deadline)flightPaletteTimer=setTimeout(resume,180);
+    else{flightHighProjection=false;chartFlightActive=false;}
+   }resume();
+  }
+  const highLanding=()=>settleHighPalette(dest,land);
+  const crossing=flightSolarCrossing({lat:origin.lat,lon:origin.lng},dest);
+  const highTurn=(center,ms,next)=>stage({center,zoom:globeStart.zoom,pitch:0,bearing:0,padding:empty,duration:duration(ms)},next);
+  const turn=()=>crossing?highTurn([crossing.lon,crossing.lat],Math.max(300,2200*crossing.fraction),()=>settleHighPalette(crossing,()=>highTurn(target.center,Math.max(300,2200*(1-crossing.fraction)),highLanding))):highTurn(target.center,2200,highLanding);
   if(engine.getZoom()<=globeStart.zoom+.3&&engine.getPitch()<=1)turn();
   else stage({center:[origin.lng,origin.lat],zoom:globeStart.zoom,pitch:0,bearing:0,padding:empty,duration:duration(1700)},turn);
   return true;
  }
  // One turn after the destination's day/night palette has settled. Four
  // quarter turns prevent the bearing normalizer taking a zero-length shortcut.
- function queueRaceOrbit(){
+ function queueRaceOrbit(after){
   clearTimeout(raceOrbitTimer);const token=cameraFlightEpoch,deadline=Date.now()+20000;
   const valid=()=>token===cameraFlightEpoch&&window.NauticRace?.active?.()===true&&!window.nauticStartupChartHidden;
   function wait(){
    if(!valid())return;
-   if(!active||!vector||chartFlightActive||paletteDeferred||vectorPalette!==palette(options.mapPalette)||vector.isMoving?.()||vector.isStyleLoaded?.()===false||vector.areTilesLoaded?.()===false){if(Date.now()<deadline)raceOrbitTimer=setTimeout(wait,250);return;}
+   if(!active||!vector||chartFlightActive||paletteDeferred||vectorPalette!==palette(options.mapPalette)||vector.isMoving?.()||vector.isStyleLoaded?.()===false||(vector.areTilesLoaded?.()===false&&Date.now()<deadline)){if(Date.now()<deadline)raceOrbitTimer=setTimeout(wait,250);return;}
    const engine=vector,centre=engine.getCenter(),zoom=engine.getZoom(),pitch=engine.getPitch(),bearing=engine.getBearing(),padding=engine.getPadding?.();
    chartFlightActive=true;let quarter=0;
    function step(){
     if(!valid()||engine!==vector){chartFlightActive=false;flushDeferredPalette();return;}
-    if(quarter===4){chartFlightActive=false;flushDeferredPalette();return;}
+    if(quarter===4){chartFlightActive=false;flushDeferredPalette();after?.();return;}
     quarter++;engine.once('moveend',()=>{if(token===cameraFlightEpoch)step();});
     engine.easeTo({center:[centre.lng,centre.lat],zoom,pitch,bearing:bearing+quarter*90,padding,duration:2300,easing:t=>t});
    }step();
@@ -1345,7 +1378,7 @@
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
    el.style.visibility=underCompass?'hidden':'';
    let leader=el.querySelector('.nautic-race-leader');
-   if(p.raceLeader&&!p.ghost&&!underCompass&&!window.NauticRace?.leaderDismissed?.(p.id)){if(!leader){leader=document.createElement('span');leader.className='nautic-race-leader';leader.style.cssText='position:absolute;pointer-events:auto;cursor:pointer;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;font:600 10px/13px sans-serif;color:#f6fcff;text-shadow:0 1px 3px #001c2e;background:#123d5270;border-radius:4px;padding:0 3px';leader.addEventListener('click',e=>{e.stopPropagation();window.NauticRace?.dismissLeader?.(p.id);leader.remove();});el.append(leader);}const expanded=window.NauticRace?.leaderCards?.()===true,caption=expanded?p.label:p.raceLeader;
+   if(p.raceLeader&&!p.ghost&&!underCompass&&window.NauticRace?.leaderCards?.()===true&&!window.NauticRace?.leaderDismissed?.(p.id)){if(!leader){leader=document.createElement('span');leader.className='nautic-race-leader';leader.style.cssText='position:absolute;pointer-events:auto;cursor:pointer;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;font:600 10px/13px sans-serif;color:#f6fcff;text-shadow:0 1px 3px #001c2e;background:#123d5270;border-radius:4px;padding:0 3px';leader.addEventListener('click',e=>{e.stopPropagation();window.NauticRace?.dismissLeader?.(p.id);leader.remove();});el.append(leader);}const expanded=window.NauticRace?.leaderCards?.()===true,caption=expanded?p.label:p.raceLeader;
     if(leader.textContent!==caption)leader.textContent=caption;
     leader.style.whiteSpace=expanded?'pre-line':'nowrap';leader.style.padding=expanded?'2px 4px':'0 3px';leader.style.border=expanded?'1px solid #b4e7f380':'none';leader.style.background=expanded?'#123d5280':'#123d5266';
     const lines=caption.split('\n');leaders.push({el,leader,q,rank:p.estimatedRank,w:Math.min(140,Math.max(44,...lines.map(x=>x.length*5.5+10))),h:expanded?lines.length*13+6:13});
@@ -2198,7 +2231,14 @@
    const h=host.clientHeight||600,w=host.clientWidth||430,pitch=48;
    const padding={top:Math.round(h*.22),bottom:Math.round(h*.13),left:Math.round(w*.08),right:Math.round(w*.14)};
    const camera=vector.cameraForBounds?.([[c.lon-dx,c.lat-dy],[c.lon+dx,c.lat+dy]],{padding,maxZoom:11,bearing:0,pitch});
-   return flyChartTo({center:[c.lon,c.lat],zoom:Number.isFinite(camera?.zoom)?Math.max(3,Math.min(11,camera.zoom-.35)):7,pitch,bearing:0,padding},()=>{onLand?.();paintAISMarkers();queueRaceOrbit();},startupGlobe,true);
+   const overviewZoom=Number.isFinite(camera?.zoom)?Math.max(3,Math.min(11,camera.zoom-.35)):7;
+   const finished=()=>{onLand?.();paintAISMarkers();};
+   const approach=()=>{if(!window.NauticRace?.active?.()||!active||!vector)return;
+    if(!centre){finished();return;}
+    const back=.12,focus={lat:centre.lat+(mid.lat-centre.lat)*back,lon:centre.lon+(mid.lon-centre.lon)*back};
+    flyChartTo({center:[focus.lon,focus.lat],zoom:Math.max(8.7,Math.min(11,overviewZoom+1)),pitch:78,bearing:0,padding:{top:Math.round(h*.23),bottom:0,left:0,right:0}},finished,false,true,true);
+   };
+   return flyChartTo({center:[c.lon,c.lat],zoom:overviewZoom,pitch,bearing:0,padding},()=>{paintAISMarkers();queueRaceOrbit(approach);},startupGlobe,true);
   }
   if(navigationMapEngine(options.mapEngine)==='legacy'&&map){map.fitBounds(valid.map(p=>[p.lat,p.lon]),{padding:[40,40],maxZoom:12});onLand?.();return true;}
   return false;
@@ -2220,11 +2260,11 @@
  };
  window.nauticFlattenChart=()=>{
   if(!active||!vector||wrap.classList.contains('nautic-no-chart'))return false;
-  cancelStartupFlight();cancelChartFlight(true);const engine=vector,token=cameraFlightEpoch,c=engine.getCenter(),zoom=engine.getZoom(),bearing=engine.getBearing(),padding=engine.getPadding?.();chartFlightActive=true;
-  if(!window.nauticMapFreePan)window.nauticSetChartPitch?.(0);
-  if(engine.getPitch()===0){chartFlightActive=false;return true;}
+  cancelStartupFlight();cancelChartFlight(true);const engine=vector,token=cameraFlightEpoch,c=engine.getCenter(),zoom=engine.getZoom(),bearing=engine.getBearing(),padding=engine.getPadding?.(),pitch=engine.getPitch()<=1?80:0;chartFlightActive=true;
+  if(!window.nauticMapFreePan)window.nauticSetChartPitch?.(pitch);
+  if(pitch===80){steepLandingProjection=true;applyGlobe(engine,'mercator');}
   engine.once('moveend',()=>{if(token!==cameraFlightEpoch||engine!==vector)return;chartFlightActive=false;flushDeferredPalette();});
-  engine.easeTo({center:[c.lng,c.lat],zoom,bearing,padding,pitch:0,duration:Math.round(900/window.nauticAnimationSpeed())});return true;
+  engine.easeTo({center:[c.lng,c.lat],zoom,bearing,padding,pitch,duration:Math.round(900/window.nauticAnimationSpeed())});return true;
  };
  window.nauticAISLand=p=>{
   if(!active||!vector||!Number.isFinite(p?.lat)||!Number.isFinite(p?.lon))return false;

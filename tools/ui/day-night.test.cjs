@@ -27,7 +27,7 @@ assert.equal(cycle.cycle(night,nantes),'auto');
 assert.notEqual(daylight(at('2026-12-20T18:00:00Z'),nantes),daylight(at('2026-12-20T18:00:00Z'),{lat:15,lon:-61}));
 const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');
 assert.match(ext,/\{mapPalette:sessionPalette,\.\.\.savedState\}=state/);
-assert.match(ext,/dayNight.effective\(new Date\(\),paletteLocation\(\)\)/);assert.match(ext,/nautic-weather-map-settled/);
+assert.match(ext,/dayNight.effective\(new Date\(\),point\)/);assert.match(ext,/nautic-weather-map-settled/);
 assert.match(ext,/JSON.stringify\(savedState\)/);
 assert.match(ext,/mapPaletteChoice'\).onchange=e=>\{dayNight.select\(e.target.value\);updateDayNight\(\);\}/);
 console.log('PASS day/night seasonal solar switch, GPS fallback, manual session override and persistent settings exclusion');

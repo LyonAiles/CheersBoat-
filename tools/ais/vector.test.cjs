@@ -34,8 +34,8 @@ try{
   assert.ok(candidates[0].scale>=1);
  }
  context.window.nauticVectorAIS(geo,[{...directional,raceSailboat:true,estimatedRank:1,raceLeader:'≈1 Test',cargo3D:cargo.descriptor({raceSailboat:true},1)}]);
- assert.equal(markers[0].el.querySelector('.nautic-race-leader').textContent,'≈1 Test');
- context.window.NauticRace={leaderCards:()=>true};context.window.nauticVectorAIS(geo,[{...directional,label:'≈1 Test\nMonocoque\n12 m',raceSailboat:true,estimatedRank:1,raceLeader:'≈1 Test'}]);assert.equal(markers[0].el.querySelector('.nautic-race-leader').textContent,'≈1 Test\nMonocoque\n12 m');delete context.window.NauticRace;
+ assert.equal(markers[0].el.querySelector('.nautic-race-leader'),null);
+ let showLeader=false;context.window.NauticRace={leaderCards:()=>showLeader};context.window.nauticVectorAIS(geo,[{...directional,label:'≈1 Test\nMonocoque\n12 m',raceSailboat:true,estimatedRank:1,raceLeader:'≈1 Test'}]);assert.equal(markers[0].el.querySelector('.nautic-race-leader'),null);showLeader=true;context.paintAISMarkers();assert.equal(markers[0].el.querySelector('.nautic-race-leader').textContent,'≈1 Test\nMonocoque\n12 m');delete context.window.NauticRace;
  context.window.nauticVectorAIS(geo,[directional]);assert.equal(markers[0].el.querySelector('.nautic-race-leader'),null);delete context.window.NauticCargo3D;
  assert.ok(markers.at(-1).removed);markers.pop(); // discard the test-only ghost from the mock history
  camera.zoom=18;
@@ -81,6 +81,23 @@ try{
  projectionTest.setTimeout=fn=>{queued=fn;return 5;};const beforeOrbit=flightStages.length;projectionTest.queueRaceOrbit();queued();assert.equal(flightStages.length,beforeOrbit,'no orbit on the old palette');
  projectionTest.vectorPalette='dark';const initialBearing=flightCamera.bearing;queued();assert.equal(flightStages.length,beforeOrbit+4);assert.deepEqual(flightStages.slice(-4).map(x=>x.bearing),[initialBearing+90,initialBearing+180,initialBearing+270,initialBearing+360]);assert.ok(flightStages.slice(-4).every(x=>x.zoom===16&&x.pitch===35));
  projectionTest.queueRaceOrbit();projectionTest.cancelChartFlight();queued();assert.equal(flightStages.length,beforeOrbit+4,'human cancellation prevents queued orbit');
+ // A day/night style replacement occurs at globe altitude before descent.
+ let changedHigh=false,arrivedAfter=false;
+ projectionTest.window.nauticRefreshDayNightAtLocation=point=>{changedHigh=flightCamera.zoom===1.55&&flightCamera.pitch===0;assert.equal(point.lat,-34);projectionTest.options.mapPalette='liberty';projectionTest.active=false;};
+ projectionTest.flyChartTo({center:[151,-34],zoom:9,pitch:78,bearing:0,padding:{top:0,bottom:0,left:0,right:0}},()=>arrivedAfter=true,true,true);
+ assert.ok(changedHigh);assert.equal(arrivedAfter,false);assert.equal(vm.runInContext('chartProjection()',projectionTest),'globe');assert.equal(flightCamera.pitch,0);
+ projectionTest.active=true;projectionTest.vector={...flightEngine};projectionTest.vectorPalette='liberty';queued();assert.equal(flightCamera.pitch,78);assert.equal(flightCamera.zoom,9);assert.ok(arrivedAfter);assert.equal(flightProjection,'mercator');delete projectionTest.window.nauticRefreshDayNightAtLocation;
+ // Switch at the solar boundary rather than waiting until the destination.
+ projectionTest.window.nauticPaletteForLocation=p=>p.lon<0?'liberty':'dark';
+ const boundary=projectionTest.flightSolarCrossing({lat:0,lon:-20},{lat:0,lon:20});assert.ok(boundary.lon>0&&boundary.lon<1);
+ assert.equal(projectionTest.flightSolarCrossing({lat:0,lon:10},{lat:0,lon:20}),null);
+ const switches=[];flightCamera={center:[-20,0],zoom:1.55,pitch:0,bearing:0};
+ projectionTest.window.nauticRefreshDayNightAtLocation=p=>{switches.push({lon:p.lon,zoom:flightCamera.zoom,pitch:flightCamera.pitch});};
+ projectionTest.flyChartTo({center:[20,0],zoom:9,pitch:78,bearing:0,padding:{top:0,bottom:0,left:0,right:0}},null,true,true);
+ assert.ok(switches[0].lon>0&&switches[0].lon<1);assert.ok(switches.every(p=>p.zoom===1.55&&p.pitch===0));assert.equal(flightCamera.pitch,78);
+ delete projectionTest.window.nauticRefreshDayNightAtLocation;delete projectionTest.window.nauticPaletteForLocation;
+
+
  const night=projectionTest.solarNightGeo(Date.parse('2026-12-27T12:00:00Z'));assert.ok(night.features.length>10);const shadow=night.features.flatMap(f=>f.geometry.coordinates.flat());assert.ok(shadow.every(([x,y])=>Math.abs(x)<=180&&Math.abs(y)<=85.052));const noon=night.features.find(f=>f.geometry.coordinates[0][0][0]===0);assert.ok(noon.geometry.coordinates[0].every(p=>p[1]>50),'winter noon at Greenwich: northern polar night only');assert.equal(projectionTest.gridGeo().features.length,68);assert.equal(projectionTest.applyGlobe(globeEngine,'mercator'),true);assert.equal(projectionCalls.at(-1),'mercator');
 
  // Geographically distant vessels can project into exactly the same horizon
@@ -125,7 +142,11 @@ try{
  assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05}]),true);
  assert.equal(calls.at(-1).pitch,48);assert.ok(calls.at(-1).padding.top>calls.at(-1).padding.bottom);assert.equal(calls.at(-1).zoom,8.65);context.chartDistance=()=>0;assert.equal(context.window.nauticAISLand80(),true);assert.equal(calls.at(-1).pitch,80);
  context.window.NauticRace={active:()=>true,rows:()=>[{lat:42.1,lon:-83.1,raceVisible:true}]};assert.equal(context.window.nauticAISLand80(),true);assert.equal(calls.at(-1).zoom,9);assert.equal(calls.at(-1).center[0],-83.1);assert.equal(calls.at(-1).pitch,80);
- context.cameraFlightEpoch=0;context.chartFlightActive=false;context.window.nauticMapFreePan=true;context.vector.getZoom=()=>9.25;camera.pitch=80;assert.equal(context.window.nauticFlattenChart(),true);assert.equal(calls.at(-1).zoom,9.25);assert.equal(calls.at(-1).pitch,0);assert.equal(calls.at(-1).center[0],-83);
+ context.cameraFlightEpoch=0;context.chartFlightActive=false;context.window.nauticMapFreePan=true;context.vector.getZoom=()=>9.25;camera.pitch=80;assert.equal(context.window.nauticFlattenChart(),true);assert.equal(calls.at(-1).zoom,9.25);assert.equal(calls.at(-1).pitch,0);assert.equal(calls.at(-1).center[0],-83);camera.pitch=0;context.applyGlobe=()=>true;assert.equal(context.window.nauticFlattenChart(),true);assert.equal(calls.at(-1).pitch,80);assert.equal(calls.at(-1).zoom,9.25);assert.equal(calls.at(-1).center[0],-83);
+ // The final camera closes in only after the panoramic orbit, with the
+ // same race retained and no second global takeoff.
+ let raceFinish,afterOrbit,landedCount=0;const savedPaint=context.paintAISMarkers;context.flyChartTo=(o,fn,force,race,local)=>{calls.push({...o,local});raceFinish=fn;return true;};context.paintAISMarkers=()=>{};context.queueRaceOrbit=fn=>{afterOrbit=fn;};
+ context.window.NauticRace={active:()=>true};assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05}],{lat:42,lon:-83},()=>landedCount++),true);assert.equal(calls.at(-1).pitch,48);raceFinish();assert.equal(landedCount,0);assert.equal(calls.at(-1).pitch,48);afterOrbit();assert.equal(landedCount,0);assert.equal(calls.at(-1).pitch,78);raceFinish();assert.equal(landedCount,1);assert.ok(calls.at(-1).zoom>8.65);assert.equal(calls.at(-1).local,true);context.paintAISMarkers=savedPaint;
  // Three nearly coincident leaders: real coordinates are unchanged, cards
  // remain below the title and do not overlap one another.
  Object.defineProperty(host,'clientWidth',{value:430});Object.defineProperty(host,'clientHeight',{value:600});
