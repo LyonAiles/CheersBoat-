@@ -599,10 +599,26 @@
   {"id":"postcardPrevFrame","number":1088,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard","postcardCapture"],"status":"conditional"},"translations":{"fr":{"name":"Image précédente","help":"Reculer d’une image cartographique."},"en":{"name":"Previous frame","help":"Step back one chart frame."},"nl":{"name":"Vorige beeld","help":"Ga één kaartbeeld terug."}}},
   {"id":"postcardNextFrame","number":1089,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard","postcardCapture"],"status":"conditional"},"translations":{"fr":{"name":"Image suivante","help":"Avancer d’une image cartographique."},"en":{"name":"Next frame","help":"Advance one chart frame."},"nl":{"name":"Volgende beeld","help":"Ga één kaartbeeld vooruit."}}},
   {"id":"postcardOverview","number":1090,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard","postcardCapture"],"status":"conditional"},"translations":{"fr":{"name":"Vue d’ensemble","help":"Afficher le tracé global capturé."},"en":{"name":"Overview","help":"View the captured full route."},"nl":{"name":"Overzicht","help":"Bekijk de vastgelegde volledige route."}}},
+  {"id":"postcardDensity","number":1091,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"available"},"translations":{"fr":{"name":"Images par kilomètre","help":"Régler la densité des captures cartographiques."},"en":{"name":"Images per kilometre","help":"Set the chart capture density."},"nl":{"name":"Beelden per kilometer","help":"Stel de dichtheid van kaartopnamen in."}}},
+  {"id":"postcardPlaybackSpeed","number":1092,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"available"},"translations":{"fr":{"name":"Vitesse de défilement","help":"Régler les images par seconde pendant la lecture."},"en":{"name":"Playback speed","help":"Set frames per second during replay."},"nl":{"name":"Afspeelsnelheid","help":"Stel beelden per seconde in tijdens afspelen."}}},
+  {"id":"postcardSegmentStart","number":1093,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"conditional"},"translations":{"fr":{"name":"Début du tronçon","help":"Déplacer le départ du tronçon sur le trajet enregistré."},"en":{"name":"Section start","help":"Move the section start along the saved route."},"nl":{"name":"Begin van trajectdeel","help":"Verplaats het begin langs de opgeslagen route."}}},
+  {"id":"postcardSegmentLength","number":1094,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"conditional"},"translations":{"fr":{"name":"Longueur du tronçon","help":"Choisir entre 5 et 25 kilomètres."},"en":{"name":"Section length","help":"Choose between 5 and 25 kilometres."},"nl":{"name":"Lengte van trajectdeel","help":"Kies tussen 5 en 25 kilometer."}}},
  ];
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_postcard_density","translations":{"fr":"Images par kilomètre","en":"Images per kilometre","nl":"Beelden per kilometer"}},
+  {"id":"ui_postcard_playback_speed","translations":{"fr":"Vitesse de défilement","en":"Playback speed","nl":"Afspeelsnelheid"}},
+  {"id":"ui_postcard_segment_start","translations":{"fr":"Début du tronçon","en":"Section start","nl":"Begin van trajectdeel"}},
+  {"id":"ui_postcard_segment_length","translations":{"fr":"Longueur du tronçon","en":"Section length","nl":"Lengte van trajectdeel"}},
+  {"id":"ui_postcard_segment_departure","translations":{"fr":"Départ du tronçon","en":"Section departure","nl":"Vertrek trajectdeel"}},
+  {"id":"ui_postcard_segment_end","translations":{"fr":"Fin du tronçon","en":"Section end","nl":"Einde trajectdeel"}},
+  {"id":"ui_postcard_images_km","translations":{"fr":"images/km","en":"frames/km","nl":"beelden/km"}},
+  {"id":"ui_postcard_images_s","translations":{"fr":"images/s","en":"frames/s","nl":"beelden/s"}},
+  {"id":"ui_postcard_planned","translations":{"fr":"Captures prévues","en":"Planned captures","nl":"Geplande opnamen"}},
+  {"id":"ui_postcard_duration","translations":{"fr":"Durée hors arrêts","en":"Duration excluding stops","nl":"Duur zonder stops"}},
+  {"id":"ui_postcard_retake","translations":{"fr":"Recapturer pour appliquer la densité","en":"Capture again to apply density","nl":"Leg opnieuw vast om dichtheid toe te passen"}},
+
   {"id":"ui_postcard_overview","translations":{"fr":"Vue d’ensemble","en":"Overview","nl":"Overzicht"}},
   {"id":"ui_postcard_prev_frame","translations":{"fr":"Image précédente","en":"Previous frame","nl":"Vorig beeld"}},
   {"id":"ui_postcard_next_frame","translations":{"fr":"Image suivante","en":"Next frame","nl":"Volgend beeld"}},

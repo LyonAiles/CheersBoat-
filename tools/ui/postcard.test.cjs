@@ -5,6 +5,7 @@ const {window:w}=new JSDOM('<dialog id="dialog"><div id="dialogContent"></div></
 w.eval(fs.readFileSync(base+'/nautic-waterways-briare.js','utf8'));
 w.eval(fs.readFileSync(base+'/nautic-waterways.js','utf8'));
 w.eval(fs.readFileSync(base+'/nautic-trip.js','utf8'));
+w.eval(fs.readFileSync(base+'/nautic-postcard-capture.js','utf8'));
 w.eval(fs.readFileSync(base+'/nautic-postcard.js','utf8'));
 const P=w.NauticPostcard,demo=P.demoRoute(),route=P.prepare(demo);
 assert.ok(route.total>4000&&route.total<9000);
@@ -15,7 +16,9 @@ const saved={...demo,id:'1',name:'Test enregistré',demo:false};
 const other={...saved,id:'2',name:'Choisi'};
 assert.equal(P.choices({trips:[saved,other],selected:['2']}).preferred.id,'2');
 assert.equal(P.choices({trips:[],selected:[]}).preferred.demo,true);
-const t=P.createTimeline(route);assert.equal(t.at(0).stage.name,'Briare');assert.equal(t.at(t.duration).stage.name,'Châtillon-sur-Loire');
+const long={...demo,id:'long',demo:false,trip:{coordinates:[{lat:47,lon:2},{lat:47.4,lon:2}]}};
+const part=P.segmentOf(long,10,15);assert.ok(Math.abs(part.total-15000)<1);assert.equal(part.item.id,'long');assert.ok(part.points[0].lat>47.08);assert.equal(P.segmentOf({...long,trip:{coordinates:[{lat:47,lon:2},{lat:47.01,lon:2}]}}),null);
+const t=P.createTimeline(route);assert.ok(P.createTimeline(route,64000).duration>t.duration);assert.equal(t.at(0).stage.name,'Briare');assert.equal(t.at(t.duration).stage.name,'Châtillon-sur-Loire');
 let last=0;for(let i=0;i<t.duration;i+=100){const p=t.at(i);assert.ok(p.d>=last);last=p.d;}
 let mapRemoves=0,frameId=0;const frames=new Map();
 w.requestAnimationFrame=cb=>{frames.set(++frameId,cb);return frameId;};w.cancelAnimationFrame=id=>frames.delete(id);
@@ -27,6 +30,9 @@ w.nauticPostcardRoutes=()=>({trips:[saved,other],selected:['2']});
 let back=0;w.nauticOpenLogbook=()=>back++;
 P.open();const $=id=>w.document.getElementById(id);
 assert.equal($('postcardRoute').value,'2');assert.equal($('postcardStatus').textContent,'Simulation');assert.equal($('postcardPhoto').hidden,false);
+assert.match($('postcardDensityValue').textContent,/25 images\/km/);assert.match($('postcardPlaybackSpeedValue').textContent,/5 images\/s/);
+$('postcardDensity').value='10';$('postcardDensity').dispatchEvent(new w.Event('input'));assert.match($('postcardDensityValue').textContent,/10 images\/km/);assert.ok($('postcardPlanned').textContent.includes(String(Math.ceil(route.total/1000*10)+2)));
+$('postcardPlaybackSpeed').value='8';$('postcardPlaybackSpeed').dispatchEvent(new w.Event('input'));assert.match($('postcardPlaybackSpeedValue').textContent,/8 images\/s/);
 assert.equal(frames.size,1);$('postcardPlay').click();assert.equal(frames.size,0);
 $('postcardSeek').value='1000';$('postcardSeek').dispatchEvent(new w.Event('input'));assert.equal($('postcardStatus').textContent,'Arrivée');
 $('postcardRestart').click();assert.equal(frames.size,1);$('postcardBack').click();assert.equal(back,1);assert.equal(frames.size,0);assert.equal(mapRemoves,1);

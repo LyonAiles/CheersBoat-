@@ -1240,3 +1240,12 @@ html.nautic-flight-priority #mapWrap :is(.maplibregl-marker,.maplibregl-popup,.m
  #dialog.nautic-postcard-dialog .postcard-player .postcard-note{margin:0}
  #dialog.nautic-postcard-dialog .postcard-player>small{font-size:.68em}
 }
+.postcard-settings{display:grid;grid-template-columns:1fr;gap:2px;padding:4px 6px;background:#082c3e;border:1px solid #3a6475;border-radius:7px}
+.postcard-settings[hidden]{display:none!important}
+.postcard-settings label{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:.81em}
+.postcard-settings output{color:#c6eff0;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.postcard-settings input[type=range]{height:18px;min-height:18px;accent-color:#74c9df}
+.postcard-settings .postcard-note{font-size:.72em;margin:0!important}
+@media (orientation:portrait){
+ #dialog.nautic-postcard-dialog #postcardMap{height:clamp(240px,45dvh,520px)}
+}
