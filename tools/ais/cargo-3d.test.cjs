@@ -7,12 +7,12 @@ for(const spec of Object.values(C.MODELS))for(const level of ['high','low']){
  const file=fs.readFileSync('app/src/main/assets/models/'+spec[level]+'.glb');
  assert.equal(C.decode(file).length/30,spec[level+'Cost'],'verified triangle count '+spec[level]);
 }
-for(const [type,expected] of [[70,'cargo'],[79,'cargo'],[80,'cargo'],[89,'cargo'],[60,'passager'],[69,'passager'],[40,'passager'],[30,'peche'],[35,'militaire'],[36,'voilier'],[37,'plaisance'],[31,'remorqueur'],[32,'remorqueur'],[52,'remorqueur'],[0,null]])assert.equal(C.family(type),expected);
-assert.equal(C.descriptor({shipType:80,length:110,beam:11.4},.85).family,'cargo');
+for(const [type,expected] of [[70,'cargo'],[79,'cargo'],[80,'citerne'],[89,'citerne'],[60,'passager'],[69,'passager'],[40,'passager'],[30,'peche'],[35,'militaire'],[36,'voilier'],[37,'plaisance'],[31,'remorqueur'],[32,'remorqueur'],[52,'remorqueur'],[0,null]])assert.equal(C.family(type),expected);
+assert.equal(C.descriptor({shipType:80,length:110,beam:11.4},.85).family,'citerne');
 assert.equal(C.descriptor({shipType:36,length:8,beam:2.5},.85).family,'voilier');
 assert.equal(C.descriptor({shipType:36,length:8,beam:2.5,lengthAtLeast:true},.85),null);
 assert.equal(C.descriptor({shipType:52,length:15,beam:5},.85).family,'remorqueur');
-assert.equal(C.descriptor({shipType:80,length:41,beam:9},.85).family,'cargo');
+assert.equal(C.descriptor({shipType:80,length:41,beam:9},.85).family,'citerne');
 for(const type of [70,80,60,37,36,30,35,52])for(const mode of ['plan','profile']){const f=fs.readFileSync('app/src/main/assets/models/'+C.family(type)+'_'+mode+'.png');assert.equal(f.subarray(1,4).toString(),'PNG');assert.ok(f.length>500);}
 
 const p={id:'1',lon:2,lat:48,ghost:false,hullCourse:0,color:'#345678',cargo3D:{length:85,beam:9.5,opacity:.85}};
@@ -74,9 +74,47 @@ assert.equal(aisCore.displayedType({...milouin,shipType:33}),'Dragage / travaux 
 const jayce={mmsi:'256003657',name:'JLD JAYCE',length:26,beam:10,shipType:0};
 assert.equal(aisCore.presumedFamily(jayce),'catamaran');
 assert.equal(aisCore.displayedType(jayce),'? Navire de servitude');
-for(const [t,f] of [[33,'drague'],[50,'service'],[51,'service'],[53,'service'],[54,'service'],[55,'service']]){
+for(const [t,f] of [[33,'drague'],[50,'service'],[51,'secours'],[53,'service'],[54,'service'],[55,'service']]){
  assert.equal(C.family(t),f);assert.equal(C.descriptor({shipType:t,length:35,beam:10},1).family,f);
 }
-for(const f of ['service','drague','catamaran'])for(const mode of ['plan','profile'])assert.ok(fs.readFileSync('app/src/main/assets/models/'+f+'_'+mode+'.png').length>500);
+for(const f of ['service','drague','catamaran','citerne','pousseur','croisiere','secours','bac'])for(const mode of ['plan','profile'])assert.ok(fs.readFileSync('app/src/main/assets/models/'+f+'_'+mode+'.png').length>500);
+const lola={mmsi:'227158520',name:'LOLA',shipType:60,length:69,beam:13};
+assert.equal(aisCore.visualReference(lola).family,'bac');
+assert.match(aisCore.displayedType(lola),/Bac/);
+assert.equal(aisCore.visualReference({...lola,shipType:80}),null,'no override of conflicting specific declared type');
+assert.equal(aisCore.visualReference({...lola,name:'different'}),null);
+const matador={mmsi:'226011270',name:'MATADOR',shipType:90,length:12,beam:8.6};
+assert.equal(aisCore.presumedFamily(matador),'pousseur');
+assert.equal(aisCore.displayedType(matador),'? Pousseur');
+assert.equal(aisCore.vesselIcon(matador).category,'remorqueur');
+assert.equal(aisCore.visualReference({mmsi:'227004860',name:'André Gendre',shipType:33}).family,'drague');
+assert.equal(aisCore.visualReference({mmsi:'227789160',name:'SEINE PRINCESS',shipType:20}).family,'croisiere');
+const now=Date.now(),memory=aisCore.createVisualMemory([],now);
+const typed={mmsi:'123456789',name:'Example',shipType:80};
+assert.equal(memory.observe(typed.mmsi,typed,now,now),true);
+assert.equal(memory.get({...typed,shipType:0},now),80);
+assert.equal(memory.get({...typed,name:'New name'},now),null);
+assert.equal(memory.get(typed,now+31*86400000),null);
+assert.equal(memory.observe(typed.mmsi,{...typed,shipType:0},now+1,now+1),false);
+assert.equal(memory.observe('981234567',typed,now,now),false);
+assert.equal(aisCore.createVisualMemory(memory.saved(now),now).get(typed,now),80);
+assert.equal(memory.observe(typed.mmsi,{...typed,shipType:37},now+1,now+1),true);
+assert.equal(memory.get(typed,now+1),37);
+assert.equal(memory.observe(typed.mmsi,typed,now,now+1),false,'out of order not accepted');
+assert.equal(memory.get(typed,now+1),37);
+// Browser cache round-trip, without recording positions or modifying the report.
+const storage=new Map(),storageAPI={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+const coreSource=fs.readFileSync('app/src/main/assets/nautic-ais-core.js','utf8');
+function boot(){const listeners={};const context={localStorage:storageAPI,addEventListener:(e,f)=>listeners[e]=f,setTimeout:()=>1};vm.createContext(context);vm.runInContext(coreSource,context);return {core:context.NauticAISCore,hide:()=>listeners.pagehide()};}
+const firstBoot=boot(),report={mmsi:'123456789',name:'LOCAL SHIP',shipType:80,lat:47,lon:-1};
+firstBoot.core.rememberVisualType(report.mmsi,report,now,now);firstBoot.hide();
+assert.ok(storage.get('nautic-ais-visual-types-v1').includes('LOCAL SHIP'));
+assert.ok(!storage.get('nautic-ais-visual-types-v1').includes('lat'));
+const secondBoot=boot(),untyped={...report,shipType:0};
+assert.equal(secondBoot.core.rememberedType(untyped),80);
+assert.equal(secondBoot.core.displayedType(untyped),'? Navire-citerne');
+assert.equal(untyped.shipType,0);
+assert.equal(secondBoot.core.rememberedType({...untyped,shipType:37}),null);
+assert.equal(secondBoot.core.displayedType({...untyped,shipType:37}),'Plaisance à moteur');
 const raceDescriptor=C.descriptor({raceSailboat:true},1);assert.equal(raceDescriptor.family,'voilier');assert.ok(C.eligible({raceSailboat:true,hullCourse:null,cargo3D:raceDescriptor}));assert.ok(C.raceSpan(raceDescriptor,14,10)>C.raceSpan(raceDescriptor,8,100));assert.ok(C.raceSpan(raceDescriptor,19,.1)>C.raceSpan(raceDescriptor,14,10));
 const fleet=Array.from({length:182},(_,i)=>({p:{...p,id:'race'+i,raceSailboat:true,ghost:i%2===0,hullCourse:null,cargo3D:raceDescriptor},span:26,distance:i,svg:{style:{}}}));assert.equal(C.selectCandidates(fleet,45000).length,182);assert.ok(C.selectCandidates(fleet,45000).every(x=>x.level==='low'));assert.ok(C.raceMatrix({width:400,height:600,x:200,y:300,angle:45,pitch:0},raceDescriptor,30).every(Number.isFinite));

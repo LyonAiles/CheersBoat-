@@ -73,10 +73,54 @@
  // Sources are recorded in docs/AIS-FLEET-REFERENCES.md. Never alter the AIS code.
  const fleetReferences=Object.freeze({
   '227003190':{name:'MILOUIN',family:'drague',label:'Drague'},
-  '256003657':{name:'JLD JAYCE',family:'catamaran',label:'Navire de servitude'}
+  '256003657':{name:'JLD JAYCE',family:'catamaran',label:'Navire de servitude'},
+  '228160900':{name:'SAMUEL DE CHAMPLAIN',family:'drague',label:'Drague'},
+  '227004860':{name:'ANDRE GENDRE',family:'drague',label:'Drague'},
+  '226011270':{name:'MATADOR',family:'pousseur',label:'Pousseur'},
+  '226012810':{name:'BRAZZA',family:'pousseur',label:'Pousseur'},
+  '227789160':{name:'SEINE PRINCESS',family:'croisiere',label:'Bateau de croisière'},
+  '227158520':{name:'LOLA',family:'bac',label:'Bac'}
  });
  function hasDeclaredType(r){const t=r?.shipType;return Number.isInteger(t)&&t>=20&&t<=99&&(t<38||t>=40)&&![56,57].includes(t)&&t<90;}
- function referenceClass(r){const item=fleetReferences[String(r?.mmsi)];if(!item)return null;const name=cleanName(r?.name).toUpperCase().replace(/\s+/g,' ');return !name||name===String(r?.mmsi)||name===item.name?item:null;}
+ const normalizedName=v=>cleanName(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ');
+ function referenceClass(r){const item=fleetReferences[String(r?.mmsi)];if(!item)return null;const name=normalizedName(r?.name);return !name||name===String(r?.mmsi)||name===item.name?item:null;}
+ // Persistent visual-only memory of named, previously declared AIS types.
+ // A stale type is never copied into r.shipType, used by filters or alerts.
+ const VISUAL_TTL=30*86400000,VISUAL_CAP=2000,VISUAL_KEY='nautic-ais-visual-types-v1';
+ function createVisualMemory(entries=[],now=Date.now()){
+  const data=new Map();
+  function validRow(id,v,t){return /^\d{9}$/.test(id)&&!id.startsWith('98')&&!!v&&typeof v.name==='string'&&!!v.name&&v.name===normalizedName(v.name)&&v.name!==id&&hasDeclaredType(v)&&Number.isFinite(v.at)&&v.at<=t+30000&&t-v.at<=VISUAL_TTL;}
+  for(const entry of Array.isArray(entries)?entries.slice(-VISUAL_CAP):[]){if(!Array.isArray(entry))continue;const [id,v]=entry;if(validRow(id,v,now))data.set(id,v);}
+  return {
+   observe(id,meta,at,t=Date.now()){
+    id=String(id);const name=normalizedName(meta?.name),v={name,shipType:meta?.shipType,at};
+    if(!name||!validRow(id,v,t))return false;
+    const old=data.get(id);if(old&&old.at>at)return false;
+    if(old&&old.name===name&&old.shipType===v.shipType&&at-old.at<86400000)return false;
+    data.delete(id);data.set(id,v);while(data.size>VISUAL_CAP)data.delete(data.keys().next().value);return true;
+   },
+   get(r,t=Date.now()){const id=String(r?.mmsi),v=data.get(id);return v&&validRow(id,v,t)&&normalizedName(r?.name)===v.name?v.shipType:null;},
+   saved(t=Date.now()){return [...data].filter(([id,v])=>validRow(id,v,t));}
+  };
+ }
+ let visualMemory=createVisualMemory(),visualDirty=false,visualTimer=null;
+ try{visualMemory=createVisualMemory(JSON.parse(root.localStorage?.getItem(VISUAL_KEY)||'[]'));}catch(_){}
+ function flushVisualMemory(){if(!visualDirty)return;visualDirty=false;try{root.localStorage?.setItem(VISUAL_KEY,JSON.stringify(visualMemory.saved()));}catch(_){}}
+ function rememberVisualType(id,meta,at,now){if(!visualMemory.observe(id,meta,at,now))return;visualDirty=true;try{if(!visualTimer&&root.localStorage&&root.setTimeout){visualTimer=root.setTimeout(()=>{visualTimer=null;flushVisualMemory();},10000);}}catch(_){}}
+ root.addEventListener?.('pagehide',flushVisualMemory);
+ const rememberedType=r=>hasDeclaredType(r)?null:visualMemory.get(r);
+ // Only compatible broad declared categories can receive a more specific
+ // visual reference; never replace a clearly different declared family.
+ function visualReference(r){
+  const item=referenceClass(r);if(!item)return null;
+  if(!hasDeclaredType(r))return item;
+  const t=r.shipType;
+  return (item.family==='pousseur'&&[31,32,52].includes(t)
+   ||item.family==='catamaran'&&[31,32,52,53].includes(t)
+   ||item.family==='croisiere'&&(t>=60&&t<=69||t>=20&&t<=29)
+   ||item.family==='bac'&&t>=60&&t<=69
+   ||item.family==='drague'&&t===33)?item:null;
+ }
  function presumedFamily(r){
   if(hasDeclaredType(r))return null;
   const item=referenceClass(r);if(item)return item.family;
@@ -88,14 +132,16 @@
  function displayedType(r,translate=value=>value){
   if(r?.raceSailboat)return translate('Voilier');
   const label=shipTypeLabel(r?.shipType);
-  const reference=referenceClass(r);
+  const reference=visualReference(r);
   if(reference&&!hasDeclaredType(r))return '? '+translate(reference.label);
+  if(reference&&['pousseur','croisiere','bac'].includes(reference.family))return translate(label)+' · ? '+translate(reference.label);
+  const historical=rememberedType(r);if(historical)return '? '+translate(shipTypeLabel(historical));
   const family=presumedFamily(r);
   if(family)return '? '+translate(({cargo:'Cargo',plaisance:'Plaisance à moteur',drague:'Drague',catamaran:'Navire de servitude'})[family]);
   return label==='non renseigné'?'':translate(label==='Passagers'?'Bateau passager':label);
  }
  function vesselIcon(r,zoom=14){
-  const type=r?.shipType,category=type>=60&&type<=69?'passagers':type>=70&&type<=79?'cargo':type>=80&&type<=89?'citerne':type===36?'voilier':type===37?'plaisance':type===30?'peche':type===31||type===32||type===52?'remorqueur':type>=40&&type<=49||type>=20&&type<=29?'rapide':type>=50&&type<=59||type>=33&&type<=35?'service':({drague:'service',catamaran:'service'})[presumedFamily(r)]||presumedFamily(r)||'inconnu';
+  const type=hasDeclaredType(r)?r.shipType:rememberedType(r)??r?.shipType,category=type>=60&&type<=69?'passagers':type>=70&&type<=79?'cargo':type>=80&&type<=89?'citerne':type===36?'voilier':type===37?'plaisance':type===30?'peche':type===31||type===32||type===52?'remorqueur':type>=40&&type<=49||type>=20&&type<=29?'rapide':type>=50&&type<=59||type>=33&&type<=35?'service':({drague:'service',catamaran:'service',pousseur:'remorqueur',croisiere:'passagers',bac:'passagers'})[presumedFamily(r)]||presumedFamily(r)||'inconnu';
   const fit=(n,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(n)));
   const len=finite(r?.length,1022)&&r.length>0,beam=finite(r?.beam,126)&&r.beam>0;
   const baseHeight=len?fit(14+1.6*Math.sqrt(r.length),15,30):18,baseWidth=beam?fit(8+2.4*Math.sqrt(r.beam),9,24):14;
@@ -186,5 +232,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,presumedFamily,referenceClass,displayedType,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard,raceHullType,maxDraught,draughtSummary};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,presumedFamily,referenceClass,visualReference,createVisualMemory,rememberVisualType,rememberedType,displayedType,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard,raceHullType,maxDraught,draughtSummary};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);

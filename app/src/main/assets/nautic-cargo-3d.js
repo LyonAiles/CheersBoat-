@@ -17,20 +17,36 @@
   remorqueur:{length:30,beam:10,high:'remorqueur',low:'remorqueur_lod',highCost:1596,lowCost:512,range:[3,100,1,30]},
   service:{length:12,beam:4,high:'service',low:'service_lod',highCost:284,lowCost:168,range:[3,150,1,40]},
   drague:{length:36,beam:14,high:'drague',low:'drague_lod',highCost:336,lowCost:228,range:[8,250,2,65]},
-  catamaran:{length:26,beam:10,high:'catamaran',low:'catamaran_lod',highCost:340,lowCost:256,range:[8,150,2,40]}
+  catamaran:{length:26,beam:10,high:'catamaran',low:'catamaran_lod',highCost:340,lowCost:256,range:[8,150,2,40]},
+  citerne:{length:100,beam:11.4,high:'citerne',low:'citerne_lod',highCost:688,lowCost:324,range:[10,500,2,80]},
+  pousseur:{length:18,beam:8.2,high:'pousseur',low:'pousseur_lod',highCost:264,lowCost:180,range:[5,55,2,25]},
+  croisiere:{length:110,beam:11.4,high:'croisiere',low:'croisiere_lod',highCost:1168,lowCost:268,range:[65,400,5,65]},
+  secours:{length:9,beam:3.4,high:'secours',low:'secours_lod',highCost:236,lowCost:184,range:[3,100,1,30]},
+  bac:{length:65,beam:13,high:'bac',low:'bac_lod',highCost:244,lowCost:224,range:[10,150,3,35]}
  };
  function family(type){
   if(!Number.isInteger(type))return null;
-  if(type>=70&&type<=89)return 'cargo'; // commerce, y compris les citernes
+  if(type>=70&&type<=79)return 'cargo';
+  if(type>=80&&type<=89)return 'citerne';
   if(type>=60&&type<=69||type>=40&&type<=49)return 'passager';
-  return ({30:'peche',31:'remorqueur',32:'remorqueur',33:'drague',34:'service',35:'militaire',50:'service',51:'service',53:'service',54:'service',55:'service',58:'service',59:'service',36:'voilier',37:'plaisance',52:'remorqueur'})[type]||null;
+  return ({30:'peche',31:'remorqueur',32:'remorqueur',33:'drague',34:'service',35:'militaire',50:'service',51:'secours',53:'service',54:'service',55:'service',58:'service',59:'service',36:'voilier',37:'plaisance',52:'remorqueur'})[type]||null;
  }
  function dimensions(m){
   const spec=MODELS[m?.family||'cargo'];if(!m||!spec)return false;
   const [minL,maxL,minB,maxB]=spec.range;
   return Number.isFinite(m.length)&&m.length>=minL&&m.length<=maxL&&Number.isFinite(m.beam)&&m.beam>=minB&&m.beam<=maxB;
  }
- function displayFamily(r){if(r?.raceSailboat)return 'voilier';const ref=root.NauticAISCore?.referenceClass?.(r);if(ref?.family==='catamaran'&&[31,32,52,53].includes(r?.shipType))return ref.family;return family(r?.shipType)||root.NauticAISCore?.presumedFamily?.(r)||null;}
+ function displayFamily(r){
+  if(r?.raceSailboat)return 'voilier';
+  const core=root.NauticAISCore,ref=core?.visualReference?.(r);
+  if(ref)return ref.family;
+  const f=family(r?.shipType)||family(core?.rememberedType?.(r));
+  // Long passenger hulls get a layered passenger silhouette; this does not
+  // assert the vessel's service or distinguish a ferry from a cruise ship.
+  if(f==='passager'&&r.shipType>=60&&r.shipType<=69&&Number.isFinite(r.length)&&r.length>=85&&!r.lengthAtLeast)return 'croisiere';
+  return f||core?.presumedFamily?.(r)||null;
+ }
+
  function descriptor(r,opacity){
   const f=displayFamily(r);if(!f)return null;const m={family:f,length:r?.length,beam:r?.beam,opacity};
   if(r?.raceSailboat){const spec=MODELS.voilier;return {...m,length:Number.isFinite(m.length)&&m.length>=3&&m.length<=120&&!r.lengthAtLeast?m.length:spec.length,beam:Number.isFinite(m.beam)&&m.beam>=1&&m.beam<=30&&!r.beamAtLeast?m.beam:spec.beam,race:true};}

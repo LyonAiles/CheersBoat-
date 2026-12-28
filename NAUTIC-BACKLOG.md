@@ -235,3 +235,9 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 - A6/A7 : textes abrégés, légendes AIS déduites et états du relief/régate localisés. Revue des 22 fragments restants après audit : unités, noms propres/crédits, marqueurs techniques, valeurs exemples et textes variables carburant déjà couverts par modèles. Aucun manque direct FR/EN/NL détecté ; validation dynamique des autres écrans Android toujours requise. ES/DE non activés.
 - Fonds de tiroirs : conserver comme essais terrain (pas comme corrections garanties) l'AIS distant, les ouvrages/panneaux, le sondeur réel, les marées, les animations et la fluidité. Authentification propriétaire A2 reste dépendante des éléments OAuth ; pas de contournement. Couverture SHOM et sources fluviales à enrichir ; les demandes de nouveaux chantiers suspendus restent distinctes.
 - Préparation uniquement ; pas de compilation ni mise à jour main.
+
+## 28 décembre — enrichissement flotte avant MAJ
+- Quinze familles de silhouettes, ajout d'un navire-citerne, pousseur, secours, croisière et bac amphidrome. Le choix graphique des grands navires de passagers est indicatif, pas une identification certifiée de la mission. GLB détaillés/allégés, icônes de repli, dimensions AIS reçues seules et plafond 12 inchangés hors régate.
+- Huit références nominatives embarquées : les deux existantes + SAMUEL DE CHAMPLAIN, ANDRE GENDRE, MATADOR, BRAZZA, SEINE PRINCESS et LOLA, rapprochement nom/MMSI et sources documentées. Aucune invention d'un identifiant pour les bateaux n'ayant pas de MMSI vérifié.
+- Mémoire locale visuelle des types explicites reçus, limitée à 2 000 identités et 30 jours, nom/MMSI concordants. Type ancien précédé de « ? », jamais recopié dans le champ AIS de navigation. Aucun service externe supplémentaire ni position conservée dans ce cache. Vérifier la lisibilité et la fluidité sur appareil.
+- Le SAV a été vérifié sur le compte dédié : aucun nouveau message non lu avant cette MAJ.

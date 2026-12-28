@@ -241,6 +241,64 @@ def catamaran(high):
     radar(0,-3,4.35,high)
     for x in (-3.4,3.4):box('Défense proue',(x,-12.1,1.35),(1.4,1.1,1.1),dark,.12 if high else 0)
     return L,B
+def tanker(high):
+    L,B,F,D=100,11.4,1.35,2.3
+    sections('Coque citerne',L,B,F,D,[(-.5,.04,.5),(-.46,.65,.14),(-.37,.96,0),(.35,1,0),(.46,.86,.10),(.5,.42,.15)],hull)
+    box('Pont citernes',(0,-8,1.50),(8.6,64,.25),deck)
+    for x in (-2.8,2.8):
+        rod('Collecteur',(x,-40,1.9),(x,24,1.9),.24,yellow,8 if high else 5)
+    for y in (-32,-18,-4,10,24):
+        for x in (-2,2):box('Trappe cuve',(x,y,1.86),(2.0,1.8,.58),steel,.1 if high else 0)
+    cabin('Logement arrière',0,36,F,8.5,17,2.8,white)
+    cabin('Passerelle',0,32,4.15,7,5.5,1.8,white)
+    box('Vitrage',(0,32,5.36),(6.5,5,.65),glass)
+    radar(0,32,6,high)
+    return L,B
+def pusher(high):
+    L,B,F,D=18,8.2,1.1,1.4
+    sections('Coque pousseur',L,B,F,D,[(-.5,.96,.08),(-.42,1,0),(.25,1,0),(.42,.91,.05),(.5,.65,.12)],hull)
+    for x in (-2.9,2.9):box('Montant de poussée',(x,-8.65,2.0),(1.2,.7,2.0),dark,.1 if high else 0)
+    cabin('Machine',0,3,F,6.6,6.8,2.1,white)
+    box('Mât de passerelle',(0,2.6,3.8),(1.7,1.8,2.8),steel)
+    cabin('Timonerie haute',0,2.6,5.2,4.8,3.9,1.9,white,.90)
+    box('Vitrage',(0,2.6,6.5),(4.43,3.55,.65),glass)
+    radar(0,2.6,7.2,high)
+    return L,B
+def cruise(high):
+    L,B,F,D=110,11.4,1.25,1.5
+    sections('Coque croisière',L,B,F,D,[(-.5,.32,.3),(-.46,.75,.1),(-.37,1,0),(.33,1,0),(.47,.89,.06),(.5,.64,.1)],hull)
+    for z in (2.65,5.0):
+        box('Pont cabines',(0,1,z),(9.7,91,2.2),white,.1 if high else 0)
+        sidewindows(9.73,1,88,z+.12,1.05,high,18)
+    box('Pont soleil',(0,1,6.32),(10.1,91,.26),deck)
+    cabin('Passerelle',0,-43,6.45,7.5,5,1.75,white)
+    box('Vitrage',(0,-43,7.6),(6.9,4.6,.6),glass)
+    radar(0,-43,8.2,high)
+    box('Auvent',(0,12,8.42),(8,29,.2),white)
+    for x in (-3.4,3.4):box('Montants auvent',(x,12,7.45),(.18,25,.2),steel)
+    return L,B
+def rescue(high):
+    L,B,F,D=9,3.4,.75,.5
+    sections('Coque secours',L,B,F,D,[(-.5,.12,.65),(-.38,.73,.18),(-.2,.98,0),(.26,1,0),(.5,.75,.05)],hull)
+    for x in (-1.35,1.35):
+        rod('Boudin',(x,-2.8,.65),(x,3.7,.65),.34,yellow,10 if high else 6)
+    cabin('Cabine secours',0,-.8,F,2,2.8,1.35,white,.84)
+    box('Vitrage',(0,-.8,1.65),(1.7,2.4,.48),glass)
+    box('Toit secours',(0,-.8,2.15),(2.05,2.9,.18),yellow)
+    radar(0,-.8,2.3,high)
+    return L,B
+def ferry(high):
+    L,B,F,D=65,13,1.1,1.5
+    sections('Coque bac double proue',L,B,F,D,[(-.5,.76,.10),(-.42,1,0),(.42,1,0),(.5,.76,.10)],hull)
+    box('Tablier roulant',(0,0,1.25),(10.2,57,.22),deck)
+    for y in (-30,30):box('Rampe',(0,y,1.18),(9,5,.24),steel)
+    for x in (-5.15,5.15):box('Bastingage',(x,0,1.7),(.2,52,.95),white)
+    cabin('Timonerie latérale',4.2,0,1.5,3.8,12,2.4,white)
+    box('Vitrage',(4.2,0,3.3),(3.45,11.3,.8),glass)
+    radar(4.2,0,4.0,high)
+    for y in (-15,15):
+        for x in (-3.5,3.5):box('Marquage pont',(x,y,1.43),(.12,12,.02),yellow)
+    return L,B
 def cargo_low(high=False):
     L,B,F,D=85,9.5,1.15,2.2
     sections('Coque commerce',L,B,F,D,[(-.5,.025,.62),(-.475,.43,.3),(-.43,.85,.08),(-.32,1,0),(.32,1,0),(.44,.91,.15),(.5,.52,.25)],hull)
@@ -263,7 +321,7 @@ def export(name,L,B):
     o['longueur_m']=L;o['largeur_m']=B
     o.data.calc_loop_triangles();print('NAUTIC_MODEL',name,len(o.data.loop_triangles))
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+'.glb')),export_format='GLB',export_extras=True,export_yup=True,export_animations=False)
-for name,fn in [('passager',passenger),('plaisance',yacht),('voilier',sailing),('peche',fishing),('militaire',patrol),('remorqueur',tug),('service',service),('drague',dredger),('catamaran',catamaran),('cargo',cargo_low)]:
+for name,fn in [('passager',passenger),('plaisance',yacht),('voilier',sailing),('peche',fishing),('militaire',patrol),('remorqueur',tug),('service',service),('drague',dredger),('catamaran',catamaran),('citerne',tanker),('pousseur',pusher),('croisiere',cruise),('secours',rescue),('bac',ferry),('cargo',cargo_low)]:
     if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:]:continue
     for high in ([False] if name=='cargo' else [True,False]):
         reset();L,B=fn(high);export(name+('' if high else '_lod'),L,B)

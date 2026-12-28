@@ -93,6 +93,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/sav.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/object-locator.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/object-catalog.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/settings-sector.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" timeout 20s node tools/ui/language-layout.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/water-key.test.cjs
           node tools/ui/day-night.test.cjs
