@@ -20,10 +20,10 @@ import java.util.UUID;
 /** App-private, silent H.264 postcards. JPEG staging is disposable, not journal history. */
 final class PostcardVideoStore {
  private static final String PREFIX="data:image/jpeg;base64,";
- private static final int FPS=21, COUNT=501, BITRATE=2_000_000;
+ private static final int FPS=21, BITRATE=2_000_000;
  private static final long RESERVE=100L*1024*1024;
  private final File root,work;
- private String token,status="idle"; private File stage; private int written,encoded; private String failure="";
+ private String token,status="idle"; private File stage; private int written,encoded,frameCount=501,km=5; private String failure="";
  private static PostcardVideoStore instance;
  static synchronized PostcardVideoStore get(Context c){if(instance==null)instance=new PostcardVideoStore(c.getApplicationContext());return instance;}
  private PostcardVideoStore(Context c){
@@ -34,15 +34,16 @@ final class PostcardVideoStore {
   File oldCache=new File(c.getCacheDir(),"postcard-replay");File[] dirs=oldCache.listFiles();if(dirs!=null)for(File f:dirs)if(valid(f.getName()))clean(f);
  }
  private static boolean valid(String s){return s!=null&&s.matches("[a-f0-9-]{36}");}
- synchronized String begin(){
+ synchronized String begin(int distance,int frames){
+  if(distance<5||distance>25||frames<distance*100+1||frames>distance*100+43)return "";
   if("encoding".equals(status))return "";
   if(stage!=null)clean(stage);
-  token=UUID.randomUUID().toString();stage=new File(work,token);written=encoded=0;failure="";
+  km=distance;frameCount=frames;token=UUID.randomUUID().toString();stage=new File(work,token);written=encoded=0;failure="";
   if(!stage.mkdirs()||stage.getUsableSpace()<RESERVE){clean(stage);stage=null;status="error";failure="space";return "";}
   status="capturing";return token;
  }
  synchronized boolean write(String id,int index,String data){
-  if(!"capturing".equals(status)||id==null||!id.equals(token)||stage==null||index!=written||index>=COUNT||data==null||!data.startsWith(PREFIX)||data.length()>720000)return false;
+  if(!"capturing".equals(status)||id==null||!id.equals(token)||stage==null||index!=written||index>=frameCount||data==null||!data.startsWith(PREFIX)||data.length()>720000)return false;
   File f=new File(stage,index+".jpg");
   try{
    byte[] jpg=Base64.decode(data.substring(PREFIX.length()),Base64.DEFAULT);
@@ -51,15 +52,15 @@ final class PostcardVideoStore {
   }catch(Exception e){f.delete();failure="storage";return false;}
  }
  synchronized void abort(String id){if(id!=null&&id.equals(token)&&"capturing".equals(status)){clean(stage);stage=null;status="idle";}}
- synchronized boolean finish(String id,String name){
-  if(!"capturing".equals(status)||id==null||!id.equals(token)||written!=COUNT||stage==null)return false;
+ synchronized boolean finish(String id,String name,String description){
+  if(!"capturing".equals(status)||id==null||!id.equals(token)||written!=frameCount||stage==null)return false;
   File input=stage;stage=null;status="encoding";encoded=0;long created=System.currentTimeMillis();
   String title=name==null?"":name.substring(0,Math.min(160,name.length()));
   new Thread(()->{
    File tmp=new File(root,id+".part"),target=new File(root,id+".mp4"),meta=new File(root,id+".json"),metaTmp=new File(root,id+".json.part");
    try{
-    encode(input,tmp);
-    JSONObject row=new JSONObject();row.put("id",id);row.put("name",title);row.put("date",created);row.put("km",5);row.put("seconds",COUNT/(double)FPS);row.put("bytes",tmp.length());
+    encode(input,tmp,frameCount);
+    JSONObject row=new JSONObject();row.put("id",id);row.put("name",title);row.put("date",created);row.put("km",km);row.put("seconds",frameCount/(double)FPS);row.put("scenario",description==null?"":description.substring(0,Math.min(600,description.length())));row.put("bytes",tmp.length());
     if(!tmp.renameTo(target))throw new IOException("rename");
     try(FileOutputStream out=new FileOutputStream(metaTmp)){out.write(row.toString().getBytes(StandardCharsets.UTF_8));}
     if(!metaTmp.renameTo(meta))throw new IOException("metadata");
@@ -69,7 +70,7 @@ final class PostcardVideoStore {
   },"CheersBoat postcard H264").start();
   return true;
  }
- synchronized String state(){try{JSONObject o=new JSONObject();o.put("status",status);o.put("id",token==null?"":token);o.put("frames",encoded);o.put("total",COUNT);o.put("error",failure);return o.toString();}catch(Exception e){return "{}";}}
+ synchronized String state(){try{JSONObject o=new JSONObject();o.put("status",status);o.put("id",token==null?"":token);o.put("frames",encoded);o.put("total",frameCount);o.put("error",failure);return o.toString();}catch(Exception e){return "{}";}}
  File file(String id){return valid(id)?new File(root,id+".mp4"):null;}
  synchronized String list(){
   JSONArray rows=new JSONArray();File[] files=root.listFiles((d,n)->n.endsWith(".json")&&valid(n.substring(0,n.length()-5)));
@@ -80,7 +81,7 @@ final class PostcardVideoStore {
   return rows.toString();
  }
  private static void clean(File dir){if(dir==null)return;File[] f=dir.listFiles();if(f!=null)for(File x:f)if(x.isFile()&&x.getName().matches("[0-9]+\\.jpg"))x.delete();dir.delete();}
- private void encode(File input,File output)throws Exception{
+ private void encode(File input,File output,int count)throws Exception{
   BitmapFactory.Options size=new BitmapFactory.Options();size.inJustDecodeBounds=true;BitmapFactory.decodeFile(new File(input,"0.jpg").getPath(),size);
   if(size.outWidth<=0||size.outHeight<=0)throw new IOException("frame dimensions");
   double scale=Math.min(1,720.0/Math.max(size.outWidth,size.outHeight));final int w=Math.max(16,((int)(size.outWidth*scale)/16)*16),h=Math.max(16,((int)(size.outHeight*scale)/16)*16);
@@ -101,7 +102,7 @@ final class PostcardVideoStore {
     if(!eosIn){
      int index=codec.dequeueInputBuffer(10000);
      if(index>=0){
-      if(next==COUNT){codec.queueInputBuffer(index,0,0,(long)next*1000000/FPS,MediaCodec.BUFFER_FLAG_END_OF_STREAM);eosIn=true;}
+      if(next==count){codec.queueInputBuffer(index,0,0,(long)next*1000000/FPS,MediaCodec.BUFFER_FLAG_END_OF_STREAM);eosIn=true;}
       else{
        Bitmap b=BitmapFactory.decodeFile(new File(input,next+".jpg").getPath());
        if(b==null)throw new IOException("missing frame");

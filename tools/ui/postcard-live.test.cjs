@@ -25,6 +25,13 @@ class Map extends EventEmitter{
  assert.equal(recover.failed,true);assert.equal(moved,501);assert.equal(writes,3);assert.equal(errors,1);assert.equal(photoSeen,true);
  let continued=0;const storeFailure=await live.run(engine,route,{pace:0,capture:()=> 'jpeg',onFrame:()=>{throw Error('storage');},onProgress:()=>continued++});
  assert.equal(storeFailure.failed,true);assert.equal(continued,501);
+ const options=live.scenarioOptions('varied','à droite, grandes, transparentes');assert.equal(options.side,'right');assert.equal(options.mode,'large');
+ assert.ok(live.photoLayout(1,options).opacity<live.photoLayout(0,options).opacity);
+ const long={...route,total:11000};let lastPile=0,nFrames=0;
+ const many=live.storyFor(long,{randomFor:(section,rng,n)=>Array.from({length:n},(_,i)=>({d:(i+.5)*section.total/n,image:'bateau.jpg'}))},10000,20,options);
+ assert.equal(many.shots.length,20);
+ const completed=await live.run(engine,long,{pace:0,story:many,lengthKm:10,photoCount:20,stack:true,settings:options,capture:()=> 'jpeg',onFrame:()=>nFrames++,onStory:scene=>{if(scene.pile)lastPile=scene.pile.length;}});
+ assert.equal(completed.count,1043);assert.equal(nFrames,1043);assert.equal(lastPile,20);
  const seen=[];await live.replay(frames.slice(0,8),async(v,i)=>{await new Promise(r=>setTimeout(r,3));seen.push(i);},{pace:0});assert.deepEqual(seen,[0,1,2,3,4,5,6,7]);
  const controller=new AbortController();let n=0;await assert.rejects(live.run(engine,route,{pace:0,signal:controller.signal,capture:()=>'',onFrame:()=>{if(++n===3)controller.abort();}}),/cancelled/);assert.equal(n,3);assert.equal(engine.listenerCount('render'),0);
  console.log('Main chart: 501 consecutive 10 m frames; sequential slow playback; abort cleaned up.');

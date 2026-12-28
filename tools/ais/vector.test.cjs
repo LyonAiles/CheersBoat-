@@ -52,7 +52,7 @@ try{
  assert.ok(Math.max(Math.abs(m[0])*20+Math.abs(m[2])*40,Math.abs(m[1])*20+Math.abs(m[3])*40)>=13.99,'distant hull retains a readable minimum');
  const unknown={...directional,hullCourse:null,html:(b,a,z,n)=>'<svg width="20" height="18" data-neutral="'+n+'" style="transform:rotate(0deg)"></svg>'};
  context.window.nauticVectorAIS(geo,[unknown]);const unknownSvg=markers[0].el.querySelector('svg');
- assert.equal(unknownSvg.dataset.neutral,'true');assert.equal(unknownSvg.style.transform,'rotate(0deg)','unknown heading does not acquire a map axis');
+ assert.equal(unknownSvg.dataset.neutral,'true');assert.match(unknownSvg.style.transform,/^rotate\(0deg\)/,'unknown heading does not acquire a map axis');
  vector.project=storedProject;camera.pitch=45;context.window.nauticVectorAIS(geo,[p]);
  const before=paths[1].getAttribute('d');camera.pitch=60;events.get('move')();assert.notEqual(overlay.querySelectorAll('path')[1].getAttribute('d'),before,'inclination changes reproject the overlay with the map');
  context.window.nauticVectorAIS(geo,[{...p,lon:2.31}]);assert.equal(markers.length,1);assert.equal(markers[0].p[0],2.31,'update existing marker');
@@ -139,7 +139,7 @@ try{
  // pixels; hide by chart scale, retain the cached record and restore on pan.
  const C=context.window.NauticAISCore,near={lat:48.85,lon:2.3},remote={lat:48.85,lon:3.0};
  assert.ok(!C.chartDisplay(remote,near,18,430).visible);assert.ok(C.chartDisplay(remote,remote,18,430).visible);
- const middle={lat:48.85,lon:2.312};assert.ok(C.chartDisplay(middle,near,18,430).maxSpan<50);
+ const middle={lat:48.85,lon:2.312};assert.equal(C.chartDisplay(middle,near,18,430).maxSpan,C.chartDisplay(middle,near,12,430).maxSpan,"zoom changes visibility, not screen size cap");
  assert.ok(C.chartDisplay(middle,near,12,430).limit>C.chartDisplay(middle,near,18,430).limit);
  camera.zoom=18;const far={...p,...remote,id:'227123999'},farGeo={type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:[[3,48.85],[3.001,48.85]]},properties:{mmsi:far.id,color:'#e04a23'}}]};
  context.window.nauticVectorAIS(farGeo,[far]);const farMarker=markers.at(-1);assert.equal(farMarker.el.style.visibility,'hidden');assert.equal(overlay.children.length,0);

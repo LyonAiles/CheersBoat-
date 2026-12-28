@@ -1484,11 +1484,13 @@
     if(Number.isFinite(b.x)&&Number.isFinite(b.y)&&Math.hypot(b.x-q.x,b.y-q.y)>.1)screenCourse=Math.round(Math.atan2(b.x-q.x,-(b.y-q.y))*180/Math.PI*10)/10;
    }
    const neutralRender=neutral||(!matrix&&!Number.isFinite(screenCourse));
-   const stationary=p.stationary===true&&!p.ghost&&!p.raceSailboat,minSpan=stationary?42:22;
+   const stationary=p.stationary===true&&!p.ghost&&!p.raceSailboat;let minSpan=stationary?42:22;
    const html=p.html(bearing,matrix||neutralRender?0:screenCourse,zoom,neutralRender);
    if(el._nauticAIShtml!==html){el.innerHTML=html;el._nauticAIShtml=html;}
    let size=p.hitSize?.(zoom,screenCourse)??[28,32];
    const svg=el.querySelector('svg');
+   // One readable floor in both SVG and GLB; crossing a rendering threshold cannot shrink the hull.
+   if(svg)minSpan=Math.max(minSpan,Number(svg.getAttribute('width'))||0,Number(svg.getAttribute('height'))||0);
    if(matrix&&svg){
     const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height'));
     const [a0,b0,c0,d0]=matrix,span=Math.max(Math.abs(a0)*w+Math.abs(c0)*h,Math.abs(b0)*w+Math.abs(d0)*h);
@@ -1499,12 +1501,12 @@
     if(svg._nauticAISMatrix!==transform){svg.style.transform=transform;svg._nauticAISMatrix=transform;}
     if(w>0&&h>0){const [a,b,c,d]=shown;size=[Math.max(28,Math.ceil(Math.abs(a)*w+Math.abs(c)*h+4)),Math.max(32,Math.ceil(Math.abs(b)*w+Math.abs(d)*h+4))];}
    }else if(svg){
-    const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height')),factor=stationary?Math.max(minSpan/Math.max(1,w||0,h||0),Math.min(1,Math.max(minSpan,display.maxSpan)/Math.max(1,w||0,h||0))):Math.min(1,Math.max(minSpan,display.maxSpan)/Math.max(1,w||0,h||0));
+    const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height')),factor=Math.max(1,minSpan/Math.max(1,w||0,h||0));
     // Keep an unknown heading neutral, but never let it grow at the horizon.
-    if(stationary||Number.isFinite(display.maxSpan)||svg._nauticAISMatrix||svg._nauticAISScaled){
+    if(factor!==1||Number.isFinite(display.maxSpan)||svg._nauticAISMatrix||svg._nauticAISScaled){
      svg.style.transform='rotate('+(neutralRender?0:screenCourse??0)+'deg)'+(factor!==1?' scale('+factor+')':'');svg._nauticAISMatrix=null;svg._nauticAISScaled=factor!==1;
     }
-    if((neutralRender||stationary)&&w>0&&h>0)size=[Math.max(28,Math.ceil(w*factor+4)),Math.max(32,Math.ceil(h*factor+4))];
+    if((neutralRender||stationary||factor!==1)&&w>0&&h>0)size=[Math.max(28,Math.ceil(w*factor+4)),Math.max(32,Math.ceil(h*factor+4))];
    }
    el.style.width=size[0]+'px';el.style.height=size[1]+'px';
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
@@ -1519,7 +1521,7 @@
    // axes so a bow-on cargo at steep pitch also keeps a readable model.
    if((!flight||orbit)&&!underCompass&&svg&&p.raceSailboat&&cargo?.eligible(p)){
     const m=p.cargo3D,mpp=40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**zoom);
-    const span=cargo.raceSpan(m,zoom,mpp);
+    const span=Math.max(minSpan,cargo.raceSpan(m,zoom,mpp));
     const next=Number.isFinite(azimuth)?M.advance(p,azimuth,Math.max(20,mpp*4)):null,b2=next?vector.project([next.lon,next.lat]):null;
     const angle=b2&&Math.hypot(b2.x-q.x,b2.y-q.y)>.1?Math.atan2(b2.x-q.x,-(b2.y-q.y))*180/Math.PI:45;
     cargoCandidates.push({p,svg,distance:display.distance,span,screen:{x:q.x,y:q.y,width:host.clientWidth||bounds?.width,height:host.clientHeight||bounds?.height,angle,pitch:vector.getPitch()}});

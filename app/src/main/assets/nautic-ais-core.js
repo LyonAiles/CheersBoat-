@@ -158,7 +158,8 @@
   if(!valid(p)||!valid(centre)||!Number.isFinite(zoom))return {visible:true,limit:Infinity,distance:0,maxSpan:Infinity};
   const mpp=2*Math.PI*R*Math.max(.01,Math.cos(rad(centre.lat)))/(tile*2**Math.max(0,Math.min(24,zoom)));
   const limit=Math.max(1500,Math.min(40000,3.5*mpp*Math.max(300,Number(width)||430))),d=distance(p,centre);
-  const close=Math.min(300,limit*.15),ratio=Math.max(0,Math.min(1,(d-close)/(limit-close)));
+  // Size is deliberately independent of the zoom-dependent visibility radius.
+  const close=300,ratio=Math.max(0,Math.min(1,(d-close)/(40000-close)));
   return {visible:d<=limit,limit,distance:d,maxSpan:ratio===0?Infinity:22+76*(1-ratio)**2};
  }
  function vesselHitSize(r,zoom,angle=0){

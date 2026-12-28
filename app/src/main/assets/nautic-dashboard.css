@@ -1267,3 +1267,7 @@ html.nautic-flight-priority.nautic-orbit-visible #mapWrap .maplibregl-marker.nau
 .postcard-video-archive{display:grid;gap:8px;margin:6px 0}
 .postcard-video-row{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;width:100%;padding:10px;border-radius:10px}
 .postcard-video-row small{opacity:.8}
+
+.vessel-gallery{display:grid;gap:8px;text-align:center}
+#vesselGalleryCanvas,#vesselGalleryFallback{width:100%;height:clamp(210px,42vh,360px);object-fit:contain;background:#103746;border-radius:12px}
+#vesselGalleryCanvas[hidden],#vesselGalleryFallback[hidden]{display:none}

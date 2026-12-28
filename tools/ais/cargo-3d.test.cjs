@@ -120,3 +120,5 @@ const raceDescriptor=C.descriptor({raceSailboat:true},1);assert.equal(raceDescri
 const fleet=Array.from({length:182},(_,i)=>({p:{...p,id:'race'+i,raceSailboat:true,ghost:i%2===0,hullCourse:null,cargo3D:raceDescriptor},span:26,distance:i,svg:{style:{}}}));assert.equal(C.selectCandidates(fleet,45000).length,182);assert.ok(C.selectCandidates(fleet,45000).every(x=>x.level==='low'));assert.ok(C.raceMatrix({width:400,height:600,x:200,y:300,angle:45,pitch:0},raceDescriptor,30).every(Number.isFinite));
 
 assert.equal(C.displayScale(10,42),4.2);assert.equal(C.displayScale(100,42),1);assert.equal(C.displayScale(.01,42),64);
+
+for(const spec of Object.values(C.MODELS)){const a=C.galleryMatrix(spec,0,430,260),b=C.galleryMatrix(spec,90,430,260);assert.equal(a.length,16);assert.ok(a.every(Number.isFinite));assert.notDeepEqual(a,b);}

@@ -228,6 +228,37 @@
    map.triggerRepaint();
   }catch(_){s.failed=true;restore(s);}
  }
- const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS};
+ // The gallery renders the actual bundled GLB in a separate, local WebGL
+ // context, never a fake AIS contact and never a second MapLibre map.
+ function galleryMatrix(spec,angle,width,height){
+  const r=angle*Math.PI/180,c=Math.cos(r),d=Math.sin(r),sx=1.55/spec.length,sy=sx*width/height,tilt=.48,up=.87;
+  return [c*sx,-d*tilt*sy,d*.35*sx,0, 0,up*sy,-.2*sx,0, d*sx,c*tilt*sy,-c*.35*sx,0, 0,-.17,0,1];
+ }
+ function openGallery(back){
+  const doc=root.document;if(!doc||typeof root.modal!=='function')return;
+  const tr=s=>root.NauticCatalog?.uiText(s)??s;
+  root.modal(tr('Galerie des bateaux 3D'),'<div class="vessel-gallery"><select id="vesselGalleryType"></select><canvas id="vesselGalleryCanvas" aria-label="Bateau 3D"></canvas><img id="vesselGalleryFallback" alt="" hidden><small id="vesselGalleryDimensions"></small><div class="dialogActions"><button id="vesselGalleryPause" data-i18n>Pause</button><button id="vesselGalleryBack" data-i18n>Retour</button></div></div>');
+  const get=id=>doc.getElementById(id),select=get('vesselGalleryType'),canvas=get('vesselGalleryCanvas'),fallback=get('vesselGalleryFallback'),pause=get('vesselGalleryPause'),dialog=get('dialog');
+  const labels={cargo:'Cargo fluvial',passager:'Passagers',plaisance:'Plaisance',voilier:'Voilier',peche:'Pêche',militaire:'Militaire',remorqueur:'Remorqueur',service:'Service',drague:'Drague',catamaran:'Catamaran',citerne:'Citerne',pousseur:'Pousseur',croisiere:'Croisière',secours:'Secours',bac:'Bac'};
+  for(const key of Object.keys(MODELS)){const option=doc.createElement('option');option.value=key;option.textContent=tr(labels[key]);select.append(option);}
+  let gl=null,s={gpu:new Map(),unavailable:new Set(),hidden:[]},angle=25,play=true,frame=0,last=null,closed=false;
+  try{gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(gl)resources(s,gl);}catch(_){gl=null;}
+  const clean=()=>{if(closed)return;closed=true;root.cancelAnimationFrame?.(frame);if(gl)try{dispose(s,gl);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch(_){}};
+  const draw=now=>{
+   if(!canvas.isConnected||!dialog?.open){clean();return;}
+   if(last!=null&&play)angle=(angle+Math.min(100,now-last)*.025)%360;last=now;
+   const key=select.value||'cargo',spec=MODELS[key];get('vesselGalleryDimensions').textContent=spec.length+' × '+spec.beam+' m';
+   const w=Math.max(200,canvas.clientWidth),h=Math.max(180,canvas.clientHeight),ratio=Math.min(2,root.devicePixelRatio||1);if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);}
+   const g=gl&&(geometry(s,gl,spec.high)||geometry(s,gl,spec.low));
+   canvas.hidden=!g;fallback.hidden=!!g;
+   if(g){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.055,.20,.27,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(s.program);gl.bindVertexArray(g.vao);gl.uniformMatrix4fv(s.uniforms.mvp,false,Float32Array.from(galleryMatrix(spec,angle,w,h)));gl.uniform3fv(s.uniforms.ais,[.17,.54,.67]);gl.uniform3f(s.uniforms.inverseScale,1,1,1);gl.uniform1f(s.uniforms.opacity,1);gl.drawArrays(gl.TRIANGLES,0,g.count);gl.bindVertexArray(null);}
+   else if(fallback.getAttribute('src')!=='models/'+key+'_profile.png')fallback.src='models/'+key+'_profile.png';
+   frame=root.requestAnimationFrame(draw);
+  };
+  pause.onclick=()=>{play=!play;pause.textContent=tr(play?'Pause':'Lecture');};
+  get('vesselGalleryBack').onclick=()=>{clean();back?.();};select.onchange=()=>{angle=25;};
+  frame=root.requestAnimationFrame(draw);
+ }
+ const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS,galleryMatrix,openGallery};
  if(typeof module!=='undefined')module.exports=api;else root.NauticCargo3D=api;
 })(typeof window!=='undefined'?window:globalThis);
