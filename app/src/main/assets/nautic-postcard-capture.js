@@ -18,6 +18,11 @@
   // First a complete north-up trace; then the route stages at local 3D scale.
   return [{overview:true,d:0},...route.stages.slice(0,3).map(stage=>({stage,d:stage.d}))];
  }
+ function sequence(route,limit=16){
+  // Bounded evenly spaced camera positions keep memory and tile requests predictable.
+  const count=Math.max(8,Math.min(limit,Math.ceil(route.total/300)+1));
+  return [{overview:true,d:0},...Array.from({length:count},(_,i)=>({sequence:true,d:route.total*i/(count-1)}))];
+ }
  function direction(route,d){
   const a=route.at(Math.max(0,d-35)),b=route.at(Math.min(route.total,d+35)),r=Math.PI/180;
   const dl=(b.lon-a.lon)*r,la=a.lat*r,lb=b.lat*r;
@@ -46,7 +51,7 @@
    timer=setTimeout(()=>done(new Error('render timeout')),2500);engine.triggerRepaint();
   });
  }
- async function collect(route,{signal,onImage=()=>{},onProgress=()=>{}}={}){
+ async function collect(route,{signal,onImage=()=>{},onProgress=()=>{},shots:requestedShots}={}){
   if(!route?.points?.length||signal?.aborted)throw Error('no route');
   await root.nauticLoadPostcardMap?.();
   if(signal?.aborted||!root.maplibregl)throw Error('map unavailable');
@@ -65,7 +70,7 @@
    const sourceData=(d)=>{const p=route.at(d);return {type:'Feature',properties:{},geometry:{type:'Point',coordinates:[p.lon,p.lat]}};};
    engine.addSource('postcard-location',{type:'geojson',data:sourceData(0)});
    engine.addLayer({id:'postcard-location',type:'circle',source:'postcard-location',paint:{'circle-radius':7,'circle-color':'#ef9b27','circle-stroke-width':2,'circle-stroke-color':'white'}});
-   const shots=itinerary(route);
+   const shots=requestedShots||itinerary(route);
    for(let i=0;i<shots.length;i++){
     const shot=shots[i];if(signal?.aborted)throw Error('cancelled');
     onProgress(i+1,shots.length);
@@ -81,6 +86,6 @@
    }
   }finally{try{engine?.remove();}finally{host.remove();}}
  }
- root.NauticPostcardCapture={collect,itinerary,direction};
+ root.NauticPostcardCapture={collect,itinerary,sequence,direction};
  if(typeof module==='object')module.exports=root.NauticPostcardCapture;
 })(typeof window==='object'?window:globalThis);

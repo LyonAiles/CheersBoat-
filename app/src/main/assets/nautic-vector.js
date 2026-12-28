@@ -1806,6 +1806,11 @@
    return entry?.id===cell.id&&Array.isArray(entry.elements)?entry:null;
   }catch(_){return null;}
  }
+ // Read only existing kilometrage data. Do not fetch a remote PK or change the real GPS.
+ window.nauticPostcardPkAt=p=>{
+  if(!validPoint(p))return null;
+  try{const entry=pkRead(pkCellFor(p));if(!entry)return null;const result=calc.pkIndex(entry.elements).locate(p);return Number.isFinite(result?.pk)?result.pk:null;}catch(_){return null;}
+ };
  function pkInstall(entry){pkEntry=entry;pkModel=entry?calc.pkIndex(entry.elements):null;pkRenderedAt=0;}
  function pkNavigationVisible(){return !window.nauticStartupPending&&!window.nauticStartupChartHidden&&navigationMapEngine(options.mapEngine)!=='none'&&!window.nauticMapFreePan&&!window.nauticMapInteracting&&!window.nauticLandRoute?.active?.();}
  function pkRender(force=false){

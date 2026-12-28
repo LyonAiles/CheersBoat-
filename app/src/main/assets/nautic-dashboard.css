@@ -1217,3 +1217,8 @@ html.nautic-flight-priority #mapWrap :is(.maplibregl-marker,.maplibregl-popup,.m
 #postcardCapturePreview[hidden],#postcardViewCapture[hidden]{display:none!important}
 #postcardCapturePreview img{width:100%;display:block}
 #postcardCapturePreview small{display:block;padding:4px 8px;font-size:.75em}
+.postcard-map #postcardCapturePreview{position:absolute;inset:0;z-index:1;border:0;border-radius:0;background:#173f4a;color:#fff;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.postcard-map #postcardCapturePreview img{width:100%;height:calc(100% - 24px);object-fit:contain}
+.postcard-map #postcardCapturePreview small{height:24px;box-sizing:border-box;text-align:center}
+.postcard-map .postcard-photo{z-index:2}
+#postcardOverview[hidden],#postcardPrevFrame[hidden],#postcardNextFrame[hidden]{display:none!important}

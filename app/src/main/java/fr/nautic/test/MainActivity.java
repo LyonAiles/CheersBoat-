@@ -320,6 +320,9 @@ public class MainActivity extends Activity {
   String escaped=org.json.JSONObject.quote(value==null?"":value);
   runOnUiThread(()->web.evaluateJavascript("window."+name+" && window."+name+"("+escaped+")",null));
  }
+ void postcardPhotoCaptured(String file,long capturedAt){
+  try{JSONObject data=new JSONObject();data.put("file",file);data.put("t",capturedAt);js("nauticPostcardPhotoCaptured",data.toString());}catch(Exception ignored){}
+ }
  private boolean cameraOrientationPending;
  private void requestCameraOrientation(int index,String direction){
   if(cameraOrientationPending)return;
@@ -700,6 +703,21 @@ public class MainActivity extends Activity {
    Intent i=new Intent(MainActivity.this,CameraActivity.class);i.putExtra("url",address);i.putExtra("cameraIndex",index);i.putExtra("mobileOnly",true);i.putExtra("autoControls",true);startActivity(i);
   }catch(Exception e){toast("Caméra mobile indisponible");}});}
   // SharedPreferences est indépendant du stockage WebView (file://).
+  // Only an existing local camera JPG, bounded thumbnail; no network or arbitrary path.
+  @JavascriptInterface public String postcardPhotoThumbnail(String name){
+   if(name==null||!name.matches("CheersBoat-[0-9]+-(fixe|mobile)\\.jpg"))return "";
+   java.io.File file=DashboardRecording.findCapture(MainActivity.this,name);
+   if(file==null)return "";
+   Bitmap bitmap=null;
+   try{
+    BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getAbsolutePath(),bounds);
+    if(bounds.outWidth<=0||bounds.outHeight<=0)return "";
+    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=Math.max(1,Integer.highestOneBit(Math.max(bounds.outWidth,bounds.outHeight)/480));
+    bitmap=BitmapFactory.decodeFile(file.getAbsolutePath(),opts);if(bitmap==null)return "";
+    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();if(!bitmap.compress(Bitmap.CompressFormat.JPEG,72,out))return "";
+    return "data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+   }catch(Exception e){return "";}finally{if(bitmap!=null)bitmap.recycle();}
+  }
   @JavascriptInterface public String readSetting(String key){
    return getSharedPreferences("nautic_settings",MODE_PRIVATE).getString(key,"");
   }

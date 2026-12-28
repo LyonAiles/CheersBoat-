@@ -596,10 +596,21 @@
   {"id":"postcardBack","number":1085,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"available"},"translations":{"fr":{"name":"Retour au journal","help":"Quitter la carte postale."},"en":{"name":"Back to logbook","help":"Leave the postcard."},"nl":{"name":"Terug naar logboek","help":"Verlaat de ansichtkaart."}}},
   {"id":"postcardCapture","number":1086,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"available"},"translations":{"fr":{"name":"Capturer le parcours","help":"Créer des images de la carte 3D sans modifier la navigation."},"en":{"name":"Capture the route","help":"Create 3D chart images without changing navigation."},"nl":{"name":"Traject vastleggen","help":"Maak 3D-kaartbeelden zonder de navigatie te wijzigen."}}},
   {"id":"postcardViewCapture","number":1087,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"conditional"},"translations":{"fr":{"name":"Voir la capture","help":"Afficher ou masquer la vue générale capturée."},"en":{"name":"View capture","help":"Show or hide the captured overview."},"nl":{"name":"Bekijk opname","help":"Toon of verberg de vastgelegde overzichtskaart."}}},
+  {"id":"postcardPrevFrame","number":1088,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard","postcardCapture"],"status":"conditional"},"translations":{"fr":{"name":"Image précédente","help":"Reculer d’une image cartographique."},"en":{"name":"Previous frame","help":"Step back one chart frame."},"nl":{"name":"Vorige beeld","help":"Ga één kaartbeeld terug."}}},
+  {"id":"postcardNextFrame","number":1089,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard","postcardCapture"],"status":"conditional"},"translations":{"fr":{"name":"Image suivante","help":"Avancer d’une image cartographique."},"en":{"name":"Next frame","help":"Advance one chart frame."},"nl":{"name":"Volgende beeld","help":"Ga één kaartbeeld vooruit."}}},
+  {"id":"postcardOverview","number":1090,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard","postcardCapture"],"status":"conditional"},"translations":{"fr":{"name":"Vue d’ensemble","help":"Afficher le tracé global capturé."},"en":{"name":"Overview","help":"View the captured full route."},"nl":{"name":"Overzicht","help":"Bekijk de vastgelegde volledige route."}}},
  ];
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_postcard_overview","translations":{"fr":"Vue d’ensemble","en":"Overview","nl":"Overzicht"}},
+  {"id":"ui_postcard_prev_frame","translations":{"fr":"Image précédente","en":"Previous frame","nl":"Vorig beeld"}},
+  {"id":"ui_postcard_next_frame","translations":{"fr":"Image suivante","en":"Next frame","nl":"Volgend beeld"}},
+  {"id":"ui_postcard_camera_photo","translations":{"fr":"Photo de caméra","en":"Camera photo","nl":"Camerafoto"}},
+  {"id":"ui_postcard_sim_photo","translations":{"fr":"Photo simulée","en":"Simulated photo","nl":"Gesimuleerde foto"}},
+  {"id":"ui_postcard_sim_shot","translations":{"fr":"Prise de vue simulée","en":"Simulated shot","nl":"Gesimuleerde opname"}},
+  {"id":"ui_postcard_image_frame","translations":{"fr":"Image","en":"Frame","nl":"Beeld"}},
+
   {"id":"ui_postcard_capture","translations":{"fr":"Capturer le parcours","en":"Capture the route","nl":"Traject vastleggen"}},
   {"id":"ui_postcard_capture_view","translations":{"fr":"Voir la capture","en":"View capture","nl":"Bekijk opname"}},
   {"id":"ui_postcard_capture_hide","translations":{"fr":"Masquer la capture","en":"Hide capture","nl":"Verberg opname"}},

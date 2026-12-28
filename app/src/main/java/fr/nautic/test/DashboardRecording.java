@@ -96,7 +96,8 @@ final class DashboardRecording {
   java.util.List<Bitmap> images=new java.util.ArrayList<>();
   try{
    File dir=directory(activity);if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Stockage indisponible");
-   String prefix="CheersBoat-"+System.currentTimeMillis();
+   long capturedAt=System.currentTimeMillis();
+   String prefix="CheersBoat-"+capturedAt;
    for(Lens lens:lenses){
     if(!lens.live.available())throw new IOException("Flux "+lens.name+" indisponible");
     int width=Math.max(2,Math.round(1280*Math.min(1,lens.ratio)));
@@ -112,6 +113,7 @@ final class DashboardRecording {
      if(!images.get(i).compress(Bitmap.CompressFormat.JPEG,94,stream))throw new IOException("Photo non enregistrée");
     }
    }
+   for(File file:written)activity.postcardPhotoCaptured(file.getName(),capturedAt);
    message("Deux photos enregistrées · fixe et mobile");
   }catch(Exception error){
    for(File file:written)file.delete();

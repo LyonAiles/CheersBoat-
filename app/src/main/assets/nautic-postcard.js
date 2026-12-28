@@ -35,7 +35,7 @@
    if(previous){const length=duration*(stage.d-previous.d)/route.total;segments.push({start:time,end:time+length,a:previous.d,b:stage.d});time+=length;}
    segments.push({start:time,end:time+2800,a:stage.d,b:stage.d,stage});time+=2800;
   }
-  return {duration:time,at(ms){const part=segments.find(p=>ms<p.end)||segments.at(-1),f=Math.max(0,Math.min(1,(ms-part.start)/(part.end-part.start)));return {d:part.a+(part.b-part.a)*f,stage:part.stage||null};}};
+  return {duration:time,timeAt(d){const part=segments.find(p=>p.stage&&Math.abs(p.a-d)<.01)||segments.find(p=>p.a<=d&&p.b>=d&&p.b>p.a);return part?part.start+(part.b>part.a?(part.end-part.start)*(d-part.a)/(part.b-part.a):0):time;},at(ms){const part=segments.find(p=>ms<p.end)||segments.at(-1),f=Math.max(0,Math.min(1,(ms-part.start)/(part.end-part.start)));return {d:part.a+(part.b-part.a)*f,stage:part.stage||null};}};
  }
  let dispose=()=>{};
  function open(origin='journal',preferredId){
@@ -43,19 +43,31 @@
   const archive=root.nauticPostcardRoutes?.()||{},available=choices(archive),demo=demoRoute();
   const routes=[...available.routes];if(demo)routes.push(demo);
   const preferred=routes.find(item=>item.id===preferredId)||available.preferred;
-  modal(text('Carte postale'),'<div id="postcardPlayer" class="postcard-player"><label data-i18n>Trajet enregistré</label><select id="postcardRoute"></select><p class="postcard-note" id="postcardNote"></p><div class="postcard-map"><div id="postcardMap" aria-label="Tracé du trajet simulé"></div><div class="postcard-photo" id="postcardPhoto" hidden><img alt="" id="postcardImage"><div><strong id="postcardPlace"></strong><small id="postcardImageCaption" data-i18n>Image d’illustration</small></div></div></div><div id="postcardCapturePreview" hidden><img id="postcardCapturedImage" alt=""><small data-i18n>Capture de la carte · vue du parcours</small></div><div class="dialogActions"><button id="postcardCapture" type="button" data-i18n>Capturer le parcours</button><button id="postcardViewCapture" type="button" hidden data-i18n>Voir la capture</button></div><p id="postcardCaptureStatus" role="status" class="postcard-note"></p><div class="postcard-readout"><span id="postcardDistance"></span><span id="postcardStatus"></span></div><input id="postcardSeek" type="range" min="0" max="1000" value="0" aria-label="Progression de la simulation"><div class="dialogActions"><button id="postcardPlay" type="button"></button><button id="postcardRestart" type="button" data-i18n>Rejouer</button><button id="postcardBack" type="button"></button></div><small data-i18n>Tracé indicatif · aucune navigation réelle</small><small>© OpenStreetMap contributors</small></div>');
+  modal(text('Carte postale'),'<div id="postcardPlayer" class="postcard-player"><label data-i18n>Trajet enregistré</label><select id="postcardRoute"></select><p class="postcard-note" id="postcardNote"></p><div class="postcard-map"><div id="postcardMap" aria-label="Tracé du trajet simulé"></div><div class="postcard-photo" id="postcardPhoto" hidden><img alt="" id="postcardImage"><div><strong id="postcardPlace"></strong><small id="postcardImageCaption" data-i18n>Image d’illustration</small></div></div></div><div id="postcardCapturePreview" hidden><img id="postcardCapturedImage" alt=""><small id="postcardFrameLabel" data-i18n>Capture de la carte · vue du parcours</small></div><div class="dialogActions"><button id="postcardCapture" type="button" data-i18n>Capturer le parcours</button><button id="postcardViewCapture" type="button" hidden data-i18n>Voir la capture</button><button id="postcardOverview" type="button" hidden data-i18n>Vue d’ensemble</button><button id="postcardPrevFrame" type="button" hidden data-i18n>Image précédente</button><button id="postcardNextFrame" type="button" hidden data-i18n>Image suivante</button></div><p id="postcardCaptureStatus" role="status" class="postcard-note"></p><div class="postcard-readout"><span id="postcardDistance"></span><span id="postcardStatus"></span></div><input id="postcardSeek" type="range" min="0" max="1000" value="0" aria-label="Progression de la simulation"><div class="dialogActions"><button id="postcardPlay" type="button"></button><button id="postcardRestart" type="button" data-i18n>Rejouer</button><button id="postcardBack" type="button"></button></div><small data-i18n>Tracé indicatif · aucune navigation réelle</small><small>© OpenStreetMap contributors</small></div>');
   const doc=root.document,$=id=>doc.getElementById(id),player=$('postcardPlayer'),dialog=$('dialog'),select=$('postcardRoute'),photo=$('postcardPhoto'),play=$('postcardPlay'),seek=$('postcardSeek'),mapElement=$('postcardMap');
   let map=null,marker=null,passed=null,route=null,timeline=null,frame=0,last=null,elapsed=0,running=false,shown=null,disposed=false;
-  let captureController=null,overview=null,stageImages=new Map();
-  const captureButton=$('postcardCapture'),viewButton=$('postcardViewCapture'),captureStatus=$('postcardCaptureStatus'),capturePreview=$('postcardCapturePreview');
-  function clearCapture(){captureController?.abort();captureController=null;overview=null;stageImages.clear();capturePreview.hidden=true;viewButton.hidden=true;captureButton.disabled=false;captureStatus.textContent='';$('postcardCapturedImage').removeAttribute('src');}
+  let captureController=null,overview=null,stageImages=new Map(),sequenceFrames=[],frameShown=-2,overviewMode=false;
+  const captureButton=$('postcardCapture'),viewButton=$('postcardViewCapture'),captureStatus=$('postcardCaptureStatus'),capturePreview=$('postcardCapturePreview'),prevFrame=$('postcardPrevFrame'),nextFrame=$('postcardNextFrame'),overviewButton=$('postcardOverview');
+  mapElement.parentElement.insertBefore(capturePreview,photo);
+  function clearCapture(){captureController?.abort();captureController=null;overview=null;stageImages.clear();sequenceFrames=[];frameShown=-2;overviewMode=false;overviewButton.hidden=prevFrame.hidden=nextFrame.hidden=true;capturePreview.hidden=true;viewButton.hidden=true;captureButton.disabled=false;captureStatus.textContent='';$('postcardCapturedImage').removeAttribute('src');}
   for(const item of routes){let o=doc.createElement('option');o.value=item.id;o.textContent=(item.demo?text('Démo')+' · ':'')+item.name;select.append(o);}
   const setPlay=()=>{play.textContent=text(running?'Pause':'Lecture');};
   function render(){
    const state=timeline.at(elapsed),p=route.at(state.d);
    marker?.setLatLng([p.lat,p.lon]);
    if(passed){const i=route.offsets.findIndex(v=>v>state.d);passed.setLatLngs([...route.points.slice(0,i<0?route.points.length:i).map(x=>[x.lat,x.lon]),[p.lat,p.lon]]);}
-   if(state.stage!==shown){shown=state.stage;photo.hidden=!shown;if(shown){$('postcardImage').src=stageImages.get(shown)||shown.image;$('postcardImageCaption').textContent=text(stageImages.has(shown)?'Capture de la carte':'Image d’illustration');$('postcardPlace').textContent=shown.name;photo.classList.remove('postcard-pop');void photo.offsetWidth;photo.classList.add('postcard-pop');}}
+   if(state.stage!==shown){shown=state.stage;photo.hidden=!shown;if(shown){
+    const attached=shown.camera,source=attached?root.NauticPostcardPhotos?.imageFor(attached):stageImages.get(shown)||shown.image;
+    if(source)$('postcardImage').src=source;else $('postcardImage').removeAttribute('src');
+    $('postcardImage').hidden=!source;
+    $('postcardImageCaption').textContent=attached?text(attached.simulated?'Photo simulée':'Photo de caméra')+' · '+root.NauticPostcardPhotos.pkLabel(attached):text(stageImages.has(shown)?'Capture de la carte':'Image d’illustration');
+    $('postcardPlace').textContent=shown.name;photo.classList.remove('postcard-pop');void photo.offsetWidth;photo.classList.add('postcard-pop');
+   }}
+   if(sequenceFrames.length&&!capturePreview.hidden&&!overviewMode){
+    let idx=0;for(let i=1;i<sequenceFrames.length;i++)if(sequenceFrames[i].d<=state.d+.1)idx=i;
+    if(idx!==frameShown){frameShown=idx;$('postcardCapturedImage').src=sequenceFrames[idx].image;$('postcardFrameLabel').textContent=text('Image')+' '+(idx+1)+' / '+sequenceFrames.length+' · '+(sequenceFrames[idx].d/1000).toFixed(2)+' km';}
+    prevFrame.disabled=idx===0;nextFrame.disabled=idx===sequenceFrames.length-1;
+   }
    $('postcardDistance').textContent=(state.d/1000).toFixed(1)+' / '+(route.total/1000).toFixed(1)+' km';
    $('postcardStatus').textContent=elapsed>=timeline.duration?text('Arrivée'):text('Simulation');
    seek.value=Math.round(elapsed/timeline.duration*1000);
@@ -65,12 +77,19 @@
    if(last!==null)elapsed=Math.min(timeline.duration,elapsed+Math.min(100,now-last));last=now;render();
    if(elapsed>=timeline.duration){stop();return;}frame=root.requestAnimationFrame(tick);
   }
-  function start(){if(!route||running)return;if(elapsed>=timeline.duration)elapsed=0;running=true;last=null;setPlay();frame=root.requestAnimationFrame(tick);}
+  function start(){if(!route||running)return;if(overviewMode){overviewMode=false;frameShown=-2;}if(elapsed>=timeline.duration)elapsed=0;running=true;last=null;setPlay();frame=root.requestAnimationFrame(tick);}
   function load(item){
    stop();clearCapture();if(map){map.remove();map=null;}marker=passed=null;shown=null;photo.hidden=true;
    route=prepare(item);if(!route){$('postcardNote').textContent=text('Aucun trajet enregistré.');captureButton.disabled=true;play.disabled=true;seek.disabled=true;$('postcardRestart').disabled=true;return;}
    select.value=item.id;play.disabled=seek.disabled=$('postcardRestart').disabled=false;
    $('postcardNote').textContent=text(item.demo?'Trajet de démonstration':'Trajet enregistré · simulation');
+   const photos=root.NauticPostcardPhotos;
+   if(photos){
+    const real=photos.realFor(route).slice(0,12),sim=photos.randomFor(route);
+    const relevant=real.length?real:sim;
+    for(const camera of relevant)route.stages.push({d:camera.d,name:text(camera.simulated?'Prise de vue simulée':'Photo de caméra'),camera,sign:false});
+    route.stages.sort((a,b)=>a.d-b.d);
+   }
    timeline=createTimeline(route);elapsed=0;
    if(root.L){
     map=root.L.map(mapElement,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false});
@@ -79,8 +98,8 @@
     root.L.polyline(coords,{color:'#65c8de',weight:6,opacity:1}).addTo(map);
     passed=root.L.polyline([],{color:'#f8cd7b',weight:5}).addTo(map);
     map.fitBounds(line.getBounds(),{padding:[52,46],maxZoom:15,animate:false});
-    for(const stage of route.stages.filter(s=>s.sign)){
-     const p=route.at(stage.d),sign=doc.createElement('span');sign.className='postcard-sign-label';sign.textContent=stage.name;
+    for(const stage of route.stages.filter(s=>s.sign||s.camera)){
+     const p=route.at(stage.d),sign=doc.createElement('span');sign.className='postcard-sign-label';sign.textContent=stage.camera?'📷 '+root.NauticPostcardPhotos.pkLabel(stage.camera):stage.name;
      const wrapper=doc.createElement('div');wrapper.append(sign);
      root.L.marker([p.lat,p.lon],{interactive:false,icon:root.L.divIcon({className:'postcard-sign',html:wrapper.innerHTML,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(map);
     }
@@ -94,19 +113,23 @@
    const controller=new root.AbortController();captureController=controller;captureButton.disabled=true;
    const current=()=>!disposed&&player.isConnected&&captureController===controller&&!controller.signal.aborted;
    try{
-    await root.NauticPostcardCapture.collect(route,{signal:controller.signal,onProgress:(i,n)=>{if(current())captureStatus.textContent=text('Capture en cours')+' '+i+'/'+n;},onImage:(shot,image)=>{
+    await root.NauticPostcardCapture.collect(route,{shots:root.NauticPostcardCapture.sequence(route),signal:controller.signal,onProgress:(i,n)=>{if(current())captureStatus.textContent=text('Capture en cours')+' '+i+'/'+n;},onImage:(shot,image)=>{
      if(!current())return;
-     if(shot.overview){overview=image;viewButton.hidden=false;$('postcardCapturedImage').src=image;capturePreview.hidden=false;viewButton.textContent=text('Masquer la capture');}
-     else{stageImages.set(shot.stage,image);if(shown===shot.stage){shown=null;render();}}
+     if(shot.overview){overview=image;overviewButton.hidden=false;viewButton.hidden=false;$('postcardCapturedImage').src=image;capturePreview.hidden=false;viewButton.textContent=text('Masquer la capture');}
+     else if(shot.sequence){sequenceFrames.push({d:shot.d,image});prevFrame.hidden=nextFrame.hidden=false;frameShown=-2;render();}
+     else if(shot.stage){stageImages.set(shot.stage,image);if(shown===shot.stage){shown=null;render();}}
     }});
-    if(current()){captureStatus.textContent=text('Captures prêtes');elapsed=0;shown=null;render();}
+    if(current()){captureStatus.textContent=text('Captures prêtes');elapsed=0;shown=null;frameShown=-2;render();}
    }catch(_){if(current())captureStatus.textContent=text(overview?'Captures partielles · réessayer':'Capture indisponible · réessayer');}
    finally{if(current()){captureController=null;captureButton.disabled=false;}}
   };
-  viewButton.onclick=()=>{if(!overview)return;capturePreview.hidden=!capturePreview.hidden;viewButton.textContent=text(capturePreview.hidden?'Voir la capture':'Masquer la capture');};
+  viewButton.onclick=()=>{if(!overview)return;capturePreview.hidden=!capturePreview.hidden;viewButton.textContent=text(capturePreview.hidden?'Voir la capture':'Masquer la capture');frameShown=-2;render();};
+  overviewButton.onclick=()=>{if(!overview)return;stop();overviewMode=true;capturePreview.hidden=false;frameShown=-2;$('postcardCapturedImage').src=overview;$('postcardFrameLabel').textContent=text('Capture de la carte · vue du parcours');viewButton.textContent=text('Masquer la capture');prevFrame.disabled=nextFrame.disabled=false;};
+  function stepFrame(delta){if(!sequenceFrames.length)return;stop();overviewMode=false;const idx=Math.max(0,Math.min(sequenceFrames.length-1,(frameShown<0?0:frameShown)+delta));elapsed=timeline.timeAt(sequenceFrames[idx].d);capturePreview.hidden=false;viewButton.textContent=text('Masquer la capture');frameShown=-2;render();}
+  prevFrame.onclick=()=>stepFrame(-1);nextFrame.onclick=()=>stepFrame(1);
   play.onclick=()=>running?stop():start();
   $('postcardRestart').onclick=()=>{stop();elapsed=0;render();start();};
-  seek.oninput=()=>{if(!timeline)return;stop();elapsed=Number(seek.value)/1000*timeline.duration;render();};
+  seek.oninput=()=>{if(!timeline)return;stop();overviewMode=false;frameShown=-2;elapsed=Number(seek.value)/1000*timeline.duration;render();};
   select.onchange=()=>load(routes.find(item=>item.id===select.value));
   $('postcardBack').textContent=text(origin==='destination'?'Retour aux destinations':'Retour au journal');
   $('postcardBack').onclick=()=>{dispose();if(origin==='destination')root.nauticOpenSavedRoutes?.();else root.nauticOpenLogbook?.();};
