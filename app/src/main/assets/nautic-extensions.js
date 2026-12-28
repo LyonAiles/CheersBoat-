@@ -406,7 +406,7 @@ window.nauticSelectedImage=data=>{if(window.nauticCameraPhotoPending){const i=wi
 function boatDialog(){openModal('Mon bateau',`<img src="${state.boatPhoto||photoFallback}" style="max-height:34vh;max-width:100%;object-fit:contain" alt="Bateau">
  <p>Kotter acier · 13,40 × 4,30 m · TE 1,35 m · TA 3,45 m</p>
  <div class="dialogActions"><button id="boatImage">Choisir une photo</button><button id="boatOpen">Ouvrir Mon bateau dans CheersBoat</button></div>
- <p class="muted">Le site Mon bateau s'ouvre dans une fenêtre Android intégrée, sans navigateur externe.</p>`,true);
+ <p class="muted">Ouverture intégrée à CheersBoat.</p>`,true);
  get('boatImage').onclick=()=>{if(!nativeCall('pickImage')){let f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{let file=f.files[0];if(!file)return;if(file.size>3000000){alert((window.NauticUI?.translate||String)('Image trop volumineuse'));return}let r=new FileReader();r.onload=()=>window.nauticSelectedImage(r.result);r.readAsDataURL(file)};f.click()}};
  get('boatOpen').onclick=()=>{if(!nativeCall('openBoat'))alert((window.NauticUI?.translate||String)('Disponible dans l’application Android'))};}
 get('boatCard').onclick=()=>{if(!nativeCall('openBoat'))boatDialog()};
@@ -801,7 +801,7 @@ document.addEventListener('pointercancel',()=>{if(dragging){dragging.el.classLis
 applyAppearance();
 
 function settingsDialog(sounderSection=false){
- openModal(tr('Paramètres','Settings'),`<p class="muted">CheersBoat accepte le redimensionnement Android. Le mode fenêtre flottante dépend du téléphone.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide CheersBoat")}</button></div><h3>Apparence et disposition</h3>
+ openModal(tr('Paramètres','Settings'),`<p class="muted">Fenêtre redimensionnable selon l’appareil.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide CheersBoat")}</button></div><h3>Apparence et disposition</h3>
  <label>Modèle de présentation<select class="nautic-select" id="settingLayout"><option value="navigation">Navigation</option><option value="manoeuvres">Manœuvres — caméras agrandies</option><option value="custom">Personnalisé</option></select></label>
  <button type="button" id="settingArrange">↔ Déplacer les panneaux</button>
  <label>Thème<select class="nautic-select" id="settingTheme"><option value="nautic">CheersBoat bleu</option><option value="day">Jour clair</option><option value="night">Nuit rouge</option><option value="contrast">Contraste élevé</option><option value="custom">Couleurs personnalisées</option></select></label>
@@ -916,9 +916,23 @@ function settingsDialog(sounderSection=false){
  toggleSections.type='button';
  content.prepend(toggleSections);
  const sectors=document.createElement('select');sectors.id='settingsSector';sectors.setAttribute('aria-label','Secteur de réglages');
- const firstSector=document.createElement('option');firstSector.value='';firstSector.textContent='Choisir un secteur';sectors.append(firstSector);
+ const firstSector=document.createElement('option');firstSector.value='';firstSector.textContent='Tous les secteurs';sectors.append(firstSector);
  topGroups.forEach((g,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=g.querySelector('summary').textContent;sectors.append(option);});
- toggleSections.before(sectors);sectors.onchange=()=>{if(sectors.value==='')return;const g=topGroups[Number(sectors.value)];if(!g)return;g.open=true;g.scrollIntoView?.({block:'start'});};
+ toggleSections.before(sectors);
+ // Keep one transaction for all fields, including other sectors. No duplicate
+ // IDs, no intermediate write and no destructive dialog reconstruction.
+ const showSector=index=>{
+  const selected=index===''?null:topGroups[Number(index)];
+  for(const g of topGroups)g.hidden=!!selected&&g!==selected;
+  if(selected){selected.open=true;selected.scrollIntoView?.({block:'start'});}
+  toggleSections.hidden=!!selected;
+ };
+ sectors.onchange=()=>showSector(sectors.value);
+ if(typeof sounderSection==='string'||sounderSection===true){
+  const target=get(sounderSection===true?'settingSondeurHost':sounderSection);
+  const sector=target?.closest('.nautic-settings-group'),index=topGroups.indexOf(sector);
+  if(index>=0){sectors.value=String(index);showSector(sectors.value);}
+ }
  const updateToggle=()=>{toggleSections.textContent=sections.every(section=>section.open)?'Tout replier':'Tout déployer';};
  toggleSections.onclick=()=>{
   const open=!sections.every(section=>section.open);

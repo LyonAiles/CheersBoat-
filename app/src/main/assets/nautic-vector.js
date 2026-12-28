@@ -39,7 +39,7 @@
   const update=(enabled,failed=false)=>{
    if(!button)return;
    button.setAttribute('aria-pressed',String(enabled));
-   button.title=failed?'Relief indisponible · réessayer':enabled?'Désactiver le relief 3D':'Activer le relief 3D (essai)';
+   button.title=(window.NauticUI?.translate||String)(failed?'Relief indisponible · réessayer':enabled?'Désactiver le relief 3D':'Activer le relief 3D (essai)');
    button.setAttribute('aria-label',button.title);
    button.style.color=enabled?'#087e53':failed?'#a04829':'';
    button.style.backgroundColor=enabled?'#d9f4e7':'';
@@ -2330,7 +2330,7 @@
   let a,b;if(active&&vector){a=vector.unproject([x,y]);b=vector.unproject([x+span,y]);}else if(map){a=map.containerPointToLatLng([x,y]);b=map.containerPointToLatLng([x+span,y]);}else return null;
   return W.distance({lat:a.lat,lon:a.lng},{lat:b.lat,lon:b.lng});
  };
- window.nauticAnimationSpeed=()=>window.nauticFlightSpeed?.()??Math.max(.2,Math.min(3,Number(localStorage.getItem('nautic-map-animation-speed'))||.6));
+ window.nauticAnimationSpeed=()=>Math.max(.2,Math.min(3,Number(localStorage.getItem('nautic-map-animation-speed'))||.6));
  // Only suppress expensive decorative vector layers during programmed travel.
  // The base roads, banks, water, route and all CheersBoat safety layers remain visible.
  function lightFlight(engine,duration){

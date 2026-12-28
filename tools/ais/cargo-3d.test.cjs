@@ -60,5 +60,23 @@ assert.equal(aisCore.presumedFamily({length:60,shipType:52}), null);
 assert.match(aisCore.vesselDetails({length:60}), /Type déclaré : non renseigné/);
 assert.equal(aisCore.vesselIcon({length:60}).category,'cargo');
 
+// A declared type always takes precedence in the vessel card; reference
+// families are visual, identified by both MMSI and name, never used for alerts.
+assert.equal(aisCore.displayedType({length:60}), '? Cargo');
+assert.equal(aisCore.displayedType({length:60,shipType:52}), 'Remorqueur');
+assert.equal(aisCore.displayedType({length:12},s=>s==='Plaisance à moteur'?'Motor yacht':s), '? Motor yacht');
+const milouin={mmsi:'227003190',name:'MILOUIN',length:36,beam:14,shipType:13};
+assert.equal(aisCore.presumedFamily(milouin),'drague');
+assert.equal(aisCore.displayedType(milouin),'? Drague');
+assert.equal(aisCore.referenceClass({...milouin,name:'AUTRE'}),null);
+assert.equal(aisCore.referenceClass({...milouin,mmsi:'227003191'}),null);
+assert.equal(aisCore.displayedType({...milouin,shipType:33}),'Dragage / travaux sous-marins');
+const jayce={mmsi:'256003657',name:'JLD JAYCE',length:26,beam:10,shipType:0};
+assert.equal(aisCore.presumedFamily(jayce),'catamaran');
+assert.equal(aisCore.displayedType(jayce),'? Navire de servitude');
+for(const [t,f] of [[33,'drague'],[50,'service'],[51,'service'],[53,'service'],[54,'service'],[55,'service']]){
+ assert.equal(C.family(t),f);assert.equal(C.descriptor({shipType:t,length:35,beam:10},1).family,f);
+}
+for(const f of ['service','drague','catamaran'])for(const mode of ['plan','profile'])assert.ok(fs.readFileSync('app/src/main/assets/models/'+f+'_'+mode+'.png').length>500);
 const raceDescriptor=C.descriptor({raceSailboat:true},1);assert.equal(raceDescriptor.family,'voilier');assert.ok(C.eligible({raceSailboat:true,hullCourse:null,cargo3D:raceDescriptor}));assert.ok(C.raceSpan(raceDescriptor,14,10)>C.raceSpan(raceDescriptor,8,100));assert.ok(C.raceSpan(raceDescriptor,19,.1)>C.raceSpan(raceDescriptor,14,10));
 const fleet=Array.from({length:182},(_,i)=>({p:{...p,id:'race'+i,raceSailboat:true,ghost:i%2===0,hullCourse:null,cargo3D:raceDescriptor},span:26,distance:i,svg:{style:{}}}));assert.equal(C.selectCandidates(fleet,45000).length,182);assert.ok(C.selectCandidates(fleet,45000).every(x=>x.level==='low'));assert.ok(C.raceMatrix({width:400,height:600,x:200,y:300,angle:45,pitch:0},raceDescriptor,30).every(Number.isFinite));

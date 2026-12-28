@@ -184,7 +184,7 @@ def patrol(high):
     return L,B
 def tug(high):
     L,B,F,D=30,10,1.55,2.4
-    sections('Coque remorqueur',L,B,F,D,[(-.5,.30,.22),(-.46,.65,.14),(-.34,.92,.05),(-.17,1,0),(.18,1,0),(.38,.88,0),(.5,.53,.06)],hull)
+    sections('Coque remorqueur',L,B,F,D,[(-.5,.20,.22),(-.48,.53,.17),(-.44,.75,.10),(-.36,.91,.05),(-.22,.99,0),(.15,1,0),(.32,.94,0),(.42,.79,.02),(.48,.54,.04),(.5,.20,.06)],hull)
     box('Pont de travail',(0,6.1,1.68),(7.7,12.1,.20),deck)
     cabin('Bloc machine',0,-2.8,F,7.3,9.3,2.1,white,.94)
     cabin('Timonerie',0,-4.1,3.55,6.0,5.6,2.05,white,.88)
@@ -208,6 +208,39 @@ def tug(high):
             for y in (-10,12):
                 rod('Bollard',(sig*2.9,y,1.65),(sig*2.9,y,2.15),.19,steel,8)
     return L,B
+def service(high):
+    L,B,F,D=12,4,0.9,.65
+    sections('Coque service',L,B,F,D,[(-.5,.15,.65),(-.38,.75,.20),(-.18,1,0),(.32,1,0),(.5,.78,.08)],hull)
+    cabin('Timonerie',0,-.8,F,2.7,3.8,1.8,white,.84)
+    box('Vitrage',(0,-.8,2.15),(2.38,3.2,.60),glass,.09 if high else 0)
+    box('Toit',(0,-.8,2.75),(2.85,3.95,.16),yellow)
+    radar(0,-.8,2.9,high)
+    for x in (-1.35,1.35):box('Défense',(x,2.8,1),(.35,2.7,.3),dark,.07 if high else 0)
+    return L,B
+def dredger(high):
+    L,B,F,D=36,14,1.6,1.7
+    sections('Coque de travail',L,B,F,D,[(-.5,.64,.12),(-.43,.95,.05),(-.3,1,0),(.34,1,0),(.48,.94,.06),(.5,.76,.1)],hull)
+    cabin('Bloc arrière',0,10,F,10,9,2.2,white)
+    cabin('Passerelle',0,10,3.8,7.3,5,1.9,white)
+    box('Vitrage',(0,10,5.1),(6.75,4.6,.68),glass)
+    radar(0,10,5.8,high)
+    for x in (-4.2,4.2):
+        box('Équipement de travail',(x,-6,2.5),(2.6,9,1.7),steel,.1 if high else 0)
+        rod('Conduite',(x,-14,2),(x,4,2),.38,yellow,8 if high else 5)
+    box('Pont central',(0,-5,1.7),(4.5,20,.18),deck)
+    return L,B
+def catamaran(high):
+    L,B,F,D=26,10,1.3,1.3
+    for x in (-3.5,3.5):
+        o=sections('Demi-coque',L,3,F,D,[(-.5,.04,.65),(-.43,.48,.3),(-.28,.94,.07),(.3,1,0),(.5,.72,0)],hull)
+        o.location.x=x
+    box('Pont de liaison',(0,0,1.65),(8.2,21,.65),deck)
+    cabin('Timonerie',0,-3.3,2,7.5,8,2.1,white,.9)
+    box('Vitrage',(0,-3.3,3.48),(6.85,7.3,.7),glass)
+    box('Toit',(0,-3.3,4.2),(7.7,8.2,.22),white)
+    radar(0,-3,4.35,high)
+    for x in (-3.4,3.4):box('Défense proue',(x,-12.1,1.35),(1.4,1.1,1.1),dark,.12 if high else 0)
+    return L,B
 def cargo_low(high=False):
     L,B,F,D=85,9.5,1.15,2.2
     sections('Coque commerce',L,B,F,D,[(-.5,.025,.62),(-.475,.43,.3),(-.43,.85,.08),(-.32,1,0),(.32,1,0),(.44,.91,.15),(.5,.52,.25)],hull)
@@ -230,7 +263,7 @@ def export(name,L,B):
     o['longueur_m']=L;o['largeur_m']=B
     o.data.calc_loop_triangles();print('NAUTIC_MODEL',name,len(o.data.loop_triangles))
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+'.glb')),export_format='GLB',export_extras=True,export_yup=True,export_animations=False)
-for name,fn in [('passager',passenger),('plaisance',yacht),('voilier',sailing),('peche',fishing),('militaire',patrol),('remorqueur',tug),('cargo',cargo_low)]:
+for name,fn in [('passager',passenger),('plaisance',yacht),('voilier',sailing),('peche',fishing),('militaire',patrol),('remorqueur',tug),('service',service),('drague',dredger),('catamaran',catamaran),('cargo',cargo_low)]:
     if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:]:continue
     for high in ([False] if name=='cargo' else [True,False]):
         reset();L,B=fn(high);export(name+('' if high else '_lod'),L,B)

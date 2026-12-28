@@ -1,0 +1,13 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
+const source=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');
+const dom=new JSDOM('<div id="content"><button id="toggle"></button><details class="nautic-settings-group"><summary>Carte</summary><input id="settingWaterwayWorks" value="old"></details><details class="nautic-settings-group"><summary>Sondeur</summary><input id="settingSondeurHost" value="old2"></details></div>',{runScripts:'outside-only'});
+const w=dom.window,d=w.document;const get=id=>d.getElementById(id);
+w.get=get;w.toggleSections=get('toggle');w.topGroups=[...d.querySelectorAll('details')];w.sounderSection='settingWaterwayWorks';
+w.eval(source.slice(source.indexOf(" const sectors=document.createElement('select');"),source.indexOf(' const updateToggle=')));
+const select=get('settingsSector'),[first,second]=w.topGroups;
+assert.equal(select.value,'0');assert.ok(first.open);assert.ok(second.hidden);assert.ok(w.toggleSections.hidden);
+get('settingWaterwayWorks').value='edited';
+select.value='1';select.onchange();assert.ok(first.hidden);assert.ok(second.open);assert.equal(get('settingWaterwayWorks').value,'edited');
+select.value='';select.onchange();assert.ok(!first.hidden&&!second.hidden);assert.ok(!w.toggleSections.hidden);assert.equal(get('settingWaterwayWorks').value,'edited');
+assert.equal(d.querySelectorAll('#settingWaterwayWorks').length,1);dom.window.close();
+console.log('PASS sector navigation keeps a single transaction and preserves edits');

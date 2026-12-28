@@ -69,14 +69,33 @@
  }
  // Readable symbolic hulls, not measured chart footprints. At close zoom use the
  // reported proportions when available; the bounds keep small craft visible and large ships manageable.
+ // Local, versioned reference entries. Match MMSI and name when provided.
+ // Sources are recorded in docs/AIS-FLEET-REFERENCES.md. Never alter the AIS code.
+ const fleetReferences=Object.freeze({
+  '227003190':{name:'MILOUIN',family:'drague',label:'Drague'},
+  '256003657':{name:'JLD JAYCE',family:'catamaran',label:'Navire de servitude'}
+ });
+ function hasDeclaredType(r){const t=r?.shipType;return Number.isInteger(t)&&t>=20&&t<=99&&(t<38||t>=40)&&![56,57].includes(t)&&t<90;}
+ function referenceClass(r){const item=fleetReferences[String(r?.mmsi)];if(!item)return null;const name=cleanName(r?.name).toUpperCase().replace(/\s+/g,' ');return !name||name===String(r?.mmsi)||name===item.name?item:null;}
  function presumedFamily(r){
-  if(Number.isInteger(r?.shipType)&&r.shipType>0)return null;
+  if(hasDeclaredType(r))return null;
+  const item=referenceClass(r);if(item)return item.family;
+  if(Number.isInteger(r?.shipType)&&r.shipType>=90)return null;
   if(!finite(r?.length,1022)||r.length<=0)return null;
-  if(r.length>=25)return "cargo";
-  return r.lengthAtLeast?null:"plaisance";
+  if(r.length>=25)return 'cargo';
+  return r.lengthAtLeast?null:'plaisance';
+ }
+ function displayedType(r,translate=value=>value){
+  if(r?.raceSailboat)return translate('Voilier');
+  const label=shipTypeLabel(r?.shipType);
+  const reference=referenceClass(r);
+  if(reference&&!hasDeclaredType(r))return '? '+translate(reference.label);
+  const family=presumedFamily(r);
+  if(family)return '? '+translate(({cargo:'Cargo',plaisance:'Plaisance à moteur',drague:'Drague',catamaran:'Navire de servitude'})[family]);
+  return label==='non renseigné'?'':translate(label==='Passagers'?'Bateau passager':label);
  }
  function vesselIcon(r,zoom=14){
-  const type=r?.shipType,category=type>=60&&type<=69?'passagers':type>=70&&type<=79?'cargo':type>=80&&type<=89?'citerne':type===36?'voilier':type===37?'plaisance':type===30?'peche':type===31||type===32||type===52?'remorqueur':type>=40&&type<=49||type>=20&&type<=29?'rapide':type>=50&&type<=59||type>=33&&type<=35?'service':presumedFamily(r)||'inconnu';
+  const type=r?.shipType,category=type>=60&&type<=69?'passagers':type>=70&&type<=79?'cargo':type>=80&&type<=89?'citerne':type===36?'voilier':type===37?'plaisance':type===30?'peche':type===31||type===32||type===52?'remorqueur':type>=40&&type<=49||type>=20&&type<=29?'rapide':type>=50&&type<=59||type>=33&&type<=35?'service':({drague:'service',catamaran:'service'})[presumedFamily(r)]||presumedFamily(r)||'inconnu';
   const fit=(n,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(n)));
   const len=finite(r?.length,1022)&&r.length>0,beam=finite(r?.beam,126)&&r.beam>0;
   const baseHeight=len?fit(14+1.6*Math.sqrt(r.length),15,30):18,baseWidth=beam?fit(8+2.4*Math.sqrt(r.beam),9,24):14;
@@ -142,13 +161,13 @@
   return /^(monocoque|monohull)$/.test(value)?'Monocoque':/^(multicoque|multihull|catamaran|trimaran)$/.test(value)?'Multicoque':'';
  }
  function vesselCard(r,relation='',status='',translate=value=>value){
-  const name=String(r?.name||r?.mmsi||'Bateau').replace(/[\r\n]+/g,' ').trim(),type=r?.raceSailboat?'Voilier':shipTypeLabel(r?.shipType),number=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1});
+  const name=String(r?.name||r?.mmsi||'Bateau').replace(/[\r\n]+/g,' ').trim(),type=displayedType(r,translate),number=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1});
   const len=finite(r?.length,1022)&&r.length>0,beam=finite(r?.beam,126)&&r.beam>0;
   const dimensions=len&&beam?(r.lengthAtLeast?'≥ ':'')+number(r.length)+' × '+(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m':len?(r.lengthAtLeast?'≥ ':'')+number(r.length)+' m (L)':beam?(r.beamAtLeast?'≥ ':'')+number(r.beam)+' m (l)':'';
   if(r?.raceSailboat)return [Number.isInteger(r.estimatedRank)&&r.estimatedRank>0?r.estimatedRank+'°':'',name,raceHullType(r)&&translate(raceHullType(r)),dimensions&&(root.NauticUnits?.text(dimensions)||dimensions)].filter(Boolean).join('\n');
   const metres=Number.isFinite(r?.distance)?r.distance:null,distance=metres===null?'':metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km',speed=Number.isFinite(r?.speed)?r.speed.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' km/h':'';
   const depth=draughtSummary(r,translate);
-  return [name+(relation?' · '+translate(relation):''),type==='non renseigné'?'':translate(type==='Passagers'?'Bateau passager':type),dimensions&&(root.NauticUnits?.text(dimensions)||dimensions),depth,status&&translate(status),distance&&(root.NauticUnits?.text(translate(distance))||translate(distance)),speed&&(root.NauticUnits?.text(translate(speed))||translate(speed))].filter(Boolean).join('\n');
+  return [name+(relation?' · '+translate(relation):''),type,dimensions&&(root.NauticUnits?.text(dimensions)||dimensions),depth,status&&translate(status),distance&&(root.NauticUnits?.text(translate(distance))||translate(distance)),speed&&(root.NauticUnits?.text(translate(speed))||translate(speed))].filter(Boolean).join('\n');
  }
  function nearby(rows,p,now=Date.now(),maxAge=300000,radius=10000){if(!valid(p))return[];return rows.filter(r=>now-r.time<=maxAge&&distance(p,r)<=radius).map(r=>({...r,distance:distance(p,r),stale:now-r.time>120000}));}
  // Reception cadence per vessel, never the gap between messages from different boats.
@@ -167,5 +186,5 @@
   prune(now=Date.now()){for(const [id,v]of vessels)if(!v.samples.some(x=>now-x.t<=windowMs)&&(v.arrival===null||now-v.arrival>windowMs))vessels.delete(id);},
   clear(){vessels.clear();}
  };}
- const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,presumedFamily,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard,raceHullType,maxDraught,draughtSummary};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
+ const api={valid,distance,box,wideBoxes,selectWide,popupContent,parse,fromFeature,nearby,cadence,particulars,featureParticulars,shipTypeLabel,presumedFamily,referenceClass,displayedType,vesselIcon,vesselHitSize,chartDisplay,vesselDetails,vesselCard,raceHullType,maxDraught,draughtSummary};if(typeof module!=='undefined')module.exports=api;else root.NauticAISCore=api;
 })(globalThis);

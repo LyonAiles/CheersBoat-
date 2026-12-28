@@ -14,20 +14,23 @@
   voilier:{length:11.5,beam:3.55,high:'voilier',low:'voilier_lod',highCost:638,lowCost:222,range:[3,120,1,30]},
   peche:{length:18,beam:5.6,high:'peche',low:'peche_lod',highCost:848,lowCost:292,range:[3,180,1,35]},
   militaire:{length:38,beam:7.3,high:'militaire',low:'militaire_lod',highCost:700,lowCost:200,range:[5,450,1.5,80]},
-  remorqueur:{length:30,beam:10,high:'remorqueur',low:'remorqueur_lod',highCost:1548,lowCost:464,range:[3,100,1,30]}
+  remorqueur:{length:30,beam:10,high:'remorqueur',low:'remorqueur_lod',highCost:1596,lowCost:512,range:[3,100,1,30]},
+  service:{length:12,beam:4,high:'service',low:'service_lod',highCost:284,lowCost:168,range:[3,150,1,40]},
+  drague:{length:36,beam:14,high:'drague',low:'drague_lod',highCost:336,lowCost:228,range:[8,250,2,65]},
+  catamaran:{length:26,beam:10,high:'catamaran',low:'catamaran_lod',highCost:340,lowCost:256,range:[8,150,2,40]}
  };
  function family(type){
   if(!Number.isInteger(type))return null;
   if(type>=70&&type<=89)return 'cargo'; // commerce, y compris les citernes
   if(type>=60&&type<=69||type>=40&&type<=49)return 'passager';
-  return ({30:'peche',31:'remorqueur',32:'remorqueur',35:'militaire',36:'voilier',37:'plaisance',52:'remorqueur'})[type]||null;
+  return ({30:'peche',31:'remorqueur',32:'remorqueur',33:'drague',34:'service',35:'militaire',50:'service',51:'service',53:'service',54:'service',55:'service',58:'service',59:'service',36:'voilier',37:'plaisance',52:'remorqueur'})[type]||null;
  }
  function dimensions(m){
   const spec=MODELS[m?.family||'cargo'];if(!m||!spec)return false;
   const [minL,maxL,minB,maxB]=spec.range;
   return Number.isFinite(m.length)&&m.length>=minL&&m.length<=maxL&&Number.isFinite(m.beam)&&m.beam>=minB&&m.beam<=maxB;
  }
- function displayFamily(r){if(r?.raceSailboat)return 'voilier';return family(r?.shipType)||root.NauticAISCore?.presumedFamily?.(r)||null;}
+ function displayFamily(r){if(r?.raceSailboat)return 'voilier';const ref=root.NauticAISCore?.referenceClass?.(r);if(ref?.family==='catamaran'&&[31,32,52,53].includes(r?.shipType))return ref.family;return family(r?.shipType)||root.NauticAISCore?.presumedFamily?.(r)||null;}
  function descriptor(r,opacity){
   const f=displayFamily(r);if(!f)return null;const m={family:f,length:r?.length,beam:r?.beam,opacity};
   if(r?.raceSailboat){const spec=MODELS.voilier;return {...m,length:Number.isFinite(m.length)&&m.length>=3&&m.length<=120&&!r.lengthAtLeast?m.length:spec.length,beam:Number.isFinite(m.beam)&&m.beam>=1&&m.beam<=30&&!r.beamAtLeast?m.beam:spec.beam,race:true};}

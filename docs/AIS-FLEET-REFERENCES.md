@@ -1,0 +1,7 @@
+# AIS — références locales de silhouettes
+28 décembre 2026. Recherches manuelles (pas de requête automatique ni de récupération massive).
+- MILOUIN, MMSI 227003190 : drague (36 × 14 m dans les registres AIS, dimensions non injectées). [Flotte française, registre officiel 2020](https://www.mer.gouv.fr/sites/default/files/2020-11/La%20flotte%20de%20commerce%20sous%20pavillon%20fran%C3%A7ais%20au%201er%20juillet%202020.pdf#page=152) ; [identification MMSI](https://aisvesseltracker.com/vessel/milouin-mmsi-227003190-imo-0). Famille graphique drague.
+- JLD JAYCE, MMSI 256003657 : [catamaran de transfert de personnel](https://www.tgs4c.com/vessels/vessel-jld-jayce-vid1289.html) ; [identification MMSI/IMO](https://www.vesselfinder.com/vessels/details/9654842). Famille graphique catamaran ; ne pas inscrire comme pousseur confirmé, les sources publiques décrivent un navire de servitude et divergent sur la catégorie administrative.
+- Codes AIS 33, 34, 50, 51, 53, 54, 55, 58, 59 : silhouettes génériques de drague ou de navire de service suivant le code. Aucun modèle individuel exact.
+- Références embarquées, appariement MMSI et nom s'il est reçu. Aucun changement de code AIS, alerte, filtre, dimensions ou position déclarés. Le point d’interrogation précède une déduction lorsque le type AIS n'est pas renseigné (ou réservé). Une taille seule ne démontre pas le type de navire.
+- 10 familles graphiques, 2 niveaux de détail et images de repli, budget GPU et plafond 12 inchangés. Validation visuelle nécessaire.

@@ -3,11 +3,11 @@ Usage: python tools/ais/generate-fleet-symbols.py (numpy, Pillow).
 No new geometry: the exact GLB mesh is rasterized with a depth buffer.
 """
 from pathlib import Path
-import json, struct
+import json, struct, sys
 import numpy as np
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[2]/'app/src/main/assets/models'
-MODELS={'cargo':'cargo_fluvial','passager':'passager','plaisance':'plaisance','voilier':'voilier','peche':'peche','militaire':'militaire','remorqueur':'remorqueur'}
+MODELS={'cargo':'cargo_fluvial','passager':'passager','plaisance':'plaisance','voilier':'voilier','peche':'peche','militaire':'militaire','remorqueur':'remorqueur','service':'service','drague':'drague','catamaran':'catamaran'}
 def load(path):
     b=path.read_bytes(); n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n]);base=28+n
     def read(i):
@@ -54,6 +54,7 @@ def render(parts,mode):
         d=depth[y0:y1+1,x0:x1+1];mask=(u>=-1e-6)&(v>=-1e-6)&(u+v<=1.000001)&(z>d);d[mask]=z[mask];img[y0:y1+1,x0:x1+1][mask]=col
     return Image.fromarray(img).resize((max(1,w//2),max(1,h//2)),Image.Resampling.LANCZOS)
 for family,asset in MODELS.items():
+    if len(sys.argv)>1 and family not in sys.argv[1:]: continue
     parts=list(load(ROOT/(asset+'.glb')))
     for mode in ('plan','profile'):
         render(parts,mode).save(ROOT/(family+'_'+mode+'.png'),optimize=True)
