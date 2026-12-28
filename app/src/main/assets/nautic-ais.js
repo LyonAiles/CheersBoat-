@@ -149,8 +149,9 @@
  window.nauticCanFocusAIS=()=>!raceActive()&&enabled&&foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart');
  window.nauticFocusAISPoint=p=>{if(!window.nauticCanFocusAIS()||!C.valid(p))return false;cancelRemote();window.nauticCloseAISPopups?.();window.nauticMapFreePan=true;selectRemote(p);window.nauticAISLand?.(p);return true;};
  window.addEventListener('nauticmapfollow',()=>{if(remoteCenter)clearRemote();});
+ window.nauticAISPrepareRaceFlight=()=>{clearTimeout(paint);render(true);};
  window.nauticAISRaceStart=()=>{clearWideRequest();if(remoteCenter)clearRemote(false);else cancelRemote();raceExcludedShips.clear();draw();};
- window.addEventListener('nautic-race-change',()=>{paintJournal();if(!raceActive()&&frameCache.points.some(p=>p.raceSailboat)){clearTimeout(paint);render(true);}else draw();if(!window.nauticFlightPriority)report();});
+ window.addEventListener('nautic-race-change',()=>{if(!window.nauticFlightPriority)paintJournal();if(!raceActive()&&frameCache.points.some(p=>p.raceSailboat)){clearTimeout(paint);render(true);}else draw();if(!window.nauticFlightPriority)report();});
  window.nauticAISResumeNavigation=()=>{window.nauticCloseRace?.();const wasRemote=!!remoteCenter;if(wasRemote)clearRemote(false);if(radiusKm!==30)setRadius(30);else if(wasRemote&&enabled){lastWideSnapshot=0;wideSnapshot(true);}};
  async function remoteSnapshot(force=false){
   if(window.nauticFlightPriority)return;
@@ -251,7 +252,7 @@
  function render(force=false){return window.nauticResources?window.nauticResources.measure('AIS',()=>renderAIS(force)):renderAIS(force);}
  function renderAIS(force=false){
   paint=null;const race=raceActive(),flight=window.nauticFlightPriority===true&&!force&&(flightSeeded||!race);
-  if(window.nauticFlightPriority&&race&&!flightSeeded&&raceRows().length)flightSeeded=true;
+  if(window.nauticFlightPriority&&race&&!flightSeeded&&raceRows().some(r=>r.raceVisible&&C.valid(r)))flightSeeded=true;
   const chartVisible=(enabled||race)&&foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart'),operational=enabled&&foreground&&!document.hidden&&C.valid(fix),visible=operational&&chartVisible;
   const now=Date.now(),list=operational?C.nearby([...rows.values()],fix,now,maxAge(),radiusKm*1000).filter(r=>(showOld||seenRecent.has(r.mmsi)||now-r.time<=300000)&&(!flight||r.distance<=localRadius)):[],approachers=new Set(list.filter(r=>r.distance<=localRadius&&M.measure(r,minimumMove).moving&&M.approaching(r,fix,now,maxAge())).map(r=>r.mmsi)),visuals=new Map(flight?[]:list.map(r=>[r.mmsi,M.visualProjection(r,minimumMove,now)])),movingVessels=new Set(flight?[]:list.filter(r=>{const m=visuals.get(r.mmsi),speed=M.motion(r).speed;return m.moving&&Number.isFinite(m.course)&&Number.isFinite(speed)&&speed>=.7;}).map(r=>r.mmsi)),ghostVessels=ghosts?movingVessels:new Set(),net=(flight?(approachers.size&&autoTrematage):(approachers.size&&(eta||autoTrematage)||list.some(r=>r.distance<=localRadius&&ghostVessels.has(r.mmsi)&&!visuals.get(r.mmsi).declared)))?getNetwork():null,points=[],trails=[];
   if(!flight){declaredCount=[...visuals.values()].filter(m=>m.declared).length;presentFerries();visibleVessels=new Set(list.map(r=>r.mmsi));if(document.getElementById('aisReceptionRows'))paintJournal();}
@@ -352,7 +353,7 @@
  }
  function draw(){if(paint===null)paint=setTimeout(render,250);}
  window.addEventListener('nauticflightpriority',()=>{
-  if(window.nauticFlightPriority){flightSeeded=false;cancelAnimationFrame(animationFrame);animationFrame=0;transitions.clear();ghostResets.clear();}
+  if(window.nauticFlightPriority){flightSeeded=frameCache.points.some(p=>p.raceSailboat&&!p.ghost);cancelAnimationFrame(animationFrame);animationFrame=0;transitions.clear();ghostResets.clear();}
   else{flightSeeded=false;draw();wideSnapshot();remoteSnapshot();}
  });
  if(typeof map!=='undefined')map?.on?.('zoomend moveend',()=>{if(enabled)draw();});

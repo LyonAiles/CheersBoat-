@@ -171,7 +171,7 @@ try{
  // The final camera closes in only after the panoramic orbit, with the
  // same race retained and no second global takeoff.
  let raceFinish,afterOrbit,landedCount=0;const savedPaint=context.paintAISMarkers;context.flyChartTo=(o,fn,force,race,local)=>{calls.push({...o,local});raceFinish=fn;return true;};context.paintAISMarkers=()=>{};context.queueRaceOrbit=fn=>{afterOrbit=fn;};
- context.window.NauticRace={active:()=>true};assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05}],{lat:42,lon:-83},()=>landedCount++),true);assert.equal(calls.at(-1).pitch,48);raceFinish();assert.equal(landedCount,0);assert.equal(calls.at(-1).pitch,48);afterOrbit();assert.equal(landedCount,0);assert.equal(calls.at(-1).pitch,78);raceFinish();assert.equal(landedCount,1);assert.ok(calls.at(-1).zoom>8.65);assert.equal(calls.at(-1).local,true);context.paintAISMarkers=savedPaint;
+ context.window.NauticRace={active:()=>true};assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05}],{lat:42,lon:-83},()=>landedCount++),true);assert.equal(calls.at(-1).pitch,48);raceFinish();assert.equal(landedCount,0);assert.equal(calls.at(-1).pitch,48);afterOrbit();assert.equal(landedCount,0);assert.equal(calls.at(-1).pitch,78);assert.deepEqual(Array.from(calls.at(-1).center),[-83,42],'final approach retains exact leader coordinate');raceFinish();assert.equal(landedCount,1);assert.ok(calls.at(-1).zoom>8.65);assert.equal(calls.at(-1).local,true);context.paintAISMarkers=savedPaint;
  // Three nearly coincident leaders: real coordinates are unchanged, cards
  // remain below the title and do not overlap one another.
  Object.defineProperty(host,'clientWidth',{value:430});Object.defineProperty(host,'clientHeight',{value:600});

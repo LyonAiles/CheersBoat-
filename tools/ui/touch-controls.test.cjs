@@ -32,7 +32,7 @@ for(const recorded of [false,true]){
 }
 console.log('PASS: first-click replay/close, large histories, empty replay, advanced control touch size and no map-gesture conflict');
 {
- const dom=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',pretendToBeVisual:true});
+ const dom=new JSDOM('<div id="mapWrap"></div>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
  try {
   const w=dom.window,timers=new Map(),intervals=[],bridgeCalls=[],gestureCalls=[];let seq=0,ordinary=0,safety=0,resumes=0;
   w.NauticAndroid={animationPriority:v=>bridgeCalls.push(v),mapInteraction:v=>gestureCalls.push(v)};
@@ -42,6 +42,7 @@ console.log('PASS: first-click replay/close, large histories, empty replay, adva
   w.nauticEvery(()=>ordinary++,800,true);w.nauticEvery(()=>safety++,800,false,true);
   const tick=()=>intervals.forEach(fn=>fn());
   tick();w.nauticSetFlightPriority(true);tick();
+  const speed=w.document.querySelector('#nauticFlightSpeed input');assert.ok(speed&&!speed.parentElement.hidden);speed.value='.3';speed.dispatchEvent(new w.Event('input'));assert.equal(w.nauticFlightSpeed(),.3);assert.equal(w.localStorage.getItem('nautic-map-animation-speed'),null);
   assert.equal(ordinary,1);assert.equal(safety,2);assert.equal(w.nauticMapInteracting,false);assert.deepEqual(gestureCalls,[]);assert.deepEqual(bridgeCalls,[true]);
   w.nauticSetFlightPriority(false);w.nauticSetFlightPriority(true);assert.equal([...timers.values()].some(t=>t.ms===650),false,'chained stages retain priority');
   w.nauticSetFlightPriority(false);[...timers.values()].find(t=>t.ms===650).fn();tick();

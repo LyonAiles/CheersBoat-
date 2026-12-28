@@ -29,10 +29,11 @@
  const activity=()=>{
   if(measuring)return;
   stop();
-  if(ready&&options.waterTimer&&foreground&&!document.hidden&&!down&&!sonarBusy)timer=setTimeout(()=>{
+  if(!window.nauticFlightPriority&&ready&&options.waterTimer&&foreground&&!document.hidden&&!down&&!sonarBusy)timer=setTimeout(()=>{
    started=0;lastPaint=0;root.classList.add('nautic-water-moving');frame=requestAnimationFrame(tick);
   },10000);
  };
+ window.addEventListener('nauticflightpriority',activity);
  window.nauticWater={sonarBusy(value){value=value===true;if(value===sonarBusy)return;sonarBusy=value;activity();},configure(value){
   const bounded=(key,min,max,fallback)=>Math.max(min,Math.min(max,Number.isFinite(Number(value[key]))?Number(value[key]):fallback));
   options={waterTimer:value.waterTimer!==false,chartLinked:value.chartLinked!==false,waterAmplitude:bounded('waterAmplitude',0,200,100),waterSpeed:bounded('waterSpeed',25,300,100),waterTransparencyAmplitude:bounded('waterTransparencyAmplitude',0,30,10)};activity();

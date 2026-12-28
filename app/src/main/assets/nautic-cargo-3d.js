@@ -192,6 +192,7 @@
  function update(map,candidates){
   if(owner!==map){restore(state);owner=map;state={candidates:[],hidden:[],drawnIds:new Set(),gpu:new Map(),unavailable:new Set(),levels:new Map(),budget:INITIAL_BUDGET,lastFrame:null,frameSamples:0,frameMean:0,failed:false};}
   const s=state;if(!map||!s)return;
+  if(!candidates.length&&!s.candidates.length&&!s.hidden.length)return;
   s.candidates=selectCandidates(candidates,s.budget,s.levels);s.levels=new Map(s.candidates.map(x=>[x.p.id,x.level]));
   const current=new Set(s.candidates.map(x=>x.svg));
   for(const svg of s.hidden)if(!current.has(svg))svg.style.opacity='';

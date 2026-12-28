@@ -803,7 +803,7 @@
   const frontCaption=panel.querySelector('.sondeur-front-caption');
   const frontMode=()=>quietDemo||settings.frontView==='front';
   function frontSpeed() {
-    if (replay || document.hidden) return 0;
+    if (replay || document.hidden || window.nauticFlightPriority) return 0;
     if (quietDemo) return timer !== null ? 1.4 * settings.simulationRate : 0;
     return frontFix && Date.now()-frontFix.t<10000 && frontFix.acc<=35 && Number.isFinite(frontFix.speed) && frontFix.speed>=.15
       ? Math.min(20,frontFix.speed) : 0;
@@ -1018,6 +1018,7 @@
       return true;
     }
     if (wasVisible && settings.demo === 'relief' && settings.liveSmooth && !entry.simulated && previous) reliefProgress = 0;
+    if(window.nauticFlightPriority){updateSound(entry.missing ? null : entry.depth);return true;}
     refreshView();
     if (wasVisible && !plot.hidden && previous) animateScroll(entry.time - previous.time);
     updateSound(entry.missing ? null : entry.depth);
@@ -1025,9 +1026,10 @@
   }
 
   function scheduleLiveRender() {
-    if (liveRender !== null) return;
-    liveRender = requestAnimationFrame(() => {liveRender = null;if (sonarEnabled && !document.hidden) refreshView();});
+    if (liveRender !== null || window.nauticFlightPriority) return;
+    liveRender = requestAnimationFrame(() => {liveRender = null;if (sonarEnabled && !document.hidden && !window.nauticFlightPriority) refreshView();});
   }
+  window.addEventListener('nauticflightpriority',()=>{if(window.nauticFlightPriority){stopFront();cancelGraphAnimation();if(liveRender!==null)cancelAnimationFrame(liveRender);liveRender=null;}else if(sonarEnabled){refreshView();scheduleFront();}});
   function setPlayButton(running) {
     playButton.textContent = running ? '⏸' : '▶';
     playButton.setAttribute('aria-label', !quietDemo ? 'Démonstration sans sonde' : running ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation');
@@ -1139,7 +1141,7 @@
   }
   function simulationTick() {
       // An explicitly opened demonstration must keep advancing on screen.
-      if (document.hidden || !quietDemo) return;
+      if (document.hidden || !quietDemo || window.nauticFlightPriority) return;
       const sequence = settings.demo === 'relief' ? reliefSamples : samples;
       const depth = sequence[next];
       const bump = next % 61;

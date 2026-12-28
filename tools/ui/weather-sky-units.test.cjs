@@ -20,6 +20,7 @@ try{
  assert.match(w.NauticUI.translate('Vent 20 · Raf. 40 km/h · 00:01','en','weatherTime'),/Wind 12 · Gust 24.9 mph/);assert.match(w.NauticUI.translate('8°C','en','weatherLabel'),/46 °F/);const sky=d.getElementById('nauticWeatherSky');assert.ok(sky.hidden);
  w.dispatchEvent(new w.CustomEvent('nautic-weather-updated',{detail:{code:61,day:true,at:t}}));assert.equal(sky.hidden,false);assert.equal(sky.dataset.weather,'rain');
  pitch=0;tick();assert.ok(sky.hidden);pitch=70;tick();assert.equal(sky.hidden,false);
+ w.nauticFlightPriority=true;w.dispatchEvent(new w.Event('nauticflightpriority'));assert.ok(sky.hidden);assert.equal(w.nauticWeatherSkyEnabled(),true);w.nauticFlightPriority=false;w.dispatchEvent(new w.Event('nauticflightpriority'));assert.equal(sky.hidden,false);
  w.dispatchEvent(new w.CustomEvent('nautic-weather-updated',{detail:{code:0,day:false,at:t,next:61}}));assert.equal(sky.dataset.night,'true');assert.equal(sky.dataset.trend,'rain');assert.ok(sky.querySelector('.sky-moon path').hasAttribute('d'),'night phase is rendered in the sky');
  assert.equal(d.getElementById('nauticWeatherSkyTest'),null,'no simulation control');
  assert.equal(sky.querySelector('.sky-rain,.sky-snow'),null,'no artificial rain/snow particles');

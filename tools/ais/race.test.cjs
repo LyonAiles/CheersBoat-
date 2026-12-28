@@ -17,6 +17,12 @@ const officialRows=R.officialFleet(tracker,tracker.race,now);
 assert.equal(officialRows.size,4);assert.equal(officialRows.get('FIRSTLIGHT').speed,18.52);assert.equal(officialRows.get('MAKO').position,false);assert.equal(R.officialFleet({...tracker,asOf:'2025-01-01'},tracker.race,now),null);
 const head=R.headOfRace([...officialRows.values()].map(b=>({...b,raceVisible:b.position,estimatedRank:b.rank})));
 assert.deepEqual(head.map(b=>b.name),['First Light','Wild Thing 100']);
+const outlier={raceVisible:true,estimatedRank:1,lat:48.2,lon:-1.6};
+assert.equal(R.headOfRace([outlier,...head.map(b=>({...b,raceVisible:true,estimatedRank:b.rank}))])[0].name,'First Light');
+assert.deepEqual(R.headOfRace([outlier]),[]);
+const retained=R.officialFleet({...tracker,asOf:new Date(now+7*3600000).toISOString(),boats:[{...tracker.boats[0],positionAsOf:new Date(now).toISOString()}]},tracker.race,now+7*3600000);
+assert.equal(retained.get('FIRSTLIGHT').time,now);
+assert.equal(R.officialFleet(tracker,tracker.race,now+7*3600000).get('FIRSTLIGHT').time,officialRows.get('FIRSTLIGHT').time);
 const feature=(id,seen,msg_type='StandardClassBPositionReport',xy=[151.5,-34])=>({id,geometry:{type:'Point',coordinates:xy},properties:{mmsi:id,seen,msg_type,sog:4.5,cog:120}});
 const response={type:'FeatureCollection',features:[
  feature(503180620,'2026-12-26T07:59:00Z'),feature(503204210,'2026-12-26T06:00:00Z','StaticDataReport'),
