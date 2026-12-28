@@ -1162,9 +1162,11 @@
   routeState={...saved,closures:[...saved.closures],savedId:saved.id,covered:0,awaitingGps:true};
   attachDeparture();saveTrip();checkNavigationNotices(true);renderTrip();fitTrip();
  }
+ window.nauticPostcardRoutes=()=>({trips:archive.trips,selected:archive.selected});
+ window.nauticOpenSavedRoutes=()=>showArchive();
  function showArchive(){
   modal('Trajets enregistrés','<div id="savedRoutesList"></div><p id="savedRoutesStatus" role="status"></p>'+
-   (archive.trips.length?'<div class="saved-route-footer"><button type="button" id="showSavedRoutes">Afficher les trajets cochés</button></div>':''));
+   (archive.trips.length?'<div class="saved-route-footer"><button type="button" id="showSavedRoutes">Afficher les trajets cochés</button></div>':'')+'<button type="button" id="tripPostcard">Carte postale</button>');
   const list=$('savedRoutesList'), checked=new Set(archive.selected);
   if(!archive.trips.length)list.textContent='Aucun trajet enregistré.';
   for(const item of archive.trips){
@@ -1193,6 +1195,7 @@
    };
    actions.append(open,remove);row.append(label,actions);list.append(row);
   }
+  $('tripPostcard').onclick=()=>window.NauticPostcard?.open('destination',[...checked][0]);
   if($('showSavedRoutes'))$('showSavedRoutes').onclick=()=>{
    const items=archive.trips.filter(item=>checked.has(item.id));
    if(!items.length){$('savedRoutesStatus').textContent='Coche au moins un trajet.';return;}

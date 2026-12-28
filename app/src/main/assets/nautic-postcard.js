@@ -1,0 +1,102 @@
+/* A read-only, offline postcard player. Never feeds navigation/GPS or the log recorder. */
+(function(root){
+ 'use strict';
+ const rad=Math.PI/180, distance=(a,b)=>{const h=Math.sin((b.lat-a.lat)*rad/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((b.lon-a.lon)*rad/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,h)));};
+ const text=(s)=>root.NauticCatalog?.uiText(s)??s;
+ const pointsOf=item=>(item?.trip?.coordinates||[]).filter(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).map(p=>({lat:p.lat,lon:p.lon}));
+ const pictures=['bateau.jpg','mon-bateau/img/rencontre-au-port.jpg'];
+ const demoStart={lat:47.6337563,lon:2.7404214,name:'Briare'},demoEnd={lat:47.5955154,lon:2.7582531,name:'Châtillon-sur-Loire'};
+ const nearbyTown={lat:47.6255,lon:2.7335,name:'Saint-Firmin-sur-Loire'};
+ function demoRoute(){
+  const trip=root.NauticTrip?.fromNetwork(root.NauticLocalWaterways||[],demoStart,demoEnd,150,true);
+  return trip?{id:'postcard-demo',name:'Briare → Châtillon-sur-Loire',start:demoStart,end:demoEnd,trip,demo:true}:null;
+ }
+ function prepare(item){
+  const points=pointsOf(item);if(points.length<2)return null;
+  const offsets=[0];for(let i=1;i<points.length;i++)offsets.push(offsets[i-1]+distance(points[i-1],points[i]));
+  const total=offsets.at(-1);if(!(total>0))return null;
+  const at=d=>{d=Math.max(0,Math.min(total,d));let lo=1,hi=offsets.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(offsets[mid]<d)lo=mid+1;else hi=mid;}const a=points[lo-1],b=points[lo],f=(d-offsets[lo-1])/(offsets[lo]-offsets[lo-1]||1);return {lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f};};
+  const names=[item.start?.name||item.start?.label||text('Départ'),item.end?.name||item.end?.label||text('Arrivée')];
+  const stages=[{d:0,name:names[0],image:pictures[0],sign:true},{d:total,name:names[1],image:pictures[1],sign:true}];
+  let nearest=Infinity,index=0;points.forEach((p,i)=>{const v=distance(p,nearbyTown);if(v<nearest){nearest=v;index=i;}});
+  if(nearest<1000&&offsets[index]>total*.10&&offsets[index]<total*.90&&!names.includes(nearbyTown.name))stages.push({d:offsets[index],name:nearbyTown.name,image:pictures[1],sign:true});
+  if(stages.length===2)stages.push({d:total*.5,name:text('Au fil de l’eau'),image:pictures[0],sign:false});
+  stages.sort((a,b)=>a.d-b.d);return {item,points,offsets,total,at,stages};
+ }
+ function choices(archive){
+  const valid=(archive?.trips||[]).filter(item=>prepare(item));const selected=new Set(archive?.selected||[]);
+  const preferred=valid.find(item=>selected.has(item.id))||valid[0];
+  return {routes:valid,preferred:preferred||demoRoute()};
+ }
+ function createTimeline(route){
+  let time=0;const segments=[];const duration=32000;
+  for(let i=0;i<route.stages.length;i++){
+   const stage=route.stages[i],previous=route.stages[i-1];
+   if(previous){const length=duration*(stage.d-previous.d)/route.total;segments.push({start:time,end:time+length,a:previous.d,b:stage.d});time+=length;}
+   segments.push({start:time,end:time+2800,a:stage.d,b:stage.d,stage});time+=2800;
+  }
+  return {duration:time,at(ms){const part=segments.find(p=>ms<p.end)||segments.at(-1),f=Math.max(0,Math.min(1,(ms-part.start)/(part.end-part.start)));return {d:part.a+(part.b-part.a)*f,stage:part.stage||null};}};
+ }
+ let dispose=()=>{};
+ function open(origin='journal',preferredId){
+  dispose();
+  const archive=root.nauticPostcardRoutes?.()||{},available=choices(archive),demo=demoRoute();
+  const routes=[...available.routes];if(demo)routes.push(demo);
+  const preferred=routes.find(item=>item.id===preferredId)||available.preferred;
+  modal(text('Carte postale'),'<div id="postcardPlayer" class="postcard-player"><label data-i18n>Trajet enregistré</label><select id="postcardRoute"></select><p class="postcard-note" id="postcardNote"></p><div class="postcard-map"><div id="postcardMap" aria-label="Tracé du trajet simulé"></div><div class="postcard-photo" id="postcardPhoto" hidden><img alt="" id="postcardImage"><div><strong id="postcardPlace"></strong><small data-i18n>Image d’illustration</small></div></div></div><div class="postcard-readout"><span id="postcardDistance"></span><span id="postcardStatus"></span></div><input id="postcardSeek" type="range" min="0" max="1000" value="0" aria-label="Progression de la simulation"><div class="dialogActions"><button id="postcardPlay" type="button"></button><button id="postcardRestart" type="button" data-i18n>Rejouer</button><button id="postcardBack" type="button"></button></div><small data-i18n>Tracé indicatif · aucune navigation réelle</small><small>© OpenStreetMap contributors</small></div>');
+  const doc=root.document,$=id=>doc.getElementById(id),player=$('postcardPlayer'),dialog=$('dialog'),select=$('postcardRoute'),photo=$('postcardPhoto'),play=$('postcardPlay'),seek=$('postcardSeek'),mapElement=$('postcardMap');
+  let map=null,marker=null,passed=null,route=null,timeline=null,frame=0,last=null,elapsed=0,running=false,shown=null,disposed=false;
+  for(const item of routes){let o=doc.createElement('option');o.value=item.id;o.textContent=(item.demo?text('Démo')+' · ':'')+item.name;select.append(o);}
+  const setPlay=()=>{play.textContent=text(running?'Pause':'Lecture');};
+  function render(){
+   const state=timeline.at(elapsed),p=route.at(state.d);
+   marker?.setLatLng([p.lat,p.lon]);
+   if(passed){const i=route.offsets.findIndex(v=>v>state.d);passed.setLatLngs([...route.points.slice(0,i<0?route.points.length:i).map(x=>[x.lat,x.lon]),[p.lat,p.lon]]);}
+   if(state.stage!==shown){shown=state.stage;photo.hidden=!shown;if(shown){$('postcardImage').src=shown.image;$('postcardPlace').textContent=shown.name;photo.classList.remove('postcard-pop');void photo.offsetWidth;photo.classList.add('postcard-pop');}}
+   $('postcardDistance').textContent=(state.d/1000).toFixed(1)+' / '+(route.total/1000).toFixed(1)+' km';
+   $('postcardStatus').textContent=elapsed>=timeline.duration?text('Arrivée'):text('Simulation');
+   seek.value=Math.round(elapsed/timeline.duration*1000);
+  }
+  function stop(){running=false;if(frame)root.cancelAnimationFrame(frame);frame=0;last=null;setPlay();}
+  function tick(now){if(disposed||!player.isConnected||!dialog.open){dispose();return;}if(doc.hidden){stop();return;}
+   if(last!==null)elapsed=Math.min(timeline.duration,elapsed+Math.min(100,now-last));last=now;render();
+   if(elapsed>=timeline.duration){stop();return;}frame=root.requestAnimationFrame(tick);
+  }
+  function start(){if(!route||running)return;if(elapsed>=timeline.duration)elapsed=0;running=true;last=null;setPlay();frame=root.requestAnimationFrame(tick);}
+  function load(item){
+   stop();if(map){map.remove();map=null;}marker=passed=null;shown=null;photo.hidden=true;
+   route=prepare(item);if(!route){$('postcardNote').textContent=text('Aucun trajet enregistré.');play.disabled=true;seek.disabled=true;$('postcardRestart').disabled=true;return;}
+   select.value=item.id;play.disabled=seek.disabled=$('postcardRestart').disabled=false;
+   $('postcardNote').textContent=text(item.demo?'Trajet de démonstration':'Trajet enregistré · simulation');
+   timeline=createTimeline(route);elapsed=0;
+   if(root.L){
+    map=root.L.map(mapElement,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false});
+    const coords=route.points.map(p=>[p.lat,p.lon]);
+    const line=root.L.polyline(coords,{color:'#83a3a6',weight:10,opacity:.85}).addTo(map);
+    root.L.polyline(coords,{color:'#65c8de',weight:6,opacity:1}).addTo(map);
+    passed=root.L.polyline([],{color:'#f8cd7b',weight:5}).addTo(map);
+    map.fitBounds(line.getBounds(),{padding:[52,46],maxZoom:15,animate:false});
+    for(const stage of route.stages.filter(s=>s.sign)){
+     const p=route.at(stage.d),sign=doc.createElement('span');sign.className='postcard-sign-label';sign.textContent=stage.name;
+     const wrapper=doc.createElement('div');wrapper.append(sign);
+     root.L.marker([p.lat,p.lon],{interactive:false,icon:root.L.divIcon({className:'postcard-sign',html:wrapper.innerHTML,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(map);
+    }
+    marker=root.L.marker(coords[0],{interactive:false,zIndexOffset:1000,icon:root.L.divIcon({className:'postcard-boat',html:'⚓',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map);
+   }
+   render();start();
+  }
+  play.onclick=()=>running?stop():start();
+  $('postcardRestart').onclick=()=>{stop();elapsed=0;render();start();};
+  seek.oninput=()=>{if(!timeline)return;stop();elapsed=Number(seek.value)/1000*timeline.duration;render();};
+  select.onchange=()=>load(routes.find(item=>item.id===select.value));
+  $('postcardBack').textContent=text(origin==='destination'?'Retour aux destinations':'Retour au journal');
+  $('postcardBack').onclick=()=>{dispose();if(origin==='destination')root.nauticOpenSavedRoutes?.();else root.nauticOpenLogbook?.();};
+  const observer=new root.MutationObserver(()=>{if(!player.isConnected)dispose();});observer.observe($('dialogContent'),{childList:true});
+  const onClose=()=>dispose(),onHidden=()=>{if(doc.hidden)stop();};
+  dialog.addEventListener('close',onClose);doc.addEventListener('visibilitychange',onHidden);
+  dispose=()=>{if(disposed)return;disposed=true;stop();observer.disconnect();dialog.removeEventListener('close',onClose);doc.removeEventListener('visibilitychange',onHidden);if(map)map.remove();map=null;};
+  load(preferred);
+ }
+ root.NauticPostcard={prepare,choices,demoRoute,createTimeline,open};
+ if(typeof module==='object')module.exports=root.NauticPostcard;
+})(typeof window==='object'?window:globalThis);

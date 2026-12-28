@@ -1187,3 +1187,26 @@ html.nautic-flight-priority #mapWrap > :not(#map,#nauticVectorMap){display:none!
 html.nautic-flight-priority #mapWrap :is(.maplibregl-marker,.maplibregl-popup,.maplibregl-control-container,.leaflet-marker-pane,.leaflet-overlay-pane,.leaflet-popup-pane,.leaflet-control-container,#nautic-race-title,.nautic-ais-trails-overlay){display:none!important}
 
 #dialog.nautic-settings .nautic-settings-group[hidden],#dialog.nautic-settings #settingsToggleSections[hidden]{display:none!important}
+
+/* Read-only travel postcard — independent from the navigational map. */
+.postcard-player{display:grid;gap:8px;min-width:0}
+.postcard-player select{width:100%;min-width:0}
+.postcard-note{margin:0;color:#a7d6df;font-size:.86em}
+.postcard-map{position:relative;overflow:hidden;border:1px solid #5a8b97;border-radius:12px;background:#d5e0d1;isolation:isolate}
+#postcardMap{height:clamp(240px,40vh,440px);width:100%;background:radial-gradient(ellipse at 70% 20%,#f0e9ce,#c9dcd2 70%);z-index:0}
+.postcard-sign{overflow:visible}
+.postcard-sign-label{display:block;position:absolute;bottom:9px;left:0;transform:translateX(-50%);white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;background:#fff9e8;color:#213b42;border:2px solid #c75239;border-radius:3px;padding:3px 6px;font-size:12px;font-weight:700;box-shadow:0 2px 6px #0004}
+.postcard-sign:after{content:'';position:absolute;bottom:0;left:-1px;width:3px;height:10px;background:#5c6058}
+.postcard-boat{background:#063c57;color:#fff4d2;border:2px solid #fff4d2;box-sizing:border-box;border-radius:50%;font-size:19px;display:grid;place-items:center;box-shadow:0 2px 5px #0006}
+.postcard-photo{position:absolute;z-index:1;right:9px;bottom:9px;width:min(48%,180px);color:#163d4b;background:#fffbef;padding:5px;border-radius:5px;box-shadow:0 4px 14px #0006;transform:rotate(-2deg);pointer-events:none}
+.postcard-photo[hidden]{display:none}
+.postcard-photo img{width:100%;height:clamp(66px,12vh,114px);object-fit:cover;display:block;border-radius:2px}
+.postcard-photo div{padding:5px 3px;display:grid;gap:2px}
+.postcard-photo strong{font-size:.86em;overflow-wrap:anywhere}
+.postcard-photo small{font-size:.66em;color:#54646b}
+.postcard-pop{animation:postcard-appear .4s ease-out both}
+@keyframes postcard-appear{from{opacity:0;transform:translateY(12px) scale(.8) rotate(-5deg)}to{opacity:1;transform:translateY(0) scale(1) rotate(-2deg)}}
+.postcard-readout{display:flex;justify-content:space-between;font-size:.88em;font-variant-numeric:tabular-nums}
+.postcard-player input[type=range]{width:100%;margin:0}
+.postcard-player>small{font-size:.73em;opacity:.8}
+@media(prefers-reduced-motion:reduce){.postcard-pop{animation:none}}
