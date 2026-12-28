@@ -705,6 +705,17 @@ public class MainActivity extends Activity {
   }catch(Exception e){toast("Caméra mobile indisponible");}});}
   // SharedPreferences est indépendant du stockage WebView (file://).
   // Only an existing local camera JPG, bounded thumbnail; no network or arbitrary path.
+  @JavascriptInterface public String postcardVideoBegin(){return PostcardVideoStore.get(MainActivity.this).begin();}
+  @JavascriptInterface public boolean postcardVideoWrite(String id,int index,String data){return id!=null&&PostcardVideoStore.get(MainActivity.this).write(id,index,data);}
+  @JavascriptInterface public boolean postcardVideoFinish(String id,String name){return id!=null&&PostcardVideoStore.get(MainActivity.this).finish(id,name);}
+  @JavascriptInterface public void postcardVideoAbort(String id){PostcardVideoStore.get(MainActivity.this).abort(id);}
+  @JavascriptInterface public String postcardVideoStatus(){return PostcardVideoStore.get(MainActivity.this).state();}
+  @JavascriptInterface public String postcardVideoList(){return PostcardVideoStore.get(MainActivity.this).list();}
+  @JavascriptInterface public void postcardVideoOpen(String id){java.io.File f=PostcardVideoStore.get(MainActivity.this).file(id);if(f!=null&&f.isFile())runOnUiThread(()->startActivity(new Intent(MainActivity.this,PostcardVideoActivity.class).putExtra("id",id)));}
+  @JavascriptInterface public String postcardSamplePhoto(String path){
+   if(!"bateau.jpg".equals(path)&&!"mon-bateau/img/rencontre-au-port.jpg".equals(path))return "";
+   try(InputStream in=getAssets().open(path)){Bitmap b=BitmapFactory.decodeStream(in);if(b==null)return "";int w=b.getWidth(),h=b.getHeight();float scale=Math.min(1f,360f/Math.max(w,h));Bitmap thumb=Bitmap.createScaledBitmap(b,Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),true);if(thumb!=b)b.recycle();ByteArrayOutputStream out=new ByteArrayOutputStream();thumb.compress(Bitmap.CompressFormat.JPEG,80,out);thumb.recycle();return "data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);}catch(Exception e){return "";}
+  }
   @JavascriptInterface public String postcardFrameBegin(){
    if(postcardReplayCache==null)postcardReplayCache=new PostcardFrameCache(MainActivity.this);
    return postcardReplayCache.begin();
