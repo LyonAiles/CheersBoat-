@@ -63,7 +63,7 @@ function heatingTick(){
  localStorage.setItem('nautic-heating-last',String(now));
  localStorage.setItem('nautic-heating-used',String(heatingUsed));
 }
-window.nauticEvery(()=>{heatingTick();fuelUpdate()},60000);
+window.nauticEvery(()=>{heatingTick();fuelUpdate()},60000,false,true);
 function openFuel(){heatingTick();modal('Carburant',field('Carburant avant déduction des consommations suivies (L)','inFuel',Number(cfg.fuelBaseline??cfg.fuel),'number')+field('Capacité du réservoir (L)','inTank',cfg.tank,'number')+field('Consommation de référence (L/h)','inCons',cfg.cons,'number')+
 field('Chauffage — consommation quotidienne (L/jour)','inHeatingRate',heatingRate,'number')+field('Consommation navigation suivie (L)','inNavUsed',fuelUsed,'number')+field('Consommation chauffage suivie (L)','inHeatUsed',heatingUsed,'number')+
 '<label class="settingRow"><input type="checkbox" id="inHeatingActive" '+(heatingActive?'checked':'')+'> Chauffage en service</label>'+
@@ -199,7 +199,7 @@ function fuelTick(now,moving){
  }
  localStorage.setItem('nautic-fuel-used',String(fuelUsed));
 }
-window.nauticEvery(()=>{fuelTick(Date.now(),!!stableFix&&stationarySince===0);fuelUpdate();},1000);
+window.nauticEvery(()=>{fuelTick(Date.now(),!!stableFix&&stationarySince===0);fuelUpdate();},1000,false,true);
 function angleDifference(to,from){return ((to-from+180)%360+360)%360-180}
 function updateCourse(course,now){
  if(!Number.isFinite(course))return;
@@ -447,6 +447,7 @@ function weatherSkyReading(){
 }
 window.nauticWeatherSkyReading=weatherSkyReading;
 async function loadWeather(){
+ if(window.nauticFlightPriority)return;
  if(window.nauticDataUpdating)return;
  if(!latest||windBusy)return;windBusy=true;
  try{

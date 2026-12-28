@@ -64,7 +64,7 @@ final class DashboardCameras {
   mapAlpha=value;
   for(Tile tile:tiles.values())if(isMapView(tile.id))tile.applyAlpha();
  }
- boolean stopped=false,mapPaused=false,suspended=false;
+ boolean stopped=false,mapPaused=false,suspended=false,animationPriority=false,animationPaused=false;
  void suspend(){
   if(stopped||suspended)return;
   suspended=true;
@@ -79,7 +79,7 @@ final class DashboardCameras {
  }
  void resume(){
   suspended=false;
-  mapPaused=false;
+  mapPaused=false;animationPriority=false;animationPaused=false;
   retryAt.clear();
   for(Tile tile:tiles.values()){
    tile.garland.setPaused(false);
@@ -90,6 +90,17 @@ final class DashboardCameras {
  void freezeSources(){
   for(Source source:sources.values())source.close();
   sources.clear();
+ }
+ boolean animationMayPause(){
+  if(stopped||suspended||mapPaused||recording.active()||captureWait!=null||captureAuxiliary!=null||playback!=null||!pendingAlertTrace.isEmpty())return false;
+  for(Tile tile:tiles.values())if(tile.alarm)return false;
+  return true;
+ }
+ void priorityForAnimation(boolean active){
+  animationPriority=active;
+  if(active&&animationMayPause()){
+   if(!animationPaused){animationPaused=true;freezeSources();}
+  }else if(!active)animationPaused=false;
  }
  void pauseForMap(boolean paused){
   if(mapPaused==paused)return;mapPaused=paused;
@@ -428,6 +439,12 @@ final class DashboardCameras {
  }
  void update(String json){
   observeAlert(json);
+  if(animationPriority&&animationMayPause()){
+   boolean alarm=false;
+   try{JSONArray incoming=new JSONObject(json).getJSONArray("tiles");for(int i=0;i<incoming.length();i++)if(incoming.getJSONObject(i).optBoolean("alarm")){alarm=true;break;}}catch(Exception ignored){alarm=true;}
+   if(!alarm){if(!animationPaused){animationPaused=true;freezeSources();}return;}
+  }
+  animationPaused=false;
   if(stopped||mapPaused||suspended||recording.active()||captureWait!=null){alertWait(stopped?"STOP":mapPaused?"MAP":suspended?"PAUSE":recording.active()?"REC":"CAPTURE");return;}
   try{
    JSONObject data=new JSONObject(json);JSONArray list=data.getJSONArray("tiles");double width=data.getDouble("width");if(width<=0)return;double scale=layer.getWidth()/width;

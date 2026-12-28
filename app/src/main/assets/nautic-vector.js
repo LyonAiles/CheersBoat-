@@ -91,10 +91,10 @@
  let paletteFrame=null;
  function clearPaletteFrame(){
   const frame=paletteFrame;paletteFrame=null;
-  if(frame){clearTimeout(frame.timer);frame.cleanup?.();for(const anim of frame.animations||[])anim.cancel?.();frame.node.remove();frame.filterRoot?.remove();}
+  if(frame){clearTimeout(frame.timer);for(const anim of frame.animations||[])anim.cancel?.();frame.node.remove();frame.filterRoot?.remove();}
   if(typeof host!=='undefined')host.classList?.remove('nautic-palette-dissolve');
  }
- function capturePaletteFrame(engine,valid,done,hold=true){
+ function capturePaletteFrame(engine,valid,done){
   const source=engine.getCanvas?.();
   if(!source?.width||!source?.height||!engine.triggerRepaint||typeof document==='undefined'){done();return;}
   let finished=false,timer=0;
@@ -109,7 +109,7 @@
     const style=window.getComputedStyle(source);
     node.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none';
     node.style.opacity=style.opacity;node.style.filter=style.filter;node.setAttribute('aria-hidden','true');
-    paletteFrame={node,context,held:hold,animations:[],timer:0};
+    paletteFrame={node,animations:[],timer:0};
     // The water-key SVG is rewritten for the incoming palette. Freeze its
     // old coefficients too, or the retained bitmap may flash opaque water.
     const filter=style.filter?.includes('nauticWaterColorKey')&&document.getElementById?.('nauticWaterColorKey');
@@ -118,7 +118,7 @@
      root.setAttribute('width','0');root.setAttribute('height','0');root.setAttribute('aria-hidden','true');root.style.position='absolute';
      copy.id='nauticPaletteFrameKey';root.appendChild(copy);document.body.appendChild(root);paletteFrame.filterRoot=root;node.style.filter='url(#nauticPaletteFrameKey)';
     }
-    host.appendChild(node);if(hold)host.classList.add('nautic-palette-dissolve');else node.style.display='none';
+    host.appendChild(node);host.classList.add('nautic-palette-dissolve');
    }catch(_){clearPaletteFrame();}
    done();
   };
@@ -129,7 +129,6 @@
  function dissolvePaletteFrame(engine,done){
   const frame=paletteFrame;
   if(!frame){done();return;}
-  if(!frame.held){clearPaletteFrame();done();return;}
   const incoming=engine.getCanvas?.();
   host.classList.remove('nautic-palette-dissolve');
   if(!incoming?.animate||!frame.node.animate){clearPaletteFrame();done();return;}
@@ -137,40 +136,7 @@
   frame.animations=[incoming.animate([{opacity:0},{opacity}],{duration,easing:'ease-in-out'}),frame.node.animate([{opacity:frame.node.style.opacity||'1'},{opacity:0}],{duration,easing:'ease-in-out',fill:'forwards'})];
   frame.timer=setTimeout(()=>{if(paletteFrame!==frame)return;clearPaletteFrame();done();},duration);
  }
- // Guard a programmed movement against incomplete tiles. Keep the last
- // complete render (at most one copy every 350ms); only freeze it if a
- // missing tile is detected. Reveal the new view after it has settled.
- function guardTileMotion(engine,valid,launch){
-  const direct=()=>launch(next=>next?.());
-  if(!engine.getCanvas?.()||!engine.triggerRepaint||!engine.on||!engine.areTilesLoaded||engine.areTilesLoaded()===false){direct();return;}
-  capturePaletteFrame(engine,valid,()=>{
-   if(!valid())return;
-   const frame=paletteFrame;if(!frame){direct();return;}
-   let lastCopy=Date.now(),waiting=0;
-   const watch=(rendered=true)=>{
-    if(!valid()||paletteFrame!==frame)return;
-    if(engine.areTilesLoaded()===false||engine.isStyleLoaded?.()===false){
-     if(!frame.held){frame.held=true;frame.node.style.display='';host.classList.add('nautic-palette-dissolve');}
-    }else if(rendered&&!frame.held&&Date.now()-lastCopy>=350){
-     try{frame.context.drawImage(engine.getCanvas(),0,0);lastCopy=Date.now();}catch(_){}
-    }
-   };
-   engine.on('render',watch);frame.cleanup=()=>{engine.off?.('render',watch);clearTimeout(waiting);};
-   launch(next=>{
-    if(!valid()||paletteFrame!==frame)return;
-    watch(false);
-    const deadline=Date.now()+6000;
-    function settle(){
-     if(!valid()||paletteFrame!==frame)return;
-     if(!frame.held||((engine.areTilesLoaded()!==false&&engine.isStyleLoaded?.()!==false)||Date.now()>=deadline)){
-      frame.cleanup();dissolvePaletteFrame(engine,()=>{if(valid())next?.();});return;
-     }
-     waiting=setTimeout(settle,100);
-    }settle();
-   });
-  },false);
- }
- function cancelChartFlight(stop=false){cameraFlightEpoch++;clearPaletteFrame();clearTimeout(raceOrbitTimer);clearTimeout(flightPaletteTimer);raceOrbitTimer=flightPaletteTimer=0;flightHighProjection=false;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
+ function cancelChartFlight(stop=false){window.nauticSetFlightPriority?.(false);cameraFlightEpoch++;clearPaletteFrame();clearTimeout(raceOrbitTimer);clearTimeout(flightPaletteTimer);raceOrbitTimer=flightPaletteTimer=0;flightHighProjection=false;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
  function chartDistance(a,b){
   const rad=Math.PI/180,dy=(b.lat-a.lat)*rad,dx=(b.lon-a.lon)*rad;
   const h=Math.sin(dy/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dx/2)**2;
@@ -195,35 +161,20 @@
   if(!raceTravel)window.nauticLeaveRaceForTravel?.();
   let engine=vector;const origin=engine.getCenter(),dest={lon:target.center[0],lat:target.center[1]};
   const far=!localApproach&&(forceGlobe||chartDistance({lat:origin.lat,lon:origin.lng},dest)>300000||engine.getZoom()<3);
-  cancelStartupFlight();cancelChartFlight(true);const token=cameraFlightEpoch;chartFlightActive=true;steepLandingProjection=target.pitch>=75;
+  cancelStartupFlight();cancelChartFlight(true);const token=cameraFlightEpoch;chartFlightActive=true;window.nauticSetFlightPriority?.(true);steepLandingProjection=target.pitch>=75;
   window.nauticMapFreePan=true;
   const valid=()=>token===cameraFlightEpoch&&engine===vector&&active;
   const empty={top:0,bottom:0,left:0,right:0},speed=Math.max(.5,Math.min(2,(Number(window.nauticAnimationSpeed?.())||.6)/.6));
   const duration=n=>Math.round(n/speed);
-  function stage(camera,next,final=false,before=null){
-   if(!valid())return;
-   const c0=engine.getCenter(),largeMove=Math.abs(engine.getZoom()-camera.zoom)>=1.5||(far&&engine.getZoom()<4&&(Math.abs(c0.lat-camera.center[1])>10||Math.abs(((c0.lng-camera.center[0]+540)%360)-180)>10))||!!before;
-   const launch=finish=>{
-    if(!valid())return;before?.();
-    const c=engine.getCenter();
-    if(Math.abs(c.lat-camera.center[1])<1e-6&&Math.abs(((c.lng-camera.center[0]+540)%360)-180)<1e-6&&Math.abs(engine.getZoom()-camera.zoom)<.001&&Math.abs(engine.getPitch()-camera.pitch)<.001&&Math.abs(engine.getBearing()-camera.bearing)<.001){engine.jumpTo?.(camera);finish(next);return;}
-    engine.once('moveend',()=>{if(!valid())return;finish(()=>{
-     if(!valid())return;const c=engine.getCenter();
-     if(Math.abs(c.lat-camera.center[1])>.03||Math.abs(((c.lng-camera.center[0]+540)%360)-180)>.03||Math.abs(engine.getZoom()-camera.zoom)>.35){
-      if(raceTravel){if(final){engine.jumpTo(camera);next?.();}else land();return;}chartFlightActive=false;flushDeferredPalette();return;
-     }next?.();
-    });});engine.easeTo(camera);
-   };
-   if(largeMove)guardTileMotion(engine,valid,launch);else launch(fn=>fn?.());
+  function stage(camera,next,final=false){
+   if(!valid())return;const c0=engine.getCenter();if(Math.abs(c0.lat-camera.center[1])<1e-6&&Math.abs(((c0.lng-camera.center[0]+540)%360)-180)<1e-6&&Math.abs(engine.getZoom()-camera.zoom)<.001&&Math.abs(engine.getPitch()-camera.pitch)<.001&&Math.abs(engine.getBearing()-camera.bearing)<.001){engine.jumpTo?.(camera);next?.();return;}engine.once('moveend',()=>{if(!valid())return;const c=engine.getCenter();if(Math.abs(c.lat-camera.center[1])>.03||Math.abs(((c.lng-camera.center[0]+540)%360)-180)>.03||Math.abs(engine.getZoom()-camera.zoom)>.35){if(raceTravel){if(final){engine.jumpTo(camera);next?.();}else land();return;}chartFlightActive=false;window.nauticSetFlightPriority?.(false);flushDeferredPalette();return;}next?.();});
+   engine.easeTo(camera);
   }
-  function land(){flightHighProjection=false;if(raceTravel)raceLandingProjection=true;
-   const mercator=raceTravel||steepLandingProjection;
-   stage({...target,duration:duration(far?2200:1400)},()=>{applyGlobe(engine,raceTravel?'mercator':chartProjection());engine.jumpTo({...target});chartFlightActive=false;finish?.();flushDeferredPalette();},true,mercator&&engine.getProjection?.()?.type!=='mercator'?()=>applyGlobe(engine,'mercator'):null);
-  }
+  function land(){flightHighProjection=false;if(raceTravel||steepLandingProjection){if(raceTravel)raceLandingProjection=true;applyGlobe(engine,'mercator');}stage({...target,duration:duration(far?2200:1400)},()=>{applyGlobe(engine,raceTravel?'mercator':chartProjection());engine.jumpTo({...target});chartFlightActive=false;window.nauticSetFlightPriority?.(false);finish?.();flushDeferredPalette();},true);}
   if(!far){land();return true;}
   // Stop high over the destination for any palette replacement. The old
   // engine can be destroyed; retain the flight token and rebind after load.
-  flightHighProjection=true;
+  flightHighProjection=true;applyGlobe(engine,'globe');
   function settleHighPalette(point,next){
    if(!valid())return;
    const wanted=window.nauticPaletteForLocation?.(point);
@@ -238,14 +189,14 @@
       engine=vector;chartFlightActive=true;dissolvePaletteFrame(engine,()=>{if(valid())next();});return;
      }
      if(Date.now()<deadline)flightPaletteTimer=setTimeout(resume,180);
-     else{clearPaletteFrame();flightHighProjection=false;chartFlightActive=false;}
+     else{clearPaletteFrame();flightHighProjection=false;chartFlightActive=false;window.nauticSetFlightPriority?.(false);}
     }resume();
    }
-   if((wanted&&wanted!==vectorPalette)||paletteDeferred)capturePaletteFrame(engine,valid,change);else change();
+   if((wanted&&wanted!==vectorPalette)||paletteDeferred)capturePaletteFrame(engine,valid,change);else if(!wanted)change();else next();
   }
   const highLanding=()=>settleHighPalette(dest,land);
   const crossing=flightSolarCrossing({lat:origin.lat,lon:origin.lng},dest);
-  const highTurn=(center,ms,next)=>stage({center,zoom:globeStart.zoom,pitch:0,bearing:0,padding:empty,duration:duration(ms)},next,false,engine.getProjection?.()?.type!=='globe'?()=>applyGlobe(engine,'globe'):null);
+  const highTurn=(center,ms,next)=>stage({center,zoom:globeStart.zoom,pitch:0,bearing:0,padding:empty,duration:duration(ms)},next);
   const turn=()=>crossing?highTurn([crossing.lon,crossing.lat],Math.max(300,2200*crossing.fraction),()=>settleHighPalette(crossing,()=>highTurn(target.center,Math.max(300,2200*(1-crossing.fraction)),highLanding))):highTurn(target.center,2200,highLanding);
   if(engine.getZoom()<=globeStart.zoom+.3&&engine.getPitch()<=1)turn();
   else stage({center:[origin.lng,origin.lat],zoom:globeStart.zoom,pitch:0,bearing:0,padding:empty,duration:duration(1700)},turn);
@@ -266,11 +217,11 @@
  // zero by MapLibre. Both the race flyover and the manual button use this.
  function rotateChartOrbit(engine,valid,after){
   const centre=engine.getCenter(),zoom=engine.getZoom(),pitch=engine.getPitch(),bearing=engine.getBearing(),padding=engine.getPadding?.();
-  const epoch=cameraFlightEpoch;chartFlightActive=true;let quarter=0;
+  const epoch=cameraFlightEpoch;chartFlightActive=true;window.nauticSetFlightPriority?.(true);let quarter=0;
   function step(){
    if(epoch!==cameraFlightEpoch)return;
-   if(!valid()||engine!==vector){chartFlightActive=false;flushDeferredPalette();return;}
-   if(quarter===4){chartFlightActive=false;flushDeferredPalette();after?.();return;}
+   if(!valid()||engine!==vector){chartFlightActive=false;window.nauticSetFlightPriority?.(false);flushDeferredPalette();return;}
+   if(quarter===4){chartFlightActive=false;window.nauticSetFlightPriority?.(false);flushDeferredPalette();after?.();return;}
    quarter++;engine.once('moveend',step);
    engine.easeTo({center:[centre.lng,centre.lat],zoom,pitch,bearing:bearing+quarter*90,padding,duration:2300,easing:t=>t});
   }step();
@@ -368,15 +319,8 @@
  }
  function showGlobeOverview(){
   if(!active||!vector)return false;
-  const engine=vector,token=cameraFlightEpoch,valid=()=>token===cameraFlightEpoch&&engine===vector&&active;
-  globeOverviewPending=false;window.nauticMapFreePan=true;engine.stop?.();chartFlightActive=true;
-  const launch=finish=>{
-   if(!applyGlobe(engine,'globe')){chartFlightActive=false;finish();return;}
-   engine.once?.('moveend',()=>{if(valid())finish(()=>{chartFlightActive=false;flushDeferredPalette();});});
-   engine.easeTo({zoom:globeStart.zoom,pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:700});
-  };
-  if(window.nauticStartupChartHidden)launch(fn=>fn?.());else guardTileMotion(engine,valid,launch);
-  return true;
+  if(!applyGlobe(vector,'globe'))return false;
+  globeOverviewPending=false;window.nauticMapFreePan=true;vector.stop?.();window.nauticSetFlightPriority?.(true);const token=cameraFlightEpoch;vector.once?.("moveend",()=>{if(token===cameraFlightEpoch)window.nauticSetFlightPriority?.(false);});vector.easeTo({zoom:globeStart.zoom,pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:700});return true;
  }
  window.nauticShowGlobe=()=>{raceLandingProjection=false;steepLandingProjection=false;directResumeView=null;cancelStartupFlight();cancelChartFlight(true);globeOverviewPending=true;window.nauticMapFreePan=true;return showGlobeOverview();};
  function library(){if(window.maplibregl)return Promise.resolve();if(loading)return loading;loading=new Promise((resolve,reject)=>{const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css';document.head.appendChild(css);const script=document.createElement('script');script.src='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js';const timeout=setTimeout(()=>reject(Error('chargement trop long')),20000);script.onload=()=>{clearTimeout(timeout);resolve();};script.onerror=()=>{clearTimeout(timeout);reject(Error('bibliothèque indisponible'));};document.head.appendChild(script);}).finally(()=>{loading=null;});return loading;}
@@ -1472,9 +1416,10 @@
   if(!active||!vector)return;
   const zoom=vector.getZoom(),bearing=vector.getBearing(),bounds=host.getBoundingClientRect?.(),compass=document.getElementById('compass')?.getBoundingClientRect?.(),toolbar=document.querySelector('#mapWrap .sondeur-tools')?.getBoundingClientRect?.();
   const M=window.NauticAISMotion,C=window.NauticAISCore,centre=vector.getCenter(),view={lat:centre.lat,lon:centre.lng},width=bounds?.width||host.clientWidth,pitch=vector.getPitch();let chartBounds;try{chartBounds=vector.getBounds();}catch(_){}
-  const cargoCandidates=[],leaders=[],cargo=window.NauticCargo3D;
+  const flight=window.nauticFlightPriority===true,cargoCandidates=[],leaders=[],cargo=window.NauticCargo3D;
   for(const p of aisPoints){
    const marker=aisMarkers.get(p.id);if(!marker)continue;const el=marker.getElement(),display=C.chartDisplay(p,view,zoom,width);
+   if(flight&&p.ghost){el.style.visibility="hidden";continue;}
    const q=vector.project([p.lon,p.lat]);
    let insideBounds=p.raceSailboat&&pitch>=70||!chartBounds||chartBounds.contains([p.lon,p.lat]);
    if(insideBounds&&p.raceSailboat&&pitch>=70&&vector.unproject&&Number.isFinite(q.x)&&Number.isFinite(q.y)){try{const back=vector.unproject([q.x,q.y]),maxError=Math.max(50,40075016/512/2**zoom*5);insideBounds=Number.isFinite(back?.lat)&&Number.isFinite(back?.lng)&&C.distance(p,{lat:back.lat,lon:back.lng})<maxError;}catch(_){insideBounds=false;}}
@@ -1516,21 +1461,21 @@
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
    el.style.visibility=underCompass?'hidden':'';
    let leader=el.querySelector('.nautic-race-leader');
-   if(p.raceLeader&&!p.ghost&&!underCompass&&window.NauticRace?.leaderCards?.()===true&&!window.NauticRace?.leaderDismissed?.(p.id)){if(!leader){leader=document.createElement('span');leader.className='nautic-race-leader';leader.style.cssText='position:absolute;pointer-events:auto;cursor:pointer;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;font:600 10px/13px sans-serif;color:#f6fcff;text-shadow:0 1px 3px #001c2e;background:#123d5270;border-radius:4px;padding:0 3px';leader.addEventListener('click',e=>{e.stopPropagation();window.NauticRace?.dismissLeader?.(p.id);leader.remove();});el.append(leader);}const expanded=window.NauticRace?.leaderCards?.()===true,caption=expanded?p.label:p.raceLeader;
+   if(!flight&&p.raceLeader&&!p.ghost&&!underCompass&&window.NauticRace?.leaderCards?.()===true&&!window.NauticRace?.leaderDismissed?.(p.id)){if(!leader){leader=document.createElement('span');leader.className='nautic-race-leader';leader.style.cssText='position:absolute;pointer-events:auto;cursor:pointer;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;font:600 10px/13px sans-serif;color:#f6fcff;text-shadow:0 1px 3px #001c2e;background:#123d5270;border-radius:4px;padding:0 3px';leader.addEventListener('click',e=>{e.stopPropagation();window.NauticRace?.dismissLeader?.(p.id);leader.remove();});el.append(leader);}const expanded=window.NauticRace?.leaderCards?.()===true,caption=expanded?p.label:p.raceLeader;
     if(leader.textContent!==caption)leader.textContent=caption;
     leader.style.whiteSpace=expanded?'pre-line':'nowrap';leader.style.padding=expanded?'2px 4px':'0 3px';leader.style.border=expanded?'1px solid #b4e7f380':'none';leader.style.background=expanded?'#123d5280':'#123d5266';
     const lines=caption.split('\n');leaders.push({el,leader,q,rank:p.estimatedRank,w:Math.min(140,Math.max(44,...lines.map(x=>x.length*5.5+10))),h:expanded?lines.length*13+6:13});
    }else leader?.remove();
    // The actual GLB stays selected across zoom and pitch changes. Measure both
    // axes so a bow-on cargo at steep pitch also keeps a readable model.
-   if(!underCompass&&svg&&p.raceSailboat&&cargo?.eligible(p)){
+   if(!flight&&!underCompass&&svg&&p.raceSailboat&&cargo?.eligible(p)){
     const m=p.cargo3D,mpp=40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**zoom);
     const span=cargo.raceSpan(m,zoom,mpp);
     const next=Number.isFinite(azimuth)?M.advance(p,azimuth,Math.max(20,mpp*4)):null,b2=next?vector.project([next.lon,next.lat]):null;
     const angle=b2&&Math.hypot(b2.x-q.x,b2.y-q.y)>.1?Math.atan2(b2.x-q.x,-(b2.y-q.y))*180/Math.PI:45;
     cargoCandidates.push({p,svg,distance:display.distance,span,screen:{x:q.x,y:q.y,width:host.clientWidth||bounds?.width,height:host.clientHeight||bounds?.height,angle,pitch:vector.getPitch()}});
     el.style.width=Math.max(28,Math.min(220,span+8))+'px';el.style.height=Math.max(32,Math.min(220,span+8))+'px';
-   }else if(!underCompass&&svg&&display.visible&&!p.raceSailboat&&cargo?.eligible(p)&&(vector.getProjection?.()?.type!=='globe'||zoom>=6)){
+   }else if(!flight&&!underCompass&&svg&&display.visible&&!p.raceSailboat&&cargo?.eligible(p)&&(vector.getProjection?.()?.type!=='globe'||zoom>=6)){
     const project=(angle,distance)=>{const a=M.advance(p,angle,distance);return vector.project([a.lon,a.lat]);};
     const h=p.hullCourse,m=p.cargo3D,a=project(h,m.length/2),b=project(h+180,m.length/2),c=project(h+90,m.beam/2),d=project(h+270,m.beam/2);
     const w=Math.abs(b.x-a.x)+Math.abs(d.x-c.x),height=Math.abs(b.y-a.y)+Math.abs(d.y-c.y),span=Math.max(w,height);
@@ -1576,7 +1521,8 @@
   }
   cargo?.update(vector,cargoCandidates);
  }
- function paintAISCamera(){paintAISTrails();paintAISMarkers();syncAISZoneVisibility();}
+ function paintAISCamera(){if(!window.nauticFlightPriority)paintAISTrails();paintAISMarkers();syncAISZoneVisibility();}
+ window.addEventListener?.("nauticflightpriority",()=>{if(active&&vector){paintAISCamera();if(!window.nauticFlightPriority){updateWorks();updateSigns();}}});
  window.nauticAISWaterContext=p=>{if(!active||!vector)return null;try{const layers=(vector.getStyle().layers||[]).filter(l=>l.type==='fill'&&(l['source-layer']==='water'||/^water(?:$|[_-])/.test(l.id))).map(l=>l.id);if(!layers.length)return null;const geometries=vector.queryRenderedFeatures(vector.project([p.lon,p.lat]),{layers});let clearance=null;for(const f of geometries){const d=window.NauticAISMotion.shoreDistance(p,f.geometry);if(d!==null)clearance=clearance===null?d:Math.max(clearance,d);}return clearance;}catch(_){return null;}};
  window.nauticAISNetwork=()=>({elements:fairways,local:data});
  // Continental/world-scale observations use the provider's own lightweight
@@ -1909,6 +1855,7 @@
   }finally{updateDataCounter();window.nauticSetDataUpdating?.(false);}
  }
  async function updateWorks(force=false){
+  if(window.nauticFlightPriority&&!force)return;
   if(!worksCollectionEnabled()){status.hidden=true;renderWorks();return;}
   status.hidden=false;
   if(busy){if(force){await worksTask;return updateWorks(true);}return;}
@@ -2074,6 +2021,7 @@
   throw Error([...new Set(errors)].join(' / '));
  }
  function updateSigns(force=false,localOnly=false){
+  if(window.nauticFlightPriority&&!force)return;
   const area=signArea();
   if(!signsEnabled()||!area){signButton.hidden=true;return;}
   const tiles=window.NauticLocalData?.signTiles(area)||[],idf=isIdfView(area);
@@ -2385,9 +2333,7 @@
  window.nauticAISTakeoff=()=>{
   if(!active||!vector||wrap.classList.contains('nautic-no-chart'))return false;
   const engine=vector,c=engine.getCenter(),width=Math.max(200,host.clientWidth||wrap.clientWidth||430),z=Math.log2(40075017*Math.max(.01,Math.cos(c.lat*Math.PI/180))*width/(512*1000000)),duration=Math.round(1500/window.nauticAnimationSpeed());
-  takeoffView={lat:c.lat,lon:c.lng,zoom:engine.getZoom(),bearing:engine.getBearing()};cancelStartupFlight();cancelChartFlight(true);window.nauticMapFreePan=true;window.nauticCloseAISPopups?.();engine.stop?.();const token=cameraFlightEpoch,valid=()=>token===cameraFlightEpoch&&engine===vector&&active;chartFlightActive=true;
-  const launch=finish=>{lightFlight(engine,duration);engine.once?.('moveend',()=>{if(valid())finish(()=>{chartFlightActive=false;flushDeferredPalette();});});engine.easeTo({center:[c.lng,c.lat],zoom:Math.max(engine.getMinZoom?.()??0,z),pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration});};
-  guardTileMotion(engine,valid,launch);return true;
+  takeoffView={lat:c.lat,lon:c.lng,zoom:engine.getZoom(),bearing:engine.getBearing()};cancelStartupFlight();cancelChartFlight(true);window.nauticMapFreePan=true;window.nauticCloseAISPopups?.();engine.stop?.();window.nauticSetFlightPriority?.(true);const token=cameraFlightEpoch;engine.once?.("moveend",()=>{if(token===cameraFlightEpoch)window.nauticSetFlightPriority?.(false);});lightFlight(engine,duration);engine.easeTo({center:[c.lng,c.lat],zoom:Math.max(engine.getMinZoom?.()??0,z),pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration});return true;
  };
  window.nauticAISLand80=()=>{
   if(!active||!vector||wrap.classList.contains('nautic-no-chart'))return false;
@@ -2400,10 +2346,10 @@
  };
  window.nauticFlattenChart=()=>{
   if(!active||!vector||wrap.classList.contains('nautic-no-chart'))return false;
-  cancelStartupFlight();cancelChartFlight(true);const engine=vector,token=cameraFlightEpoch,c=engine.getCenter(),zoom=engine.getZoom(),bearing=engine.getBearing(),padding=engine.getPadding?.(),pitch=engine.getPitch()<=1?80:0;chartFlightActive=true;
+  cancelStartupFlight();cancelChartFlight(true);const engine=vector,token=cameraFlightEpoch,c=engine.getCenter(),zoom=engine.getZoom(),bearing=engine.getBearing(),padding=engine.getPadding?.(),pitch=engine.getPitch()<=1?80:0;chartFlightActive=true;window.nauticSetFlightPriority?.(true);
   if(!window.nauticMapFreePan)window.nauticSetChartPitch?.(pitch);
   if(pitch===80){steepLandingProjection=true;applyGlobe(engine,'mercator');}
-  engine.once('moveend',()=>{if(token!==cameraFlightEpoch||engine!==vector)return;chartFlightActive=false;flushDeferredPalette();});
+  engine.once('moveend',()=>{if(token!==cameraFlightEpoch||engine!==vector)return;chartFlightActive=false;window.nauticSetFlightPriority?.(false);flushDeferredPalette();});
   engine.easeTo({center:[c.lng,c.lat],zoom,bearing,padding,pitch,duration:Math.round(900/window.nauticAnimationSpeed())});return true;
  };
  window.nauticAISLand=p=>{
@@ -2549,7 +2495,7 @@
    alertMarkers.set(entry.time, marker);
   }
  }
- window.nauticEvery(syncSondeurAlerts, 1000, true);
+ window.nauticEvery(syncSondeurAlerts, 1000, true,true);
  window.addEventListener('nautic-chart-layers',event=>{
   const key=event.detail;
   if(key==='all'||key==='works'){signButton.hidden=!signsEnabled()||!signs.length;lastRender='';renderWorks();updateWorks();if(signsEnabled())updateSigns();}

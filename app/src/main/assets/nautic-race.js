@@ -153,6 +153,7 @@
  const newsInterval=15*60000;
  function stopNews(){clearTimeout(newsTimer);newsTimer=0;newsRequest?.abort();newsRequest=null;root.NauticAndroid?.stopRaceComment?.();}
  function watchNews(){
+  if(root.nauticFlightPriority)return;
   clearTimeout(newsTimer);newsTimer=0;
   if(!opened||!foreground||doc.hidden||selectedId!=='sydney-hobart-2026')return;
   if(newsRequest)return;
@@ -169,7 +170,7 @@
   }).catch(()=>{}).finally(()=>{clearTimeout(deadline);if(newsRequest===ctl){newsRequest=null;if(!fitted&&(official.size||rows.size||!request))fit();watchNews();}});
  }
 
- function speakLatest(){if(!landed||!opened||!foreground||doc.hidden||!latestNews)return;const lang=root.NauticCatalog?.language?.()||'fr',bulletin=newsBulletin(latestNews,selectedId,lang);if(bulletin)root.NauticAndroid?.speakRaceComment?.(selectedId,bulletin.id,bulletin.message,lang);}
+ function speakLatest(){if(root.nauticFlightPriority||!landed||!opened||!foreground||doc.hidden||!latestNews)return;const lang=root.NauticCatalog?.language?.()||'fr',bulletin=newsBulletin(latestNews,selectedId,lang);if(bulletin)root.NauticAndroid?.speakRaceComment?.(selectedId,bulletin.id,bulletin.message,lang);}
  function restoreOfficial(){try{const data=JSON.parse(root.localStorage.getItem('cheersboat-race-official:'+selectedId)||'null'),records=officialFleet(data,selectedId);if(records){official=records;latestNews=data;}}catch(_){}}
  function roster(){if(!official.size)return fleet;const all=[...official.values()].map((b,i)=>({...byName.get(b.key),name:b.name,color:byName.get(b.key)?.color||colors[i%colors.length]}));return official.size>=fleet.length?all:[...all,...fleet.filter(b=>!official.has(normalize(b.name)))];}
  // The session is opt-in. Leaving the chart does not stop reception.
@@ -258,6 +259,7 @@
  function cancel(){clearTimeout(timer);timer=0;generation++;request?.abort();request=null;}
  function schedule(){clearTimeout(timer);if(!isActive())return;timer=setTimeout(refresh,Math.max(1000,nextAllowed-Date.now()));}
  async function refresh(){
+  if(root.nauticFlightPriority)return;
   if(!isActive()||request)return;
   if(Date.now()<nextAllowed){schedule();return;}
   const token=++generation,controller=new AbortController();request=controller;nextAllowed=Date.now()+interval();phase='Recherche…';notify();
@@ -347,6 +349,7 @@
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stopNews();else watchNews();if(!tracking)return;if(!doc.hidden){notify();refresh();}schedule();});
  root.addEventListener('nauticaisready',()=>{if(opened&&!fitted&&(official.size||rows.size||!request&&phase!=='Recherche…'))fit();});
  root.addEventListener('nauticstartupmap',()=>{if(opened&&!fitted&&(official.size||rows.size||!request&&phase!=='Recherche…'))fit();});
+ root.addEventListener('nauticflightpriority',()=>{if(!root.nauticFlightPriority){watchNews();speakLatest();refresh();}});
  root.addEventListener('nauticmapfollow',close);
  root.addEventListener('pagehide',()=>{stopNews();if(cacheLoaded)saveRaceCache();tracking=false;cancel();});
 })(typeof window==='undefined'?globalThis:window);

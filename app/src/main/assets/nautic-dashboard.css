@@ -1174,3 +1174,6 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 /* Keep the outgoing globe frame visible until the incoming palette is ready. */
 #nauticVectorMap.nautic-palette-dissolve .maplibregl-canvas{visibility:hidden!important}
 #nauticVectorMap.nautic-palette-dissolve :is(.nautic-ais-map-marker,.nautic-ais-trails-overlay,.nautic-ais-vessel-popup){visibility:hidden!important}
+
+/* Do not redraw prediction paths during programmed camera movement. */
+html.nautic-flight-priority .nautic-ais-trails-overlay{visibility:hidden!important}

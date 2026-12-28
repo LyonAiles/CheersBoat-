@@ -505,6 +505,7 @@ public class MainActivity extends Activity {
   });}
   @JavascriptInterface public void captureSavFeedback(int number,String key,String description){runOnUiThread(()->beginSavFeedback(number,key,description));}
   @JavascriptInterface public void openNotes(){runOnUiThread(()->{dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show(savSelectionActive);});}
+  @JavascriptInterface public void animationPriority(boolean active){runOnUiThread(()->{if(dashboardCameras!=null)dashboardCameras.priorityForAnimation(active);});}
   @JavascriptInterface public void mapInteraction(boolean active){runOnUiThread(()->{mapManipulating=active;if(dashboardCameras!=null)dashboardCameras.pauseForMap(active);});}
   @JavascriptInterface public void tidalWaterways(int request,double lat,double lon,boolean loire){
    if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;

@@ -2,7 +2,21 @@
 (()=>{
  const root=window,bridge=root.NauticAndroid;let releaseTimer=null,watchdog=null,pointers=new Set(),waiters=[];
  Object.defineProperty(root,'nauticMapPointerCount',{configurable:true,get:()=>pointers.size});
- root.nauticMapInteracting=false;root.nauticQuietMode=false;
+ root.nauticMapInteracting=false;root.nauticQuietMode=false;root.nauticFlightPriority=false;
+ // A programmed flight does not defer GPS fixes or stop recordings.
+ let flightRelease=0,flightWatchdog=0;
+ function flightState(value){
+  if(root.nauticFlightPriority===value)return;
+  root.nauticFlightPriority=value;document.documentElement.classList.toggle('nautic-flight-priority',value);
+  try{bridge?.animationPriority?.(value);}catch(_){}
+  root.dispatchEvent(new Event('nauticflightpriority'));
+  if(!value)root.nauticDashboardResume?.();
+ }
+ root.nauticSetFlightPriority=value=>{
+  clearTimeout(flightRelease);clearTimeout(flightWatchdog);
+  if(value){flightState(true);flightWatchdog=setTimeout(()=>flightState(false),60000);}
+  else if(root.nauticFlightPriority)flightRelease=setTimeout(()=>flightState(false),650);
+ };
  // All camera moves (drag, city search, route overview) use the same free-pan flag.
  // Boat weather remains valid for the boat, never for a remotely explored location.
  let freePan=false;
@@ -18,7 +32,7 @@
   root.dispatchEvent(new Event('nauticdatapriority'));
   if(!root.nauticDataUpdating)root.nauticDashboardResume?.();
  };
- root.nauticEvery=(callback,delay,priority=false)=>setInterval(()=>{if(!root.nauticDataUpdating&&!root.nauticMapInteracting&&(!root.nauticQuietMode||priority))callback();},delay);
+ root.nauticEvery=(callback,delay,priority=false,flightSafe=false)=>setInterval(()=>{if(!root.nauticDataUpdating&&!root.nauticMapInteracting&&(!root.nauticQuietMode||priority)&&(!root.nauticFlightPriority||flightSafe))callback();},delay);
  root.nauticMapIdle=()=>root.nauticMapInteracting?new Promise(resolve=>waiters.push(resolve)):Promise.resolve();
  function finish(){clearTimeout(releaseTimer);clearTimeout(watchdog);pointers.clear();if(!root.nauticMapInteracting)return;root.nauticMapInteracting=false;try{bridge?.mapInteraction?.(root.nauticDataUpdating||root.nauticQuietMode);}catch(_){}for(const done of waiters.splice(0))done();if(root.nauticDeferredPosition){const p=root.nauticDeferredPosition;root.nauticDeferredPosition=null;onPos(p);}if(!root.nauticQuietMode)root.nauticDashboardResume?.();root.dispatchEvent(new Event('nauticmapidle'));}
  function begin(){clearTimeout(releaseTimer);clearTimeout(watchdog);if(!root.nauticMapInteracting){root.nauticMapInteracting=true;try{bridge?.mapInteraction?.(true);}catch(_){}root.dispatchEvent(new Event('nauticmapbusy'));}watchdog=setTimeout(finish,30000);}
@@ -27,7 +41,7 @@
   el.addEventListener('pointerdown',e=>{if(e.target.closest?.('#nauticMapToolbar,.sondeur-tools,button,input,select,textarea,a,label,summary,[role="button"]:not(.map-camera-view)'))return;pointers.add(e.pointerId);begin();},{capture:true,passive:true});
   root.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);end();},{capture:true,passive:true});root.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);end();},{capture:true,passive:true});
   el.addEventListener('pointermove',()=>{if(pointers.size)begin();},{passive:true});el.addEventListener('wheel',()=>{begin();end();},{capture:true,passive:true});
-  root.addEventListener('blur',finish);document.addEventListener('visibilitychange',()=>{if(document.hidden)finish();});
+  root.addEventListener('blur',finish);document.addEventListener('visibilitychange',()=>{if(document.hidden){finish();clearTimeout(flightRelease);clearTimeout(flightWatchdog);flightState(false);}});
  }
  root.nauticResumeMapFollow=()=>{root.nauticMapFreePan=false;root.dispatchEvent(new Event('nauticmapfollow'));};
  root.nauticSetQuietMode=value=>{root.nauticQuietMode=!!value;try{bridge?.mapInteraction?.(root.nauticDataUpdating||root.nauticQuietMode||root.nauticMapInteracting);}catch(_){}if(!root.nauticQuietMode&&!root.nauticMapInteracting)root.nauticDashboardResume?.();root.dispatchEvent(new Event('nauticquietchange'));};

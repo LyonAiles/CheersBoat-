@@ -118,19 +118,6 @@ try{
  assert.equal(frameClasses.size,0);assert.equal(animations.length,2);assert.equal(fadeDone,false);assert.equal(removedFrame,false);
  queued();assert.ok(fadeDone&&removedFrame);
  delete projectionTest.host;delete projectionTest.document;delete projectionTest.window.getComputedStyle;
- // Guarded motion never blanks a complete map, but retains the last
- // complete render if a tile gap appears during the programmed flight.
- let tileReady=true,renderHandler,finishedMotion,guardComplete=false;
- const tileEngine={...captureEngine,on:(name,fn)=>{renderHandler=fn;},off:(name,fn)=>{if(renderHandler===fn)renderHandler=null;},areTilesLoaded:()=>tileReady,isStyleLoaded:()=>true};
- projectionTest.host={classList:{add:x=>frameClasses.add(x),remove:x=>frameClasses.delete(x)},appendChild:n=>assert.equal(n,frameNode)};
- projectionTest.document={createElement:()=>frameNode};projectionTest.window.getComputedStyle=()=>({opacity:'.45',filter:'none'});
- projectionTest.guardTileMotion(tileEngine,()=>true,finish=>{finishedMotion=finish;});
- assert.equal(frameClasses.size,0,'complete tiles preserve uninterrupted camera motion');
- tileReady=false;renderHandler();assert.ok(frameClasses.has('nautic-palette-dissolve'),'incomplete tiles hold the last complete frame');
- finishedMotion(()=>guardComplete=true);assert.equal(guardComplete,false);assert.ok(frameClasses.has('nautic-palette-dissolve'));
- tileReady=true;queued();assert.equal(guardComplete,false);assert.equal(frameClasses.size,0,'crossfade only after new tiles settle');
- queued();assert.equal(guardComplete,true);
- delete projectionTest.host;delete projectionTest.document;delete projectionTest.window.getComputedStyle;
  // Sky clipping follows the pitched surface and its translated optical centre.
  const horizonEngine={getPitch:()=>78,getProjection:()=>({type:'mercator'}),getPadding:()=>({top:140,bottom:0})};
  assert.equal(context.aisShipOnSurface(horizonEngine,{x:200,y:90},600),false);

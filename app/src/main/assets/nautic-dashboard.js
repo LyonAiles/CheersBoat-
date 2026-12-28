@@ -511,7 +511,7 @@
    captureButton:controlBounds(captureTool)}));
   if(!hidden&&alertViewPending){logOperation(46,'SEND',alertTrace.number+':'+alertTrace.time);alertViewPending=false;}
  }
- window.nauticEvery(()=>{numberButtons();refresh();previews();},800);
+ window.nauticEvery(()=>{refresh();if(!window.nauticFlightPriority){numberButtons();previews();}else if(alertViewPending||alertTrace||trematage.classList.contains('trematage-alert'))previews(true);},800,false,true);
  window.nauticDashboardResume=()=>{if(window.nauticDataUpdating)return;refresh();previews(true);};
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.nauticDashboardResume();else{freezeHttpPreviews();previews();}});window.addEventListener('resize',previews);
  new MutationObserver(previews).observe($('dialog'),{attributes:true,attributeFilter:['open']});
