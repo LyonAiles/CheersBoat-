@@ -8,12 +8,13 @@
  root.nauticFlightSpeed=()=>sessionSpeed;
  function showFlightSpeed(active){
   const wrap=document.getElementById('mapWrap');if(!wrap)return;
+  const outside=document.querySelector('#app .gauges')||wrap.parentElement;if(!outside)return;
   if(!speedControl){
    const box=document.createElement('label');box.id='nauticFlightSpeed';box.hidden=true;
    const title=document.createElement('span'),range=document.createElement('input');title.textContent='Vitesse animation';range.type='range';range.min='0.3';range.max='1.2';range.step='0.05';range.setAttribute('aria-label','Vitesse animation');
    range.addEventListener('input',()=>{sessionSpeed=Number(range.value);title.textContent='Vitesse animation · '+Math.round(sessionSpeed/.6*100)+' %';});
    range.addEventListener('pointerdown',()=>clearTimeout(sliderTimer));range.addEventListener('pointerup',()=>{if(!root.nauticFlightPriority)sliderTimer=setTimeout(()=>{box.hidden=true;},5000);});
-   box.append(title,range);wrap.append(box);speedControl={box,title,range};
+   box.append(title,range);outside.append(box);outside.classList.add('nautic-flight-speed-host');speedControl={box,title,range};
   }
   clearTimeout(sliderTimer);const {box,title,range}=speedControl;
   const value=sessionSpeed??Math.max(.3,Math.min(1.2,Number(root.nauticAnimationSpeed?.())||.6));range.value=String(value);title.textContent='Vitesse animation · '+Math.round(value/.6*100)+' %';
@@ -26,6 +27,7 @@
   showFlightSpeed(value);root.dispatchEvent(new Event('nauticflightpriority'));
   if(!value)root.nauticDashboardResume?.();
  }
+ root.nauticInterruptFlightForAlert=()=>{if(!root.nauticFlightPriority)return;root.nauticCancelCameraFlight?.();clearTimeout(flightRelease);clearTimeout(flightWatchdog);flightState(false);};
  root.nauticSetFlightPriority=value=>{
   clearTimeout(flightRelease);clearTimeout(flightWatchdog);
   if(value){flightState(true);flightWatchdog=setTimeout(()=>flightState(false),60000);}

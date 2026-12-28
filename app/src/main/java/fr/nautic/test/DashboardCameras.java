@@ -100,6 +100,9 @@ final class DashboardCameras {
   animationPriority=active;
   if(active&&animationMayPause()){
    if(!animationPaused){animationPaused=true;freezeSources();}
+   // The map-only test hides native map previews too, not the surveillance service.
+   for(Tile tile:tiles.values())if(isMapView(tile.id))tile.frame.setVisibility(View.INVISIBLE);
+   for(TextView button:new TextView[]{qualityButton,medallionButton,axisButton,captureButton})if(button!=null)button.setVisibility(View.INVISIBLE);
   }else if(!active)animationPaused=false;
  }
  void pauseForMap(boolean paused){

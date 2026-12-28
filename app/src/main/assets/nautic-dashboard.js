@@ -248,6 +248,7 @@
   if(time<=lastPresentedAlert){logOperation(46,'SKIP',trace+' OLD');return;}
   lastPresentedAlert=time;
   alertViewPending=true;
+  window.nauticInterruptFlightForAlert?.();
   const mobile=number===44,camera=mobile?Number(index):2;
   const requested={camera:[1,2,3].includes(camera)?camera:1,lens:mobile?1:2};
   alertTrace={number,time,camera:requested.camera,lens:requested.lens};alertWaitReason='';

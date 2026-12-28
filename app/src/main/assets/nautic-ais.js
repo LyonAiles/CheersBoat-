@@ -319,7 +319,7 @@
  }
  function scheduleAnimation(){if(!window.nauticFlightPriority&&!animationFrame&&transitions.size&&foreground&&!document.hidden)animationFrame=requestAnimationFrame(()=>{animationFrame=0;const now=Date.now();if(now-lastAnimationPaint>=50){lastAnimationPaint=now;presentFrame(now);}scheduleAnimation();});}
  function presentFrame(now){return window.nauticResources?window.nauticResources.measure('AIS',()=>presentAISFrame(now)):presentAISFrame(now);}
- function presentAISFrame(now){const points=frameCache.points.map(p=>({...p})),features=[...frameCache.geo.features];
+ function presentAISFrame(now){if(window.nauticFlightPriority)return;const points=frameCache.points.map(p=>({...p})),features=[...frameCache.geo.features];
   for(const [id,t]of transitions){const point=points.find(p=>p.id===id);if(!point||point.remote||!smooth||!foreground||document.hidden){transitions.delete(id);continue;}if(t.start===null)t.start=now;const p=window.NauticAISTrails.interpolate(t.from,t.to,now-t.start);if(p.done){transitions.delete(id);continue;}Object.assign(point,{lat:p.lat,lon:p.lon,label:point.label});for(let i=0;i<features.length;i++){const f=features[i];if(f.properties.mmsi===id&&f.properties.rearTerminal){const coords=f.geometry.coordinates.map(c=>[...c]);coords[coords.length-1]=[p.lon,p.lat];features[i]={...f,geometry:{...f.geometry,coordinates:coords}};}}
    const target=points.find(g=>g.id===id+'-ghost'&&g.reset);
    if(target){
