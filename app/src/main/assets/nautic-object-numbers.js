@@ -594,10 +594,22 @@
   {"id":"postcardRestart","number":1083,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"available"},"translations":{"fr":{"name":"Rejouer","help":"Revenir au début de la simulation."},"en":{"name":"Replay","help":"Restart the simulation."},"nl":{"name":"Opnieuw afspelen","help":"Herstart de simulatie."}}},
   {"id":"postcardSeek","number":1084,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"available"},"translations":{"fr":{"name":"Progression de la simulation","help":"Se déplacer dans la lecture."},"en":{"name":"Simulation progress","help":"Seek through playback."},"nl":{"name":"Voortgang simulatie","help":"Spoel door de simulatie."}}},
   {"id":"postcardBack","number":1085,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"available"},"translations":{"fr":{"name":"Retour au journal","help":"Quitter la carte postale."},"en":{"name":"Back to logbook","help":"Leave the postcard."},"nl":{"name":"Terug naar logboek","help":"Verlaat de ansichtkaart."}}},
+  {"id":"postcardCapture","number":1086,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"available"},"translations":{"fr":{"name":"Capturer le parcours","help":"Créer des images de la carte 3D sans modifier la navigation."},"en":{"name":"Capture the route","help":"Create 3D chart images without changing navigation."},"nl":{"name":"Traject vastleggen","help":"Maak 3D-kaartbeelden zonder de navigatie te wijzigen."}}},
+  {"id":"postcardViewCapture","number":1087,"family":"bateau","group":"log","location":{"screen":"logbook","steps":["logCard","journalPostcard"],"status":"conditional"},"translations":{"fr":{"name":"Voir la capture","help":"Afficher ou masquer la vue générale capturée."},"en":{"name":"View capture","help":"Show or hide the captured overview."},"nl":{"name":"Bekijk opname","help":"Toon of verberg de vastgelegde overzichtskaart."}}},
  ];
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_postcard_capture","translations":{"fr":"Capturer le parcours","en":"Capture the route","nl":"Traject vastleggen"}},
+  {"id":"ui_postcard_capture_view","translations":{"fr":"Voir la capture","en":"View capture","nl":"Bekijk opname"}},
+  {"id":"ui_postcard_capture_hide","translations":{"fr":"Masquer la capture","en":"Hide capture","nl":"Verberg opname"}},
+  {"id":"ui_postcard_capture_caption","translations":{"fr":"Capture de la carte","en":"Chart capture","nl":"Kaartopname"}},
+  {"id":"ui_postcard_capture_overview","translations":{"fr":"Capture de la carte · vue du parcours","en":"Chart capture · route overview","nl":"Kaartopname · trajectoverzicht"}},
+  {"id":"ui_postcard_capture_progress","translations":{"fr":"Capture en cours","en":"Capturing","nl":"Opname bezig"}},
+  {"id":"ui_postcard_capture_ready","translations":{"fr":"Captures prêtes","en":"Captures ready","nl":"Opnamen gereed"}},
+  {"id":"ui_postcard_capture_partial","translations":{"fr":"Captures partielles · réessayer","en":"Partial captures · retry","nl":"Gedeeltelijke opnamen · opnieuw proberen"}},
+  {"id":"ui_postcard_capture_unavailable","translations":{"fr":"Capture indisponible · réessayer","en":"Capture unavailable · retry","nl":"Opname niet beschikbaar · opnieuw proberen"}},
+
   {"id":"ui_postcard_title","translations":{"fr":"Carte postale","en":"Postcard","nl":"Ansichtkaart"}},
   {"id":"ui_postcard_illustration","translations":{"fr":"Image d’illustration","en":"Illustrative image","nl":"Illustratieve afbeelding"}},
   {"id":"ui_postcard_drawing","translations":{"fr":"Tracé indicatif · aucune navigation réelle","en":"Indicative route · no real navigation","nl":"Indicatieve route · geen echte navigatie"}},
