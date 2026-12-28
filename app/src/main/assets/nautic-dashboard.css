@@ -1222,3 +1222,21 @@ html.nautic-flight-priority #mapWrap :is(.maplibregl-marker,.maplibregl-popup,.m
 .postcard-map #postcardCapturePreview small{height:24px;box-sizing:border-box;text-align:center}
 .postcard-map .postcard-photo{z-index:2}
 #postcardOverview[hidden],#postcardPrevFrame[hidden],#postcardNextFrame[hidden]{display:none!important}
+
+/* Travel replay: preserve as much of the moving chart as possible. */
+.postcard-map .postcard-photo{width:min(30%,112px);padding:3px;right:7px;bottom:28px}
+.postcard-map .postcard-photo img{height:clamp(38px,7vh,65px)}
+.postcard-map .postcard-photo div{padding:3px 2px;gap:1px}
+.postcard-map .postcard-photo strong{font-size:.77em}
+.postcard-map .postcard-photo small{font-size:.62em}
+.postcard-player .dialogActions{margin:0;gap:4px}
+.postcard-player .postcard-capture-actions button,.postcard-player .postcard-play-actions button{flex:1 1 auto;min-width:0}
+@media (orientation:portrait){
+ #dialog.nautic-postcard-dialog:not(.nautic-full){width:calc(100vw - 12px);max-width:calc(100vw - 12px);padding:7px;max-height:94dvh}
+ #dialog.nautic-postcard-dialog .dialogTop{margin-bottom:4px;padding-bottom:3px}
+ #dialog.nautic-postcard-dialog .postcard-player{gap:4px}
+ #dialog.nautic-postcard-dialog #postcardMap{height:clamp(260px,49dvh,560px)}
+ #dialog.nautic-postcard-dialog .postcard-player button{min-height:36px;padding:4px 6px;font-size:12px}
+ #dialog.nautic-postcard-dialog .postcard-player .postcard-note{margin:0}
+ #dialog.nautic-postcard-dialog .postcard-player>small{font-size:.68em}
+}

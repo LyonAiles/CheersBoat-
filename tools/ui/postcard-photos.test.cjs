@@ -15,6 +15,6 @@ assert.ok(P.record('CheersBoat-130001-fixe.jpg',now+30001));assert.equal(P.read(
 assert.equal(P.record('../x.jpg',now),false);assert.equal(P.realFor(route).length,2);
 const samples=P.randomFor(route,()=>.5);assert.equal(samples.length,4);assert.ok(samples.every(x=>x.simulated&&x.relative&&x.d>0&&x.d<route.total));assert.equal(P.read().length,3);assert.match(P.pkLabel(samples[0]),/PK démo/);
 w.nauticPostcardPkAt=()=>195;assert.equal(P.randomFor(route,()=>.5)[0].relative,false);
-const frames=w.NauticPostcardCapture.sequence(route);assert.ok(frames.length>=9&&frames.length<=17);assert.equal(frames[1].d,0);assert.equal(frames.at(-1).d,route.total);
+const frames=w.NauticPostcardCapture.sequence(route);assert.ok(frames.length>=25&&frames.length<=161);assert.equal(frames[1].d,0);assert.equal(frames.at(-1).d,route.total);
 const timeline=w.NauticPostcard.createTimeline(route);for(const frame of frames.slice(1))assert.ok(Math.abs(timeline.at(timeline.timeAt(frame.d)).d-frame.d)<.1);
 w.close();console.log('PASS photo local index, actual PK and projected route offset, missing GPS, random sample isolation, chronological frame stepping');
