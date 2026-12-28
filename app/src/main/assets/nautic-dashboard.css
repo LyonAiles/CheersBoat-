@@ -1259,3 +1259,7 @@ html.nautic-flight-priority #mapWrap :is(.maplibregl-marker,.maplibregl-popup,.m
 
 /* During the 1065 or race orbit only boat markers are exempt from flight isolation. */
 html.nautic-flight-priority.nautic-orbit-visible #mapWrap .maplibregl-marker.nautic-ais-map-marker{display:block!important}
+/* Postcard story stays on the chart; toolbar and navigation controls are not captured. */
+#postcardLiveStory{position:absolute;inset:0;width:100%;height:100%;z-index:465;pointer-events:none}
+#postcardLiveStory[hidden]{display:none!important}
+#mapWrap:has(#nauticSignButton:not([hidden])) :is(#postcardLiveTest,#postcardLivePanel){top:calc(var(--sondeur-toolbar-height,36px) + 52px)}

@@ -636,6 +636,7 @@
   {"id":"ui_postcard_prev_frame","translations":{"fr":"Image précédente","en":"Previous frame","nl":"Vorig beeld"}},
   {"id":"ui_postcard_next_frame","translations":{"fr":"Image suivante","en":"Next frame","nl":"Volgend beeld"}},
   {"id":"ui_postcard_camera_photo","translations":{"fr":"Photo de caméra","en":"Camera photo","nl":"Camerafoto"}},
+  {"id":"ui_postcard_nearby_town","translations":{"fr":"Passage à proximité","en":"Passing nearby","nl":"Passage in de buurt"}},
   {"id":"ui_postcard_sim_photo","translations":{"fr":"Photo simulée","en":"Simulated photo","nl":"Gesimuleerde foto"}},
   {"id":"ui_postcard_sim_shot","translations":{"fr":"Prise de vue simulée","en":"Simulated shot","nl":"Gesimuleerde opname"}},
   {"id":"ui_postcard_image_frame","translations":{"fr":"Image","en":"Frame","nl":"Beeld"}},
