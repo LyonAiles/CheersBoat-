@@ -83,10 +83,15 @@
  function raceSpan(m,zoom,mpp){return Math.max(26+Math.max(0,Math.min(24,(zoom-8)*4)),m.length/Math.max(.00001,mpp));}
  // Clip-space rendering of the actual GLB: works across globe and Mercator,
  // and retains an oblique view of the sails even at zero map pitch.
+ // The AIS marker is geographically anchored but its visual size is a
+ // screen-space convention, not a physical footprint. It grows monotonically
+ // with zoom without depending on camera depth or the map perspective.
+ function screenSpan(m,zoom,mpp,minSpan=22){return Math.max(minSpan,Math.min(220,Math.max(minSpan,m.length/Math.max(.00001,mpp))));}
  function raceMatrix(screen,m,span){
-  const w=Math.max(1,screen.width),h=Math.max(1,screen.height),r=screen.angle*Math.PI/180,c=Math.cos(r),d=Math.sin(r),tilt=Math.max(38,Math.min(70,screen.pitch||0))*Math.PI/180;
-  const s=span/MODELS.voilier.length,b=s*m.beam/MODELS.voilier.beam/(m.length/MODELS.voilier.length),v=s*Math.sqrt(m.beam/MODELS.voilier.beam/(m.length/MODELS.voilier.length)),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  return [-c*b*2/w,d*b*cp*2/h,d*b*sp*.00001,0, 0,v*sp*2/h,-v*cp*.00001,0, d*s*2/w,c*s*cp*2/h,c*s*sp*.00001,0, screen.x*2/w-1,1-screen.y*2/h,-.98,1];
+  const spec=MODELS[m.family||'cargo'],w=Math.max(1,screen.width),h=Math.max(1,screen.height),r=screen.angle*Math.PI/180,c=Math.cos(r),d=Math.sin(r),tilt=Math.max(28,Math.min(70,screen.pitch||0))*Math.PI/180;
+  const cp=Math.cos(tilt),sp=Math.sin(tilt),lengthScale=span/Math.max(.2,Math.hypot(d,c*cp))/spec.length;
+  const b=lengthScale*m.beam/MODELS[m.family||'cargo'].beam/(m.length/spec.length),v=lengthScale*Math.sqrt(m.beam/spec.beam/(m.length/spec.length));
+  return [-c*b*2/w,d*b*cp*2/h,d*b*sp*.00001,0, 0,v*sp*2/h,-v*cp*.00001,0, d*lengthScale*2/w,c*lengthScale*cp*2/h,c*lengthScale*sp*.00001,0, screen.x*2/w-1,1-screen.y*2/h,-.98,1];
  }
  function displayScale(span,minSpan=22){return Number.isFinite(span)&&span>0?clamp(minSpan/span,1,64):0;}
  // Restricted GLB 2.0 reader for the original Nautic asset. Fail closed if its layout changes.
@@ -230,35 +235,53 @@
  }
  // The gallery renders the actual bundled GLB in a separate, local WebGL
  // context, never a fake AIS contact and never a second MapLibre map.
- function galleryMatrix(spec,angle,width,height){
-  const r=angle*Math.PI/180,c=Math.cos(r),d=Math.sin(r),sx=1.55/spec.length,sy=sx*width/height,tilt=.48,up=.87;
-  return [c*sx,-d*tilt*sy,d*.35*sx,0, 0,up*sy,-.2*sx,0, d*sx,c*tilt*sy,-c*.35*sx,0, 0,-.17,0,1];
+ function galleryMatrix(spec,angle,width,height,elevation=28,zoom=1){
+  const r=angle*Math.PI/180,c=Math.cos(r),d=Math.sin(r),e=clamp(elevation,8,80)*Math.PI/180,cp=Math.cos(e),sp=Math.sin(e);
+  const sx=1.5/spec.length*Math.min(1,height/width)*clamp(zoom,.65,4),sy=sx*width/height,depth=.7/spec.length;
+  // Positive camera elevation: the nearer waterline is lower in the image.
+  // Keep the depth basis independent of zoom, so enlarged meshes aren't clipped.
+  return [c*sx,d*sp*sy,d*cp*depth,0, 0,cp*sy,-sp*depth,0, d*sx,-c*sp*sy,-c*cp*depth,0, 0,-.13,0,1];
+ }
+ function galleryGesture(view,previous,next){
+  if(previous.length!==next.length||!next.length)return {...view};
+  const dx=next[0].x-previous[0].x,dy=next[0].y-previous[0].y;
+  if(next.length===1)return {...view,angle:(view.angle+dx*.7+360)%360,elevation:clamp(view.elevation-dy*.5,8,80)};
+  const vector=points=>({x:points[1].x-points[0].x,y:points[1].y-points[0].y}),a=vector(previous),b=vector(next),before=Math.hypot(a.x,a.y),after=Math.hypot(b.x,b.y);
+  if(before<8||after<8)return {...view};
+  const twist=Math.atan2(a.x*b.y-a.y*b.x,a.x*b.x+a.y*b.y)*180/Math.PI;
+  return {...view,angle:(view.angle+twist+360)%360,zoom:clamp(view.zoom*after/before,.65,4)};
  }
  function openGallery(back){
   const doc=root.document;if(!doc||typeof root.modal!=='function')return;
   const tr=s=>root.NauticCatalog?.uiText(s)??s;
-  root.modal(tr('Galerie des bateaux 3D'),'<div class="vessel-gallery"><select id="vesselGalleryType"></select><canvas id="vesselGalleryCanvas" aria-label="Bateau 3D"></canvas><img id="vesselGalleryFallback" alt="" hidden><small id="vesselGalleryDimensions"></small><div class="dialogActions"><button id="vesselGalleryPause" data-i18n>Pause</button><button id="vesselGalleryBack" data-i18n>Retour</button></div></div>');
+  root.modal(tr('Galerie des bateaux 3D'),'<div class="vessel-gallery"><select id="vesselGalleryType"></select><canvas id="vesselGalleryCanvas" aria-label="Bateau 3D"></canvas><img id="vesselGalleryFallback" alt="" hidden><small id="vesselGalleryDimensions"></small><div class="dialogActions"><button id="vesselGalleryPause" aria-pressed="true" data-i18n>Rotation automatique</button><button id="vesselGalleryBack" data-i18n>Retour</button></div></div>');
   const get=id=>doc.getElementById(id),select=get('vesselGalleryType'),canvas=get('vesselGalleryCanvas'),fallback=get('vesselGalleryFallback'),pause=get('vesselGalleryPause'),dialog=get('dialog');
   const labels={cargo:'Cargo fluvial',passager:'Passagers',plaisance:'Plaisance',voilier:'Voilier',peche:'Pêche',militaire:'Militaire',remorqueur:'Remorqueur',service:'Service',drague:'Drague',catamaran:'Catamaran',citerne:'Citerne',pousseur:'Pousseur',croisiere:'Croisière',secours:'Secours',bac:'Bac'};
   for(const key of Object.keys(MODELS)){const option=doc.createElement('option');option.value=key;option.textContent=tr(labels[key]);select.append(option);}
-  let gl=null,s={gpu:new Map(),unavailable:new Set(),hidden:[]},angle=25,play=true,frame=0,last=null,closed=false;
+  let gl=null,s={gpu:new Map(),unavailable:new Set(),hidden:[]},view={angle:25,elevation:28,zoom:1},play=true,frame=0,last=null,closed=false,dirty=true;
   try{gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(gl)resources(s,gl);}catch(_){gl=null;}
   const clean=()=>{if(closed)return;closed=true;root.cancelAnimationFrame?.(frame);if(gl)try{dispose(s,gl);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch(_){}};
   const draw=now=>{
    if(!canvas.isConnected||!dialog?.open){clean();return;}
-   if(last!=null&&play)angle=(angle+Math.min(100,now-last)*.025)%360;last=now;
+   if(last!=null&&play){view.angle=(view.angle+Math.min(100,now-last)*.025)%360;dirty=true;}last=now;
    const key=select.value||'cargo',spec=MODELS[key];get('vesselGalleryDimensions').textContent=spec.length+' × '+spec.beam+' m';
-   const w=Math.max(200,canvas.clientWidth),h=Math.max(180,canvas.clientHeight),ratio=Math.min(2,root.devicePixelRatio||1);if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);}
+   const w=Math.max(200,canvas.clientWidth),h=Math.max(180,canvas.clientHeight),ratio=Math.min(2,root.devicePixelRatio||1);if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);dirty=true;}
    const g=gl&&(geometry(s,gl,spec.high)||geometry(s,gl,spec.low));
    canvas.hidden=!g;fallback.hidden=!!g;
-   if(g){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.055,.20,.27,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(s.program);gl.bindVertexArray(g.vao);gl.uniformMatrix4fv(s.uniforms.mvp,false,Float32Array.from(galleryMatrix(spec,angle,w,h)));gl.uniform3fv(s.uniforms.ais,[.17,.54,.67]);gl.uniform3f(s.uniforms.inverseScale,1,1,1);gl.uniform1f(s.uniforms.opacity,1);gl.drawArrays(gl.TRIANGLES,0,g.count);gl.bindVertexArray(null);}
-   else if(fallback.getAttribute('src')!=='models/'+key+'_profile.png')fallback.src='models/'+key+'_profile.png';
-   frame=root.requestAnimationFrame(draw);
+   if(g&&dirty){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.055,.20,.27,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(s.program);gl.bindVertexArray(g.vao);gl.uniformMatrix4fv(s.uniforms.mvp,false,Float32Array.from(galleryMatrix(spec,view.angle,w,h,view.elevation,view.zoom)));gl.uniform3fv(s.uniforms.ais,[.17,.54,.67]);gl.uniform3f(s.uniforms.inverseScale,1,1,1);gl.uniform1f(s.uniforms.opacity,1);gl.drawArrays(gl.TRIANGLES,0,g.count);gl.bindVertexArray(null);}
+   else if(!g&&fallback.getAttribute('src')!=='models/'+key+'_profile.png')fallback.src='models/'+key+'_profile.png';
+   dirty=false;frame=root.requestAnimationFrame(draw);
   };
-  pause.onclick=()=>{play=!play;pause.textContent=tr(play?'Pause':'Lecture');};
-  get('vesselGalleryBack').onclick=()=>{clean();back?.();};select.onchange=()=>{angle=25;};
+  const setPlay=value=>{play=value;pause.setAttribute('aria-pressed',String(play));pause.classList.toggle('active',play);};
+  pause.textContent=tr('Rotation automatique');setPlay(true);pause.onclick=()=>setPlay(!play);
+  const pointers=new Map(),positions=()=>[...pointers.values()].slice(0,2);
+  canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();setPlay(false);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
+  canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;e.preventDefault();const before=positions();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});view=galleryGesture(view,before,positions());dirty=true;});
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>pointers.delete(e.pointerId));
+  canvas.addEventListener('wheel',e=>{e.preventDefault();setPlay(false);view.zoom=clamp(view.zoom*Math.exp(-e.deltaY*.002),.65,4);dirty=true;},{passive:false});
+  get('vesselGalleryBack').onclick=()=>{clean();back?.();};select.onchange=()=>{view={angle:25,elevation:28,zoom:1};dirty=true;};
   frame=root.requestAnimationFrame(draw);
  }
- const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS,galleryMatrix,openGallery};
+ const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS,screenSpan,galleryMatrix,galleryGesture,openGallery};
  if(typeof module!=='undefined')module.exports=api;else root.NauticCargo3D=api;
 })(typeof window!=='undefined'?window:globalThis);

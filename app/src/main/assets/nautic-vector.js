@@ -1491,11 +1491,12 @@
    const svg=el.querySelector('svg');
    // One readable floor in both SVG and GLB; crossing a rendering threshold cannot shrink the hull.
    if(svg)minSpan=Math.max(minSpan,Number(svg.getAttribute('width'))||0,Number(svg.getAttribute('height'))||0);
+   if(p.cargo3D&&!p.raceSailboat&&cargo?.screenSpan)minSpan=cargo.screenSpan(p.cargo3D,zoom,40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**zoom),minSpan);
    if(matrix&&svg){
     const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height'));
     const [a0,b0,c0,d0]=matrix,span=Math.max(Math.abs(a0)*w+Math.abs(c0)*h,Math.abs(b0)*w+Math.abs(d0)*h);
     // Real hulls keep a readable minimum even near the horizon; preserve the projected axes.
-    const desired=span>0?Math.min(Math.max(minSpan,display.maxSpan),Math.max(minSpan,span)):span;
+    const desired=span>0?minSpan:span;
     const shown=span>0&&desired!==span?matrix.map(v=>v*desired/span):matrix;
     const transform='matrix('+shown.join(',')+',0,0)';
     if(svg._nauticAISMatrix!==transform){svg.style.transform=transform;svg._nauticAISMatrix=transform;}
@@ -1527,17 +1528,12 @@
     cargoCandidates.push({p,svg,distance:display.distance,span,screen:{x:q.x,y:q.y,width:host.clientWidth||bounds?.width,height:host.clientHeight||bounds?.height,angle,pitch:vector.getPitch()}});
     el.style.width=Math.max(28,Math.min(220,span+8))+'px';el.style.height=Math.max(32,Math.min(220,span+8))+'px';
    }else if((!flight||orbit)&&!underCompass&&svg&&display.visible&&!p.raceSailboat&&cargo?.eligible(p)&&(vector.getProjection?.()?.type!=='globe'||zoom>=6)){
-    const project=(angle,distance)=>{const a=M.advance(p,angle,distance);return vector.project([a.lon,a.lat]);};
-    const h=p.hullCourse,m=p.cargo3D,a=project(h,m.length/2),b=project(h+180,m.length/2),c=project(h+90,m.beam/2),d=project(h+270,m.beam/2);
-    const w=Math.abs(b.x-a.x)+Math.abs(d.x-c.x),height=Math.abs(b.y-a.y)+Math.abs(d.y-c.y),span=Math.max(w,height);
-    const scale=cargo.displayScale(span,minSpan);
-    if(scale>0&&span*scale>=minSpan-.1){
-     cargoCandidates.push({p,svg,distance:display.distance,scale,span});
-     // The 3D hull may extend beyond the viewport at close zoom; keep the
-     // tactile frame bounded to the chart, without shrinking the actual model.
-     el.style.width=Math.max(size[0],Math.min(bounds?.width||220,220,Math.ceil(w*scale+20)))+'px';
-     el.style.height=Math.max(size[1],Math.min(bounds?.height||220,220,Math.ceil(height*scale+24)))+'px';
-    }
+    const m=p.cargo3D,mpp=40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**zoom);
+    const span=cargo.screenSpan(m,zoom,mpp,minSpan);
+    const next=M.advance(p,p.hullCourse,Math.max(20,mpp*4)),b2=vector.project([next.lon,next.lat]);
+    const angle=Math.hypot(b2.x-q.x,b2.y-q.y)>.1?Math.atan2(b2.x-q.x,-(b2.y-q.y))*180/Math.PI:(p.hullCourse-bearing);
+    cargoCandidates.push({p,svg,distance:display.distance,span,screen:{x:q.x,y:q.y,width:host.clientWidth||bounds?.width||430,height:host.clientHeight||bounds?.height||600,angle,pitch}});
+    el.style.width=Math.max(size[0],Math.min(240,span+12))+'px';el.style.height=Math.max(size[1],Math.min(240,span+12))+'px';
    }
   }
   // Keep the title, hulls and cards in separate screen areas. The actual

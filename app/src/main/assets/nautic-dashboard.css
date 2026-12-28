@@ -1251,7 +1251,8 @@ html.nautic-flight-priority #mapWrap :is(.maplibregl-marker,.maplibregl-popup,.m
 }
 
 /* Temporary main-map postcard trial. */
-#postcardLiveTest{position:absolute;z-index:470;left:8px;top:calc(var(--sondeur-toolbar-height,36px) + 10px);width:42px;height:42px;border-radius:12px;background:#124c65d9;color:white;font-size:19px;border:1px solid #8cc0d1}
+#postcardLiveTest{position:absolute;z-index:5;left:3px;top:50%;transform:translateY(-50%);width:clamp(44px,32%,64px);height:44px;padding:8px;border-radius:12px;background:transparent;color:#def6ff;font-size:18px;border:1px solid #8cc0d180;touch-action:manipulation}
+#app .left>#logCard h3:has(#postcardLiveTest){padding-left:clamp(44px,32%,64px);box-sizing:border-box;width:100%}
 #postcardLivePanel{position:absolute;z-index:474;left:8px;top:calc(var(--sondeur-toolbar-height,36px) + 10px);max-width:calc(100% - 88px);padding:9px;display:grid;gap:6px;color:white;background:#123d50ed;border-radius:10px;font-size:12px}
 #postcardLivePanel[hidden],#postcardLiveTest[hidden],#postcardLivePanel [hidden]{display:none!important}
 #postcardLivePanel img{max-width:100%;max-height:42vh;object-fit:contain}
@@ -1262,7 +1263,7 @@ html.nautic-flight-priority.nautic-orbit-visible #mapWrap .maplibregl-marker.nau
 /* Postcard story stays on the chart; toolbar and navigation controls are not captured. */
 #postcardLiveStory{position:absolute;inset:0;width:100%;height:100%;z-index:465;pointer-events:none}
 #postcardLiveStory[hidden]{display:none!important}
-#mapWrap:has(#nauticSignButton:not([hidden])) :is(#postcardLiveTest,#postcardLivePanel){top:calc(var(--sondeur-toolbar-height,36px) + 52px)}
+#mapWrap:has(#nauticSignButton:not([hidden])) #postcardLivePanel{top:calc(var(--sondeur-toolbar-height,36px) + 52px)}
 
 .postcard-video-archive{display:grid;gap:8px;margin:6px 0}
 .postcard-video-row{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;width:100%;padding:10px;border-radius:10px}
@@ -1271,3 +1272,6 @@ html.nautic-flight-priority.nautic-orbit-visible #mapWrap .maplibregl-marker.nau
 .vessel-gallery{display:grid;gap:8px;text-align:center}
 #vesselGalleryCanvas,#vesselGalleryFallback{width:100%;height:clamp(210px,42vh,360px);object-fit:contain;background:#103746;border-radius:12px}
 #vesselGalleryCanvas[hidden],#vesselGalleryFallback[hidden]{display:none}
+
+#vesselGalleryCanvas{touch-action:none;cursor:grab}#vesselGalleryCanvas:active{cursor:grabbing}
+#vesselGalleryPause[aria-pressed="true"]{background:#236e7e;border-color:#a4e1f4}

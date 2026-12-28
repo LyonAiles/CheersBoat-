@@ -158,9 +158,9 @@
   panel.innerHTML='<strong data-i18n>Simulation · carte principale</strong><small>10 km · 100 images/km · 21 images/s · MP4</small><span id="postcardLiveStatus" role="status"></span><div><button id="postcardLiveStop" data-i18n>Arrêter</button><button id="postcardLiveReplay" data-i18n hidden>Rejouer</button><button id="postcardLiveClose" data-i18n>Fermer</button></div>';
   panel.querySelectorAll('[data-i18n]').forEach(node=>{node.textContent=text(node.textContent);});
   overlay=doc.createElement('canvas');overlay.id='postcardLiveStory';overlay.hidden=true;overlay.setAttribute('aria-hidden','true');
-  wrap.append(button,panel,overlay);const $=id=>doc.getElementById(id),status=$('postcardLiveStatus'),stop=$('postcardLiveStop'),again=$('postcardLiveReplay');let savedId=null;
+  const log=doc.getElementById('logCard');(log?.querySelector('h3')||log||wrap).append(button);wrap.append(panel,overlay);const $=id=>doc.getElementById(id),status=$('postcardLiveStatus'),stop=$('postcardLiveStop'),again=$('postcardLiveReplay');let savedId=null;
   $('postcardLiveClose').onclick=close;stop.onclick=()=>controller?.abort();
-  button.onclick=setup;startRecording=async(settings)=>{
+  button.onclick=e=>{e.stopPropagation();setup();};button.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.stopPropagation();e.preventDefault();button.click();}};startRecording=async(settings)=>{
    close();const token=++generation;panel.hidden=false;button.hidden=true;again.hidden=true;stop.hidden=false;status.textContent=text('Préparation…');savedId=null;
    const route=longRoute(),lengthKm=10,totalFrames=1001+(settings.stack?42:0);let lastStory=null,error=null;
    if(!route||route.total<10000){status.textContent=text('Aucun trajet enregistré.');stop.hidden=true;return;}

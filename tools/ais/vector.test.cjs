@@ -34,11 +34,13 @@ try{
  const cargo=require('../../app/src/main/assets/nautic-cargo-3d.js');let candidates=[];
  context.window.NauticCargo3D={...cargo,update:(_map,rows)=>{candidates=rows;}};
  const model={...directional,cargo3D:{length:85,beam:9.5}};
+ let previousSpan=0;
  for(const [z,pitch] of [[12,70],[16,70],[19,70],[22,70],[16,0]]){
   camera.zoom=z;camera.pitch=pitch;context.window.nauticVectorAIS(geo,[model,{...model,id:'ghost-cargo',ghost:true}]);
   assert.equal(candidates.length,1,'cargo selected at zoom '+z+' pitch '+pitch);
   assert.equal(candidates[0].p.id,model.id);
-  assert.ok(candidates[0].scale>=1);
+  const candidate=candidates[0];assert.ok(candidate.screen,'screen-space GLB no longer shrinks with map perspective');assert.ok(candidate.span>=40);if(pitch===70){assert.ok(candidate.span>=previousSpan);previousSpan=candidate.span;}
+  assert.equal(candidate.screen.x,200);assert.equal(candidate.screen.y,200);
  }
  context.window.nauticVectorAIS(geo,[{...directional,raceSailboat:true,estimatedRank:1,raceLeader:'≈1 Test',cargo3D:cargo.descriptor({raceSailboat:true},1)}]);
  assert.equal(markers[0].el.querySelector('.nautic-race-leader'),null);

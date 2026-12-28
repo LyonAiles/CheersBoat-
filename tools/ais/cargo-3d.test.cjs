@@ -122,3 +122,23 @@ const fleet=Array.from({length:182},(_,i)=>({p:{...p,id:'race'+i,raceSailboat:tr
 assert.equal(C.displayScale(10,42),4.2);assert.equal(C.displayScale(100,42),1);assert.equal(C.displayScale(.01,42),64);
 
 for(const spec of Object.values(C.MODELS)){const a=C.galleryMatrix(spec,0,430,260),b=C.galleryMatrix(spec,90,430,260);assert.equal(a.length,16);assert.ok(a.every(Number.isFinite));assert.notDeepEqual(a,b);}
+
+// Positive elevation shows the deck: a near bow is lower and closer.
+const g=C.galleryMatrix(C.MODELS.cargo,0,430,260,28,1);
+assert.ok(g[9]<0&&g[10]<0&&g[5]>0&&g[6]<0);
+const enlarged=C.galleryMatrix(C.MODELS.cargo,0,430,260,28,2);
+assert.ok(Math.abs(enlarged[0]-2*g[0])<1e-8);assert.equal(enlarged[10],g[10]);
+const view={angle:25,elevation:28,zoom:1};
+const manual=C.galleryGesture(view,[{x:0,y:0}],[{x:60,y:-40}]);
+assert.ok(manual.angle>25&&manual.elevation>28);
+const pinch=C.galleryGesture(view,[{x:0,y:0},{x:50,y:0}],[{x:0,y:0},{x:0,y:100}]);
+assert.equal(pinch.zoom,2);assert.equal(pinch.angle,115);
+for(const [family,spec] of Object.entries(C.MODELS)){
+ const model={family,length:spec.length,beam:spec.beam};let prev=0;
+ for(let z=8;z<=22;z++){const span=C.screenSpan(model,z,40075016/(512*2**z),42);assert.ok(span>=prev&&span>=42&&span<=220);prev=span;}
+ for(const pitch of [0,45,70])for(const angle of [0,45,90,180]){
+  const m=C.raceMatrix({width:430,height:600,x:215,y:300,pitch,angle},model,75);
+  const projectedLength=Math.hypot(m[8]*430/2,m[9]*600/2)*spec.length;
+  assert.ok(Math.abs(projectedLength-75)<.01,'screen span independent of pitch and heading');
+ }
+}
