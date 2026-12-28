@@ -48,6 +48,7 @@
  let dispose=()=>{};
  function open(origin='journal',preferredId){
   dispose();
+  root.NauticPostcardLive?.close();
   const archive=root.nauticPostcardRoutes?.()||{},available=choices(archive),demo=demoRoute();
   const routes=[...available.routes];if(demo)routes.push(demo);
   const preferred=routes.find(item=>item.id===preferredId)||available.preferred;
@@ -106,7 +107,14 @@
   }
   function stop(){running=false;if(frame)root.cancelAnimationFrame(frame);frame=0;last=null;setPlay();}
   function tick(now){if(disposed||!player.isConnected||!dialog.open){dispose();return;}if(doc.hidden){stop();return;}
-   if(last!==null)elapsed=Math.min(timeline.duration,elapsed+Math.min(100,now-last));last=now;render();
+   if(last!==null){
+    let next=Math.min(timeline.duration,elapsed+Math.min(100,now-last));
+    if(sequenceFrames.length&&!capturePreview.hidden&&!overviewMode&&frameShown>=0){
+     if(!$('postcardCapturedImage').complete)next=elapsed;
+     else if(frameShown+1<sequenceFrames.length)next=Math.min(next,timeline.timeAt(sequenceFrames[frameShown+1].d));
+    }
+    elapsed=next;
+   }last=now;render();
    if(elapsed>=timeline.duration){stop();return;}frame=root.requestAnimationFrame(tick);
   }
   function start(){if(!route||running)return;if(overviewMode){overviewMode=false;frameShown=-2;}if(elapsed>=timeline.duration)elapsed=0;running=true;last=null;setPlay();frame=root.requestAnimationFrame(tick);}

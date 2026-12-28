@@ -15,7 +15,7 @@
  if(typeof map!=='undefined')map?.on?.('moveend',()=>{legacyTidalMoving=false;if(!active)tidalMotion(false);});
 
  function viewportWorks(){
-  if(window.nauticFlightPriority||!window.nauticMapFreePan)return;
+  if(mainPostcardSession||window.nauticFlightPriority||!window.nauticMapFreePan)return;
   clearTimeout(workMoveTimer);workMoveTimer=setTimeout(()=>{
    if(window.nauticFlightPriority)return;
    const c=(active&&vector?vector:map)?.getCenter();if(!c)return;
@@ -81,6 +81,7 @@
  const globeStart={center:{lat:20,lng:5},zoom:1.55,pitch:0,bearing:0};
  // One cancellable camera itinerary for distant targets: rise to the
  // original globe altitude, turn towards the destination, then descend.
+ let mainPostcardSession=null;
  let cameraFlightEpoch=0,chartFlightActive=false,paletteDeferred=false,raceLandingProjection=false,steepLandingProjection=false,raceOrbitTimer=0,flightHighProjection=false,flightPaletteTimer=0;
  const chartProjection=()=>flightHighProjection?'globe':steepLandingProjection||raceLandingProjection&&window.NauticRace?.active?.()===true?'mercator':options.mapProjection;
  function flushDeferredPalette(){
@@ -137,7 +138,7 @@
   frame.animations=[incoming.animate([{opacity:0},{opacity}],{duration,easing:'ease-in-out'}),frame.node.animate([{opacity:frame.node.style.opacity||'1'},{opacity:0}],{duration,easing:'ease-in-out',fill:'forwards'})];
   frame.timer=setTimeout(()=>{if(paletteFrame!==frame)return;clearPaletteFrame();done();},duration);
  }
- function cancelChartFlight(stop=false){window.nauticSetFlightPriority?.(false);cameraFlightEpoch++;clearPaletteFrame();clearTimeout(raceOrbitTimer);clearTimeout(flightPaletteTimer);raceOrbitTimer=flightPaletteTimer=0;flightHighProjection=false;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
+ function cancelChartFlight(stop=false){mainPostcardSession?.cancel();window.nauticSetFlightPriority?.(false);cameraFlightEpoch++;clearPaletteFrame();clearTimeout(raceOrbitTimer);clearTimeout(flightPaletteTimer);raceOrbitTimer=flightPaletteTimer=0;flightHighProjection=false;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
  function chartDistance(a,b){
   const rad=Math.PI/180,dy=(b.lat-a.lat)*rad,dx=(b.lon-a.lon)*rad;
   const h=Math.sin(dy/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dx/2)**2;
@@ -311,7 +312,7 @@
  window.addEventListener('nauticgpsfix',startupGPSFlight);
  window.addEventListener('nautic-race-change',()=>{if(!window.NauticRace?.active())raceLandingProjection=false;syncGlobeOverlays();});window.addEventListener('nauticstartupmap',syncRaceTitle);
  if(typeof setInterval==='function')setInterval(()=>{if(active&&vector?.getZoom()<6)refreshSolarNight();},60000);
- wrap.addEventListener('pointerdown',e=>{if(e.isTrusted&&!e.target.closest?.('#nauticMapToolbar')){cancelStartupFlight();cancelChartFlight(true);}});
+ wrap.addEventListener('pointerdown',e=>{if(e.isTrusted&&!e.target.closest?.('#nauticMapToolbar,#postcardLivePanel,#postcardLiveTest')){cancelStartupFlight();cancelChartFlight(true);}});
 
  window.nauticCancelCameraFlight=()=>{cancelStartupFlight();cancelChartFlight(true);};
  function applyGlobe(engine,projection){
@@ -326,6 +327,22 @@
  }
  window.nauticShowGlobe=()=>{raceLandingProjection=false;steepLandingProjection=false;directResumeView=null;cancelStartupFlight();cancelChartFlight(true);globeOverviewPending=true;window.nauticMapFreePan=true;return showGlobeOverview();};
  function library(){if(window.maplibregl)return Promise.resolve();if(loading)return loading;loading=new Promise((resolve,reject)=>{const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css';document.head.appendChild(css);const script=document.createElement('script');script.src='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js';const timeout=setTimeout(()=>reject(Error('chargement trop long')),20000);script.onload=()=>{clearTimeout(timeout);resolve();};script.onerror=()=>{clearTimeout(timeout);reject(Error('bibliothèque indisponible'));};document.head.appendChild(script);}).finally(()=>{loading=null;});return loading;}
+ // The test borrows only the visible camera. The real position and trip stay untouched.
+ window.nauticMainPostcardTest=async(route,opts)=>{
+  if(!active||!vector||!vector.isStyleLoaded?.()||window.nauticStartupChartHidden||chartFlightActive)throw Error('map not ready');
+  const engine=vector,center=engine.getCenter(),saved={center:[center.lng,center.lat],zoom:engine.getZoom(),bearing:engine.getBearing(),pitch:engine.getPitch(),padding:engine.getPadding?.()},projection=engine.getProjection?.()?.type,free=window.nauticMapFreePan;
+  cancelStartupFlight();cancelChartFlight(true);clearTimeout(workMoveTimer);
+  const controller=new AbortController();let restored=false;
+  const restore=()=>{
+   if(restored)return;restored=true;
+   try{if(engine===vector&&active){if(projection)applyGlobe(engine,projection);engine.jumpTo(saved);}}finally{mainPostcardSession=null;chartFlightActive=false;window.nauticMapFreePan=free;lastCamera=null;flushDeferredPalette();}
+  };
+  const cancel=()=>{controller.abort();restore();};mainPostcardSession={cancel};chartFlightActive=true;window.nauticMapFreePan=true;
+  const outer=()=>controller.abort();opts.signal?.addEventListener('abort',outer,{once:true});
+  if(opts.signal?.aborted)outer();
+  try{applyGlobe(engine,'mercator');return await window.NauticPostcardLive.run(engine,route,{...opts,signal:controller.signal});}
+  finally{opts.signal?.removeEventListener('abort',outer);restore();}
+ };
  window.nauticLoadPostcardMap=()=>library();
  window.nauticPostcardMapStyle=()=>({style:'https://tiles.openfreemap.org/styles/'+(vectorPalette||palette(options.mapPalette)),pitch:typeof mapPitch==='number'?mapPitch:65});
  async function start(view=null){if(directResumeView){view=directResumeView;directResumeView=null;cancelStartupFlight();globeOverviewPending=false;}if(!view&&!globeOverviewPending){const p=window.nauticMapDisplayFix||stableFix||latest;view=window.nauticRaceInitialView?.()||(Number.isFinite(p?.lat)&&Number.isFinite(p?.lon)?{center:{lat:p.lat,lng:p.lon},zoom:Math.max(13,map?.getZoom()||14),pitch:mapPitch,bearing:heading??0}:null);}if(globeOverviewPending)view={...(view||{}),zoom:globeStart.zoom,pitch:0,bearing:0};window.nauticStartupChartState?.('loading');const generation=++request;try{await library();if(generation!==request||navigationMapEngine(options.mapEngine)!=='vector')return;host.style.display='block';
@@ -437,9 +454,9 @@
   });
   vector.on('error',e=>{if(window.nauticStartupChartHidden&&(e.sourceId||e.tile)&&!String(e.sourceId||e.tile?.sourceId||'').startsWith('nautic-'))startupTileError=true;if(!loaded)notice('Chargement vectoriel…');});
   vector.getCanvas().addEventListener('webglcontextlost',e=>{e.preventDefault();if(generation===request)fallback('Ressources graphiques insuffisantes');});
-  vector.on('movestart',()=>{if(active)tidalMotion(true);});vector.on('moveend',()=>{if(active)tidalMotion(false);});
-  vector.on('moveend',viewportWorks);vector.on('moveend',()=>window.dispatchEvent(new Event('nautic-weather-map-settled')));
-  vector.on('dragstart',e=>{if((e.originalEvent?.touches?.length||window.nauticMapPointerCount||0)<2)window.nauticMapFreePan=true;});vector.on('move',()=>{window.nauticNorthBearing?.(vector.getBearing());if(window.nauticMapFreePan&&!window.nauticFlightPriority)positionBoat();});
+  vector.on('movestart',()=>{if(active&&!mainPostcardSession)tidalMotion(true);});vector.on('moveend',()=>{if(active&&!mainPostcardSession)tidalMotion(false);});
+  vector.on('moveend',viewportWorks);vector.on('moveend',()=>{if(!mainPostcardSession)window.dispatchEvent(new Event('nautic-weather-map-settled'));});
+  vector.on('dragstart',e=>{if((e.originalEvent?.touches?.length||window.nauticMapPointerCount||0)<2)window.nauticMapFreePan=true;});vector.on('move',()=>{window.nauticNorthBearing?.(vector.getBearing());if(!mainPostcardSession&&window.nauticMapFreePan&&!window.nauticFlightPriority)positionBoat();});
   vector.on('rotate',()=>{if(!chartFlightActive&&window.nauticMapInteracting){userMapRotation=(heading??0)-vector.getBearing();manualRotationUntil=Date.now()+8000;}});
   vector.on('rotateend',e=>{if(!chartFlightActive&&(e.originalEvent||window.nauticMapInteracting)){userMapRotation=(heading??0)-vector.getBearing();manualRotationUntil=Date.now()+8000;}});
   let resumeAfterZoom=false;

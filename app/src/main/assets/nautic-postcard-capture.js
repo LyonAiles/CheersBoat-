@@ -40,13 +40,7 @@
   const dl=(b.lon-a.lon)*r,la=a.lat*r,lb=b.lat*r;
   return Math.atan2(Math.sin(dl)*Math.cos(lb),Math.cos(la)*Math.sin(lb)-Math.sin(la)*Math.cos(lb)*Math.cos(dl))/r;
  }
- function snapshot(engine,signal,canvas){
-  return new Promise((resolve,reject)=>{
-   let timer;
-   const done=(error,image)=>{clearTimeout(timer);engine.off('render',render);signal?.removeEventListener('abort',cancel);error?reject(error):resolve(image);};
-   const cancel=()=>done(new Error('cancelled'));
-   const render=()=>{
-    try{
+ function captureRendered(engine,canvas){
      const source=engine.getCanvas();if(!source.width||!source.height)throw Error('empty map');
      const scale=Math.min(1,760/Math.max(source.width,source.height));
      const width=Math.round(source.width*scale),height=Math.round(source.height*scale);if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;
@@ -55,7 +49,16 @@
      // No dashboard/controls are captured. Preserve attribution in the actual image.
      ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(0,canvas.height-18,canvas.width,18);
      ctx.fillStyle='#15394a';ctx.font='11px sans-serif';ctx.fillText('© OpenStreetMap contributors · OpenMapTiles · OpenFreeMap',5,canvas.height-5);
-     done(null,canvas.toDataURL('image/jpeg',.76));
+     return canvas.toDataURL('image/jpeg',.76);
+ }
+ function snapshot(engine,signal,canvas){
+  return new Promise((resolve,reject)=>{
+   let timer;
+   const done=(error,image)=>{clearTimeout(timer);engine.off('render',render);signal?.removeEventListener('abort',cancel);error?reject(error):resolve(image);};
+   const cancel=()=>done(new Error('cancelled'));
+   const render=()=>{
+    try{
+     done(null,captureRendered(engine,canvas));
     }catch(error){done(error);}
    };
    if(signal?.aborted)return cancel();
@@ -99,6 +102,6 @@
    }
   }finally{try{engine?.remove();}finally{host.remove();}}
  }
- root.NauticPostcardCapture={collect,itinerary,sequence,direction,captureSize,maxDensity,frameCount};
+ root.NauticPostcardCapture={collect,itinerary,sequence,direction,captureSize,maxDensity,frameCount,captureRendered};
  if(typeof module==='object')module.exports=root.NauticPostcardCapture;
 })(typeof window==='object'?window:globalThis);
