@@ -138,7 +138,8 @@
   frame.animations=[incoming.animate([{opacity:0},{opacity}],{duration,easing:'ease-in-out'}),frame.node.animate([{opacity:frame.node.style.opacity||'1'},{opacity:0}],{duration,easing:'ease-in-out',fill:'forwards'})];
   frame.timer=setTimeout(()=>{if(paletteFrame!==frame)return;clearPaletteFrame();done();},duration);
  }
- function cancelChartFlight(stop=false){mainPostcardSession?.cancel();window.nauticSetFlightPriority?.(false);cameraFlightEpoch++;clearPaletteFrame();clearTimeout(raceOrbitTimer);clearTimeout(flightPaletteTimer);raceOrbitTimer=flightPaletteTimer=0;flightHighProjection=false;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
+ function showOrbitBoats(value){window.nauticOrbitVisible=!!value;if(typeof document!=='undefined')document.documentElement?.classList.toggle('nautic-orbit-visible',!!value);}
+ function cancelChartFlight(stop=false){showOrbitBoats(false);mainPostcardSession?.cancel();window.nauticSetFlightPriority?.(false);cameraFlightEpoch++;clearPaletteFrame();clearTimeout(raceOrbitTimer);clearTimeout(flightPaletteTimer);raceOrbitTimer=flightPaletteTimer=0;flightHighProjection=false;chartFlightActive=false;if(stop)vector?.stop?.();flushDeferredPalette();}
  function chartDistance(a,b){
   const rad=Math.PI/180,dy=(b.lat-a.lat)*rad,dx=(b.lon-a.lon)*rad;
   const h=Math.sin(dy/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dx/2)**2;
@@ -207,11 +208,11 @@
  // One turn after the destination's day/night palette has settled. Four
  // quarter turns prevent the bearing normalizer taking a zero-length shortcut.
  function queueRaceOrbit(after){
-  window.nauticSetFlightPriority?.(true);clearTimeout(raceOrbitTimer);const token=cameraFlightEpoch,deadline=Date.now()+20000;
+  showOrbitBoats(true);window.nauticSetFlightPriority?.(true);clearTimeout(raceOrbitTimer);const token=cameraFlightEpoch,deadline=Date.now()+20000;
   const valid=()=>token===cameraFlightEpoch&&window.NauticRace?.active?.()===true&&!window.nauticStartupChartHidden;
   function wait(){
-   if(!valid()){if(token===cameraFlightEpoch)window.nauticSetFlightPriority?.(false);return;}
-   if(!active||!vector||chartFlightActive||paletteDeferred||vectorPalette!==palette(options.mapPalette)||vector.isMoving?.()||vector.isStyleLoaded?.()===false||(vector.areTilesLoaded?.()===false&&Date.now()<deadline)){if(Date.now()<deadline)raceOrbitTimer=setTimeout(wait,250);else{window.nauticSetFlightPriority?.(false);after?.();}return;}
+   if(!valid()){if(token===cameraFlightEpoch){showOrbitBoats(false);window.nauticSetFlightPriority?.(false);}return;}
+   if(!active||!vector||chartFlightActive||paletteDeferred||vectorPalette!==palette(options.mapPalette)||vector.isMoving?.()||vector.isStyleLoaded?.()===false||(vector.areTilesLoaded?.()===false&&Date.now()<deadline)){if(Date.now()<deadline)raceOrbitTimer=setTimeout(wait,250);else{showOrbitBoats(false);window.nauticSetFlightPriority?.(false);after?.();}return;}
    rotateChartOrbit(vector,valid,after);
   }raceOrbitTimer=setTimeout(wait,350);
  }
@@ -219,10 +220,10 @@
  // zero by MapLibre. Both the race flyover and the manual button use this.
  function rotateChartOrbit(engine,valid,after){
   const centre=engine.getCenter(),zoom=engine.getZoom(),pitch=engine.getPitch(),bearing=engine.getBearing(),padding=engine.getPadding?.();
-  const epoch=cameraFlightEpoch;chartFlightActive=true;window.nauticSetFlightPriority?.(true);let quarter=0;
+  const epoch=cameraFlightEpoch;chartFlightActive=true;showOrbitBoats(true);window.nauticSetFlightPriority?.(true);window.nauticAISPrepareRaceFlight?.();if(typeof paintAISMarkers==='function')paintAISMarkers();let quarter=0;
   function step(){
    if(epoch!==cameraFlightEpoch)return;
-   if(!valid()||engine!==vector){chartFlightActive=false;window.nauticSetFlightPriority?.(false);flushDeferredPalette();return;}
+   if(!valid()||engine!==vector){chartFlightActive=false;showOrbitBoats(false);window.nauticSetFlightPriority?.(false);flushDeferredPalette();return;}
    if(quarter===4){chartFlightActive=false;window.nauticSetFlightPriority?.(false);flushDeferredPalette();after?.();return;}
    quarter++;engine.once('moveend',step);
    engine.easeTo({center:[centre.lng,centre.lat],zoom,pitch,bearing:bearing+quarter*90,padding,duration:Math.round(2300/Math.max(.5,Math.min(2,(Number(window.nauticAnimationSpeed?.())||.6)/.6))),easing:t=>t});
@@ -1460,10 +1461,10 @@
   return q.y>=Math.max(0,horizon+Math.max(4,height*.015));
  }
  function paintAISMarkers(){
-  if(!active||!vector||window.nauticFlightPriority)return;
+  if(!active||!vector||window.nauticFlightPriority&&!window.nauticOrbitVisible)return;
   const zoom=vector.getZoom(),bearing=vector.getBearing(),bounds=host.getBoundingClientRect?.(),compass=document.getElementById('compass')?.getBoundingClientRect?.(),toolbar=document.querySelector('#mapWrap .sondeur-tools')?.getBoundingClientRect?.();
   const M=window.NauticAISMotion,C=window.NauticAISCore,centre=vector.getCenter(),view={lat:centre.lat,lon:centre.lng},width=bounds?.width||host.clientWidth,pitch=vector.getPitch();let chartBounds;try{chartBounds=vector.getBounds();}catch(_){}
-  const flight=window.nauticFlightPriority===true,cargoCandidates=[],leaders=[],cargo=window.NauticCargo3D;
+  const flight=window.nauticFlightPriority===true,orbit=window.nauticOrbitVisible===true,cargoCandidates=[],leaders=[],cargo=window.NauticCargo3D;
   for(const p of aisPoints){
    const marker=aisMarkers.get(p.id);if(!marker)continue;const el=marker.getElement(),display=C.chartDisplay(p,view,zoom,width);
    if(flight&&p.ghost){el.style.visibility="hidden";continue;}
@@ -1516,14 +1517,14 @@
    }else leader?.remove();
    // The actual GLB stays selected across zoom and pitch changes. Measure both
    // axes so a bow-on cargo at steep pitch also keeps a readable model.
-   if(!flight&&!underCompass&&svg&&p.raceSailboat&&cargo?.eligible(p)){
+   if((!flight||orbit)&&!underCompass&&svg&&p.raceSailboat&&cargo?.eligible(p)){
     const m=p.cargo3D,mpp=40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**zoom);
     const span=cargo.raceSpan(m,zoom,mpp);
     const next=Number.isFinite(azimuth)?M.advance(p,azimuth,Math.max(20,mpp*4)):null,b2=next?vector.project([next.lon,next.lat]):null;
     const angle=b2&&Math.hypot(b2.x-q.x,b2.y-q.y)>.1?Math.atan2(b2.x-q.x,-(b2.y-q.y))*180/Math.PI:45;
     cargoCandidates.push({p,svg,distance:display.distance,span,screen:{x:q.x,y:q.y,width:host.clientWidth||bounds?.width,height:host.clientHeight||bounds?.height,angle,pitch:vector.getPitch()}});
     el.style.width=Math.max(28,Math.min(220,span+8))+'px';el.style.height=Math.max(32,Math.min(220,span+8))+'px';
-   }else if(!flight&&!underCompass&&svg&&display.visible&&!p.raceSailboat&&cargo?.eligible(p)&&(vector.getProjection?.()?.type!=='globe'||zoom>=6)){
+   }else if((!flight||orbit)&&!underCompass&&svg&&display.visible&&!p.raceSailboat&&cargo?.eligible(p)&&(vector.getProjection?.()?.type!=='globe'||zoom>=6)){
     const project=(angle,distance)=>{const a=M.advance(p,angle,distance);return vector.project([a.lon,a.lat]);};
     const h=p.hullCourse,m=p.cargo3D,a=project(h,m.length/2),b=project(h+180,m.length/2),c=project(h+90,m.beam/2),d=project(h+270,m.beam/2);
     const w=Math.abs(b.x-a.x)+Math.abs(d.x-c.x),height=Math.abs(b.y-a.y)+Math.abs(d.y-c.y),span=Math.max(w,height);
@@ -1569,11 +1570,11 @@
   }
   cargo?.update(vector,cargoCandidates);
  }
- function paintAISCamera(){if(window.nauticFlightPriority)return;paintAISTrails();paintAISMarkers();syncAISZoneVisibility();}
+ function paintAISCamera(){if(window.nauticFlightPriority){if(window.nauticOrbitVisible)paintAISMarkers();return;}paintAISTrails();paintAISMarkers();syncAISZoneVisibility();}
  window.addEventListener?.("nauticflightpriority",()=>{
   if(!active||!vector)return;
-  if(window.nauticFlightPriority){window.nauticCloseVectorAISPopups?.();window.NauticCargo3D?.update(vector,[]);isolateFlightLayers(vector,true);}
-  else{isolateFlightLayers(vector,false);syncGlobeOverlays();paintAISCamera();viewportWorks();updateWorks();updateSigns();}
+  if(window.nauticFlightPriority){window.nauticCloseVectorAISPopups?.();if(!window.nauticOrbitVisible)window.NauticCargo3D?.update(vector,[]);isolateFlightLayers(vector,true);}
+  else{showOrbitBoats(false);isolateFlightLayers(vector,false);syncGlobeOverlays();paintAISCamera();viewportWorks();updateWorks();updateSigns();}
  });
  window.nauticAISWaterContext=p=>{if(!active||!vector)return null;try{const layers=(vector.getStyle().layers||[]).filter(l=>l.type==='fill'&&(l['source-layer']==='water'||/^water(?:$|[_-])/.test(l.id))).map(l=>l.id);if(!layers.length)return null;const geometries=vector.queryRenderedFeatures(vector.project([p.lon,p.lat]),{layers});let clearance=null;for(const f of geometries){const d=window.NauticAISMotion.shoreDistance(p,f.geometry);if(d!==null)clearance=clearance===null?d:Math.max(clearance,d);}return clearance;}catch(_){return null;}};
  window.nauticAISNetwork=()=>({elements:fairways,local:data});
@@ -1649,7 +1650,7 @@
  };
 
  window.nauticVectorAIS=(geo,points=[])=>{
-  if(window.nauticFlightPriority&&active&&vector)return true;
+  if(window.nauticFlightPriority&&!window.nauticOrbitVisible&&active&&vector)return true;
   if(aisMarkerOwner!==vector){window.nauticCloseVectorAISPopups();for(const m of aisMarkers.values())m.remove();aisMarkers.clear();if(aisMarkerOwner){aisMarkerOwner.off('move',paintAISCamera);aisMarkerOwner.off('resize',paintAISCamera);}aisMarkerOwner=vector;if(vector){vector.on('move',paintAISCamera);vector.on('resize',paintAISCamera);}aisTrailCamera=null;}
   if(!active||!vector||!vector.getSource('nautic-works')){window.nauticCloseVectorAISPopups();for(const m of aisMarkers.values())m.remove();aisMarkers.clear();aisPoints=[];aisTrailOverlay?.replaceChildren();window.NauticCargo3D?.update(vector,[]);return false;}
   try{
@@ -2376,20 +2377,18 @@
   if(!valid.length||wrap.classList.contains('nautic-no-chart')||window.nauticStartupChartHidden)return false;
   window.nauticMapFreePan=true;
   if(active&&vector){
-   const south=Math.min(...valid.map(p=>p.lat)),north=Math.max(...valid.map(p=>p.lat)),west=Math.min(...valid.map(p=>p.lon)),east=Math.max(...valid.map(p=>p.lon));
-   const mid={lat:(south+north)/2,lon:(west+east)/2},c=centre?{lat:mid.lat+.12*(centre.lat-mid.lat),lon:mid.lon+.12*(centre.lon-mid.lon)}:mid,dy=Math.max(.025,Math.abs(north-c.lat),Math.abs(south-c.lat)),dx=Math.max(.025,Math.abs(east-c.lon),Math.abs(west-c.lon));
-   const h=host.clientHeight||600,w=host.clientWidth||430,pitch=48;
-   const padding={top:Math.round(h*.22),bottom:Math.round(h*.13),left:Math.round(w*.08),right:Math.round(w*.14)};
-   const camera=vector.cameraForBounds?.([[c.lon-dx,c.lat-dy],[c.lon+dx,c.lat+dy]],{padding,maxZoom:11,bearing:0,pitch});
-   const overviewZoom=Number.isFinite(camera?.zoom)?Math.max(3,Math.min(11,camera.zoom-.35)):7;
+   const head=centre&&Number.isFinite(centre.lat)&&Number.isFinite(centre.lon)?centre:valid[0];
+   const group=valid.filter(p=>chartDistance(head,p)<=30000);
+   const nearby=group.length?group:[head],lat=nearby.reduce((sum,p)=>sum+p.lat,0)/nearby.length;
+   const lon=((head.lon+nearby.reduce((sum,p)=>sum+((p.lon-head.lon+540)%360-180),0)/nearby.length+540)%360)-180;
+   const h=host.clientHeight||600,w=host.clientWidth||430,pitch=78;
+   // Approximate the screenshot scale (10 km bar, roughly 60 km chart width),
+   // independently of screen width. Keep the same zoom and pitch during orbit.
+   const zoom=Math.max(7.5,Math.min(11.5,Math.log2(40075016*Math.max(.01,Math.cos(lat*Math.PI/180))*w/(512*60000))));
+   const padding={top:Math.round(h*.23),bottom:0,left:0,right:0};
    const finished=()=>{onLand?.();paintAISMarkers();};
-   const approach=()=>{if(!window.NauticRace?.active?.()||!active||!vector)return;
-    if(!centre){finished();return;}
-    const focus={lat:centre.lat,lon:centre.lon};
-    flyChartTo({center:[focus.lon,focus.lat],zoom:Math.max(8.7,Math.min(11,overviewZoom+1)),pitch:78,bearing:0,padding:{top:Math.round(h*.23),bottom:0,left:0,right:0}},finished,false,true,true);
-   };
    window.nauticAISPrepareRaceFlight?.();
-   return flyChartTo({center:[c.lon,c.lat],zoom:overviewZoom,pitch,bearing:0,padding},()=>{paintAISMarkers();queueRaceOrbit(approach);},startupGlobe,true);
+   return flyChartTo({center:[lon,lat],zoom,pitch,bearing:0,padding},()=>{queueRaceOrbit(finished);},startupGlobe,true);
   }
   if(navigationMapEngine(options.mapEngine)==='legacy'&&map){map.fitBounds(valid.map(p=>[p.lat,p.lon]),{padding:[40,40],maxZoom:12});onLand?.();return true;}
   return false;

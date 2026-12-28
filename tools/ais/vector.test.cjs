@@ -94,7 +94,7 @@ try{
  // Independent rotation is available outside races and retains the camera.
  delete projectionTest.window.NauticRace;const manualStart=flightStages.length;const manualBearing=flightCamera.bearing;
  assert.equal(projectionTest.window.nauticRotateChart(),true);
- assert.equal(flightStages.length,manualStart+4);
+ assert.equal(flightStages.length,manualStart+4);assert.equal(projectionTest.window.nauticOrbitVisible,true,'1065 keeps the boat marker exemption during the orbit');
  assert.deepEqual(flightStages.slice(-4).map(x=>x.bearing),[manualBearing+90,manualBearing+180,manualBearing+270,manualBearing+360]);
  assert.ok(flightStages.slice(-4).every(x=>x.zoom===16&&x.pitch===35));
  // A day/night style replacement occurs at globe altitude before descent.
@@ -172,16 +172,19 @@ try{
  vm.runInContext(s.slice(s.indexOf(' function lightFlight('),s.indexOf(' window.nauticMapZoomBy=')),context);
  assert.equal(context.window.nauticAISTakeoff(),true);assert.equal(calls[0].pitch,0);assert.ok(calls[0].zoom<7);
  assert.equal(context.window.nauticAISLand({lat:15,lon:-61}),true);assert.equal(calls[1].zoom,13);assert.equal(calls[1].pitch,70);assert.equal(calls[1].center[0],-61);
- // Race landing frames the fleet in a moderate 3D field and reserves title space.
- context.startupGlobe=false;context.vector.cameraForBounds=(_bounds,opts)=>{assert.equal(opts.pitch,48);assert.ok(opts.padding.top>opts.padding.bottom);return {zoom:9};};
+ // Race landing directly uses the low, approximately 60 km wide view.
+ context.startupGlobe=false;context.chartDistance=C.distance;
  assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05}]),true);
- assert.equal(calls.at(-1).pitch,48);assert.ok(calls.at(-1).padding.top>calls.at(-1).padding.bottom);assert.equal(calls.at(-1).zoom,8.65);context.chartDistance=()=>0;assert.equal(context.window.nauticAISLand80(),true);assert.equal(calls.at(-1).pitch,80);
+ assert.equal(calls.at(-1).pitch,78);assert.ok(calls.at(-1).padding.top>calls.at(-1).padding.bottom);assert.ok(calls.at(-1).zoom>8&&calls.at(-1).zoom<10);context.chartDistance=()=>0;assert.equal(context.window.nauticAISLand80(),true);assert.equal(calls.at(-1).pitch,80);
  context.window.NauticRace={active:()=>true,rows:()=>[{lat:42.1,lon:-83.1,raceVisible:true}]};assert.equal(context.window.nauticAISLand80(),true);assert.equal(calls.at(-1).zoom,9);assert.equal(calls.at(-1).center[0],-83.1);assert.equal(calls.at(-1).pitch,80);
  context.cameraFlightEpoch=0;context.chartFlightActive=false;context.window.nauticMapFreePan=true;context.vector.getZoom=()=>9.25;camera.pitch=80;assert.equal(context.window.nauticFlattenChart(),true);assert.equal(calls.at(-1).zoom,9.25);assert.equal(calls.at(-1).pitch,0);assert.equal(calls.at(-1).center[0],-83);camera.pitch=0;context.applyGlobe=()=>true;assert.equal(context.window.nauticFlattenChart(),true);assert.equal(calls.at(-1).pitch,80);assert.equal(calls.at(-1).zoom,9.25);assert.equal(calls.at(-1).center[0],-83);
- // The final camera closes in only after the panoramic orbit, with the
- // same race retained and no second global takeoff.
+ // Orbit only after the low view is reached; no further landing or camera jump.
  let raceFinish,afterOrbit,landedCount=0;const savedPaint=context.paintAISMarkers;context.flyChartTo=(o,fn,force,race,local)=>{calls.push({...o,local});raceFinish=fn;return true;};context.paintAISMarkers=()=>{};context.queueRaceOrbit=fn=>{afterOrbit=fn;};
- context.window.NauticRace={active:()=>true};assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05}],{lat:42,lon:-83},()=>landedCount++),true);assert.equal(calls.at(-1).pitch,48);raceFinish();assert.equal(landedCount,0);assert.equal(calls.at(-1).pitch,48);afterOrbit();assert.equal(landedCount,0);assert.equal(calls.at(-1).pitch,78);assert.deepEqual(Array.from(calls.at(-1).center),[-83,42],'final approach retains exact leader coordinate');raceFinish();assert.equal(landedCount,1);assert.ok(calls.at(-1).zoom>8.65);assert.equal(calls.at(-1).local,true);context.paintAISMarkers=savedPaint;
+ context.chartDistance=C.distance;context.window.NauticRace={active:()=>true};
+ const beforeLanding=calls.length;
+ assert.equal(context.window.nauticFitRaceFleet([{lat:42,lon:-83},{lat:42.05,lon:-83.05},{lat:43,lon:-84}],{lat:42,lon:-83},()=>landedCount++),true);
+ assert.equal(calls.at(-1).pitch,78);assert.ok(Math.abs(calls.at(-1).center[0]+83.025)<1e-8);assert.ok(Math.abs(calls.at(-1).center[1]-42.025)<1e-8);
+ raceFinish();assert.equal(landedCount,0);assert.equal(calls.length,beforeLanding+1);afterOrbit();assert.equal(landedCount,1);assert.equal(calls.length,beforeLanding+1);context.paintAISMarkers=savedPaint;
  // Three nearly coincident leaders: real coordinates are unchanged, cards
  // remain below the title and do not overlap one another.
  Object.defineProperty(host,'clientWidth',{value:430});Object.defineProperty(host,'clientHeight',{value:600});
