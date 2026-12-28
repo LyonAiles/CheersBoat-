@@ -350,7 +350,7 @@ function mapDialog(){
  <label><input id="mapGlobeGrid" type="checkbox" ${state.globeGrid===true?'checked':''}> ${tr("Quadrillage du globe","Globe grid","Wereldbolraster")}</label>
  <label><input id="mapGlobeNight" type="checkbox" ${state.globeNight!==false?'checked':''}> ${tr("Jour et nuit sur le globe","Day and night on the globe","Dag en nacht op de wereldbol")}</label>
  <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice"><option value="auto" ${dayNight.choice==='auto'?'selected':''}>Automatique · jour/nuit</option>${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${dayNight.choice===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label,({liberty:'Liberty · huidig',bright:'Bright · kleurrijk',positron:'Positron · gedempt',dark:'Dark · nacht',fiord:'Fiord · donkerblauw'})[id]||label)}</option>`).join('')}</select><output id="mapPaletteEffective">${vectorPalettes[state.mapPalette]}</output></label>
- <div class="nautic-local-settings-bar"><button type="button" id="mapLocalSettings" aria-label="Paramètres de la carte" aria-expanded="false">⚙</button></div><section id="mapLocalOptions" class="nautic-local-settings" hidden>
+ <button type="button" id="mapWorkSettings">Carte et ouvrages</button><button type="button" id="mapSignCoverage">Couverture des panneaux</button><div class="nautic-local-settings-bar"><button type="button" id="mapLocalSettings" aria-label="Paramètres de la carte" aria-expanded="false">⚙</button></div><section id="mapLocalOptions" class="nautic-local-settings" hidden>
  <label>${objectLabel("mapPitch","Inclinaison de la carte")} <output id="mapPitchValue">${displayedPitch}°</output><input type="range" id="mapPitch" min="0" max="${pitchLimit()}" step="5" value="${displayedPitch}"></label>
  <label class="nautic-map-transparency">${objectLabel("mapTransparency","Transparence des boutons et pop-up")} <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
  <label>Rafraîchissement du point GPS : <output id="gpsMapRefreshValue">1 s</output><input type="range" id="gpsMapRefresh" data-object-number="714" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
@@ -362,6 +362,8 @@ function mapDialog(){
  ${colorSettings.map(([id,kind,label])=>{const percent=window.nauticWaterOnly?.getTransparency(kind)??0;return '<label>'+objectLabel(id,label)+' <output>'+percent+' %</output><input id="'+id+'" type="range" min="0" max="100" step="5" value="'+percent+'"></label>';}).join('')}</fieldset>
  <details id="mapPaletteColors"><summary>Transparence par couleur</summary><p class="muted">Réglages propres à cette palette. Attention : les routes et les libellés du fond peuvent devenir moins visibles. Les couleurs personnalisées priment sur les réglages sélectifs pour les couches concernées.</p><div id="mapPaletteColorRows"></div><button id="mapPaletteColorsReset" type="button">Réinitialiser les couleurs de cette palette</button></details></section>
  <p class="muted">${tr("Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.","Perspective view. OpenSeaMap adds available navigation marks. Internet connection required.","Perspectiefweergave. OpenSeaMap voegt beschikbare vaarwegmarkeringen toe. Internetverbinding vereist.")}</p>`);
+ get('mapWorkSettings').onclick=()=>settingsDialog('settingWaterwayWorks');
+ get('mapSignCoverage').onclick=()=>{if(!window.nauticShowSignCoverage?.())alert('Active les panneaux et zoome sur la zone.');};
  const gear=get('mapLocalSettings'),local=get('mapLocalOptions');gear.onclick=()=>{local.hidden=!local.hidden;gear.setAttribute('aria-expanded',String(!local.hidden));window.nauticNumberObjects?.();};
  get('chooseNoMap').onclick=()=>{window.nauticCloseRace?.();racePreviousEngine=null;state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
@@ -820,6 +822,7 @@ function settingsDialog(sounderSection=false){
  <p class="muted">0 % : disposition habituelle. Réduit d’abord les espaces verticaux entre les rangées et autour de la carte, puis légèrement la hauteur des boutons.</p>
  <label>Taille générale : <output id="settingScaleValue">${state.appearance.scale}%</output><input type="range" id="settingScale" min="80" max="130" step="5" value="${state.appearance.scale}"></label>
  <h3>Tableau de bord</h3>${dashboardButtons.map(([id,label])=>`<label class="settingRow"><input type="checkbox" data-button="${id}" ${state.buttons[id]===false?'':'checked'}><span>${label}</span></label>`).join('')}
+ <h3>Transfert de présentation</h3><p>Copie uniquement les préférences visuelles et la langue, sans données personnelles ni réglages de sécurité.</p><button type="button" id="settingsPortability">Exporter / importer</button>
  <h3>Sondeur</h3><div id="settingSondeurHost"></div>
  <h3>Mon Bateau · localisation</h3>
  <label>Position utilisée pour la météo et les informations locales<select id="settingBoatLocation" class="nautic-select"><option value="chatillon" ${(state.boatLocation?.mode||'chatillon')==='chatillon'?'selected':''}>Châtillon-sur-Loire</option><option value="gps" ${state.boatLocation?.mode==='gps'?'selected':''}>GPS actuel</option><option value="saved" ${state.boatLocation?.mode==='saved'?'selected':''}>Point GPS mémorisé</option></select></label>
@@ -873,11 +876,11 @@ function settingsDialog(sounderSection=false){
  <textarea id="contactList">${esc(state.contacts.map(c=>[c.label,c.phone,c.type].join(' ; ')).join('\n'))}</textarea>
  <div class="dialogActions"><button id="settingsMaps">Choisir les cartes</button><button id="settingsReset">Rétablir les boutons</button></div>`,true);
  dialog.classList.add('nautic-settings');
- const content=get('dialogContent');let group=null;
+ const content=get('dialogContent');let group=null;const topGroups=[];
  for(const node of [...content.children]){
   if(node.tagName==='H3'){
    const details=document.createElement('details');details.className='nautic-settings-group';
-   const summary=document.createElement('summary');summary.textContent=node.textContent;details.appendChild(summary);content.insertBefore(details,node);node.remove();group=details;
+   const summary=document.createElement('summary');summary.textContent=node.textContent;details.appendChild(summary);content.insertBefore(details,node);node.remove();group=details;topGroups.push(details);
   }else if(group&&!node.classList.contains('dialogActions'))group.appendChild(node);
  }
  // These development measurements are not routine user settings. Keep the
@@ -891,6 +894,7 @@ function settingsDialog(sounderSection=false){
  }
  window.nauticMountSondeurSettings?.(get('settingSondeurHost'));
  if(sounderSection===true)get('settingSondeurHost')?.closest('details')?.setAttribute('open','');
+ if(typeof sounderSection==='string')get(sounderSection)?.closest('details')?.setAttribute('open','');
  for(const panel of [...content.querySelectorAll('.emPanel')]){
   const heading=panel.querySelector('h3');if(!heading)continue;
   const details=document.createElement('details');details.className='nautic-settings-subgroup';const summary=document.createElement('summary');summary.textContent=heading.textContent;details.appendChild(summary);heading.remove();while(panel.firstChild)details.appendChild(panel.firstChild);panel.replaceWith(details);
@@ -911,6 +915,10 @@ function settingsDialog(sounderSection=false){
  toggleSections.id='settingsToggleSections';
  toggleSections.type='button';
  content.prepend(toggleSections);
+ const sectors=document.createElement('select');sectors.id='settingsSector';sectors.setAttribute('aria-label','Secteur de réglages');
+ const firstSector=document.createElement('option');firstSector.value='';firstSector.textContent='Choisir un secteur';sectors.append(firstSector);
+ topGroups.forEach((g,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=g.querySelector('summary').textContent;sectors.append(option);});
+ toggleSections.before(sectors);sectors.onchange=()=>{if(sectors.value==='')return;const g=topGroups[Number(sectors.value)];if(!g)return;g.open=true;g.scrollIntoView?.({block:'start'});};
  const updateToggle=()=>{toggleSections.textContent=sections.every(section=>section.open)?'Tout replier':'Tout déployer';};
  toggleSections.onclick=()=>{
   const open=!sections.every(section=>section.open);
@@ -949,8 +957,22 @@ function settingsDialog(sounderSection=false){
   get('settingHelp').textContent=objectLabel('settingHelp','Aide CheersBoat');
  };
  get('settingHelp').onclick=()=>window.nauticShowHelp?.();
+ get('settingsPortability').onclick=()=>{
+  if(!saveButton.disabled){alert('Enregistre ou ferme les modifications avant le transfert.');return;}
+  openModal('Transfert de présentation','<p>Copie le texte pour le transférer sur un autre appareil. Colle un export compatible pour rétablir les préférences visuelles.</p><textarea id="settingsTransferText" rows="10" spellcheck="false"></textarea><button type="button" id="settingsTransferSelect">Sélectionner le texte</button><button type="button" id="settingsTransferApply">Importer la présentation</button><output id="settingsTransferStatus"></output>');
+  const box=get('settingsTransferText'),status=get('settingsTransferStatus');box.value=window.NauticPortability.make(state.appearance,locale?.language());
+  get('settingsTransferSelect').onclick=()=>{box.focus();box.select();};
+  get('settingsTransferApply').onclick=()=>{
+   let data;try{data=window.NauticPortability.read(box.value);}catch(_){status.textContent='Export incompatible ou invalide.';return;}
+   if(!confirm('Appliquer ces préférences visuelles ?'))return;
+   const previous={...state.appearance};Object.assign(state.appearance,data.appearance);
+   if(!persist()){state.appearance=previous;return;}
+   if(data.language)locale?.setLanguage(data.language);applyAppearance();status.textContent='Présentation importée.';
+  };
+ };
+
  const markDirty=()=>{saveButton.disabled=false;saveButton.textContent='● Enregistrer';saveButton.classList.add('nautic-dirty')};
- dialog.querySelectorAll('#dialogContent input,#dialogContent select,#dialogContent textarea').forEach(el=>{if(el.id==='settingLanguage'||el.closest('.sondeur-general-settings'))return;el.addEventListener('input',markDirty);el.addEventListener('change',markDirty)});
+ dialog.querySelectorAll('#dialogContent input,#dialogContent select,#dialogContent textarea').forEach(el=>{if(['settingLanguage','settingsSector'].includes(el.id)||el.closest('.sondeur-general-settings'))return;el.addEventListener('input',markDirty);el.addEventListener('change',markDirty)});
  get('settingTimerMeasure').onclick=()=>{dialog.close();setTimeout(()=>window.nauticWater.measure(),250)};
  get('settingOperationLog').onclick=()=>nativeCall('openOperationLog');
  get('settingTimerResult').onclick=()=>window.nauticWater.lastMeasurement();

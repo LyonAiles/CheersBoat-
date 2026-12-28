@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
+const C=require('../../app/src/main/assets/nautic-coastal-tide.js');
+assert.equal(C.nearest({lat:47.27,lon:-2.2}).id,'SAINT-NAZAIRE');
+assert.equal(C.nearest({lat:47.13,lon:-2.22}).id,'POINTE_DE_SAINT-GILDAS');
+assert.equal(C.nearest({lat:47.22,lon:-1.55}),null);
+const dom=new JSDOM();
+const html='<h3>Friday October 2, 2026</h3><table><tr><td>LW</td><td>03:08</td><td>1.55</td><td>---</td></tr><tr><td>HW</td><td>08:23</td><td>5.31</td><td>68</td></tr></table><h3>Samedi 3 octobre 2026</h3><table><tr><td>BM</td><td>04:03</td><td>1.94</td><td>---</td></tr></table>';
+const events=C.parse(html,dom.window.DOMParser);
+assert.equal(events.length,3);assert.equal(events[0].time,Date.UTC(2026,9,2,2,8));assert.equal(events[1].coef,68);assert.equal(events[2].time,Date.UTC(2026,9,3,3,3));
+assert.equal(C.parse('<table><tr><td>PM</td><td>03:00</td></tr></table>',dom.window.DOMParser).length,0);
+dom.window.close();console.log('PASS: verified reference stations, dated tide tables, UTC+1 standard time, no invented dates');

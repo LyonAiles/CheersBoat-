@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),A=require('../../app/src/main/assets/nautic-sounder-archive.js');
+const rows=[],now=Date.now(),ctx={id:'route1',name:'Briare',offset:1200,pk:191.8,gps:{lat:47,lon:2,t:now}};
+assert.equal(A.add(rows,{time:now,depth:2,simulated:true},ctx),false);
+assert.equal(A.add(rows,{time:now,depth:2},null),false);
+assert.equal(A.add(rows,{time:now,depth:2},ctx),true);
+assert.equal(A.add(rows,{time:now+1000,depth:1},ctx),false);
+assert.equal(A.add(rows,{time:now+10000,depth:0,missing:true},ctx),true);
+assert.equal(rows[1].depth,null);assert.equal(rows[0].pk,191.8);
+assert.equal(A.add(rows,{time:now+60000,depth:2},ctx),false);
+assert.equal(A.add(rows,{time:now+20000,depth:2},{...ctx,pk:null}),true);
+assert.equal(rows[2].pk,null);
+const many=new Array(A.MAX).fill({time:now-20000});A.add(many,{time:now,depth:2},ctx);assert.equal(many.length,A.MAX);
+console.log('PASS: real route-linked soundings only, bounded retention, missing echoes and PK not invented');

@@ -59,5 +59,22 @@ final class TidalCurrentData {
   try{result.put("flow",compactFlow(read(FLOW,2500000)));}catch(Exception ignored){}
   return result;
  }
+ // Public SHOM table; only a fixed port identifier, never GPS coordinates.
+ static JSONObject coastal(int request,String port) throws Exception {
+  JSONObject result=new JSONObject().put("request",request).put("port",port);
+  if(!java.util.Arrays.asList("SAINT-NAZAIRE","POINTE_DE_SAINT-GILDAS","LE_CROISIC","L_HERBAUDIERE","BREST","SAINT-MALO","LA_ROCHELLE-PALLICE","DUNKERQUE","CALAIS","LE_HAVRE","PORT_COMMERCE_LORIENT","ROYAN","ARCACHON_EYRAC","SETE","MARSEILLE","TOULON").contains(port))return result;
+  java.text.SimpleDateFormat day=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ROOT);
+  day.setTimeZone(java.util.TimeZone.getTimeZone("Europe/Paris"));
+  String date=day.format(new java.util.Date(System.currentTimeMillis()-86400000L));
+  try{
+   String html=read("https://maree.shom.fr/harbor/"+port+"/hlt?date="+date+"&utc=standard",1500000);
+   // Remove all active content, URLs and attributes before crossing the bridge.
+   html=html.replaceAll("(?is)<(script|style|iframe|object)\\b[^>]*>.*?</\\1\\s*>"," ")
+    .replaceAll("(?is)<(table|caption|thead|tbody|tr|th|td|h[1-6]|div|p)\\b[^>]*>","<$1>")
+    .replaceAll("(?is)<(?!/?(?:table|caption|thead|tbody|tr|th|td|h[1-6]|div|p)\\b)[^>]+>"," ");
+   result.put("html",html);
+  }catch(Exception ignored){}
+  return result;
+ }
  private TidalCurrentData(){}
 }

@@ -35,6 +35,7 @@
       <label>Seuil d’alerte <input id="sondeurAlert" type="number" min="0.1" max="2" step="0.01"> m</label>
       <label class="sondeur-wide-setting">Affichage du fond <select id="sondeurFrontView"><option value="bars">Barres</option><option value="front">Onde frontale</option></select></label>
       <label hidden><input id="sondeurAuto" type="checkbox"> Fond automatique au seuil de prudence</label>
+      <button type="button" id="sondeurTripHistory">Historique des trajets</button>
       <h3>Profil graphique CheersBoat</h3>
       <label class="sondeur-slider">Transparence <output id="sondeurAlphaValue"></output><input id="sondeurAlpha" type="range" min="0" max="90"></label>
       <label class="sondeur-slider">Position du relevé <output id="sondeurAxisValue"></output><input id="sondeurAxis" type="range" min="10" max="95" step="1"></label>
@@ -132,7 +133,7 @@
   reservedSettings.id = 'sondeurReservedSettings';
   reservedSettings.hidden = true;
   reservedSettings.setAttribute('inert','');
-  const publicIds = new Set(['sonarPhoneStatus','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView']);
+  const publicIds = new Set(['sonarPhoneStatus','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView','sondeurTripHistory']);
   for (const element of [...settingsPanel.children]) {
     const control = element.matches('label') ? element.querySelector('input,select') : element;
     const publicHeading = element.matches('h3') &&
@@ -432,6 +433,7 @@
       list.append(row);
     }
   };
+  get('sondeurTripHistory').onclick=()=>{closeGeneralSettings();window.NauticSounderArchive?.show();};
   let replay = null;
   let replayTimer = null;
   const replayBar = panel.querySelector('.sondeur-replay');
@@ -485,6 +487,7 @@
         }
       }
     }
+    if (!simulated) window.NauticSounderArchive?.record(entry,window.nauticSounderRouteContext);
     recordings.push(entry);
     if (entry.gps || time - lastSave >= 5000) scheduleRecordingsSave();
     return entry;

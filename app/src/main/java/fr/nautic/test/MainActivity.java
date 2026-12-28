@@ -514,6 +514,9 @@ public class MainActivity extends Activity {
    String query="[out:json][timeout:18];(way[waterway][tidal=yes]"+area+";way[waterway=tidal_channel]"+area+";"+(loire?"way[waterway=river][name~\"Loire\",i]"+area+";":"")+");out body geom;";
    new Thread(()->{try{JSONObject result=new JSONObject().put("request",request);try{result.put("elements",NauticSigns.lookupQuery(query));}catch(Exception ignored){}if(!isDestroyed())js("nauticTidalWaterwaysResult",result.toString());}catch(Exception ignored){}},"nautic-tidal-waterways").start();
   }
+  @JavascriptInterface public void coastalTide(int request,String port){
+   new Thread(()->{try{if(!isDestroyed()){JSONObject data=TidalCurrentData.coastal(request,port);if(!isDestroyed())js("nauticCoastalTideResult",data.toString());}}catch(Exception ignored){}},"nautic-coastal-tide").start();
+  }
   @JavascriptInterface public void tidalCurrentNantes(int request,boolean includeTides){
    new Thread(()->{try{if(!isDestroyed()){JSONObject data=TidalCurrentData.load(request,includeTides);if(!isDestroyed())js("nauticTidalCurrentResult",data.toString());}}catch(Exception ignored){}},"nautic-tidal-current").start();
   }

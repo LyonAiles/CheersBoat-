@@ -1324,6 +1324,14 @@
   },0);
  }
 
+ // The archive uses a confirmed real fix close to an explicitly saved active route.
+ window.nauticSounderRouteContext=()=>{
+  const gps=currentDeparture(),trip=routeState?.trip,id=routeState?.savedId;
+  if(!id||!gps||!trip||routeState.awaitingGps||window.nauticLandRoute?.active?.())return null;
+  const saved=archive.trips.find(item=>item.id===id);if(!saved)return null;
+  const hit=calc.locate(trip.coordinates,gps);if(!hit||hit.distance>100)return null;
+  return {id,name:saved.name,offset:hit.offset,gps:{lat:gps.lat,lon:gps.lon,t:gps.t},pk:window.nauticSounderPk?.(gps)??null};
+ };
  window.nauticTripGpsLeg=metres=>{
   if(!routeState?.trip||routeState.awaitingGps)return;
   routeState.covered+=metres;
@@ -1774,6 +1782,8 @@
  });}
  // Small, separately cached OSM kilometrage cell. Never fetch for the
  // viewed/remote map point: the indication belongs to the actual GPS.
+ let sounderPk=null;
+ window.nauticSounderPk=gps=>sounderPk&&Date.now()-sounderPk.time<15000&&Math.hypot((gps.lat-sounderPk.gps.lat)*111320,(gps.lon-sounderPk.gps.lon)*111320*Math.cos(gps.lat*Math.PI/180))<=35?sounderPk.pk:null;
  let pkFix=null,pkCell=null,pkEntry=null,pkModel=null,pkPending=null,pkRetryAt=0,pkRenderedAt=0,pkPrevious=null,pkDirection=0;
  const pkAge=7*86400000;
  const pkTr=fr=>window.NauticCatalog?.uiText(fr)||fr;
@@ -1795,10 +1805,11 @@
  function pkRender(force=false){
   const p=pkFix,now=Date.now(),valid=validPoint(p)&&Number.isFinite(p.acc)&&p.acc>=0&&p.acc<=50&&now-p.t<=60000&&now>=p.t-5000;
   pkReadout.hidden=!valid||!pkNavigationVisible();
-  if(pkReadout.hidden)return;
+  if(pkReadout.hidden){sounderPk=null;return;}
   if(!force&&now-pkRenderedAt<4000)return;
   pkRenderedAt=now;
   let result=null;try{result=pkModel?.locate(p,pkDirection)||null;}catch(_){}
+  sounderPk=Number.isFinite(result?.pk)?{time:now,gps:{lat:p.lat,lon:p.lon},pk:result.pk}:null;
   if(result?.pk!=null){
    if(pkPrevious&&pkPrevious.waterway===result.waterway&&Math.abs(result.pk-pkPrevious.pk)>Math.max(.02,p.acc/1000)){
     pkDirection=Math.sign(result.pk-pkPrevious.pk);pkPrevious={pk:result.pk,waterway:result.waterway};
@@ -1888,8 +1899,8 @@
   if(data&&(force||Date.now()-lastWorksCompute>7000)){lastWorksCompute=Date.now();lastList=visibleWorks(area);lastRender='';renderWorks();}
   const signature=selectedSignature();
   if(!signature){lastList=[];renderWorks();notice('Aucun type d’ouvrage sélectionné');return;}
-  const now=Date.now(),usable=cache&&cache.signature===signature&&W.distance(cache.center,p)+radius<=cache.radius+1000;
-  if(!force&&usable&&now-cache.time<86400000){notice(`Ouvrages · ${lastList.length} · ${radius/1000} km · cache`);return;}
+  const now=Date.now(),queryRadius=native?.syncNavigationTile&&window.NauticLocalData?Math.min(radius,8000):radius,usable=cache&&cache.signature===signature&&W.distance(cache.center,p)+queryRadius<=cache.radius+1000;
+  if(!force&&usable&&now-cache.time<86400000){notice(`Ouvrages · ${lastList.length} · ${queryRadius/1000} km · cache`);return;}
   if(!force&&now-lastQuery<(selectedWorkPoint?15000:120000))return;
   if(native?.syncNavigationTile&&window.NauticLocalData){
    busy=true;lastQuery=now;
@@ -1912,7 +1923,7 @@
   return worksTask;
  }
  const signCacheKey='nautic-sign-cache-v2';
- let signCache=[],signs=[],signRequest=null,signStatus='idle',signError='';
+ let signCache=[],signs=[],signRequest=null,signStatus='idle',signError='',signCoverage={complete:0,total:0};
  // RPP de l’Erdre, article 21 : un panneau à messages variables à chaque entrée.
  // Repères d'approche tirés des lieux de prises de vue géoréférencées Wikimedia,
  // et non coordonnées relevées des panneaux. Ne pas en faire des points de navigation.
@@ -2048,7 +2059,7 @@
   const area=signArea();
   if(!signsEnabled()||!area){signButton.hidden=true;return;}
   const tiles=window.NauticLocalData?.signTiles(area)||[],idf=isIdfView(area);
-  const known=tiles.map(readSignCell);
+  const known=tiles.map(readSignCell);signCoverage={complete:known.filter(e=>e.complete).length,total:tiles.length};
   const overlaps=row=>row.south<=area.north&&row.north>=area.south&&row.west<=area.east&&row.east>=area.west;
   const legacy=signCache.filter(row=>overlaps(row.bounds)).slice().reverse().flatMap(row=>row.items);
   const saved=[...signMemory.values()].filter(row=>overlaps(row.tile)).sort((a,b)=>(a.updated||0)-(b.updated||0)).flatMap(row=>row.items);
@@ -2090,6 +2101,7 @@
   });
   return signRequest;
  }
+ window.nauticShowSignCoverage=()=>{if(!signArea()||!signsEnabled())return false;updateSigns();showSignList(signs);return true;};
  signButton.onclick=()=>{
   if(!signArea())return;
   const retry=signStatus==='error';
@@ -2104,12 +2116,13 @@
   const message=signStatus==='idf'?'Aucun panneau recensé dans cette zone dans l’extrait Île-de-France.':signStatus==='zoom'?'Zoome sur le secteur à consulter.':signStatus==='loading'?
    'Recherche des panneaux en cours.':signStatus==='error'?
    'Recherche OpenStreetMap impossible ('+signError+'). Touche Panneaux pour réessayer.':
-   'Aucun panneau recensé dans cette zone par OpenStreetMap.';
+   signCoverage.complete<signCoverage.total?'Couverture incomplète · absence de panneau non confirmée.':'Aucun panneau recensé dans cette zone par OpenStreetMap.';
   const attribution=signStatus==='idf'?
    '<p class="muted">Île-de-France · extrait Geofabrik '+esc(regionalSigns.date)+
    ' · <a href="https://www.openstreetmap.org/copyright">© contributeurs OpenStreetMap (ODbL)</a></p>':'';
+  const coverage=signCoverage.total?'<p class="muted">'+esc((window.NauticCatalog?.uiText('Cellules vérifiées')||'Cellules vérifiées')+' : '+signCoverage.complete+'/'+signCoverage.total)+'</p>':'';
   const grouped=list.length>100?'<p>100 panneaux les plus proches du centre sur '+list.length+'. Zoome pour affiner.</p>':'';
-  modal('Panneaux de navigation',attribution+grouped+(list.some(p=>p.officialApproach)?'<p class="muted">≈ Repères indicatifs du règlement de l’Erdre : position exacte et état des feux non connus.</p>':'')+(locations||'<p>'+esc(message)+'</p>'));
+  modal('Panneaux de navigation',attribution+coverage+grouped+(list.some(p=>p.officialApproach)?'<p class="muted">≈ Repères indicatifs du règlement de l’Erdre : position exacte et état des feux non connus.</p>':'')+(locations||'<p>'+esc(message)+'</p>'));
   $('dialogContent').querySelectorAll('[data-sign]').forEach(button=>button.onclick=()=>{
    $('dialog').close();
    const item=list.find(p=>String(p.id)===button.dataset.sign);if(item?.officialApproach){showItem(item.id,item);return;}if(item)window.nauticFocusMapPoint(item);
