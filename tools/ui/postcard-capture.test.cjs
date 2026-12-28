@@ -7,7 +7,7 @@ const base=path.resolve(__dirname,'../../app/src/main/assets');
  const route=w.NauticPostcard.prepare(w.NauticPostcard.demoRoute()),capture=w.NauticPostcardCapture;
  assert.equal(capture.itinerary(route).length,4);
  assert.equal(capture.sequence(route).length,Math.ceil(route.total/1000*25)+2);
- assert.equal(capture.frameCount({total:25000},40),501);assert.equal(capture.maxDensity({total:25000}),20);assert.equal(capture.frameCount({total:5000},5),26);
+ assert.equal(capture.frameCount({total:25000},300),7501);assert.equal(capture.maxDensity({total:25000}),300);assert.equal(capture.frameCount({total:5000},300),1501);assert.equal(capture.sequence({...route,total:25000},300).length,7502);assert.equal(capture.frameCount({total:5000},5),26);
  const size=capture.captureSize(350,480,true);assert.ok(size.width<size.height&&size.height===720);
  assert.equal(capture.captureSize(700,420,false).width,700);
  assert.ok(Number.isFinite(capture.direction(route,0)));

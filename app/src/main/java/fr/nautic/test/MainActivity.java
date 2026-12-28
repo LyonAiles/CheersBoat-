@@ -320,6 +320,7 @@ public class MainActivity extends Activity {
   String escaped=org.json.JSONObject.quote(value==null?"":value);
   runOnUiThread(()->web.evaluateJavascript("window."+name+" && window."+name+"("+escaped+")",null));
  }
+ private PostcardFrameCache postcardReplayCache;
  void postcardPhotoCaptured(String file,long capturedAt){
   try{JSONObject data=new JSONObject();data.put("file",file);data.put("t",capturedAt);js("nauticPostcardPhotoCaptured",data.toString());}catch(Exception ignored){}
  }
@@ -704,6 +705,16 @@ public class MainActivity extends Activity {
   }catch(Exception e){toast("Caméra mobile indisponible");}});}
   // SharedPreferences est indépendant du stockage WebView (file://).
   // Only an existing local camera JPG, bounded thumbnail; no network or arbitrary path.
+  @JavascriptInterface public String postcardFrameBegin(){
+   if(postcardReplayCache==null)postcardReplayCache=new PostcardFrameCache(MainActivity.this);
+   return postcardReplayCache.begin();
+  }
+  @JavascriptInterface public String postcardFrameWrite(String token,int index,String data){
+   return postcardReplayCache==null?"":postcardReplayCache.write(token,index,data);
+  }
+  @JavascriptInterface public void postcardFrameEnd(String token){
+   if(postcardReplayCache!=null)postcardReplayCache.end(token);
+  }
   @JavascriptInterface public String postcardPhotoThumbnail(String name){
    if(name==null||!name.matches("CheersBoat-[0-9]+-(fixe|mobile)\\.jpg"))return "";
    java.io.File file=DashboardRecording.findCapture(MainActivity.this,name);
@@ -1018,7 +1029,7 @@ public class MainActivity extends Activity {
     r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
  }
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){if(postcardReplayCache!=null)postcardReplayCache.close();if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
   super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.applyDashboard(this);
  }

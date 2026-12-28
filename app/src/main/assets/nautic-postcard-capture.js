@@ -18,11 +18,11 @@
   // First a complete north-up trace; then the route stages at local 3D scale.
   return [{overview:true,d:0},...route.stages.slice(0,3).map(stage=>({stage,d:stage.d}))];
  }
- // Max 500 intervals (+ start and overview) to protect the phone.
- function maxDensity(route){return Math.max(5,Math.min(40,Math.floor(500/Math.max(.001,route.total/1000))));}
+ // 300 images/km, up to 25 km; JPEGs are cached on disk on Android.
+ function maxDensity(){return 300;}
  function frameCount(route,density=25){
   const n=Math.max(5,Math.min(maxDensity(route),Math.round(Number(density)||25)));
-  return Math.min(501,Math.max(2,Math.ceil(route.total/1000*n)+1));
+  return Math.min(7501,Math.max(2,Math.ceil(route.total/1000*n)+1));
  }
  function sequence(route,density=25){
   const count=frameCount(route,density);
@@ -95,7 +95,7 @@
     });
     if(engine.areTilesLoaded&&!engine.areTilesLoaded())throw Error('tiles unavailable');
     const image=await snapshot(engine,signal,canvas);
-    onImage(shot,image);
+    await onImage(shot,image);
    }
   }finally{try{engine?.remove();}finally{host.remove();}}
  }

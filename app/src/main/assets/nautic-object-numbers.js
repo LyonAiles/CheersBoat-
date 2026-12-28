@@ -607,6 +607,10 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_postcard_stop_capture","translations":{"fr":"Arrêter la capture","en":"Stop capture","nl":"Stop opname"}},
+  {"id":"ui_postcard_storage_unavailable","translations":{"fr":"Stockage temporaire indisponible","en":"Temporary storage unavailable","nl":"Tijdelijke opslag niet beschikbaar"}},
+  {"id":"ui_postcard_storage_full","translations":{"fr":"Stockage temporaire insuffisant","en":"Insufficient temporary storage","nl":"Onvoldoende tijdelijke opslag"}},
+
   {"id":"ui_postcard_density","translations":{"fr":"Images par kilomètre","en":"Images per kilometre","nl":"Beelden per kilometer"}},
   {"id":"ui_postcard_playback_speed","translations":{"fr":"Vitesse de défilement","en":"Playback speed","nl":"Afspeelsnelheid"}},
   {"id":"ui_postcard_segment_start","translations":{"fr":"Début du tronçon","en":"Section start","nl":"Begin van trajectdeel"}},
