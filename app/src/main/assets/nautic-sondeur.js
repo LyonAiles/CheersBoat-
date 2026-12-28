@@ -35,7 +35,6 @@
       <label>Seuil d’alerte <input id="sondeurAlert" type="number" min="0.1" max="2" step="0.01"> m</label>
       <label class="sondeur-wide-setting">Affichage du fond <select id="sondeurFrontView"><option value="bars">Barres</option><option value="front">Onde frontale</option></select></label>
       <label hidden><input id="sondeurAuto" type="checkbox"> Fond automatique au seuil de prudence</label>
-      <button type="button" id="sondeurTripHistory">Historique des trajets</button>
       <h3>Profil graphique CheersBoat</h3>
       <label class="sondeur-slider">Transparence <output id="sondeurAlphaValue"></output><input id="sondeurAlpha" type="range" min="0" max="90"></label>
       <label class="sondeur-slider">Position du relevé <output id="sondeurAxisValue"></output><input id="sondeurAxis" type="range" min="10" max="95" step="1"></label>
@@ -69,7 +68,6 @@
       <output id="sondeurTempoStatus"></output>
       <h3>Alertes sur la carte</h3>
       <label class="sondeur-wide-setting">Courriel de test <input id="sondeurTestEmail" type="email" placeholder="Ton adresse"></label>
-      <button type="button" id="sondeurAlertList">Alertes sur la carte</button>
     </div>
     <div class="sondeur-replay" hidden>
       <button type="button" id="sondeurBack" aria-label="Retour rapide vers les alertes">⏪</button>
@@ -133,7 +131,7 @@
   reservedSettings.id = 'sondeurReservedSettings';
   reservedSettings.hidden = true;
   reservedSettings.setAttribute('inert','');
-  const publicIds = new Set(['sonarPhoneStatus','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView','sondeurTripHistory']);
+  const publicIds = new Set(['sonarPhoneStatus','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView']);
   for (const element of [...settingsPanel.children]) {
     const control = element.matches('label') ? element.querySelector('input,select') : element;
     const publicHeading = element.matches('h3') &&
@@ -185,7 +183,7 @@
   const reading = panel.querySelector('.sondeur-reading');
   const wave = (mean, amplitude) => Array.from({length: 100}, (_, i) =>
     Math.round((mean + amplitude * Math.sin(i * Math.PI / 50)) * 100) / 100);
-  const samples = [
+  const samples = window.NauticSounderArchive?.demoSamples?.() || [
     ...wave(2.30, 0.80), ...wave(1.55, 0.20),
     ...wave(2.10, 0.65), ...wave(1.65, 0.30)
   ];
@@ -319,14 +317,15 @@
     }
   });
 
-  get('sondeurAlertList').onclick = () => {
-    modal('Alertes du sondeur', '<button type="button" id="sondeurResetAlerts">Remettre les points à zéro</button><div id="sondeurSavedAlerts"></div>');
+  window.nauticShowSondeurAlerts = () => {
+    modal('Alertes du sondeur', '<button type="button" id="sondeurResetAlerts">Remettre les points à zéro</button><div id="sondeurSavedAlerts"></div><button type="button" id="sondeurAlertBack">Retour au journal</button>');
+    document.getElementById('sondeurAlertBack').onclick=()=>window.nauticOpenLogbook?.();
     const reset = document.getElementById('sondeurResetAlerts');
     reset.onclick = () => {
       if (!window.confirm((window.NauticUI?.translate||String)('Supprimer tous les points d’alerte enregistrés sur la carte ?'))) return;
       alerts.clear();
-      for (const entry of recordings) delete entry.gps;
-      for (const entry of replay?.entries || []) delete entry.gps;
+      for (const entry of recordings) if(!entry.simulated) delete entry.gps;
+      for (const entry of replay?.entries || []) if(!entry.simulated) delete entry.gps;
       get('sondeurReplayGps').hidden = true;
       saveAlerts();
       persistRecordings();
@@ -334,7 +333,7 @@
       reset.disabled = true;
     };
     const list = document.getElementById('sondeurSavedAlerts');
-    const entries = window.nauticSondeurAlertPoints().sort((a, b) => b.time - a.time);
+    const entries = window.nauticSondeurAlertPoints().filter(entry=>!entry.simulated).sort((a, b) => b.time - a.time);
     reset.disabled = !entries.length;
     if (!entries.length) list.textContent = 'Aucune alerte localisée.';
     for (const entry of entries) {
@@ -433,7 +432,6 @@
       list.append(row);
     }
   };
-  get('sondeurTripHistory').onclick=()=>{closeGeneralSettings();window.NauticSounderArchive?.show();};
   let replay = null;
   let replayTimer = null;
   const replayBar = panel.querySelector('.sondeur-replay');
@@ -487,7 +485,7 @@
         }
       }
     }
-    if (!simulated) window.NauticSounderArchive?.record(entry,window.nauticSounderRouteContext);
+    if (!simulated) window.NauticSounderArchive?.record({...entry,caution:settings.caution,alert:settings.alert},window.nauticSounderRouteContext);
     recordings.push(entry);
     if (entry.gps || time - lastSave >= 5000) scheduleRecordingsSave();
     return entry;

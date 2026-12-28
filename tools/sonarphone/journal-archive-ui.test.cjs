@@ -1,0 +1,15 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
+const dom=new JSDOM('<div id="dialogContent"></div>',{url:'https://nautic.test/',runScripts:'outside-only'});
+const w=dom.window,d=w.document;const colors=[];
+w.modal=(title,body)=>{d.getElementById('dialogContent').innerHTML=body;};
+w.HTMLCanvasElement.prototype.getContext=()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){colors.push(this.strokeStyle);},fillRect(){},fillText(){},measureText(){return {width:50};}});
+let back=0;w.nauticOpenLogbook=()=>back++;
+w.eval(fs.readFileSync('app/src/main/assets/nautic-sounder-archive.js','utf8'));
+const A=w.NauticSounderArchive;assert.equal(A.demoSamples().length,400);assert.equal(A.demoSamples().filter(x=>x===null).length,8);
+assert.ok(A.demoEntries().every(x=>x.simulated&&!x.gps));
+A.show();assert.equal(d.getElementById('sondeurArchiveRoute').value,'@demo');assert.ok(d.getElementById('sondeurArchiveDelete').disabled);
+assert.match(d.getElementById('sondeurArchiveSummary').textContent,/Simulation.*données fictives/);
+assert.ok(colors.includes('#ff5252')&&colors.includes('#ffb74d')&&colors.includes('#48c9f0'));
+assert.equal(w.localStorage.getItem('nautic-sounder-route-archive-v1'),null);
+d.getElementById('sondeurArchiveBack').click();assert.equal(back,1);
+dom.window.close();console.log('PASS isolated journal demonstration, gaps, cautious/alert colour, no storage or GPS');

@@ -107,6 +107,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/navigation/tidal-current.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/navigation/coastal-tide.test.cjs
           node tools/sonarphone/route-archive.test.cjs
+          NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/sonarphone/journal-archive-ui.test.cjs
           node tools/ui/portability.test.cjs
 
       - name: Installer Java 17

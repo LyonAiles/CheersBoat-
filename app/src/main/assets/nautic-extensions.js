@@ -12,7 +12,7 @@ const stored=(k,d)=>{try{return Object.assign({},d,JSON.parse(readSetting(k)||'{
 const vectorPalettes=Object.freeze({liberty:'Liberty · actuel',bright:'Bright · coloré',positron:'Positron · sobre',dark:'Dark · nuit',fiord:'Fiord · bleu sombre'});
 const selectedVectorPalette=value=>Object.prototype.hasOwnProperty.call(vectorPalettes,value)?value:'liberty';
 const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'vector',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:false});
-state.mapEngine=navigationMapEngine(state.mapEngine)==='none'?'none':'vector';state.mapProjection='globe'; // default at each opening; explicit flat choice remains available for the session
+state.mapEngine=navigationMapEngine(state.mapEngine)==='none'?'none':'vector';state.mapProjection='mercator'; // local chart at opening; explicit globe overview remains available
 // The active palette is session-only. Discard any legacy stored selection.
 const dayNight=window.NauticDayNight.create();
 state.mapPalette=dayNight.effective(new Date(),latest);

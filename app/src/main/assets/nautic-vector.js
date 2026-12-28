@@ -161,7 +161,7 @@
   if(!active||!vector||!Array.isArray(target.center)||!target.center.every(Number.isFinite))return false;
   if(!raceTravel)window.nauticLeaveRaceForTravel?.();
   let engine=vector;const origin=engine.getCenter(),dest={lon:target.center[0],lat:target.center[1]};
-  const far=!localApproach&&(forceGlobe||chartDistance({lat:origin.lat,lon:origin.lng},dest)>300000||engine.getZoom()<3);
+  const far=raceTravel&&!localApproach&&chartDistance({lat:origin.lat,lon:origin.lng},dest)>500000;
   cancelStartupFlight();cancelChartFlight(true);const token=cameraFlightEpoch;chartFlightActive=true;window.nauticSetFlightPriority?.(true);steepLandingProjection=target.pitch>=75;
   window.nauticMapFreePan=true;
   const valid=()=>token===cameraFlightEpoch&&engine===vector&&active;
@@ -326,7 +326,7 @@
  }
  window.nauticShowGlobe=()=>{raceLandingProjection=false;steepLandingProjection=false;directResumeView=null;cancelStartupFlight();cancelChartFlight(true);globeOverviewPending=true;window.nauticMapFreePan=true;return showGlobeOverview();};
  function library(){if(window.maplibregl)return Promise.resolve();if(loading)return loading;loading=new Promise((resolve,reject)=>{const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css';document.head.appendChild(css);const script=document.createElement('script');script.src='https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js';const timeout=setTimeout(()=>reject(Error('chargement trop long')),20000);script.onload=()=>{clearTimeout(timeout);resolve();};script.onerror=()=>{clearTimeout(timeout);reject(Error('bibliothèque indisponible'));};document.head.appendChild(script);}).finally(()=>{loading=null;});return loading;}
- async function start(view=null){if(directResumeView){view=directResumeView;directResumeView=null;cancelStartupFlight();globeOverviewPending=false;}if(!view&&window.nauticStartupChartHidden&&!globeOverviewPending){startupGlobe=true;window.nauticMapFreePan=true;view=globeStart;}else view=view||window.nauticRaceInitialView?.();if(globeOverviewPending)view={...(view||{}),zoom:globeStart.zoom,pitch:0,bearing:0};window.nauticStartupChartState?.('loading');const generation=++request;try{await library();if(generation!==request||navigationMapEngine(options.mapEngine)!=='vector')return;host.style.display='block';
+ async function start(view=null){if(directResumeView){view=directResumeView;directResumeView=null;cancelStartupFlight();globeOverviewPending=false;}if(!view&&!globeOverviewPending){const p=window.nauticMapDisplayFix||stableFix||latest;view=window.nauticRaceInitialView?.()||(Number.isFinite(p?.lat)&&Number.isFinite(p?.lon)?{center:{lat:p.lat,lng:p.lon},zoom:Math.max(13,map?.getZoom()||14),pitch:mapPitch,bearing:heading??0}:null);}if(globeOverviewPending)view={...(view||{}),zoom:globeStart.zoom,pitch:0,bearing:0};window.nauticStartupChartState?.('loading');const generation=++request;try{await library();if(generation!==request||navigationMapEngine(options.mapEngine)!=='vector')return;host.style.display='block';
   if(directResumeView){view=directResumeView;directResumeView=null;cancelStartupFlight();globeOverviewPending=false;}
   const c=view?.center||map?.getCenter()||{lat:47.5911,lng:2.7521};lastCamera=null;vectorPalette=palette(options.mapPalette);vector=new maplibregl.Map({container:host,style:'https://tiles.openfreemap.org/styles/'+vectorPalette,center:[c.lng,c.lat],zoom:view?.zoom??map?.getZoom()??14,bearing:view?.bearing??0,attributionControl:{compact:true},dragPan:true,pitchWithRotate:false,pitch:view?.pitch??mapPitch,padding:view?.padding,maxPitch:MAX_VECTOR_PITCH});
   vector.touchZoomRotate?.enableRotation();vector.dragRotate?.enable();
@@ -1461,6 +1461,7 @@
     if(Number.isFinite(b.x)&&Number.isFinite(b.y)&&Math.hypot(b.x-q.x,b.y-q.y)>.1)screenCourse=Math.round(Math.atan2(b.x-q.x,-(b.y-q.y))*180/Math.PI*10)/10;
    }
    const neutralRender=neutral||(!matrix&&!Number.isFinite(screenCourse));
+   const stationary=p.stationary===true&&!p.ghost&&!p.raceSailboat,minSpan=stationary?42:22;
    const html=p.html(bearing,matrix||neutralRender?0:screenCourse,zoom,neutralRender);
    if(el._nauticAIShtml!==html){el.innerHTML=html;el._nauticAIShtml=html;}
    let size=p.hitSize?.(zoom,screenCourse)??[28,32];
@@ -1469,18 +1470,18 @@
     const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height'));
     const [a0,b0,c0,d0]=matrix,span=Math.max(Math.abs(a0)*w+Math.abs(c0)*h,Math.abs(b0)*w+Math.abs(d0)*h);
     // Real hulls keep a readable minimum even near the horizon; preserve the projected axes.
-    const desired=span>0?Math.min(Math.max(22,display.maxSpan),Math.max(22,span)):span;
+    const desired=span>0?Math.min(Math.max(minSpan,display.maxSpan),Math.max(minSpan,span)):span;
     const shown=span>0&&desired!==span?matrix.map(v=>v*desired/span):matrix;
     const transform='matrix('+shown.join(',')+',0,0)';
     if(svg._nauticAISMatrix!==transform){svg.style.transform=transform;svg._nauticAISMatrix=transform;}
     if(w>0&&h>0){const [a,b,c,d]=shown;size=[Math.max(28,Math.ceil(Math.abs(a)*w+Math.abs(c)*h+4)),Math.max(32,Math.ceil(Math.abs(b)*w+Math.abs(d)*h+4))];}
    }else if(svg){
-    const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height')),factor=Math.min(1,Math.max(22,display.maxSpan)/Math.max(1,w||0,h||0));
+    const w=Number(svg.getAttribute('width')),h=Number(svg.getAttribute('height')),factor=stationary?Math.max(minSpan/Math.max(1,w||0,h||0),Math.min(1,Math.max(minSpan,display.maxSpan)/Math.max(1,w||0,h||0))):Math.min(1,Math.max(minSpan,display.maxSpan)/Math.max(1,w||0,h||0));
     // Keep an unknown heading neutral, but never let it grow at the horizon.
-    if(Number.isFinite(display.maxSpan)||svg._nauticAISMatrix||svg._nauticAISScaled){
-     svg.style.transform='rotate('+(neutralRender?0:screenCourse??0)+'deg)'+(factor<1?' scale('+factor+')':'');svg._nauticAISMatrix=null;svg._nauticAISScaled=factor<1;
+    if(stationary||Number.isFinite(display.maxSpan)||svg._nauticAISMatrix||svg._nauticAISScaled){
+     svg.style.transform='rotate('+(neutralRender?0:screenCourse??0)+'deg)'+(factor!==1?' scale('+factor+')':'');svg._nauticAISMatrix=null;svg._nauticAISScaled=factor!==1;
     }
-    if(neutralRender&&w>0&&h>0)size=[Math.max(28,Math.ceil(w*factor+4)),Math.max(32,Math.ceil(h*factor+4))];
+    if((neutralRender||stationary)&&w>0&&h>0)size=[Math.max(28,Math.ceil(w*factor+4)),Math.max(32,Math.ceil(h*factor+4))];
    }
    el.style.width=size[0]+'px';el.style.height=size[1]+'px';
    const underCompass=compass?.width>0&&bounds&&q.x+bounds.left+size[0]/2>compass.left&&q.x+bounds.left-size[0]/2<compass.right&&q.y+bounds.top+size[1]/2>compass.top&&q.y+bounds.top-size[1]/2<compass.bottom;
@@ -1504,8 +1505,8 @@
     const project=(angle,distance)=>{const a=M.advance(p,angle,distance);return vector.project([a.lon,a.lat]);};
     const h=p.hullCourse,m=p.cargo3D,a=project(h,m.length/2),b=project(h+180,m.length/2),c=project(h+90,m.beam/2),d=project(h+270,m.beam/2);
     const w=Math.abs(b.x-a.x)+Math.abs(d.x-c.x),height=Math.abs(b.y-a.y)+Math.abs(d.y-c.y),span=Math.max(w,height);
-    const scale=cargo.displayScale(span);
-    if(scale>0&&span*scale>=21.9){
+    const scale=cargo.displayScale(span,minSpan);
+    if(scale>0&&span*scale>=minSpan-.1){
      cargoCandidates.push({p,svg,distance:display.distance,scale,span});
      // The 3D hull may extend beyond the viewport at close zoom; keep the
      // tactile frame bounded to the chart, without shrinking the actual model.
@@ -2205,7 +2206,7 @@
   bindWorkRefresh(p);
   const call=$('waterwayCall');if(call)call.onclick=()=>{if(window.NauticAndroid?.call)window.NauticAndroid.call(safePhone);else location.href='tel:'+encodeURIComponent(safePhone);};
  }
- function showList(list=lastList){modal(selectedWorkPoint?'Ouvrages autour du point choisi':'Ouvrages autour du bateau', (options.waterwayTypes?.sondeurAlert === false ? '' : '<button type="button" id="waterwaySondeurAlerts">Points d’alerte du sondeur</button>')+`<p class="muted">Périmètre : ${(Number(options.waterwayRadius)||5000)/1000} km. Réseau d’eau calculé quand raccordé ; bifurcations à confirmer. Source : © contributeurs OpenStreetMap, cache ${cache?new Date(cache.time).toLocaleString('fr-FR'):'absent'}.</p>`+(list.length?list.slice(0,200).map(p=>`<button type="button" data-work="${esc(p.id)}" style="display:block;width:100%;margin:6px 0;text-align:left">${info(p)}</button>`).join(''):'<p>Aucun ouvrage disponible dans ce périmètre.</p>'));const alertsButton=$('waterwaySondeurAlerts');if(alertsButton)alertsButton.onclick=()=>{$('dialog').close();$('sondeurAlertList')?.click();};$('dialogContent').querySelectorAll('[data-work]').forEach(b=>b.onclick=()=>showItem(b.dataset.work));}status.onclick=()=>showList();
+ function showList(list=lastList){modal(selectedWorkPoint?'Ouvrages autour du point choisi':'Ouvrages autour du bateau', (options.waterwayTypes?.sondeurAlert === false ? '' : '<button type="button" id="waterwaySondeurAlerts">Points d’alerte du sondeur</button>')+`<p class="muted">Périmètre : ${(Number(options.waterwayRadius)||5000)/1000} km. Réseau d’eau calculé quand raccordé ; bifurcations à confirmer. Source : © contributeurs OpenStreetMap, cache ${cache?new Date(cache.time).toLocaleString('fr-FR'):'absent'}.</p>`+(list.length?list.slice(0,200).map(p=>`<button type="button" data-work="${esc(p.id)}" style="display:block;width:100%;margin:6px 0;text-align:left">${info(p)}</button>`).join(''):'<p>Aucun ouvrage disponible dans ce périmètre.</p>'));const alertsButton=$('waterwaySondeurAlerts');if(alertsButton)alertsButton.onclick=()=>{$('dialog').close();window.nauticShowSondeurAlerts?.();};$('dialogContent').querySelectorAll('[data-work]').forEach(b=>b.onclick=()=>showItem(b.dataset.work));}status.onclick=()=>showList();
  try{cache=JSON.parse(localStorage.getItem('nautic-waterways-cache')||'null');if(cache&&Array.isArray(cache.elements)){try{workRegions=JSON.parse(localStorage.getItem('nautic-work-regions')||'[]').filter(row=>row?.center&&Array.isArray(row.elements)).slice(0,6);}catch(_){workRegions=[];}if(!workRegions.length)workRegions=[cache];data=W.parse(workRegions.flatMap(row=>row.elements));}else cache=null;}catch(_){cache=null;}
  try{if(workRegions.length)native?.importNavigationMemory?.(JSON.stringify(workRegions));}catch(_){}
  if(routeState&&(!routeState.trip?.closedEdges||routeState.trip.restrictionVersion!==3)){
@@ -2428,7 +2429,7 @@
   if(!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return false;
   window.nauticMapFreePan=true;window.nauticCloseAISPopups?.();
   const duration=Math.round(2400/window.nauticAnimationSpeed());
-  if(active&&vector){const z=Math.max(16,vector.getZoom());return flyChartTo({center:[p.lon,p.lat],zoom:z,pitch:p.raceSailboat?Math.max(45,vector.getPitch()):mapPitch,bearing:vector.getBearing(),padding:{top:0,bottom:0,left:0,right:0}},()=>window.nauticOpenAISVessel?.(p.mmsi),false,p.raceSailboat===true);}
+  if(active&&vector){const z=Math.max(16,Math.min(18,vector.getZoom()));return flyChartTo({center:[p.lon,p.lat],zoom:z,pitch:p.raceSailboat?Math.max(45,vector.getPitch()):mapPitch,bearing:vector.getBearing(),padding:{top:0,bottom:0,left:0,right:0}},()=>window.nauticOpenAISVessel?.(p.mmsi),false,p.raceSailboat===true);}
   if(map){if(!p.raceSailboat)window.nauticLeaveRaceForTravel?.();map.once('moveend',()=>{const c=map.getCenter();if(Math.abs(c.lat-p.lat)<.002&&Math.abs(c.lng-p.lon)<.002)window.nauticOpenLeafAISVessel?.(p.mmsi);});map.flyTo([p.lat,p.lon],Math.max(16,map.getZoom()),{duration:duration/1000});return true;}return false;
  };
  window.nauticFocusMapPoint = ({lat,lon,bearing:direction}) => {

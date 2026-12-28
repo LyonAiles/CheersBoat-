@@ -88,7 +88,7 @@
   const s=span/MODELS.voilier.length,b=s*m.beam/MODELS.voilier.beam/(m.length/MODELS.voilier.length),v=s*Math.sqrt(m.beam/MODELS.voilier.beam/(m.length/MODELS.voilier.length)),cp=Math.cos(tilt),sp=Math.sin(tilt);
   return [-c*b*2/w,d*b*cp*2/h,d*b*sp*.00001,0, 0,v*sp*2/h,-v*cp*.00001,0, d*s*2/w,c*s*cp*2/h,c*s*sp*.00001,0, screen.x*2/w-1,1-screen.y*2/h,-.98,1];
  }
- function displayScale(span){return Number.isFinite(span)&&span>0?clamp(22/span,1,64):0;}
+ function displayScale(span,minSpan=22){return Number.isFinite(span)&&span>0?clamp(minSpan/span,1,64):0;}
  // Restricted GLB 2.0 reader for the original Nautic asset. Fail closed if its layout changes.
  // Flatten into one immutable interleaved VBO (position, normal, linear RGB, hull tint mask).
  function decode(bytes){
