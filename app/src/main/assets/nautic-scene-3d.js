@@ -10,6 +10,9 @@
  const satelliteDefaults=Object.freeze({brightness:0,contrast:0,saturation:0,opacity:100,places:true,waterways:true,provider:'auto',solarMode:'auto',hour:12,darkness:75,lights:true});
  const satelliteViews=new WeakMap(),satelliteSettings={...satelliteDefaults};
  function satellitePaint(v,dark=0){
+  // The original satellite image is a direct visual reference; never alter
+  // the saved adjustments when switching into or out of this comparison.
+  if(v.provider==='raw'){v=satelliteDefaults;dark=0;}
   const n=(x,lo,hi)=>clamp(Number(x)||0,lo,hi)/100,b=n(v.brightness,-100,100),fade=1-clamp(dark,0,.95);
   return {'raster-opacity':n(v.opacity,0,100),'raster-brightness-min':Math.max(0,b)*fade,'raster-brightness-max':Math.min(1,1+b)*fade,'raster-contrast':n(v.contrast,-100,100),'raster-saturation':clamp(n(v.saturation,-100,100)-dark*.45,-1,1),'raster-fade-duration':200};
  }
@@ -21,14 +24,14 @@
   if(x>=8.45&&x<=9.62&&y>=41.3&&y<=43.05)return true;
   let inside=false;for(let i=0,j=france.length-1;i<france.length;j=i++){const a=france[i],b=france[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;
  }
- function providerFor(v,c,zoom){return v.provider!=='esri'&&Number(zoom)>=10&&inFrance(c)?'ign':'esri';}
+ function providerFor(v,c,zoom){return v.provider!=='esri'&&v.provider!=='raw'&&Number(zoom)>=10&&inFrance(c)?'ign':'esri';}
  function satelliteDate(v=satelliteSettings,now=new Date()){
   if(v.solarMode!=='manual')return now;
   const midnight=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
   return new Date(midnight+clamp(Number(v.hour)||0,0,24)*3600000);
  }
  function darknessAt(v,c,now=new Date()){
-  if(v.solarMode==='day'||!Number.isFinite(c?.lat)||!Number.isFinite(c?.lng??c?.lon))return 0;
+  if(v.provider==='raw'||v.solarMode==='day'||!Number.isFinite(c?.lat)||!Number.isFinite(c?.lng??c?.lon))return 0;
   const altitude=sunVector(satelliteDate(v,now),c.lat,c.lng??c.lon).altitude,twilight=clamp((5-altitude)/17,0,1);
   return twilight*twilight*(3-2*twilight)*clamp(Number(v.darkness)||0,0,90)/100;
  }
@@ -99,7 +102,7 @@
   }
  }
 
- function state(){const values=Object.fromEntries(keys.map(k=>[k,k!=='atmosphere']));let master=false,auto=false,moving=false;return {values,get master(){return master;},get auto(){return auto;},get moving(){return moving;},get suspended(){return master&&auto&&moving;},set(k,v){if(keys.includes(k))values[k]=!!v;else if(k==='auto')auto=!!v;else if(k==='master')master=!!v;},motion(v){moving=!!v;},enabled(k){return master&&!this.suspended&&values[k]===true;}};}
+ function state(){const values=Object.fromEntries(keys.map(k=>[k,!['atmosphere','shadows','wake'].includes(k)]));let master=false,auto=false,moving=false;return {values,get master(){return master;},get auto(){return auto;},get moving(){return moving;},get suspended(){return master&&auto&&moving;},set(k,v){if(keys.includes(k))values[k]=!!v;else if(k==='auto')auto=!!v;else if(k==='master')master=!!v;},motion(v){moving=!!v;},enabled(k){return master&&!this.suspended&&values[k]===true;}};}
  // Approximate solar position in local east/north/up coordinates, then rotate
  // into the model's local +Z bow/+X port axes. Night retains a small fill light.
  function sunVector(date,lat,lon,course=0){
@@ -138,14 +141,14 @@
  }
  for(const k of ['places','waterways','lights']){const row=doc.createElement('div');row.className='nautic-scene-row';const b=doc.createElement('button');b.type='button';b.id='nauticSatellite'+k[0].toUpperCase()+k.slice(1);b.setAttribute('aria-pressed','true');b.onclick=()=>{satelliteSettings[k]=!satelliteSettings[k];b.setAttribute('aria-pressed',String(satelliteSettings[k]));refreshSatellite();};row.append(b);satPanel.append(row);satButtons.set(k,b);}
  function optionSelect(id,values){const l=doc.createElement('label');l.className='nautic-scene-row nautic-satellite-range';const name=doc.createElement('span'),select=doc.createElement('select');select.id=id;for(const v of values){const o=doc.createElement('option');o.value=v;l.append(name,select);select.append(o);}satPanel.insertBefore(l,satPanel.children[1]||null);return {name,select};}
- const providerUI=optionSelect('nauticSatelliteProvider',['auto','ign','esri']),solarUI=optionSelect('nauticSatelliteSolarMode',['auto','manual','day']),solarMode=solarUI.select;
+ const providerUI=optionSelect('nauticSatelliteProvider',['auto','ign','esri','raw']),solarUI=optionSelect('nauticSatelliteSolarMode',['auto','manual','day']),solarMode=solarUI.select;
  const sourceStatus=doc.createElement('small');sourceStatus.id='nauticSatelliteSourceStatus';satPanel.append(sourceStatus);
- providerUI.select.onchange=()=>{satelliteSettings.provider=providerUI.select.value;const view=satelliteViews.get(engine);if(view)view.retryAt=0;refreshSatellite();};
+ providerUI.select.onchange=()=>{satelliteSettings.provider=providerUI.select.value;const view=satelliteViews.get(engine);if(view)view.retryAt=0;syncSatControls();refreshSatellite();};
  solarUI.select.onchange=()=>{satelliteSettings.solarMode=solarUI.select.value;refreshSatellite();};
  function refreshSatellite(notify=true){
   if(!engine||!satelliteViews.has(engine))return;
   safe(()=>applySatellite(engine));const view=satelliteViews.get(engine),source=view.provider==='ign'?'IGN':'Esri',lang=root.NauticCatalog?.language?.()||'fr',utc=satelliteDate().toISOString().slice(11,16);
-  sourceStatus.textContent=source+(Date.now()<(view.retryAt||0)?' (secours)':'')+' · '+utc+' UTC · '+(view.dark>.05?(lang==='en'?'Night / twilight':lang==='nl'?'Nacht / schemering':'Nuit / crépuscule'):(lang==='en'?'Day':lang==='nl'?'Dag':'Jour'));
+  sourceStatus.textContent=satelliteSettings.provider==='raw'?(lang==='en'?'Satellite · unmodified Esri':lang==='nl'?'Satelliet · onbewerkt Esri':'Satellite · Esri sans correction'):source+(Date.now()<(view.retryAt||0)?' (secours)':'')+' · '+utc+' UTC · '+(view.dark>.05?(lang==='en'?'Night / twilight':lang==='nl'?'Nacht / schemering':'Nuit / crépuscule'):(lang==='en'?'Day':lang==='nl'?'Dag':'Jour'));
   if(notify){root.dispatchEvent(new Event('nautic-satellite-light'));engine.triggerRepaint?.();}
  }
  const satReset=doc.createElement('button');satReset.type='button';satReset.id='nauticSatelliteReset';satReset.onclick=()=>{Object.assign(satelliteSettings,satelliteDefaults);syncSatControls();refreshSatellite();};satPanel.append(satReset);panel.append(satPanel);
@@ -153,12 +156,12 @@
   satPanel.hidden=!engine||!satelliteViews.has(engine);
   const lang=root.NauticCatalog?.language?.()||'fr',i=lang==='en'?1:lang==='nl'?2:0;
   providerUI.name.textContent=['Source des images','Imagery source','Beeldbron'][i];solarUI.name.textContent=['Jour / nuit','Day / night','Dag / nacht'][i];
-  const choices={auto:['Automatique','Automatic','Automatisch'],ign:['IGN France','IGN France','IGN Frankrijk'],esri:['Esri monde','Esri worldwide','Esri wereldwijd'],manual:['Heure simulée','Simulated time','Gesimuleerde tijd'],day:['Jour forcé','Always day','Altijd dag']};
+  const choices={auto:['Automatique','Automatic','Automatisch'],ign:['IGN France','IGN France','IGN Frankrijk'],esri:['Esri monde · effets','Esri worldwide · effects','Esri wereldwijd · effecten'],raw:['Satellite · Esri brut','Satellite · raw Esri','Satelliet · onbewerkt Esri'],manual:['Heure simulée','Simulated time','Gesimuleerde tijd'],day:['Jour forcé','Always day','Altijd dag']};
   for(const ui of [providerUI,solarUI]){ui.select.setAttribute('aria-label',ui.name.textContent);for(const o of ui.select.options)o.textContent=choices[o.value][i];}
-  providerUI.select.value=satelliteSettings.provider;solarMode.value=satelliteSettings.solarMode;
+  providerUI.select.value=satelliteSettings.provider;solarMode.value=satelliteSettings.solarMode;const raw=satelliteSettings.provider==='raw';solarMode.disabled=raw;
   satTitle.textContent=lang==='en'?'Satellite imagery':lang==='nl'?'Satellietbeelden':'Images satellite';satReset.textContent=lang==='en'?'Reset imagery':lang==='nl'?'Beeld herstellen':'Réinitialiser les images';
-  for(const [k,{range,out,name}]of satRanges){name.textContent=localLabel(k);range.setAttribute('aria-label',name.textContent);range.value=k==='pitch'?Math.round(engine?.getPitch?.()||0):satelliteSettings[k];out.textContent=range.value+(k==='pitch'?'°':k==='hour'?' h':' %');}
-  for(const [k,b]of satButtons){b.textContent=localLabel(k);b.setAttribute('aria-pressed',String(satelliteSettings[k]));}
+  for(const [k,{range,out,name}]of satRanges){name.textContent=localLabel(k);range.setAttribute('aria-label',name.textContent);range.disabled=raw&&k!=='pitch';range.value=k==='pitch'?Math.round(engine?.getPitch?.()||0):raw?satelliteDefaults[k]:satelliteSettings[k];out.textContent=range.value+(k==='pitch'?'°':k==='hour'?' h':' %');}
+  for(const [k,b]of satButtons){b.textContent=localLabel(k);b.disabled=raw&&k==='lights';b.setAttribute('aria-pressed',String(raw&&k==='lights'?false:satelliteSettings[k]));}
  }
  const status=doc.createElement('small');status.id='nauticSceneStatus';status.setAttribute('role','status');panel.append(status);box.append(toggle,panel);wrap.append(box);
  function labels(){master.title=tr('Vue 3D');master.setAttribute('aria-label',master.title);toggle.textContent=tr('Palette 3D');for(const [k,b]of buttons)b.textContent=tr(captions[k]);for(const [k,r]of ranges)r.setAttribute('aria-label',tr(captions[k]));syncSatControls();}
@@ -219,10 +222,10 @@
  }
  root.addEventListener('nauticflightpriority',()=>{const was=s.suspended;flight=!!root.nauticFlightPriority;s.motion(move||flight);if(was!==s.suspended)apply();});
  root.NauticScene3D={attach,prepareSatellite,enabled:k=>s.enabled(k),suspended:()=>s.suspended,sunVector,
-  satelliteLighting:map=>satelliteViews.has(map)?{time:satelliteDate().getTime(),mode:satelliteSettings.solarMode,darkness:satelliteSettings.darkness}:null,
+  satelliteLighting:map=>satelliteViews.has(map)?{time:satelliteDate().getTime(),mode:satelliteSettings.provider==='raw'?'day':satelliteSettings.solarMode,darkness:satelliteSettings.darkness}:null,
   imageryAttribution:map=>satelliteViews.get(map)?.provider==='ign'?'Photographies aériennes © IGN – Géoplateforme':'Imagery © Esri',
-  previewDaylight:()=>{if(!engine||!satelliteViews.has(engine))return null;if(satelliteSettings.solarMode==='day')return true;const c=engine.getCenter?.();return c&&Number.isFinite(c.lat)?sunVector(satelliteDate(),c.lat,c.lng).altitude>=-.833:null;},
-  previewDate:()=>engine&&satelliteViews.has(engine)&&satelliteSettings.solarMode==='manual'?satelliteDate():null,
-  modelSun(lat,lon,course){if(!engine||!satelliteViews.has(engine))return s.enabled('sun')?sunVector(new Date(),lat,lon,course):null;const date=satelliteDate(),sun=sunVector(date,lat,lon,course),dark=darknessAt(satelliteSettings,{lat,lon});return satelliteSettings.solarMode==='day'?null:{...sun,glow:satelliteSettings.lights?dark:0};}
+  previewDaylight:()=>{if(!engine||!satelliteViews.has(engine))return null;if(satelliteSettings.provider==='raw'||satelliteSettings.solarMode==='day')return true;const c=engine.getCenter?.();return c&&Number.isFinite(c.lat)?sunVector(satelliteDate(),c.lat,c.lng).altitude>=-.833:null;},
+  previewDate:()=>engine&&satelliteViews.has(engine)&&satelliteSettings.provider!=='raw'&&satelliteSettings.solarMode==='manual'?satelliteDate():null,
+  modelSun(lat,lon,course){if(!engine||!satelliteViews.has(engine))return s.enabled('sun')?sunVector(new Date(),lat,lon,course):null;const date=satelliteDate(),sun=sunVector(date,lat,lon,course),dark=darknessAt(satelliteSettings,{lat,lon});return satelliteSettings.provider==='raw'||satelliteSettings.solarMode==='day'?null:{...sun,glow:satelliteSettings.lights?dark:0};}
  };
 })(typeof window!=='undefined'?window:globalThis);
