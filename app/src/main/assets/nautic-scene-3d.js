@@ -73,6 +73,29 @@
   if(layer.type==='symbol'&&(source==='place'||/place|settlement|city|town|village/i.test(id))&&layer.layout?.['text-field'])return 'places';
   return null;
  }
+ // Keep the quick-toolbar label and POI layers above any raster imagery.
+ function chartOverlay(l){
+  const key=(l['source-layer']||'')+' '+l.id;
+  return l.type==='symbol'||l.type==='circle'&&/poi|shop|amenity|tourism|transit|railway/i.test(key)||
+   l.type==='line'&&/(?:^|[ _-])(?:rail|railway|transit|tram|subway|bus|cablecar|airport|aeroway)(?:$|[ _-])/i.test(key);
+ }
+ function prepareRaster(map,def,id){
+  if(!def?.url)return false;
+  const base=(map.getStyle()?.layers||[]).slice(),source='nautic-raster-source',layer='nautic-raster-chart',marks='nautic-raster-seamarks';
+  try{
+   map.addSource(source,{type:'raster',tiles:[def.url.replace('{s}','a')],tileSize:256,maxzoom:def.maxZoom,attribution:def.attr});
+   map.addLayer({id:layer,type:'raster',source});
+   if(id==='sea'){
+    map.addSource(marks,{type:'raster',tiles:['https://t1.openseamap.org/seamark/{z}/{x}/{y}.png'],tileSize:256,maxzoom:18,attribution:'© OpenSeaMap'});
+    map.addLayer({id:marks,type:'raster',source:marks});
+   }
+   for(const l of base)if(chartOverlay(l))map.moveLayer(l.id);
+   return true;
+  }catch(_){
+   try{for(const key of [marks,layer])if(map.getLayer(key))map.removeLayer(key);for(const key of [marks,source])if(map.getSource(key))map.removeSource(key);for(const l of base)map.moveLayer(l.id);}catch(_){}
+   return false;
+  }
+ }
  function applySatellite(map,v=satelliteSettings){
   const view=satelliteViews.get(map);if(!view||!map.getLayer(satelliteId))return false;
   selectSatellite(map,view,v);updateSatelliteLight(map,view,v);
@@ -86,10 +109,9 @@
    map.addSource(satelliteSource,{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri'});
    map.addLayer({id:satelliteId,type:'raster',source:satelliteSource,paint:satellitePaint(v)});
    for(const l of base){const role=satelliteRole(l);if(role)view[role].push(l);}
-   // Selected vectors and extrusions must sit ABOVE the photographs. Other
-   // symbol layers remain hidden rather than competing for label collisions.
-   for(const l of base)if(l.type==='symbol'&&!satelliteRole(l))map.setLayoutProperty(l.id,'visibility','none');
-   for(const group of ['buildings','waterways','places'])for(const l of view[group]){map.moveLayer(l.id);if(l.type==='symbol'&&l.layout?.['text-field']){map.setPaintProperty(l.id,'text-color','#f1f8fd');map.setPaintProperty(l.id,'text-halo-color','#15303c');map.setPaintProperty(l.id,'text-halo-width',1.25);}}
+   // Only the toolbar's vector information and the independently controlled
+   // waterways/buildings belong above the photograph; keep original visibility.
+   for(const l of base)if(satelliteRole(l)||chartOverlay(l)){map.moveLayer(l.id);if(l.type==='symbol'&&l.layout?.['text-field']){map.setPaintProperty(l.id,'text-color','#f1f8fd');map.setPaintProperty(l.id,'text-halo-color','#15303c');map.setPaintProperty(l.id,'text-halo-width',1.25);}}
    satelliteViews.set(map,view);applySatellite(map,v);
    // No extra rendering context, throttled local solar interpolation during motion.
    let last=0;map.on?.('move',()=>{const now=Date.now();if(now-last<200)return;last=now;try{updateSatelliteLight(map,view,v);}catch(_){}});
@@ -112,7 +134,7 @@
   const east=-Math.cos(decl)*Math.sin(ha),north=Math.cos(phi)*Math.sin(decl)-Math.sin(phi)*Math.cos(decl)*Math.cos(ha),up=Math.sin(phi)*Math.sin(decl)+Math.cos(phi)*Math.cos(decl)*Math.cos(ha);
   return {direction:[-east*Math.cos(a)+north*Math.sin(a),Math.max(.05,up),east*Math.sin(a)+north*Math.cos(a)],intensity:clamp(.18+Math.max(0,up)*.82,.18,1),altitude:Math.asin(clamp(up,-1,1))/r};
  }
- if(typeof module!=='undefined'){module.exports={state,sunVector,keys,defaultLevels,satellitePaint,satelliteRole,prepareSatellite,applySatellite,satelliteDefaults,providerFor,inFrance,satelliteDate,darknessAt,satelliteError};return;}
+ if(typeof module!=='undefined'){module.exports={state,sunVector,keys,defaultLevels,satellitePaint,satelliteRole,chartOverlay,prepareRaster,prepareSatellite,applySatellite,satelliteDefaults,providerFor,inFrance,satelliteDate,darknessAt,satelliteError};return;}
  const doc=root.document,wrap=doc?.getElementById('mapWrap');if(!wrap)return;
  const s=state(),id=k=>'nauticScene'+k[0].toUpperCase()+k.slice(1),tr=x=>root.NauticCatalog?.uiText(x)??x;
  const captions={terrain:'Relief 3D',buildings:'Bâtiments 3D',atmosphere:'Brume / horizon',water:'Eau animée',sun:'Lumière solaire',shadows:'Ombres des bateaux',vegetation:'Berges / végétation',wake:'Sillage visuel',auto:'Alléger hors GPS'};
@@ -221,7 +243,7 @@
   map.on('remove',()=>{if(map!==engine)return;clearTimeout(restoreTimer);clearInterval(waterTimer);clearInterval(solarTimer);waterTimer=solarTimer=0;engine=null;original=null;box.hidden=true;syncSatControls();master.remove();move=false;flight=false;s.motion(false);doc.documentElement.classList.remove('nautic-scene-suspended','nautic-scene-shadows');});apply();
  }
  root.addEventListener('nauticflightpriority',()=>{const was=s.suspended;flight=!!root.nauticFlightPriority;s.motion(move||flight);if(was!==s.suspended)apply();});
- root.NauticScene3D={attach,prepareSatellite,enabled:k=>s.enabled(k),suspended:()=>s.suspended,sunVector,
+ root.NauticScene3D={attach,prepareSatellite,prepareRaster,enabled:k=>s.enabled(k),suspended:()=>s.suspended,sunVector,
   satelliteLighting:map=>satelliteViews.has(map)?{time:satelliteDate().getTime(),mode:satelliteSettings.provider==='raw'?'day':satelliteSettings.solarMode,darkness:satelliteSettings.darkness}:null,
   imageryAttribution:map=>satelliteViews.get(map)?.provider==='ign'?'Photographies aériennes © IGN – Géoplateforme':'Imagery © Esri',
   previewDaylight:()=>{if(!engine||!satelliteViews.has(engine))return null;if(satelliteSettings.provider==='raw'||satelliteSettings.solarMode==='day')return true;const c=engine.getCenter?.();return c&&Number.isFinite(c.lat)?sunVector(satelliteDate(),c.lat,c.lng).altitude>=-.833:null;},

@@ -68,6 +68,7 @@
  const token=(value,words)=>new RegExp('(^|[-_])(?:'+words+')(?:$|[-_])','i').test(value);
  function apply(engine){
   if(!engine?.getStyle||!engine.setLayoutProperty||!engine.setFilter)return;
+  if(engine.getLayer?.('nautic-raster-seamarks'))engine.setLayoutProperty('nautic-raster-seamarks','visibility',enabled.works?'visible':'none');
   let records=originalStyles.get(engine);if(!records){records=new Map();originalStyles.set(engine,records);}
   for(const layer of engine.getStyle()?.layers||[]){
    if(/^nautic[-_]/i.test(layer.id))continue;
@@ -123,7 +124,7 @@
   [null,'mapQuickPitchDown','Diminuer l’inclinaison',glyph('<path d="M3 25 29 18M6 17 26 11M15 8h10"/>'),-5]
  ];
  function syncQuick(){
-  for(const entry of quick){if(!entry||!entry[0])continue;const [key,id]=entry;doc.getElementById(id)?.setAttribute('aria-pressed',String(enabled[key]));wrap.classList.toggle('nautic-hide-'+key,!enabled[key]);}
+  for(const entry of quick){if(!entry||!entry[0])continue;const [key,id]=entry;const b=doc.getElementById(id);if(b){b.setAttribute('aria-pressed',String(enabled[key]));b.disabled=['names','shops','transports','other'].includes(key)&&['classic','none'].includes(wrap.dataset.nauticQuickChart);}wrap.classList.toggle('nautic-hide-'+key,!enabled[key]);}
  }
  root.NauticChartLayers={enabled:key=>enabled[key]!==false,apply,set(key,value){
   if(!layerKeys.includes(key))return;
@@ -150,6 +151,7 @@
  function height(){const h=bar.offsetHeight;if(h>0){wrap.style.setProperty('--sondeur-toolbar-height',h+'px');const half=Math.round(h/2)+'px';wrap.style.setProperty('--nautic-lower-toolbar-height',half);lower.style.setProperty('--nautic-lower-toolbar-height',half);}}
  root.addEventListener('nautic-sondeur-menu',sync);root.addEventListener('nautic-language-change',language);
  root.addEventListener('nautic-palette-mode',language);
+ root.addEventListener('nautic-chart-mode',syncQuick);
  root.addEventListener('resize',height);if(typeof ResizeObserver==='function')new ResizeObserver(height).observe(bar);
  // Keep chart readouts in a shared bottom stack instead of separately competing for space.
  const readouts=doc.createElement('div');readouts.id='nauticMapReadouts';

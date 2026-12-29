@@ -9,6 +9,12 @@
  const dictionaries=Object.fromEntries(Object.keys(catalog.languages).filter(lang=>lang!=='fr').map(lang=>[lang,new Map()]));
  for(const row of catalog.records)for(const [lang,map] of Object.entries(dictionaries)){const fr=row.translations.fr?.name,translated=row.translations[lang]?.name;if(fr&&translated)map.set(fr.trim(),translated.trim());}
  for(const row of catalog.uiRecords||[])for(const [lang,map] of Object.entries(dictionaries)){const fr=row.translations.fr,translated=row.translations[lang];if(fr&&translated)map.set(fr.trim(),translated.trim());}
+ // Added chart information is switchable; printed raster labels are not.
+ const rasterStrings=[
+  ['Les boutons inférieurs commandent les informations ajoutées ; les inscriptions imprimées dans les fonds classiques restent visibles.','Lower buttons control added information; labels printed into classic backgrounds remain visible.','De onderste knoppen regelen de toegevoegde informatie; labels in klassieke kaartbeelden blijven zichtbaar.','I pulsanti inferiori controllano le informazioni aggiunte; le scritte incorporate nelle mappe classiche restano visibili.','Los botones inferiores controlan la información añadida; los rótulos impresos en los mapas clásicos siguen visibles.','Die unteren Tasten steuern zusätzliche Informationen; fest in klassische Kartenbilder eingebundene Beschriftungen bleiben sichtbar.'],
+  ['Fond de carte indisponible · fond vectoriel conservé','Chart background unavailable · vector map retained','Kaartachtergrond niet beschikbaar · vectorkaart behouden','Sfondo cartografico non disponibile · mappa vettoriale mantenuta','Fondo de mapa no disponible · se conserva el mapa vectorial','Kartenhintergrund nicht verfügbar · Vektorkarte bleibt erhalten']
+ ];
+ for(const [fr,...values] of rasterStrings)for(const [i,lang] of ['en','nl','it','es','de'].entries())dictionaries[lang]?.set(fr,values[i]);
  const templates=(catalog.uiPatterns||[]).map(row=>({...row,regex:new RegExp(row.pattern,row.flags)}));
  const tr=(fr,en,nl)=>{const translated=catalog.uiText?.(fr);return translated&&translated!==fr?translated:catalog.language()==='en'?en:catalog.language()==='nl'?nl:fr;};
  function translate(value,lang=catalog.language(),context=''){

@@ -173,6 +173,7 @@ const layerDefs={osm:{label:'OpenStreetMap',url:'https://{s}.tile.openstreetmap.
  streets:{label:'Routière Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'Tiles © Esri · HERE · Garmin · contributeurs'},
  relief:{label:'Topographique Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'Tiles © Esri · contributeurs'},
  sea:{label:'OpenSeaMap — balisage',url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',maxZoom:18,attr:'© OpenStreetMap'}};
+window.nauticRasterChartDefinition=id=>layerDefs[id];
 let chosenLayer=null;
 function setLayer(id){
  if(window.nauticStartupPending||!map||!window.L)return;
@@ -201,6 +202,8 @@ function setLayer(id){
 window.nauticChartSelection=engine=>{
  const selected=navigationMapEngine(engine);if(selected!=='none')state.lastMapEngine=selected;
  mapWrap.classList.toggle('nautic-no-chart',selected==='none');
+ mapWrap.dataset.nauticQuickChart=selected==='legacy'?'classic':selected==='none'?'none':state.mapRaster&&state.mapRaster!=='sat'?'printed':'vector';
+ window.dispatchEvent(new Event('nautic-chart-mode'));
 };
 window.nauticChartSelection(state.mapEngine);
 window.nauticClearChart=()=>{
@@ -346,7 +349,8 @@ function mapDialog(){
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
  const displayedTransparency=mapTransparency(state.mapTransparency);
  const colorSettings=[['mapWaterOnly','water','Transparence de l’eau'],['mapGreenOnly','green','Transparence de la végétation'],['mapLightOnly','light','Transparence des zones claires']];
- openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><button type="button" id="chooseSatelliteMap" aria-pressed="${state.mapEngine==='vector'&&state.mapSatellite===true}">${tr("Satellite · MapLibre 3D","Satellite · MapLibre 3D","Satelliet · MapLibre 3D")}</button><button type="button" id="chooseGlobeMap">${tr("MapLibre · Globe","MapLibre · Globe","MapLibre · Wereldbol")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
+ openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><button type="button" id="chooseSatelliteMap" aria-pressed="${state.mapEngine==='vector'&&state.mapSatellite===true}">${tr("Satellite · MapLibre 3D","Satellite · MapLibre 3D","Satelliet · MapLibre 3D")}</button><button type="button" id="chooseGlobeMap">${tr("MapLibre · Globe","MapLibre · Globe","MapLibre · Wereldbol")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${(state.mapEngine==='legacy'&&state.map===k||state.mapEngine==='vector'&&state.mapRaster===k)}">${v.label}</button>`).join('')}</div>
+ <p class="muted">Les boutons inférieurs commandent les informations ajoutées ; les inscriptions imprimées dans les fonds classiques restent visibles.</p>
  <label><input id="mapGlobeGrid" type="checkbox" ${state.globeGrid===true?'checked':''}> ${tr("Quadrillage du globe","Globe grid","Wereldbolraster")}</label>
  <label><input id="mapGlobeNight" type="checkbox" ${state.globeNight!==false?'checked':''}> ${tr("Jour et nuit sur le globe","Day and night on the globe","Dag en nacht op de wereldbol")}</label>
  <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice"><option value="auto" ${dayNight.choice==='auto'?'selected':''}>Automatique · jour/nuit</option>${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${dayNight.choice===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label,({liberty:'Liberty · huidig',bright:'Bright · kleurrijk',positron:'Positron · gedempt',dark:'Dark · nacht',fiord:'Fiord · donkerblauw'})[id]||label)}</option>`).join('')}</select><output id="mapPaletteEffective">${vectorPalettes[state.mapPalette]}</output></label>
@@ -366,9 +370,9 @@ function mapDialog(){
  get('mapSignCoverage').onclick=()=>{if(!window.nauticShowSignCoverage?.())alert('Active les panneaux et zoome sur la zone.');};
  const gear=get('mapLocalSettings'),local=get('mapLocalOptions');gear.onclick=()=>{local.hidden=!local.hidden;gear.setAttribute('aria-expanded',String(!local.hidden));window.nauticNumberObjects?.();};
  get('chooseNoMap').onclick=()=>{window.nauticCloseRace?.();racePreviousEngine=null;state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseSatelliteMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapSatellite=true;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapSatellite=false;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state);window.nauticShowGlobe?.();dialog.close();};
+ get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ get('chooseSatelliteMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=true;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state);window.nauticShowGlobe?.();dialog.close();};
  get('mapGlobeNight').onchange=e=>{state.globeNight=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapGlobeGrid').onchange=e=>{state.globeGrid=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapPaletteChoice').onchange=e=>{dayNight.select(e.target.value);updateDayNight();};
@@ -391,7 +395,7 @@ function mapDialog(){
  transparency.onchange=()=>persist();
  const pitchInput=get('mapPitch'),pitchValue=get('mapPitchValue');
  dialog.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{
-  racePreviousEngine=null;state.map=b.dataset.map;state.mapEngine='legacy';state.mapSatellite=false;persist();window.nauticApplyNavigation?.(state);
+  racePreviousEngine=null;state.map=b.dataset.map;state.mapRaster=b.dataset.map;state.mapEngine='vector';state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);
   pitchInput.max=pitchLimit();pitchInput.value=clampMapPitch(mapPitch,pitchLimit());
   pitchValue.textContent=pitchInput.value+'°';
   dialog.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
@@ -1048,7 +1052,7 @@ function settingsDialog(sounderSection=false){
   state.sipEmergency=get('settingSipEmergency').checked;
   dialog.querySelectorAll('[data-button]').forEach(e=>state.buttons[e.dataset.button]=e.checked);
   state.cameraSimulation42=get("settingCameraSimulation42").checked;
-  state.mapEngine=get('settingMapEngine').value;
+  state.mapEngine=get('settingMapEngine').value;if(state.mapEngine==='legacy')state.mapRaster=null;
   state.waterwayWorks=get('settingWaterwayWorks').checked;
   state.waterwayRadius=Math.max(1,Math.min(100,Number(get('settingWaterwayRadius').value)||5))*1000;
   state.waterwayIconSize=Number(get('settingWaterwayIconSize').value)||120;

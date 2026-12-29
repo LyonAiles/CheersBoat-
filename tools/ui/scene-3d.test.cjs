@@ -33,17 +33,27 @@ const code=fs.readFileSync('app/src/main/assets/nautic-scene-3d.js','utf8'),core
    {id:'building',type:'fill',source:'tiles','source-layer':'building'},
    {id:'city',type:'symbol',source:'tiles','source-layer':'place',layout:{'text-field':['get','name']}},
    {id:'roads',type:'symbol',source:'tiles','source-layer':'transportation_name',layout:{'text-field':['get','name']}},
+   {id:'poi',type:'symbol',source:'tiles','source-layer':'poi',layout:{'text-field':['get','name']}},
+   {id:'railway',type:'line',source:'tiles','source-layer':'transportation'},
    {id:'canal',type:'line',source:'tiles','source-layer':'waterway'},
    {id:'canal-name',type:'symbol',source:'tiles','source-layer':'waterway',layout:{'text-field':['get','name']}}
   ];
   const satEvents=new Map(),satSources=new Map(),satImages=new Set();let savedPitch=0;
   let satTerrain=null;
   const sat={...engine,getStyle:()=>({layers:base}),getLayer:id=>base.find(l=>l.id===id),getSource:id=>satSources.get(id),addSource:(id,src)=>satSources.set(id,src),removeSource:id=>satSources.delete(id),addLayer:(l,before)=>{const i=base.findIndex(x=>x.id===before);if(i<0)base.push(l);else base.splice(i,0,l)},moveLayer(id){const i=base.findIndex(l=>l.id===id);base.push(base.splice(i,1)[0]);},setLayoutProperty(id,k,v){const l=this.getLayer(id);l.layout={...l.layout,[k]:v};},setPaintProperty(id,k,v){const l=this.getLayer(id);l.paint={...l.paint,[k]:v};},getTerrain:()=>satTerrain,setTerrain:t=>satTerrain=t,hasImage:id=>satImages.has(id),addImage:id=>satImages.add(id),on:(k,f)=>satEvents.set(k,f),getPitch:()=>savedPitch};
+  const rasterLayers=JSON.parse(JSON.stringify(base)),rasterSources=new Map();
+  const raster={getStyle:()=>({layers:rasterLayers}),addSource:(id,src)=>rasterSources.set(id,src),addLayer:l=>rasterLayers.push(l),moveLayer(id){rasterLayers.push(rasterLayers.splice(rasterLayers.findIndex(l=>l.id===id),1)[0]);}};
+  assert.equal(core.prepareRaster(raster,{url:'https://{s}.example.test/{z}/{x}/{y}.png',maxZoom:18,attr:'test'},'sea'),true);
+  assert.match(rasterSources.get('nautic-raster-source').tiles[0],/https:\/\/a\.example/);
+  assert.ok(rasterSources.has('nautic-raster-seamarks'));
+  for(const id of ['roads','city','poi','railway'])assert.ok(rasterLayers.findIndex(l=>l.id==='nautic-raster-seamarks')<rasterLayers.findIndex(l=>l.id===id));
+  assert.ok(rasterLayers.findIndex(l=>l.id==='water')<rasterLayers.findIndex(l=>l.id==='nautic-raster-chart'));
   assert.equal(w.NauticScene3D.prepareSatellite(sat),true);
   assert.equal(satSources.get('nautic-satellite-imagery').type,'raster');
   assert.match(satSources.get('nautic-satellite-imagery').tiles[0],/World_Imagery/);
   assert.ok(base.findIndex(l=>l.id==='nautic-satellite')<base.findIndex(l=>l.id==='city'));
-  assert.equal(sat.getLayer('roads').layout.visibility,'none');
+  for(const id of ['roads','poi','railway'])assert.ok(base.findIndex(l=>l.id==='nautic-satellite')<base.findIndex(l=>l.id===id),id+' visible above imagery');
+  assert.notEqual(sat.getLayer('roads').layout.visibility,'none');
   sat.addLayer({id:'nautic-solar-night',type:'fill'});sat.addLayer({id:'nautic-route',type:'line'});
   w.NauticScene3D.attach(sat);d.getElementById('nauticScenePaletteToggle').click();
   assert.equal(d.getElementById('nauticSatelliteControls').hidden,false);
