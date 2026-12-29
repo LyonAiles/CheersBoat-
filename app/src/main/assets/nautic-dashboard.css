@@ -1303,3 +1303,6 @@ html.nautic-flight-priority.nautic-orbit-visible #mapWrap .maplibregl-marker.nau
 .nautic-satellite-range>span{flex:1 1 100%;font-size:11px;text-align:left}
 #nauticSatelliteReset{background:#173f54;color:#e3f7fd;border:1px solid #749cac;border-radius:6px;min-height:28px}
 #nauticScenePanel{max-height:min(65vh,calc(100dvh - 180px));overflow:auto;overscroll-behavior:contain}
+
+#nauticSatelliteControls select{width:100%;min-width:0;background:#173f54;color:#e3f7fd;border:1px solid #749cac;border-radius:6px;min-height:32px;font-size:12px}
+#nauticSatelliteSourceStatus{grid-column:1/-1;color:#c0e8ef;font-size:11px}

@@ -4,6 +4,11 @@ const code=fs.readFileSync('app/src/main/assets/nautic-scene-3d.js','utf8'),core
  const s=core.state();assert.equal(s.master,false);assert.equal(s.values.atmosphere,false);assert.equal(s.values.terrain,true);assert.deepEqual(core.defaultLevels,{terrain:100,atmosphere:0,water:10});assert.ok(core.keys.every(k=>!s.enabled(k)));s.set('master',true);for(const key of core.keys)s.set(key,true);
  s.motion(true);assert.ok(core.keys.every(k=>s.enabled(k)));s.set('auto',true);assert.ok(core.keys.every(k=>!s.enabled(k)));s.motion(false);assert.ok(core.keys.every(k=>s.enabled(k)));
  const day=core.sunVector(new Date('2026-06-22T12:00:00Z'),47,0,90),night=core.sunVector(new Date('2026-06-22T00:00:00Z'),47,0,90);assert.ok(day.intensity>night.intensity);assert.ok(day.direction.every(Number.isFinite));
+ const utc0=new Date('2026-12-29T00:00:00Z'),utc12=new Date('2026-12-29T12:00:00Z'),fr={lat:47.4,lng:.7},au={lat:-33.86,lng:151.2};
+ assert.equal(core.providerFor(core.satelliteDefaults,fr,14),'ign');assert.equal(core.providerFor(core.satelliteDefaults,fr,5),'esri');assert.equal(core.providerFor(core.satelliteDefaults,au,14),'esri');assert.equal(core.providerFor({...core.satelliteDefaults,provider:'esri'},fr,14),'esri');
+ assert.ok(core.darknessAt(core.satelliteDefaults,fr,utc0)>.7);assert.equal(core.darknessAt(core.satelliteDefaults,au,utc0),0);assert.equal(core.darknessAt(core.satelliteDefaults,fr,utc12),0);
+ assert.equal(core.satelliteDate({...core.satelliteDefaults,solarMode:'manual',hour:6.5},utc0).toISOString(),'2026-12-29T06:30:00.000Z');
+ assert.ok(core.satellitePaint(core.satelliteDefaults,.75)['raster-brightness-max']<.3);
  const dom=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',pretendToBeVisual:true,url:'https://nautic.test'}),w=dom.window,d=w.document;
  try{
   w.eval(code);
@@ -51,6 +56,16 @@ const code=fs.readFileSync('app/src/main/assets/nautic-scene-3d.js','utf8'),core
   const places=d.getElementById('nauticSatellitePlaces');places.click();assert.equal(sat.getLayer('city').layout.visibility,'none');places.click();assert.equal(sat.getLayer('city').layout.visibility,'visible');
   const waterways=d.getElementById('nauticSatelliteWaterways');waterways.click();assert.equal(sat.getLayer('canal').layout.visibility,'none');waterways.click();assert.equal(sat.getLayer('canal').layout.visibility,'visible');
   d.getElementById('nauticSatelliteReset').click();assert.equal(sat.getLayer('nautic-satellite').paint['raster-opacity'],1);assert.equal(sat.getLayer('nautic-satellite').paint['raster-contrast'],0);
+  let centre={lat:47.39,lng:.69};sat.getCenter=()=>centre;sat.getZoom=()=>14;
+  satEvents.get('moveend')({nauticGPS:true});
+  assert.equal(sat.getLayer('nautic-satellite-ign').layout.visibility,'visible');assert.equal(sat.getLayer('nautic-satellite').layout.visibility,'none');assert.match(satSources.get('nautic-satellite-ign-imagery').tiles[0],/ORTHOIMAGERY.ORTHOPHOTOS/);
+  const mode=d.getElementById('nauticSatelliteSolarMode');mode.value='manual';mode.onchange();adjust('Hour',0);
+  assert.ok(sat.getLayer('nautic-satellite-ign').paint['raster-brightness-max']<.4);
+  assert.match(w.NauticScene3D.imageryAttribution(sat),/IGN/);
+  centre={lat:-33.86,lng:151.2};satEvents.get('moveend')({nauticGPS:true});
+  assert.equal(sat.getLayer('nautic-satellite').layout.visibility,'visible');assert.equal(sat.getLayer('nautic-satellite-ign').layout.visibility,'none');assert.ok(sat.getLayer('nautic-satellite').paint['raster-brightness-max']>.9);
+  centre={lat:47.39,lng:.69};satEvents.get('moveend')({nauticGPS:true});satEvents.get('error')({sourceId:'nautic-satellite-ign-imagery'});assert.equal(sat.getLayer('nautic-satellite').layout.visibility,'visible');assert.match(w.NauticScene3D.imageryAttribution(sat),/Esri/);
+  mode.value='day';mode.onchange();assert.equal(sat.getLayer('nautic-satellite').paint['raster-brightness-max'],1);
   d.getElementById('nauticSceneMaster').click();assert.equal(satTerrain,null);assert.ok(sat.getLayer('nautic-satellite'),'imagery survives 3D toggle');
   satEvents.get('remove')();
 

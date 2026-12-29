@@ -125,13 +125,13 @@
   const c=condition(reading?.code);
   const hidden=!permitted||!fresh(reading);if(sky.hidden!==hidden)sky.hidden=hidden;
   if(hidden)return;
-  attr('source',reading===gpsReading?'gps':'map');attr('weather',c);attr('trend',condition(reading.next)||c);const daytime=valid(reading.location)&&root.NauticDayNight?.daylight?root.NauticDayNight.daylight(new Date(),reading.location):reading.day!==false;attr('night',daytime?'false':'true');paintWeatherClouds(c,condition(reading.next)||c);
-  if(!daytime){const phase=moonPhase(Date.now()),path=sky.querySelector('.sky-moon path'),shape=moonShape(phase),mirrored=(phase>.5)!==(valid(reading.location)&&reading.location.lat<0);if(path.getAttribute('d')!==shape)path.setAttribute('d',shape);const transform=mirrored?'translate(100 0) scale(-1 1)':'';if(path.getAttribute('transform')!==transform)path.setAttribute('transform',transform);}
+  attr('source',reading===gpsReading?'gps':'map');attr('weather',c);attr('trend',condition(reading.next)||c);const simulated=!sonar?root.NauticScene3D?.previewDaylight?.():null;const daytime=typeof simulated==='boolean'?simulated:valid(reading.location)&&root.NauticDayNight?.daylight?root.NauticDayNight.daylight(new Date(),reading.location):reading.day!==false;attr('night',daytime?'false':'true');paintWeatherClouds(c,condition(reading.next)||c);
+  if(!daytime){const phase=moonPhase((!sonar&&root.NauticScene3D?.previewDate?.())?.getTime?.()??Date.now()),path=sky.querySelector('.sky-moon path'),shape=moonShape(phase),mirrored=(phase>.5)!==(valid(reading.location)&&reading.location.lat<0);if(path.getAttribute('d')!==shape)path.setAttribute('d',shape);const transform=mirrored?'translate(100 0) scale(-1 1)':'';if(path.getAttribute('transform')!==transform)path.setAttribute('transform',transform);}
  }
  root.nauticWeatherSkyEnabled=()=>enabled;
  root.nauticSetWeatherSkyEnabled=value=>{enabled=value===true;try{root.localStorage.setItem(key,String(enabled));}catch(_){}render();};
  root.addEventListener('nautic-weather-updated',e=>{gpsReading=e.detail||null;render();});
  for(const type of ['nauticmapidle','nauticmapfollow','nautic-weather-map-settled','nauticaisready','nautic-sondeur-menu','resize','nautic-language-change'])root.addEventListener(type,render);
- root.addEventListener('nauticflightpriority',render);root.addEventListener('nauticmapbusy',stop);doc.addEventListener('visibilitychange',render);
+ root.addEventListener('nautic-satellite-light',()=>render(false));root.addEventListener('nauticflightpriority',render);root.addEventListener('nauticmapbusy',stop);doc.addEventListener('visibilitychange',render);
  render();(root.nauticEvery||root.setInterval)(render,1000,true);
 })(globalThis);

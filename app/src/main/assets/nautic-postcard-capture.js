@@ -49,7 +49,7 @@
      decorate?.(ctx,canvas.width,canvas.height);
      // No dashboard/controls are captured. Preserve attribution in the actual image.
      const satellite=!!engine.getLayer?.('nautic-satellite');ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(0,canvas.height-(satellite?32:18),canvas.width,satellite?32:18);
-     ctx.fillStyle='#15394a';ctx.font='11px sans-serif';if(satellite)ctx.fillText('Imagery © Esri',5,canvas.height-19);ctx.fillText('© OpenStreetMap contributors · OpenMapTiles · OpenFreeMap',5,canvas.height-5);
+     ctx.fillStyle='#15394a';ctx.font='11px sans-serif';if(satellite)ctx.fillText(root.NauticScene3D?.imageryAttribution?.(engine)||'Imagery © Esri',5,canvas.height-19);ctx.fillText('© OpenStreetMap contributors · OpenMapTiles · OpenFreeMap',5,canvas.height-5);
      return canvas.toDataURL('image/jpeg',.76);
  }
  function snapshot(engine,signal,canvas){
