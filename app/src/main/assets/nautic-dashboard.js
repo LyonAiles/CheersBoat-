@@ -62,7 +62,11 @@
   node.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();if(!held){held=true;action();}};
   node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();held=false;action();}};
  };
- window.nauticBindCamera42=()=>{for(const index of [1,2,3]){const card=$('cam'+index+'Card');if(card)window.nauticBindConfigurableControl(card,()=>call('openDashboardCamera',index));}};
+ function openCameraControl(index){
+  if(index===2){if(pending42||!bridge)return;pending42=true;call('toggleCamera42');}
+  else call('openDashboardCamera',index);
+ }
+ window.nauticBindCamera42=()=>{for(const index of [1,2,3]){const card=$('cam'+index+'Card');if(card)window.nauticBindConfigurableControl(card,()=>openCameraControl(index));}};
  window.nauticBindCamera42();
  window.nauticCamera42Result=message=>{pending42=false;if(camera42)camera42.title=message||'';refresh();previews();};
  let pending=false,pendingSince=0,lastAlert42=0,lastPresentedAlert=0,alertViewPending=false,alertTrace=null,alertWaitReason='',lastAlert=0,alarmUntil=0,activationUntil=0,resultUntil=0,resultText='';
@@ -149,7 +153,7 @@
  const mapCamera=document.createElement('div');
  mapCamera.hidden=true;
  const leftMedallion='mapCameraPort', centerView='mapCameraPreview', rightMedallion='mapCameraStarboard';
- let swappedMedallion=null;
+ let swappedMedallion=null,medallionsRequested=false,centralVideoReady=false,centralRequestKey="",centralRequestToken=0;
  const mapViews=[centerView,leftMedallion,rightMedallion]; // Draw the medallions above the central image.
  const feeds={
   [leftMedallion]:{camera:1},
@@ -170,7 +174,7 @@
   view.append(label);
   mapCamera.append(view);
  }
- mapCamera.id='mapCameraOverlay';
+ mapCamera.id='mapCameraOverlay';mapCamera.classList.add('nautic-camera-awaiting');
  const qualityTool=document.createElement('button');
  qualityTool.type='button';qualityTool.id='mapCameraQuality';qualityTool.hidden=true;
  qualityTool.title='Qualité vidéo commune aux objectifs';
@@ -188,8 +192,8 @@
  };
  const medallionTool=document.createElement('button');
  medallionTool.type='button';medallionTool.id='mapCameraMedallionToggle';
- medallionTool.textContent='◉';medallionTool.setAttribute('aria-label','Afficher ou masquer les médaillons');medallionTool.hidden=true;
- medallionTool.onclick=()=>window.nauticToggleMapMedallions();
+ medallionTool.textContent='◉◉';medallionTool.title='Afficher ou masquer les médaillons';medallionTool.setAttribute('aria-label',medallionTool.title);medallionTool.hidden=true;
+ medallionTool.onclick=()=>{medallionsRequested=!medallionsRequested;if(!medallionsRequested)restoreMedallion();refreshMapViews();previews(true);numberButtons();};
  const axisTool=document.createElement('button');
  axisTool.type='button';axisTool.id='mapCameraAxis';axisTool.hidden=true;
  axisTool.textContent='✥';
@@ -201,16 +205,59 @@
  captureTool.onclick=()=>call('cameraCapture','menu');
  $('mapWrap').append(mapCamera,qualityTool,medallionTool,axisTool,captureTool);
  function refreshAxis(){
-  axisTool.hidden=!bridge?.openCameraOrientations||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden');
+  axisTool.hidden=!centralVideoReady||!bridge?.openCameraOrientations||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden');
  }
  function openAxisMenu(){
-  if(!mapCamera.hidden&&!mapCamera.classList.contains('nautic-hidden'))
+  if(centralVideoReady&&!mapCamera.hidden&&!mapCamera.classList.contains('nautic-hidden'))
    call('openCameraOrientations',feeds[centerView].camera);
  }
  let mapCameraAlpha=1,navigationQuietViews=false;
  function cameraConfig(){
   try{return JSON.parse(call('readSetting','nautic-v04')||localStorage.getItem('nautic-v04')||'{}');}
   catch(_){return {};}
+ }
+ function centralRequest(config=cameraConfig()){
+  const feed=feeds[centerView],url=config['cam'+feed.camera]||'';
+  const key=mapCamera.hidden?'':JSON.stringify([feed.camera,feed.lens||0,url,mapHd]);
+  if(key!==centralRequestKey){
+   centralRequestKey=key;centralRequestToken++;centralVideoReady=false;mapCamera.classList.add('nautic-camera-awaiting');
+   const view=$(centerView);if(view?.dataset.previewUrl){view.querySelector('img')?.remove();delete view.dataset.previewUrl;}
+  }
+  return url;
+ }
+ function centralDisplayReady(ready){
+  ready=ready&&!mapCamera.hidden&&!mapCamera.classList.contains('nautic-hidden');
+  if(centralVideoReady===ready)return;
+  centralVideoReady=ready;mapCamera.classList.toggle('nautic-camera-awaiting',!ready);
+  refreshMapViews();previews(true);numberButtons();
+ }
+ window.nauticMapCentralState=raw=>{try{
+  const state=JSON.parse(raw),feed=feeds[centerView],url=cameraConfig()['cam'+feed.camera]||'';
+  if(/^https?:/i.test(url)||state.token!==centralRequestToken||state.camera!==feed.camera||state.lens!==(feed.lens??(feed.camera===2?2:0)))return;
+  centralDisplayReady(state.ready===true);
+ }catch(_){}};
+ // The medallions use the real, configured camera slots, never the demo
+ // source. Keep the display request local.
+ function initializedCameraMask(config){
+  if(typeof bridge?.cameraInitializedMask==='function'){
+   try{return Number(call('cameraInitializedMask'))||0;}catch(_){return 0;}
+  }
+  let mask=0;for(let i=1;i<=3;i++){try{const u=new URL(config['cam'+i]||'');if(['rtsp:','http:','https:'].includes(u.protocol)&&u.hostname)mask|=1<<(i-1);}catch(_){}}
+  return mask;
+ }
+ function refreshMedallions(blocked=false,config=cameraConfig()){
+  const mask=initializedCameraMask(config),overlayHidden=blocked||!centralVideoReady||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden');
+  const ids=[leftMedallion,rightMedallion];let any=swappedMedallion!==null,changed=false;
+  for(const id of ids){
+   const view=$(id),ready=(mask&(1<<(feeds[id].camera-1)))!==0;
+   any=any||ready;
+   const hidden=overlayHidden||!medallionsRequested||!ready;
+   if(view.hidden!==hidden){view.hidden=hidden;changed=true;}
+  }
+  const hideButton=overlayHidden||!any;
+  if(medallionTool.hidden!==hideButton){medallionTool.hidden=hideButton;changed=true;}
+  medallionTool.setAttribute('aria-pressed',String(medallionsRequested&&any));
+  return changed;
  }
  const lensPath=/\/stream([1267])(?=[?#]|$)/i;
  function currentLens(feed){
@@ -223,6 +270,7 @@
   return 0;
  }
  function refreshMapViews(){
+  centralRequest();
   for(const id of mapViews){
    const view=$(id);
    const camera=40+feeds[id].camera;
@@ -230,9 +278,8 @@
    view.setAttribute('aria-label',label+' · caméra '+camera+(id===centerView?'':' · échanger avec la vue centrale'));
    view.querySelector('.map-camera-label').textContent=String(camera);
   }
-  qualityTool.hidden=mapCamera.hidden||mapCamera.classList.contains('nautic-hidden');
-  medallionTool.hidden=mapCamera.hidden||mapCamera.classList.contains('nautic-hidden');
-  medallionTool.setAttribute('aria-pressed',String(!$('app').classList.contains('hide-mapCameraMedallions')));
+  qualityTool.hidden=!centralVideoReady||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden');
+  refreshMedallions();
   refreshAxis();
   qualityTool.textContent='▧';
   qualityTool.title='Qualité vidéo · '+(mapHd?'HD':'SD');qualityTool.setAttribute('aria-label',qualityTool.title);
@@ -273,13 +320,13 @@
   previews(true);
  }
  function activateMapView(id){
-  if(mapCamera.hidden||mapCamera.classList.contains('nautic-hidden'))return;
+  if(!centralVideoReady||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden'))return;
   if(id===centerView){
    if(!dragged)switchMapCamera();
    dragged=false;
    return;
   }
-  if($('app')?.classList.contains('hide-mapCameraMedallions'))return;
+  if(!medallionsRequested||$(id)?.hidden)return;
   lastPresentedAlert=Math.max(lastPresentedAlert,Date.now());
   alertTrace=null;alertViewPending=false;
   const previous=swappedMedallion;
@@ -292,7 +339,7 @@
   previews();
  }
  window.addEventListener('nauticvisibility',()=>{
-  if($('app')?.classList.contains('hide-mapCameraMedallions'))restoreMedallion();
+  if(!medallionsRequested)restoreMedallion();
   refreshMapViews();
   previews(true);
  });
@@ -345,7 +392,7 @@
   const settings=$('sondeurSettings');
   if(settings)new MutationObserver(previews).observe(settings,{attributes:true,attributeFilter:['hidden']});
  });
- window.nauticDashboardClick=id=>{if(id===qualityTool.id||id===medallionTool.id||id===axisTool.id||id===captureTool.id)$(id).click();else if(id===centerView)switchMapCamera();else if(mapViews.includes(id))activateMapView(id);else if(id==='trematagePreview')trematage.click();else if(/^cam[123]Body$/.test(id))call('openDashboardCamera',Number(id[3]));else $(id.replace('Body','Card'))?.click();};
+ window.nauticDashboardClick=id=>{if(id===qualityTool.id||id===medallionTool.id||id===axisTool.id||id===captureTool.id)$(id).click();else if(id===centerView)switchMapCamera();else if(mapViews.includes(id))activateMapView(id);else if(id==='trematagePreview')trematage.click();else if(/^cam[123]Body$/.test(id))openCameraControl(Number(id[3]));else $(id.replace('Body','Card'))?.click();};
  window.nauticDashboardHold=id=>{if(id===centerView)openAxisMenu();else if(/^cam[123]Body$/.test(id))window.nauticDashboardClick(id);else if(id==='trematagePreview'){if(call('trematageCameraConfigured')===false)trematage.click();}else $(id.replace('Body','Card'))?.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));};
  const clampCrop=value=>Number.isFinite(value)?Math.max(-1,Math.min(1,value)):0;
  const cropKey=camera=>'nautic-camera-crop-'+camera;
@@ -453,7 +500,8 @@
   if(changed)clearHttpStill(view);
   const img=new Image();
   img.alt='Caméra '+(40+Number(index));img.draggable=false;
-  img.onload=()=>{if(!document.hidden&&img.parentElement===view)clearHttpStill(view);};
+  img.onload=()=>{if(!document.hidden&&img.parentElement===view){clearHttpStill(view);if(view.id===centerView)centralDisplayReady(true);}};
+  img.onerror=()=>{if(img.parentElement===view&&view.id===centerView)centralDisplayReady(false);};
   img.src=url;
   const previous=view.querySelector('img');
   if(previous)previous.replaceWith(img);
@@ -470,16 +518,16 @@
   if(alertViewPending&&hidden){const reason=settingsOpen?'SONAR':document.hidden?'PAUSE':'PANEL';
    if(reason!==alertWaitReason){alertWaitReason=reason;logOperation(46,'WAIT',alertTrace.number+':'+alertTrace.time+' '+reason);}
   }
-  qualityTool.hidden=!!hidden||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden');
-  medallionTool.hidden=!!hidden||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden');
+  const config=cameraConfig();centralRequest(config);
+  qualityTool.hidden=!!hidden||!centralVideoReady||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden');
+  if(refreshMedallions(!!hidden,config))force=true;
   refreshAxis();
   if(hidden)axisTool.hidden=true;
-  const centralUrl=cameraConfig()['cam'+feeds[centerView].camera]||'';
-  const captureHidden=!!hidden||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden')||!bridge?.cameraCapture;
+  const centralUrl=config['cam'+feeds[centerView].camera]||'';
+  const captureHidden=!!hidden||!centralVideoReady||mapCamera.hidden||mapCamera.classList.contains('nautic-hidden')||!bridge?.cameraCapture;
   captureTool.hidden=captureHidden||(/^https?:/i.test(centralUrl)&&!call('hasLatestCameraVideo'));
   if(!hidden&&window.nauticQuietMode&&force!==true&&!alertViewPending)return;
   const tiles=[];
-  const config=cameraConfig();
   if(!hidden)for(const id of ['trematagePreview',...previewViews]){
    const feed=feeds[id],inMap=!!feed;
    if(navigationQuietViews&&!inMap)continue;
@@ -517,7 +565,7 @@
     ?{x:r.left,y:r.top,w:r.width,h:r.height,label:caption.textContent,number:control.dataset.objectNumber,
       pressed:control.getAttribute('aria-pressed')==='true'}:null;
   };
-  call('dashboardPreviews',JSON.stringify({alertTrace,width:innerWidth,mapCameraAlpha,mapHd,centerReset,tiles,dashboardOpacity:Number(getComputedStyle(document.documentElement).getPropertyValue('--nautic-dashboard-opacity'))||.5,uiOpacity:Number(getComputedStyle(document.documentElement).getPropertyValue('--nautic-ui-opacity'))||.60,
+  call('dashboardPreviews',JSON.stringify({alertTrace,width:innerWidth,mapCameraAlpha,mapHd,centerReset,centralRequestToken,tiles,dashboardOpacity:Number(getComputedStyle(document.documentElement).getPropertyValue('--nautic-dashboard-opacity'))||.5,uiOpacity:Number(getComputedStyle(document.documentElement).getPropertyValue('--nautic-ui-opacity'))||.60,
    qualityButton:controlBounds(qualityTool),medallionButton:controlBounds(medallionTool),axisButton:controlBounds(axisTool),
    captureButton:controlBounds(captureTool)}));
   if(!hidden&&alertViewPending){logOperation(46,'SEND',alertTrace.number+':'+alertTrace.time);alertViewPending=false;}

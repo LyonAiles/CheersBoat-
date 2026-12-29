@@ -645,6 +645,8 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_camera_none_confirmed","translations":{"fr":"Aucune caméra confirmée.","en":"No camera confirmed.","nl":"Geen camera bevestigd.","it":"Nessuna telecamera confermata.","es":"Ninguna cámara confirmada.","de":"Keine Kamera bestätigt."},"source":"CameraActivity.java"},
+  {"id":"ui_camera_confirm_image","translations":{"fr":"Valider","en":"Confirm","nl":"Bevestigen","it":"Conferma","es":"Confirmar","de":"Bestätigen"},"source":"CameraActivity.java"},
   {"id":"ui_camera_mosaic","translations":{"fr":"Mosaïque","en":"Mosaic","nl":"Mozaïek","it":"Mosaico","es":"Mosaico","de":"Mosaik"},"source":"CameraActivity.java"},
   {"id":"ui_camera_recovery_9623ff7dbf","translations":{"fr":"Aucune caméra confirmée. Tu peux reprendre la recherche.","en":"No camera confirmed. You can search again.","nl":"Geen camera bevestigd. Je kunt opnieuw zoeken.","it":"Nessuna telecamera confermata. Puoi ripetere la ricerca.","es":"Ninguna cámara confirmada. Puedes repetir la búsqueda.","de":"Keine Kamera bestätigt. Du kannst erneut suchen."},"source":"CameraActivity.java"},
   {"id":"ui_camera_recovery_3971527e92","translations":{"fr":"Veille caméra 42","en":"Camera 42 watch","nl":"Bewaking camera 42","it":"Sorveglianza telecamera 42","es":"Vigilancia cámara 42","de":"Kamera-42-Überwachung"},"source":"CameraActivity.java"},

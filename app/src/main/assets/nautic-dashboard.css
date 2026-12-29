@@ -131,6 +131,8 @@ body>#clock{pointer-events:auto!important;top:7px!important;height:32px!importan
  touch-action:none;
 }
 #mapCameraOverlay[hidden] {display:none}
+#mapCameraOverlay.nautic-camera-awaiting{pointer-events:none}
+#mapCameraOverlay.nautic-camera-awaiting #mapCameraPreview{opacity:0!important;pointer-events:none}
 .map-camera-view img {width:100%;height:100%;object-fit:cover}
 
 .map-camera-view {position:absolute;overflow:hidden}
@@ -295,7 +297,7 @@ input:not([type]):not([readonly]),textarea:not([readonly]),[contenteditable=true
 .nautic-map-transparency output {font-variant-numeric:tabular-nums}
 .nautic-map-transparency input {display:block;padding:0;margin-top:4px}
 
-#app.hide-mapCameraMedallions :is(#mapCameraPort,#mapCameraStarboard) {
+:is(#mapCameraPort,#mapCameraStarboard)[hidden] {
  display:none!important;
 }
 
@@ -330,7 +332,8 @@ html.nautic-map-exploring #windWidget{display:none!important}
 }
 #mapCameraQuality{left:10px;bottom:10px}
 #mapCameraAxis{left:10px;bottom:64px}
-#mapCameraMedallionToggle{right:10px;bottom:10px}
+#mapCameraMedallionToggle{right:10px;top:calc(var(--sondeur-toolbar-height,36px) + 64px);bottom:auto;font-size:16px!important}
+#mapCameraMedallionToggle[aria-pressed="true"]{background:#1b6257}
 #mapWrap #mapCameraCaptureMenu{right:10px;top:calc(var(--sondeur-toolbar-height,36px) + 10px)}
 
 #dialog .destination-menu,#dialog .saved-route-actions{gap:9px}

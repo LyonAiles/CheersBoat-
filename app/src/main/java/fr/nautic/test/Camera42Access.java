@@ -14,6 +14,11 @@ final class Camera42Access {
  static String toggle(Context c)throws Exception{
   SharedPreferences p=prefs(c);
   if(p.getBoolean("active",false)){c.stopService(new Intent(c,Camera42Service.class));p.edit().putBoolean("active",false).apply();return "Veille désactivée";}
+  return activate(c);
+ }
+ static String activate(Context c)throws Exception{
+  SharedPreferences p=prefs(c);
+  if(p.getBoolean("active",false))return "Veille activée";
   String host=Uri.parse(TrematageAccess.address(c,2)).getHost();
   if(host==null)throw new java.io.IOException("Configurer la caméra 42 dans Paramètres");
   p.edit().putBoolean("active",true).putLong("activationTime",System.currentTimeMillis()).remove("lastAlertTime").apply();

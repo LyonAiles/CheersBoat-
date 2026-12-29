@@ -613,16 +613,11 @@ const dashboardButtons = [
  ['mapGps', '50 · Position sur la carte'], ['windWidget', '51 · Vent'],
  ['compass', '52 · Boussole'], ['mapLayers', '53 · Fond de carte'], ['mapRecenter', '54 · Recentrer'],
  ['mapZoomIn', '56 · Zoom avant'], ['mapZoomOut', '57 · Zoom arrière'],
- ['mapCameraOverlay', 'Caméras sur la carte'], ['mapCameraMedallions', '45 et 47 · Médaillons de la vue caméra centrale'],
+ ['mapCameraOverlay', 'Caméras sur la carte'],
  ['mapCameraQuality', 'Qualité vidéo sur la carte'], ['mapCameraAxis', '148 · Alignement de la caméra centrale'],
  ['nauticWaterwayStatus', 'Ouvrages fluviaux'], ['nauticDestination', 'Destination'],
  ['sondeurToggle', '297 · Sonde']
 ];
-window.nauticToggleMapMedallions=()=>{
- state.buttons.mapCameraMedallions=state.buttons.mapCameraMedallions===false;
- persist();
- applyVisibility();
-};
 function applyVisibility() {
  const app = get('app');
  for (const [id] of dashboardButtons) {

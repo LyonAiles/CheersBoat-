@@ -1,3 +1,4 @@
+require('./medallions.test.cjs');
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {JSDOM}=require('jsdom');
 const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button><button id="sonarPhoneControls">Commandes</button><span id="nauticVersion">Version</span><div class="leaflet-marker-icon" role="button" id="temporaryMarker"></div><button data-work="work-1" id="temporaryWork">Ouvrage</button><div id="mapWrap"></div><div class="camCard" id="cam1Card"><div id="cam1Body"></div></div></div>',{url:'https://nautic.test/'});

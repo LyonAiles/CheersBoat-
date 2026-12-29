@@ -225,6 +225,7 @@ public class MainActivity extends Activity {
  void alertViewPresented(String trace){js("nauticAlertViewPresented",trace);}
  void updateMapCameraAlpha(float alpha){js("nauticMapCameraAlpha",Float.toString(alpha));}
  void refreshDashboardVideos(){js("nauticDashboardResume","");}
+ void mapCentralVideoState(int camera,int lens,int token,boolean ready){try{js("nauticMapCentralState",new JSONObject().put("camera",camera).put("lens",lens).put("token",token).put("ready",ready).toString());}catch(Exception ignored){}}
  void cameraVideoState(String id,boolean unavailable){try{js("nauticCameraVideoState",new JSONObject().put("id",id).put("unavailable",unavailable).toString());}catch(Exception ignored){}}
  void dashboardAlert(int number,String message){try{
   android.content.SharedPreferences p=number==42?Camera42Access.prefs(this):TrematageAccess.prefs(this);
@@ -670,7 +671,16 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void openRemoteTwin(){runOnUiThread(()->RemoteTwinSettings.open(MainActivity.this));}
   @JavascriptInterface public void previewAlertSound(String sound){CameraAlertSounds.play(MainActivity.this,"42",sound);}
   @JavascriptInterface public String camera42Status(){return Camera42Access.status(MainActivity.this);}
-  @JavascriptInterface public void toggleCamera42(){runOnUiThread(()->{try{js("nauticCamera42Result",Camera42Access.toggle(MainActivity.this));}catch(Exception e){js("nauticCamera42Result",e.getMessage());}});}
+  @JavascriptInterface public void toggleCamera42(){runOnUiThread(()->{
+   try{
+    String address=TrematageAccess.address(MainActivity.this,2);
+    if(Camera42Access.prefs(MainActivity.this).getBoolean("active",false)||(dashboardCameras!=null&&dashboardCameras.hasLiveCamera42(address))){
+     js("nauticCamera42Result",Camera42Access.toggle(MainActivity.this));return;
+    }
+    Intent request=new Intent(MainActivity.this,CameraActivity.class).putExtra("cameraIndex",2).putExtra("discover",true).putExtra("watchAfterVerify",true);
+    startActivity(request);js("nauticCamera42Result","");
+   }catch(Exception e){js("nauticCamera42Result",e.getMessage());}
+  });}
   @JavascriptInterface public String trematageStatus(){try{
    return new org.json.JSONObject(TrematageAccess.status(MainActivity.this)).put("busy",trematageBusy.get()).toString();
   }catch(Exception e){return "{}";}}
@@ -897,6 +907,20 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void configureRtsp(int index){runOnUiThread(()->{
    Intent i=new Intent(MainActivity.this,CameraActivity.class);i.putExtra("settings",true);i.putExtra("cameraIndex",index);startActivity(i);
   });}
+  /** Real per-slot setup, no simulated camera or password exposed to the WebView. */
+  @JavascriptInterface public int cameraInitializedMask(){
+   int mask=0;android.content.SharedPreferences prefs=getSharedPreferences("nautic_camera_private",MODE_PRIVATE);
+   for(int index=1;index<=3;index++)try{
+    Uri uri=Uri.parse(TrematageAccess.address(MainActivity.this,index));String scheme=uri.getScheme();
+    if(uri.getHost()==null||scheme==null)continue;
+    if("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme)){mask|=1<<(index-1);continue;}
+    if(!"rtsp".equalsIgnoreCase(scheme))continue;
+    String username=prefs.getString("username"+index,prefs.getString("username",""));
+    String password=prefs.getString("password"+index,prefs.getString("password",""));
+    if((!username.isEmpty()&&!password.isEmpty())||(username.isEmpty()&&prefs.contains("username"+index)))mask|=1<<(index-1);
+   }catch(Exception ignored){}
+   return mask;
+  }
   @JavascriptInterface public void openCameraMosaic(){runOnUiThread(()->startActivity(new Intent(MainActivity.this,CameraMosaicActivity.class)));}
   @JavascriptInterface public void openDashboardCamera(int index){runOnUiThread(()->{try{if(index<1||index>3)return;int sourceIndex=index;String address=TrematageAccess.address(MainActivity.this,sourceIndex);if(address==null||!address.startsWith("rtsp://")){discoverForCamera(sourceIndex);return;}Intent i=new Intent(MainActivity.this,CameraActivity.class);i.putExtra("url",address);i.putExtra("cameraIndex",sourceIndex);i.putExtra("singleCamera",true);startActivity(i);}catch(Exception e){toast("Caméra indisponible");}});}
   @JavascriptInterface public void openRtspForCamera(String address,int index){runOnUiThread(()->{

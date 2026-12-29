@@ -33,6 +33,17 @@ final class DashboardCameras {
  private Runnable captureWait;
 
 
+ private boolean centralReady;
+ private int readyCamera=-1,readyLens=-1,centralRequestToken=0,readyToken=-1;
+ private void centralVideoReady(boolean ready){
+  Tile center=tiles.get("mapCameraPreview");
+  int camera=center==null?0:center.displayedCamera,lens=center==null?0:center.displayedLens;
+  if(centralReady==ready&&readyCamera==camera&&readyLens==lens&&readyToken==centralRequestToken)return;
+  centralReady=ready;readyCamera=camera;readyLens=lens;readyToken=centralRequestToken;
+  for(Tile tile:tiles.values())if(isMapView(tile.id))tile.applyAlpha();
+  if(!ready)for(TextView button:new TextView[]{qualityButton,medallionButton,axisButton,captureButton})if(button!=null)button.setVisibility(View.INVISIBLE);
+  activity.mapCentralVideoState(camera,lens,centralRequestToken,ready);
+ }
  private String lastAlertTrace="",pendingAlertTrace="",pendingAlertUri="",lastWait="";
  private void alertFrame(Source source){
   if(pendingAlertTrace.isEmpty()||!source.uri.equals(pendingAlertUri)||!source.owner.id.equals("mapCameraPreview"))return;
@@ -115,7 +126,7 @@ final class DashboardCameras {
   final String id;final FrameLayout frame;final ImageView mirror;final TextView message,banner,footer,beacon;
   final TextView switching;
   boolean alarm=false,active=false,unresponsive=false;
-  void applyAlpha(){float normal=isMapView(id)?mapAlpha*(id.equals("mapCameraPreview")?1f:dashboardOpacity):dashboardOpacity;frame.setAlpha(unresponsive?Math.min(normal,.06f):normal);}
+  void applyAlpha(){float normal=isMapView(id)?mapAlpha*(id.equals("mapCameraPreview")?1f:dashboardOpacity):dashboardOpacity;frame.setAlpha(isMapView(id)&&!centralReady?0f:unresponsive?Math.min(normal,.06f):normal);}
   void unavailable(boolean value){if(unresponsive==value)return;unresponsive=value;applyAlpha();activity.cameraVideoState(id,value);}
   int displayedCamera=0,displayedLens=0,cropCamera=0;
   Runnable cancelCenterGestures=()->{};
@@ -126,7 +137,7 @@ final class DashboardCameras {
   final CameraGarland garland=new CameraGarland(activity.getResources().getDisplayMetrics().density);
   int dp(float n){return (int)(n*activity.getResources().getDisplayMetrics().density+.5f);}
   TextView overlay(int size){TextView t=new TextView(activity);t.setTextColor(Color.WHITE);t.setTextSize(size);t.setGravity(Gravity.CENTER);t.setPadding(dp(4),dp(3),dp(4),dp(3));t.setBackgroundColor(0xb3075e9f);return t;}
-  Tile(String id){this.id=id;frame=new FrameLayout(activity);frame.setBackgroundColor(Color.BLACK);
+  Tile(String id){this.id=id;frame=new FrameLayout(activity){@Override public boolean dispatchTouchEvent(android.view.MotionEvent event){return (!isMapView(id)||centralReady)&&super.dispatchTouchEvent(event);}};frame.setBackgroundColor(Color.BLACK);
    android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();shape.setColor(Color.BLACK);shape.setCornerRadius(dp(8));frame.setBackground(shape);frame.setClipToOutline(true);
    mirror=new ImageView(activity);mirror.setScaleType(ImageView.ScaleType.MATRIX);frame.addView(mirror,new FrameLayout.LayoutParams(-1,-1));
    frame.addOnLayoutChangeListener((view,l,t,r,b,oldL,oldT,oldR,oldB)->{
@@ -362,6 +373,19 @@ final class DashboardCameras {
    FrameLayout.LayoutParams bp=(FrameLayout.LayoutParams)beacon.getLayoutParams();FrameLayout.LayoutParams fp=(FrameLayout.LayoutParams)frame.getLayoutParams();bp.width=Math.max(24,Math.min(dp(70),fp.width*2/3));bp.height=Math.max(24,Math.min(dp(66),fp.height/2));beacon.setTextSize(Math.max(22,Math.min(42,bp.height/activity.getResources().getDisplayMetrics().density*.7f)));beacon.setLayoutParams(bp);
   }
  }
+ /** A real, recent frame for the configured 42 endpoint, never a frozen snapshot. */
+ boolean hasLiveCamera42(String address){
+  Uri expected=Uri.parse(address);if(expected.getHost()==null)return false;
+  long now=System.currentTimeMillis();
+  for(Source source:sources.values()){
+   if(!source.rendered||source.failed||source.lastFrame==0||now-source.lastFrame>3000)continue;
+   boolean slot=source.owner.id.equals("cam2Body");
+   for(Tile t:source.mirrors)slot|=t.id.equals("cam2Body");
+   Uri actual=Uri.parse(source.uri);
+   if(slot&&java.util.Objects.equals(actual.getHost(),expected.getHost())&&(actual.getPort()>0?actual.getPort():554)==(expected.getPort()>0?expected.getPort():554))return true;
+  }
+  return false;
+ }
  class Source{
   final String uri;final ExoPlayer player;final TextureView texture;final Tile owner;final List<Tile> mirrors=new ArrayList<>();
   float videoRatio=16f/9f;
@@ -375,7 +399,7 @@ final class DashboardCameras {
    player.addListener(new Player.Listener(){
     @Override public void onRenderedFirstFrame(){
      if(owner.source!=Source.this)return;
-     rendered=true;owner.unavailable(false);
+     rendered=true;owner.unavailable(false);if(owner.id.equals("mapCameraPreview"))centralVideoReady(true);
      // Keep the previous picture until the new texture has reached the UI frame.
      owner.frame.postOnAnimation(()->{
       if(owner.source!=Source.this)return;
@@ -386,7 +410,7 @@ final class DashboardCameras {
      });
     }
     @Override public void onPlayerError(PlaybackException e){
-     failed=true;owner.unavailable(true);for(Tile tile:mirrors)tile.unavailable(true);retryAt.put(uri,System.currentTimeMillis()+4000);
+     failed=true;if(owner.id.equals("mapCameraPreview"))centralVideoReady(false);owner.unavailable(true);for(Tile tile:mirrors)tile.unavailable(true);retryAt.put(uri,System.currentTimeMillis()+4000);
      if(owner.id.equals("mapCameraPreview"))OperationLog.add(activity,46,"VIDEO_ERR",e.getErrorCodeName());
      owner.switching.setVisibility(View.GONE);
      for(Tile tile:mirrors)tile.switching.setVisibility(View.GONE);
@@ -421,7 +445,7 @@ final class DashboardCameras {
     owner.message.setText("");
     for(Tile tile:mirrors)tile.message.setText("");
    }
-   player.release();owner.frame.removeView(texture);owner.source=null;
+   if(owner.id.equals("mapCameraPreview"))centralVideoReady(false);player.release();owner.frame.removeView(texture);owner.source=null;
   }
   void copy(){
    if(mirrors.isEmpty())return;
@@ -449,7 +473,7 @@ final class DashboardCameras {
   animationPaused=false;
   if(stopped||mapPaused||suspended||recording.active()||captureWait!=null){alertWait(stopped?"STOP":mapPaused?"MAP":suspended?"PAUSE":recording.active()?"REC":"CAPTURE");return;}
   try{
-   JSONObject data=new JSONObject(json);JSONArray list=data.getJSONArray("tiles");double width=data.getDouble("width");if(width<=0)return;double scale=layer.getWidth()/width;
+   JSONObject data=new JSONObject(json);centralRequestToken=data.optInt("centralRequestToken",0);JSONArray list=data.getJSONArray("tiles");double width=data.getDouble("width");if(width<=0)return;double scale=layer.getWidth()/width;
    for(int camera=1;camera<=3;camera++)if(camera!=draggingCamera){
     applyCameraCrop(camera,CameraCrop.read(settings.getString(CameraCrop.key(camera),"")));
    }
@@ -479,7 +503,7 @@ final class DashboardCameras {
      if(tile.displayedCamera!=index||tile.displayedLens!=lens){
       if(id.equals("mapCameraPreview"))tile.switching.setVisibility(View.VISIBLE);
       tile.cancelCenterGestures.run();tile.centralZoom=1;tile.focusX=.5f;tile.focusY=.5f;tile.applyCrop();
-      tile.displayedCamera=index;tile.displayedLens=lens;
+      tile.displayedCamera=index;tile.displayedLens=lens;if(id.equals("mapCameraPreview"))centralVideoReady(false);
      }
      String number=item.optString("number","");
      tile.banner.setText("");
@@ -547,6 +571,9 @@ final class DashboardCameras {
     source.mirrors.clear();for(Tile t:e.getValue())if(t!=source.owner)source.mirrors.add(t);source.copy();
     if(source.rendered&&now-source.lastFrame<3000)alertFrame(source);
    }
+   Tile central=tiles.get("mapCameraPreview");
+   Source centralSource=central==null?null:central.source;
+   centralVideoReady(visible.contains("mapCameraPreview")&&centralSource!=null&&centralSource.rendered&&!centralSource.failed&&now-centralSource.lastFrame<9000);
   }catch(Exception error){OperationLog.add(activity,46,"LAYOUT_ERR",error.getClass().getSimpleName());}
  }
  private void openCaptureMenu(){
@@ -823,9 +850,9 @@ final class DashboardCameras {
   button.setText(label);
   button.setContentDescription(id.equals("mapCameraMedallionToggle")?
     (pressed?"Masquer les médaillons":"Afficher les médaillons"):description);
-  button.setTextSize(20);
+  button.setTextSize(id.equals("mapCameraMedallionToggle")?16:20);
   android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();
-  background.setColor((Math.round(uiOpacity*255)<<24)|(pressed?0x1b6257:0x092f43));
+  background.setColor((Math.round((id.equals("mapCameraMedallionToggle")?Math.max(.85f,uiOpacity):uiOpacity)*255)<<24)|(pressed?0x1b6257:0x092f43));
   background.setCornerRadius(8*activity.getResources().getDisplayMetrics().density);
   button.setBackground(background);
   FrameLayout.LayoutParams layout=new FrameLayout.LayoutParams(
@@ -833,7 +860,7 @@ final class DashboardCameras {
   layout.leftMargin=(int)(bounds.optDouble("x")*scale);
   layout.topMargin=(int)(bounds.optDouble("y")*scale);
   button.setLayoutParams(layout);
-  button.setVisibility(View.VISIBLE);
+  button.setVisibility(centralReady?View.VISIBLE:View.INVISIBLE);
   button.bringToFront();
   return button;
  }

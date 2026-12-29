@@ -17,7 +17,7 @@ assert.match(activity,/installationDraft.step!=CameraInstallationDraft.WIFI\|\|!
 assert.match(activity,/save.setVisibility\(View.GONE\)/);assert.match(activity,/onRenderedFirstFrame\(\).*save.setVisibility\(View.VISIBLE\)/);
 assert.match(activity,/onStop\(\)\{persistInstallationDraft\(\)/);
 assert.match(activity,/CameraInstallationDraft.clear\(this,slot\)/);
-assert.match(activity,/advanced\.setVisibility\(View\.GONE\)/);assert.match(activity,/advanced\.setVisibility\(View\.VISIBLE\);info\.setText/);
+assert.match(activity,/advanced\.setVisibility\(View\.GONE\)/);assert.match(activity,/advanced\.setVisibility\(View\.VISIBLE\);\}info\.setText/);
 assert.match(activity,/if\(verified\[0\]!=null\).*saveDiscoveredCamera/);assert.match(activity,/cfg\.put\("cam"\+slot,url\)/);
 assert.match(activity,/getSharedPreferences\(PREF,MODE_PRIVATE\)\.edit\(\)\.putString\("username"\+slot,user\)\.putString\("password"\+slot,password\)/);
 assert(!access.includes('192.168.1.101'));assert(!ui.includes('192.168.1.101'));assert.match(main,/int sourceIndex=index;String address=TrematageAccess\.address/);

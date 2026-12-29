@@ -104,12 +104,20 @@ try{
  for(const n of flightNums){const target=portrait.find(e=>e.number===n);assert.ok(chip(n));assert.deepEqual(center(markerRect(chip(n))),center(target.r),'flight badge on its own button');target.node.remove();portrait.splice(portrait.indexOf(target),1);}
  portrait.splice(portrait.findIndex(e=>e.number===1037),8);lower.remove();
  map.classList.add('sondeur-deployed');w.NauticSAV.render(portrait);assert.equal(chip(54),null,'no recenter badge behind sonar graph');map.classList.remove('sondeur-deployed');
- const flags=entry('nauticLanguageFlags',null,rect(8,2,70,20));
- entry('nauticLanguageFrench',1005,rect(8,2,20,20),flags,'button');
- entry('nauticLanguageEnglish',1006,rect(32,2,20,20),flags,'button');
- entry('nauticLanguageDutch',1008,rect(56,2,22,20),flags,'button');
- w.NauticSAV.render(portrait);assert.equal(chip(1005),null);assert.equal(chip(1006),null);assert.ok(markerRect(chip(1008)).left>=78,'single badge right of the flags');
- for(const n of [1005,1006,1008])portrait.splice(portrait.findIndex(e=>e.number===n),1);flags.remove();
+ const flags=entry('nauticLanguageFlags',null,rect(8,2,146,20));
+ const flagIds=['French','English','Dutch','Italian','Spanish','German'],flagNums=[1005,1006,1008,1123,1124,1125];
+ for(let i=0;i<6;i++)entry('nauticLanguage'+flagIds[i],flagNums[i],rect(8+i*24,2,20,20),flags,'button');
+ w.NauticSAV.render(portrait);for(const n of flagNums){assert.equal(chip(n),null,'no help on language flag '+n);assert.ok(!batches.at(-1).markers.some(m=>m.number===n));}
+ for(const n of flagNums)portrait.splice(portrait.findIndex(e=>e.number===n),1);flags.remove();
+ // Camera overlay hides chart-only markers, not the camera controls or the toolbar outside the video.
+ const camera=entry('mapCameraOverlay',null,rect(4,280,385,390),map);
+ entry('mapCameraPreview',46,rect(4,280,385,390),camera);
+ entry('mapCameraMedallionToggle',147,rect(341,346,40,40),map,'button');
+ entry('aisTakeoff',1051,rect(345,490,40,40),map,'button');
+ w.NauticSAV.render(portrait);assert.equal(chip(54),null);assert.equal(chip(40),null);assert.equal(chip(1051),null);assert.ok(chip(46));assert.ok(chip(147));assert.ok(chip(52));
+ camera.classList.add('nautic-camera-awaiting');w.NauticSAV.render(portrait);assert.ok(chip(54));assert.ok(chip(40));assert.equal(chip(46),null);assert.equal(chip(147),null);camera.classList.remove('nautic-camera-awaiting');
+ camera.hidden=true;w.NauticSAV.render(portrait);assert.ok(chip(54));assert.ok(chip(40));assert.ok(chip(1051));assert.equal(chip(46),null);
+ for(const n of [46,147,1051]){const e=portrait.find(e=>e.number===n);e.node.remove();portrait.splice(portrait.indexOf(e),1);}camera.remove();
 
  help.click();for(const n of [52,297])portrait.splice(portrait.findIndex(e=>e.number===n),1);
  toolbar.remove();map.classList.remove('nautic-chart-toolbar');

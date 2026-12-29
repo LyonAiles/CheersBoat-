@@ -14,7 +14,8 @@
  const labelAnchors=new Set(['nauticDestination','mapGps','aisTrafficStatus','windWidget','nauticMapScale','nauticTidalStatus']);
  const chartToolbarTarget=node=>['aisTakeoff','aisLanding80','mapFlatten','mapRotate360'].includes(node?.id)||!!node?.closest('#nauticMapLowerToolbar>button')||!!node?.closest('.nautic-chart-toolbar')&&!!node.closest('.chart-toolbar-slot,.sondeur-tools');
  const chartCovered=new Set(['windWidget','mapGps','mapRecenter','mapRaceRecenter','mapZoomIn','mapZoomOut','nauticMapScale','nauticWeatherSky','aisTrafficStatus','nauticTidalStatus','nauticWaterwayStatus','nauticDestinationStatus','nauticAccessibleStatus','nauticSignButton']);
- const languageId='nauticLanguageDutch';
+ const languageFlags=new Set(['nauticLanguageFrench','nauticLanguageEnglish','nauticLanguageDutch','nauticLanguageItalian','nauticLanguageSpanish','nauticLanguageGerman','nauticLanguageFlags']);
+ const cameraSurfaceControls=new Set(['mapCameraPreview','mapCameraPort','mapCameraStarboard','mapCameraCaptureMenu','mapCameraQuality','mapCameraMedallionToggle','mapCameraAxis']);
  const mapAnchors=new Set(['mapRecenter','mapRaceRecenter','mapLayers','mapShops','mapZoomIn','mapZoomOut','compass']);
  let helpButton=null;
  function syncHelp(){
@@ -125,13 +126,6 @@
   const anchor=(w,h)=>rect(clamp(r.right-w-1,bounds.left,bounds.right-w),clamp(r.top+1,bounds.top,bounds.bottom-h),clamp(r.right-1,bounds.left+w,bounds.right),clamp(r.top+1+h,bounds.top+h,bounds.bottom));
   const near=(p,a)=>Math.hypot(p.left-a.left,p.top-a.top);
   const sizes=[[42,40],[38,36],[34,34],[30,30],[26,26],[22,22],[18,18]];
-  if(target.id===languageId){
-   for(const [w,h] of [[30,24],[26,22],[22,20]]){
-    const x=r.right+5,y=Math.round((r.top+r.bottom-h)/2),p=rect(x,y,x+w,y+h);
-    if(clear(p)&&distinct(p))return p;
-   }
-   return null;
-  }
   // The new compact toolbar owns its buttons: place numbers ON their squares.
   // Never send a number to a neighbouring button just to preserve a free gap.
   if(chartToolbarTarget(target.node)){
@@ -268,13 +262,21 @@
   const surface=screen();
   const dialogRect=dialog?.getBoundingClientRect(),bounds=dialogRect?.width&&dialogRect?.height?intersect(surface,dialogRect):surface;
   const sonarGraph=doc.getElementById('mapWrap')?.classList.contains('sondeur-deployed');
-  const visibleEntries=entries.filter(e=>!omitted.has(e.id)&&!['nauticSonarMenu','nauticLanguageFrench','nauticLanguageEnglish'].includes(e.id)&&!(sonarGraph&&chartCovered.has(e.id))).map(e=>{
+  const cameraOverlay=doc.getElementById('mapCameraOverlay'),cameraAwaiting=cameraOverlay?.classList.contains('nautic-camera-awaiting');
+  const cameraSurface=dialog||cameraAwaiting?null:visibleRect(cameraOverlay,null);
+  const coveredByCamera=(node,id=node?.id)=>{
+   if(!cameraSurface||!node||cameraSurfaceControls.has(id))return false;
+   if(id==='mapWrap')return true;
+   if(!node.closest('#mapWrap')&&!chartCovered.has(id))return false;
+   const r=visibleRect(node,null);return !!r&&overlap(r,cameraSurface);
+  };
+  const visibleEntries=entries.filter(e=>!omitted.has(e.id)&&!languageFlags.has(e.id)&&!(cameraAwaiting&&cameraSurfaceControls.has(e.id))&&e.id!=='nauticSonarMenu'&&!(sonarGraph&&chartCovered.has(e.id))&&!coveredByCamera(e.node,e.id)).map(e=>{
    // Target the actual phone button under its canonical number 35, without a second 811.
-   const node=e.id==='nauticCallsSlot'?(doc.getElementById('dashboardPhone')||e.node):e.id===languageId?(doc.getElementById('nauticLanguageFlags')||e.node):e.id==='nauticStartupIntro'?(e.node?.querySelector('.nautic-welcome-brand')||e.node):e.node;
+   const node=e.id==='nauticCallsSlot'?(doc.getElementById('dashboardPhone')||e.node):e.id==='nauticStartupIntro'?(e.node?.querySelector('.nautic-welcome-brand')||e.node):e.node;
    const r=e.id==='mapWrap'?((sonarGraph?visibleRect(node.querySelector('.sondeur-plot'),dialog):null)||visibleRect(doc.getElementById('nauticVectorMap'),dialog)||visibleRect(doc.getElementById('map'),dialog)||visibleRect(node,dialog)):visibleRect(node,dialog);
    return {...e,node,r};
   }).filter(e=>e.r);
-  const blocks=[...new Set([...doc.querySelectorAll(selector),...visibleEntries.map(e=>e.node)])].filter(node=>!decorativeBlocks.has(node.id)).map(node=>({node,r:visibleRect(node,dialog)})).filter(b=>b.r);
+  const blocks=[...new Set([...doc.querySelectorAll(selector),...visibleEntries.map(e=>e.node)])].filter(node=>!decorativeBlocks.has(node.id)&&!coveredByCamera(node)).map(node=>({node,r:visibleRect(node,dialog)})).filter(b=>b.r);
   // The battery remains visible without a badge. Avoid the actual thin top strip,
   // the clock and the always-accessible ? button, even in a dense fallback.
   if(!dialog){
@@ -289,7 +291,7 @@
   const used=[],ids=new Set(),nativeMarkers=[];
   const native=!dialog&&typeof root.NauticAndroid?.setSavMarkers==='function';
   // Reserve the top-right corners before placing the smaller objects nearby.
-  visibleEntries.sort((a,b)=>Number(b.id===languageId)-Number(a.id===languageId)||Number(chartToolbarTarget(b.node))-Number(chartToolbarTarget(a.node))||Number(headerAnchors.has(b.id))-Number(headerAnchors.has(a.id))||Number(sonarAnchors.has(b.id))-Number(sonarAnchors.has(a.id))||Number(labelAnchors.has(b.id))-Number(labelAnchors.has(a.id))||Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
+  visibleEntries.sort((a,b)=>Number(chartToolbarTarget(b.node))-Number(chartToolbarTarget(a.node))||Number(headerAnchors.has(b.id))-Number(headerAnchors.has(a.id))||Number(sonarAnchors.has(b.id))-Number(sonarAnchors.has(a.id))||Number(labelAnchors.has(b.id))-Number(labelAnchors.has(a.id))||Number(large(b))-Number(large(a))||a.r.width*a.r.height-b.r.width*b.r.height||a.number-b.number);
   for(const entry of visibleEntries){
    const p=place(entry,blocks,used,bounds);
    if(p)used.push(p);
