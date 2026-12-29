@@ -8,7 +8,9 @@ assert.match(camera,/verifyCandidate\(candidate.host,candidate.port,cameraIndex,
 assert.match(camera,/getButton\(AlertDialog.BUTTON_NEUTRAL\).*presentNextRecovery\(generation\)/);
 assert.match(camera,/if\(automatic\)\{if\(CameraRtspFailure.authentication\(response\)\)searchAuthRejected=true;else searchOtherFailure=true;awaitingCandidate=true;dialog.dismiss\(\);root.post\(\(\)->presentNextRecovery\(generation\)\);return;/);
 assert.match(camera,/searchAuthRejected&&!searchOtherFailure\?tr\("Identifiants caméra refusés"\)/);
-assert.match(camera,/oldPath=automatic\?oldPath:/);
+assert.match(camera,/oldPath=remembered\?oldPath:automatic\|\|installationDraft.path.isEmpty\(\)\?CameraStreamPolicy.discoveryPreview/);
+assert.match(camera,/if\(automatic\)recordPreviewFailure/);
+assert.match(camera,/CameraRtspProbe.check\(wifi.network.getSocketFactory\(\)/);
 assert.match(camera,/response==401&&!anonymousTried&&dialog.isShowing\(\)/);
 assert.match(camera,/anonymous=originalAnonymous;anonymousTried=anonymous;start\(alternate,mode,false,false\)/);
 assert.match(camera,/next.setVisibility\(save.isEnabled\(\)&&recoveryPosition<recoveryCandidates.size\(\)\?View.VISIBLE:View.GONE\)/);
