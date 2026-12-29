@@ -33,7 +33,8 @@ assert(!activity.includes("sameWifiHelp"));assert(!activity.includes("FLAG_SECUR
 assert.match(activity,/currentWifiName\(\).*?[\s\S]*?getSSID\(\)/);
 assert.match(draft,/put\("wifiName",wifiName\)/);assert.match(draft,/put\("nameConfirmed",nameConfirmed\)/);
 assert.match(wizard,/confirmNetwork\(\);rememberWifi\(\);persistInstallationDraft\(\);probingBeforeCredentials=true;showDiscovery\(\)/);
-assert.match(activity,/originalAnonymous=automatic&&\(user.length\(\)==0\|\|pass.length\(\)==0\)/);
+assert.match(wizard,/installationDraft.user=user.getText\(\).toString\(\).trim\(\);installationDraft.password=pass.getText\(\).toString\(\);installationDraft.noAuth=false;if\(!installationDraft.confirmCredentials\(\)\)return;installationDraft.path="";/);
+assert.match(activity,/if\(probingBeforeCredentials&&installationDraft!=null&&!installationDraft.accountReady\(\)\)/);
 assert.match(activity,/user.isEmpty\(\)&&installationDraft!=null&&!installationDraft.user.isEmpty\(\)&&!installationDraft.password.isEmpty\(\)/);
 assert.match(activity,/settingUp&&networkHelpVisible\)renderInstallationStep/);
 console.log('PASS first-use camera installation, local credentials, optional reveal, verified save, real slot, settings synchronization and lifecycle guards');
