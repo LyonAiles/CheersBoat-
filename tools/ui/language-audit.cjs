@@ -10,7 +10,7 @@ const assets='app/src/main/assets/',native='app/src/main/java/fr/nautic/test/';
 const root={document:{readyState:'loading',addEventListener(){}}};root.window=root;
 for(const f of ['nautic-object-numbers.js','nautic-ui-language.js'])vm.runInNewContext(fs.readFileSync(assets+f,'utf8'),root,{filename:f});
 const c=root.NauticCatalog,seen=new Set(),fr=new Set();
-for(const row of c.uiRecords){assert.ok(!seen.has(row.id),'Duplicate caption ID: '+row.id);seen.add(row.id);assert.ok(!fr.has(row.translations.fr),'Duplicate French caption: '+row.translations.fr);fr.add(row.translations.fr);for(const l of ['fr','en','nl'])assert.ok(row.translations[l],row.id+' missing '+l);}
+for(const row of c.uiRecords){assert.ok(!seen.has(row.id),'Duplicate caption ID: '+row.id);seen.add(row.id);assert.ok(!fr.has(row.translations.fr),'Duplicate French caption: '+row.translations.fr);fr.add(row.translations.fr);for(const l of ['fr','en','nl','it'])assert.ok(row.translations[l],row.id+' missing '+l);}
 const known=new Set([...fr,...c.records.map(r=>r.translations.fr.name)].map(s=>s.trim()));
 const missing=new Map(),notes=new Map();
 const add=(dst,value,file,line,kind)=>{const s=String(value).trim();if(s&&/[a-zÀ-ÿ]{2}/i.test(s)&&!known.has(s)&&!['safety','tow','movement','BASE','AIS','HD','km/h','CheersBoat','Tapo','● REC ×2  00:00'].includes(s)&&!s.startsWith('.')&&!s.startsWith('http')&&!s.includes('{')&&!s.includes('=>'))dst.set(s,{file,line,kind});};

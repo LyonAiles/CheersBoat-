@@ -1817,7 +1817,7 @@
    }else if(!pkPrevious||pkPrevious.waterway!==result.waterway){pkPrevious={pk:result.pk,waterway:result.waterway};pkDirection=0;}
    if(result.low&&result.high){const marker=pkDirection<0?result.high:result.low;result.reference=marker.pk;result.distance=marker.distance;result.signedDistance=pkDirection<0?-marker.distance:marker.distance;}
   }else if(!result||pkPrevious?.waterway!==result.waterway){pkPrevious=null;pkDirection=0;}
-  const lang=window.NauticCatalog?.language()||'fr',locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL'}[lang]||'fr-FR';
+  const lang=window.NauticCatalog?.language()||'fr',locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL',it:'it-IT'}[lang]||'fr-FR';
   const format=(x,d)=>x.toLocaleString(locale,{maximumFractionDigits:d});
   const metres=x=>format(Math.round(x/10)*10,0)+' m';
   if(result?.pk!=null){

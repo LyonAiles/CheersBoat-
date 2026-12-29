@@ -5,3 +5,5 @@ assert.throws(()=>P.read('{"format":"cheersboat-appearance","version":1,"appeara
 assert.throws(()=>P.read('{"format":"cheersboat-appearance","version":0,"appearance":{"scale":100}}'));
 assert.deepEqual(P.read('{"format":"cheersboat-appearance","version":1,"appearance":{"theme":"day","password":"ignore","__proto__":{"unsafe":true}}}').appearance,{theme:'day'});
 console.log('PASS: versioned appearance transfer, explicit allowlist, no secrets or unsafe settings');
+
+assert.equal(P.read(P.make({theme:'day'},'it')).language,'it');

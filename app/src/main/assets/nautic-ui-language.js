@@ -6,9 +6,9 @@
 
  // Catalogue translations fill the unambiguous exact object names, explicit UI
  // entries override them when an actual button or field uses a different label.
- const dictionaries={en:new Map(),nl:new Map()};
- for(const row of catalog.records){const {fr,en,nl}=row.translations;if(fr?.name&&en?.name)dictionaries.en.set(fr.name.trim(),en.name.trim());if(fr?.name&&nl?.name)dictionaries.nl.set(fr.name.trim(),nl.name.trim());}
- for(const row of catalog.uiRecords||[]){const {fr,en,nl}=row.translations;dictionaries.en.set(fr.trim(),en.trim());dictionaries.nl.set(fr.trim(),nl.trim());}
+ const dictionaries=Object.fromEntries(Object.keys(catalog.languages).filter(lang=>lang!=='fr').map(lang=>[lang,new Map()]));
+ for(const row of catalog.records)for(const [lang,map] of Object.entries(dictionaries)){const fr=row.translations.fr?.name,translated=row.translations[lang]?.name;if(fr&&translated)map.set(fr.trim(),translated.trim());}
+ for(const row of catalog.uiRecords||[])for(const [lang,map] of Object.entries(dictionaries)){const fr=row.translations.fr,translated=row.translations[lang];if(fr&&translated)map.set(fr.trim(),translated.trim());}
  const templates=(catalog.uiPatterns||[]).map(row=>({...row,regex:new RegExp(row.pattern,row.flags)}));
  const tr=(fr,en,nl)=>{const translated=catalog.uiText?.(fr);return translated&&translated!==fr?translated:catalog.language()==='en'?en:catalog.language()==='nl'?nl:fr;};
  function translate(value,lang=catalog.language(),context=''){
@@ -19,7 +19,7 @@
   if(converted===undefined&&body.endsWith(' :')){const base=body.slice(0,-2);const label=map.get(base);if(label!==undefined)converted=label+' :';}
   if(converted===undefined){
    let result=body;
-   for(const row of templates)if(row.context===context||row.context==='*')result=result.replace(row.regex,row.translations[lang]);
+   for(const row of templates)if((row.context===context||row.context==='*')&&typeof row.translations[lang]==='string')result=result.replace(row.regex,row.translations[lang]);
    if(result!==body)converted=result;
   }
   let result=converted===undefined?value:lead+converted+tail;
@@ -51,7 +51,7 @@
   const standard=parent.closest('title,button,[role=button],label,option,summary,h1,h2,h3,h4,th,p,small,strong,output,legend,dt,[data-i18n],#connection,#mapFallback,#mapGps,#windDirection,#weatherTime,#weatherLabel,#aisTrafficStatus,#nauticTidalStatus,#trematageState,#nauticDestination,#sondeurTitle,#sonarPhoneStatus,#settingAisTrafficState');
   // Match reviewed captions in UI containers; never translate arbitrary
   // free text or values. Previously translated nodes must be reversible.
-  if(!standard&&(!parent.matches('div,span,li,dd,a')||!parent.closest('#dialog,#sonarDeviceDialog,#nauticWeatherPopup,.leaflet-popup-content,.maplibregl-popup-content,#app .layout > .left,#app .gauges,#app .layout > .right,#nauticEditBanner,#missionGuidance,#mapWrap > :not(#map):not(#nauticVectorMap)')||!source.has(node)&&!dictionaries.en.has(node.data.trim())&&!dictionaries.nl.has(node.data.trim())))return;
+  if(!standard&&(!parent.matches('div,span,li,dd,a')||!parent.closest('#dialog,#sonarDeviceDialog,#nauticWeatherPopup,.leaflet-popup-content,.maplibregl-popup-content,#app .layout > .left,#app .gauges,#app .layout > .right,#nauticEditBanner,#missionGuidance,#mapWrap > :not(#map):not(#nauticVectorMap)')||!source.has(node)&&!Object.values(dictionaries).some(map=>map.has(node.data.trim()))))return;
   const prev=source.get(node);const original=prev&&node.data===prev.last?prev.original:node.data;
   const next=translate(original,catalog.language(),parent.closest('[data-i18n-context]')?.dataset.i18nContext||parent.id);
   if(next!==node.data){source.set(node,{original,last:next});node.data=next;}
@@ -118,7 +118,7 @@
  function addFlags(){
   const brand=doc.querySelector('#app header .brand');if(!brand||doc.getElementById('nauticLanguageFlags'))return;
   const flags=doc.createElement('span');flags.id='nauticLanguageFlags';flags.setAttribute('role','group');flags.setAttribute('aria-label',tr('Langue','Language','Taal'));
-  for(const [id,lang,flag] of [['nauticLanguageFrench','fr','🇫🇷'],['nauticLanguageEnglish','en','🇬🇧'],['nauticLanguageDutch','nl','🇳🇱']]){
+  for(const [id,lang,flag] of [['nauticLanguageFrench','fr','🇫🇷'],['nauticLanguageEnglish','en','🇬🇧'],['nauticLanguageDutch','nl','🇳🇱'],['nauticLanguageItalian','it','🇮🇹']]){
    const b=doc.createElement('button');b.type='button';b.id=id;b.dataset.language=lang;b.textContent=flag;
    b.onclick=()=>catalog.setLanguage(lang);flags.append(b);
   }

@@ -27,7 +27,7 @@ final class RaceCommentary {
   try{voice=new TextToSpeech(context,status->handler.post(()->{
    if(token!=generation||voice==null)return;
    if(status!=TextToSpeech.SUCCESS||!visible.get()){stop();return;}
-   Locale locale="en".equals(lang)?Locale.ENGLISH:"nl".equals(lang)?new Locale("nl"):Locale.FRENCH;
+   Locale locale="it".equals(lang)?Locale.ITALIAN:"en".equals(lang)?Locale.ENGLISH:"nl".equals(lang)?new Locale("nl"):Locale.FRENCH;
    try{
     if(voice.setLanguage(locale)<TextToSpeech.LANG_AVAILABLE){stop();return;}
     voice.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());

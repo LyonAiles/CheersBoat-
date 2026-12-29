@@ -126,7 +126,7 @@ final class SavFeedback {
      if(!current(token)||speech==null)return;
      if(initStatus!=TextToSpeech.SUCCESS){fail(token,unavailable);return;}
      String lang=prefs.getString("nautic-language","fr");
-     Locale locale="en".equals(lang)?Locale.ENGLISH:"nl".equals(lang)?new Locale("nl"):Locale.FRENCH;
+     Locale locale="it".equals(lang)?Locale.ITALIAN:"en".equals(lang)?Locale.ENGLISH:"nl".equals(lang)?new Locale("nl"):Locale.FRENCH;
      try{
       if(speech.setLanguage(locale)<TextToSpeech.LANG_AVAILABLE){
        fail(token,"Voix non disponible dans cette langue. Vérifie les données vocales Android.");return;

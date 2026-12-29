@@ -49,7 +49,7 @@
   `;doc.head.append(css);
  }
  const familyTitle=id=>catalog.families[id]?.[catalog.language()]||catalog.families[id]?.fr||id;
- const groupTitle=(family,group)=>catalog.families[family]?.groups[group]?.[langIndex()]||group;
+ const groupTitle=(family,group)=>catalog.families[family]?.groups[group]?.[catalog.language()==='it'?3:langIndex()]||group;
  function go(next){view=next;render();}
  function goBack(){
   if(view.kind==='detail')go(view.from||{kind:'group',family:view.family,group:view.group});
@@ -99,16 +99,17 @@
    heading.textContent=catalog.text(row.id);
    const where=locationNames[row.location.screen]||locationNames.context;
    body.append(element('p','N° '+row.number+' · '+familyTitle(row.family)+' / '+groupTitle(row.family,row.group),'nautic-help-meta'));
+   if(catalog.language()==='it'&&!row.translations.it?.help)body.append(element('p','Guida dettagliata ancora in francese.','nautic-help-meta'));
    const help=element('p',catalog.text(row.id,'help'));help.style.color='#ffdf54';body.append(help);
    if(root.NauticAndroid?.readCatalogueExplanation){
     const read=button(tr('Lire','Read','Lezen'),()=>root.NauticAndroid.readCatalogueExplanation(catalog.text(row.id),catalog.text(row.id,'help')));
     read.style.cssText='display:block;margin-left:auto;min-height:40px';body.insertBefore(read,help);
    }
-   body.append(element('p',tr('Emplacement : ','Location: ','Locatie: ')+where[langIndex()],'nautic-help-meta'));
+   body.append(element('p',tr('Emplacement : ','Location: ','Locatie: ')+tr(...where),'nautic-help-meta'));
    if(row.location.status==='retired')body.append(element('p',tr('Ancien objet, numéro conservé pour l’historique.','Former object, number retained for historical records.','Voormalig object, nummer behouden voor de geschiedenis.'),'nautic-help-meta'));
    else{
     if(row.location.status==='conditional')body.append(element('p',tr('Cet objet peut nécessiter un écran ou un état particulier.','This object may require a particular screen or state.','Dit object kan een bepaald scherm of een bepaalde toestand vereisen.'),'nautic-help-meta'));
-    const locate=button(tr('Afficher le N° '+row.number+' sur l’écran','Locate No. '+row.number+' on screen','Toon nr. '+row.number+' op het scherm'),()=>{
+    const locate=button(catalog.language()==='it'?'Mostra il N° '+row.number+' sullo schermo':tr('Afficher le N° '+row.number+' sur l’écran','Locate No. '+row.number+' on screen','Toon nr. '+row.number+' op het scherm'),()=>{
      dialog.close();root.nauticLocateObject?.(row.id);
     },'nautic-help-locate');locate.dataset.helpLocate=row.id;body.append(locate);
    }

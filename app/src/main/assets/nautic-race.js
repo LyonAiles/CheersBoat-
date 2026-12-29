@@ -124,8 +124,8 @@
   const date=Date.parse(data?.asOf), names=x=>Array.isArray(x)&&x.every(s=>typeof s==='string'&&s.trim()&&s.length<=100);
   if(data?.version!==1||race!=='sydney-hobart-2026'||data.race!==race||data.source!==newsSource||!(/^[a-f0-9]{32}$/).test(data.id)||!Number.isFinite(date)||date>now+600000||now-date>6*3600000||!names(data.leaders)||data.leaders.length!==3||new Set(data.leaders).size!==3||!names(data.retired)||data.retired.length>100)return null;
   const [a,b,c]=data.leaders,retired=data.retired.slice(0,3).join(', '),n=data.retired.length;
-  let message=lang==='en'?`Sydney to Hobart. Official standings on the water: ${a} leads, ahead of ${b} and ${c}.`:lang==='nl'?`Sydney Hobart. Officieel klassement op het water: ${a} leidt, voor ${b} en ${c}.`:`Sydney Hobart. Au classement officiel sur l'eau, ${a} mène devant ${b} et ${c}.`;
-  if(n)message+=lang==='en'?` Confirmed retirements: ${retired}${n>3?` and ${n-3} others`:''}.`:lang==='nl'?` Bevestigde opgaven: ${retired}${n>3?` en ${n-3} andere`:''}.`:` Abandons confirmés : ${retired}${n>3?` et ${n-3} autres`:''}.`;
+  let message=lang==='it'?`Sydney Hobart. Classifica ufficiale in acqua: ${a} è in testa, davanti a ${b} e ${c}.`:lang==='en'?`Sydney to Hobart. Official standings on the water: ${a} leads, ahead of ${b} and ${c}.`:lang==='nl'?`Sydney Hobart. Officieel klassement op het water: ${a} leidt, voor ${b} en ${c}.`:`Sydney Hobart. Au classement officiel sur l'eau, ${a} mène devant ${b} et ${c}.`;
+  if(n)message+=lang==='it'?` Ritiri confermati: ${retired}${n>3?` e altri ${n-3}`:''}.`:lang==='en'?` Confirmed retirements: ${retired}${n>3?` and ${n-3} others`:''}.`:lang==='nl'?` Bevestigde opgaven: ${retired}${n>3?` en ${n-3} andere`:''}.`:` Abandons confirmés : ${retired}${n>3?` et ${n-3} autres`:''}.`;
   return message.length<=450?{id:data.id,message}:null;
  }
  // The organizer gives a separate position feed for competitors without AIS.
@@ -341,7 +341,7 @@
     const mark=doc.createElement('img');mark.className='nautic-welcome-race-mark';mark.src='models/voilier_profile.png';mark.alt='';mark.setAttribute('aria-hidden','true');button.append(mark);
     if(r.logo){const img=doc.createElement('img');img.className='nautic-race-entry-logo';img.alt='';img.hidden=true;img.referrerPolicy='no-referrer';img.onload=()=>{img.hidden=false;mark.hidden=true;};img.onerror=()=>{img.hidden=true;mark.hidden=false;};img.src=r.logo;button.prepend(img);}
     const label=doc.createElement('span');label.className='nautic-welcome-race-label';label.textContent=r.title;button.append(label);
-    if(button.disabled){const info=doc.createElement('small');info.textContent=future?new Date(r.start).toLocaleDateString(({fr:'fr-FR',en:'en-GB',nl:'nl-NL'})[root.NauticCatalog?.language?.()]||'fr-FR'):(root.NauticUI?.translate||String)('Suivi non disponible');button.append(info);}
+    if(button.disabled){const info=doc.createElement('small');info.textContent=future?new Date(r.start).toLocaleDateString(({fr:'fr-FR',en:'en-GB',nl:'nl-NL',it:'it-IT'})[root.NauticCatalog?.language?.()]||'fr-FR'):(root.NauticUI?.translate||String)('Suivi non disponible');button.append(info);}
     button.onclick=()=>choose(r);
     panel.append(button);
    }
