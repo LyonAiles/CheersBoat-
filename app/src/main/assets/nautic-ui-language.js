@@ -118,7 +118,7 @@
  function addFlags(){
   const brand=doc.querySelector('#app header .brand');if(!brand||doc.getElementById('nauticLanguageFlags'))return;
   const flags=doc.createElement('span');flags.id='nauticLanguageFlags';flags.setAttribute('role','group');flags.setAttribute('aria-label',tr('Langue','Language','Taal'));
-  for(const [id,lang,flag] of [['nauticLanguageFrench','fr','🇫🇷'],['nauticLanguageEnglish','en','🇬🇧'],['nauticLanguageDutch','nl','🇳🇱'],['nauticLanguageItalian','it','🇮🇹']]){
+  for(const [id,lang,flag] of [['nauticLanguageFrench','fr','🇫🇷'],['nauticLanguageEnglish','en','🇬🇧'],['nauticLanguageDutch','nl','🇳🇱'],['nauticLanguageItalian','it','🇮🇹'],['nauticLanguageSpanish','es','🇪🇸'],['nauticLanguageGerman','de','🇩🇪']]){
    const b=doc.createElement('button');b.type='button';b.id=id;b.dataset.language=lang;b.textContent=flag;
    b.onclick=()=>catalog.setLanguage(lang);flags.append(b);
   }

@@ -12,7 +12,7 @@
   for(const k of colors)if(Object.hasOwn(data,k)){if(typeof data[k]!=='string'||!/^#[0-9a-f]{6}$/i.test(data[k]))throw Error(k);out[k]=data[k];}
   return out;
  }
- function make(appearance,language){return JSON.stringify({format:'cheersboat-appearance',version:1,appearance:clean(appearance),language:['fr','en','nl','it'].includes(language)?language:'fr'},null,2);}
- function read(raw){if(typeof raw!=='string'||raw.length>10000)throw Error('size');const p=JSON.parse(raw);if(p?.format!=='cheersboat-appearance'||p.version!==1)throw Error('version');const appearance=clean(p.appearance);if(!Object.keys(appearance).length)throw Error('empty');return {appearance,language:['fr','en','nl','it'].includes(p.language)?p.language:null};}
+ function make(appearance,language){return JSON.stringify({format:'cheersboat-appearance',version:1,appearance:clean(appearance),language:['fr','en','nl','it','es','de'].includes(language)?language:'fr'},null,2);}
+ function read(raw){if(typeof raw!=='string'||raw.length>10000)throw Error('size');const p=JSON.parse(raw);if(p?.format!=='cheersboat-appearance'||p.version!==1)throw Error('version');const appearance=clean(p.appearance);if(!Object.keys(appearance).length)throw Error('empty');return {appearance,language:['fr','en','nl','it','es','de'].includes(p.language)?p.language:null};}
  const api={make,read};root.NauticPortability=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

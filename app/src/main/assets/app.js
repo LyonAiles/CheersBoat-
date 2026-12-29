@@ -18,7 +18,7 @@ function clock(){
  const time=(clockDate.hidden?clockShortFormat:clockTimeFormat).format(now);
  if(clockTime.textContent!==time)clockTime.textContent=time;
  if(clockDate.hidden)return;
- const lang=window.NauticCatalog?.language()||'fr',locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL',it:'it-IT'}[lang]||'fr-FR';
+ const lang=window.NauticCatalog?.language()||'fr',locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL',it:'it-IT',es:'es-ES',de:'de-DE'}[lang]||'fr-FR';
  if(clockDateLanguage!==lang){clockDateLanguage=lang;clockDateFormat=new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long'});}
  const date=clockDateFormat.format(now);
  const label=date.charAt(0).toLocaleUpperCase(locale)+date.slice(1);
@@ -568,7 +568,7 @@ function renderWeatherForecast(){
  const max=Math.max(10,Math.ceil(Math.max(...valid.map(p=>Math.max(p.v,p.g)))/10)*10);
  const x=i=>48+i*58,y=v=>205-v/max*170;
  const line=key=>forecastLine(rows,key,x,y);
- const lang=window.NauticCatalog?.language()||'fr',locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL',it:'it-IT'}[lang]||'fr-FR',tr=weatherUiText;
+ const lang=window.NauticCatalog?.language()||'fr',locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL',it:'it-IT',es:'es-ES',de:'de-DE'}[lang]||'fr-FR',tr=weatherUiText;
  const time=t=>new Date(t*1000).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'});
  const condition=code=>code===0?'Ciel dégagé':code<=2?'Éclaircies':code===3?'Ciel couvert':code<=48?'Brouillard':code<=67?'Pluie':code<=77?'Neige':code<=82?'Averses':code<=86?'Averses de neige':'Orages';
  const rain=rows.every(p=>Number.isFinite(p.rain))?rows.reduce((n,p)=>n+p.rain,0):null;

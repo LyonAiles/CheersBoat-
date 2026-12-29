@@ -7,3 +7,5 @@ assert.deepEqual(P.read('{"format":"cheersboat-appearance","version":1,"appearan
 console.log('PASS: versioned appearance transfer, explicit allowlist, no secrets or unsafe settings');
 
 assert.equal(P.read(P.make({theme:'day'},'it')).language,'it');
+
+for(const lang of ['es','de'])assert.equal(P.read(P.make({theme:'day'},lang)).language,lang);
