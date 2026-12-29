@@ -3,7 +3,8 @@
  'use strict';
  const keys=['terrain','buildings','atmosphere','water','sun','shadows','vegetation','wake'];
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
- function state(){const values=Object.fromEntries(keys.map(k=>[k,false]));let auto=false,moving=false;return {values,get auto(){return auto;},get moving(){return moving;},get suspended(){return auto&&moving;},set(k,v){if(keys.includes(k))values[k]=!!v;else if(k==='auto')auto=!!v;},motion(v){moving=!!v;},enabled(k){return !this.suspended&&values[k]===true;}};}
+ const defaultLevels=Object.freeze({terrain:100,atmosphere:0,water:10});
+ function state(){const values=Object.fromEntries(keys.map(k=>[k,k!=='atmosphere']));let master=false,auto=false,moving=false;return {values,get master(){return master;},get auto(){return auto;},get moving(){return moving;},get suspended(){return master&&auto&&moving;},set(k,v){if(keys.includes(k))values[k]=!!v;else if(k==='auto')auto=!!v;else if(k==='master')master=!!v;},motion(v){moving=!!v;},enabled(k){return master&&!this.suspended&&values[k]===true;}};}
  // Approximate solar position in local east/north/up coordinates, then rotate
  // into the model's local +Z bow/+X port axes. Night retains a small fill light.
  function sunVector(date,lat,lon,course=0){
@@ -13,12 +14,13 @@
   const east=-Math.cos(decl)*Math.sin(ha),north=Math.cos(phi)*Math.sin(decl)-Math.sin(phi)*Math.cos(decl)*Math.cos(ha),up=Math.sin(phi)*Math.sin(decl)+Math.cos(phi)*Math.cos(decl)*Math.cos(ha);
   return {direction:[-east*Math.cos(a)+north*Math.sin(a),Math.max(.05,up),east*Math.sin(a)+north*Math.cos(a)],intensity:clamp(.18+Math.max(0,up)*.82,.18,1)};
  }
- if(typeof module!=='undefined'){module.exports={state,sunVector,keys};return;}
+ if(typeof module!=='undefined'){module.exports={state,sunVector,keys,defaultLevels};return;}
  const doc=root.document,wrap=doc?.getElementById('mapWrap');if(!wrap)return;
  const s=state(),id=k=>'nauticScene'+k[0].toUpperCase()+k.slice(1),tr=x=>root.NauticCatalog?.uiText(x)??x;
  const captions={terrain:'Relief 3D',buildings:'Bâtiments 3D',atmosphere:'Brume / horizon',water:'Eau animée',sun:'Lumière solaire',shadows:'Ombres des bateaux',vegetation:'Berges / végétation',wake:'Sillage visuel',auto:'Alléger hors GPS'};
- let engine=null,original=null,restoreTimer=0,waterTimer=0,applying=false,terrainFailed=false,phase=0,open=false,initialized=false,flight=false,move=false;
- const levels={terrain:100,atmosphere:50,water:40};
+ let engine=null,original=null,restoreTimer=0,waterTimer=0,applying=false,terrainFailed=false,phase=0,open=false,flight=false,move=false;
+ const levels={...defaultLevels};
+ const master=doc.createElement('button');master.id='nauticSceneMaster';master.type='button';master.textContent='3D';master.setAttribute('aria-pressed','false');
  const box=doc.createElement('div');box.id='nauticScenePalette';box.hidden=true;
  const toggle=doc.createElement('button');toggle.id='nauticScenePaletteToggle';toggle.type='button';toggle.setAttribute('aria-expanded','false');
  const panel=doc.createElement('div');panel.id='nauticScenePanel';panel.hidden=true;
@@ -30,8 +32,9 @@
   panel.append(row);
  }
  const status=doc.createElement('small');status.id='nauticSceneStatus';status.setAttribute('role','status');panel.append(status);box.append(toggle,panel);wrap.append(box);
- function labels(){toggle.textContent=tr('Palette 3D');for(const [k,b]of buttons)b.textContent=tr(captions[k]);for(const [k,r]of ranges)r.setAttribute('aria-label',tr(captions[k]));}
- toggle.onclick=()=>{open=!open;panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};labels();root.addEventListener('nautic-language-change',labels);
+ function labels(){master.title=tr('Vue 3D');master.setAttribute('aria-label',master.title);toggle.textContent=tr('Palette 3D');for(const [k,b]of buttons)b.textContent=tr(captions[k]);for(const [k,r]of ranges)r.setAttribute('aria-label',tr(captions[k]));}
+ master.onclick=e=>{e.stopPropagation();s.set('master',!s.master);terrainFailed=false;if(!s.master){open=false;panel.hidden=true;toggle.setAttribute('aria-expanded','false');}apply();};
+ toggle.onclick=()=>{if(!s.master)return;open=!open;panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};labels();root.addEventListener('nautic-language-change',labels);
  const safe=fn=>{try{return fn();}catch(_){return false;}};
  const layerId=k=>'nautic-scene-'+k,dem='nautic-terrain-dem',texture='nautic-scene-wave-texture';
  const findLayer=(layers,source,type)=>layers.find(l=>l['source-layer']===source&&l.type===type&&!/^nautic[-_]/.test(l.id));
@@ -52,6 +55,7 @@
  function apply(){
   if(applying)return;applying=true;
   try{
+   master.setAttribute('aria-pressed',String(s.master));box.hidden=!engine||!s.master;
    for(const [k,b]of buttons){const on=k==='auto'?s.auto:s.values[k];b.setAttribute('aria-pressed',String(on));b.dataset.suspended=String(k!=='auto'&&on&&s.suspended);}
    status.textContent=tr(s.suspended?'3D suspendue pendant le déplacement':terrainFailed?'Relief indisponible · réessayer':'Réglages temporaires');
    doc.documentElement.classList.toggle('nautic-scene-suspended',s.suspended);doc.documentElement.classList.toggle('nautic-scene-shadows',s.enabled('shadows'));
@@ -63,7 +67,7 @@
    const terrain=s.enabled('terrain')&&!terrainFailed;
    if(terrain&&engine.setTerrain){safe(()=>{if(!engine.getSource(dem))engine.addSource(dem,{type:'raster-dem',url:'https://tiles.mapterhorn.com/tilejson.json',tileSize:512,encoding:'terrarium',attribution:'<a href="https://mapterhorn.com/attribution">Mapterhorn</a>'});const current=engine.getTerrain?.();if(current?.source!==dem||current.exaggeration!==levels.terrain/100)engine.setTerrain({source:dem,exaggeration:levels.terrain/100});});}
    else if(engine.getTerrain?.()?.source===dem)safe(()=>engine.setTerrain(null));
-   if(!s.values.terrain&&engine.getSource(dem)&&engine.getTerrain?.()?.source!==dem)safe(()=>engine.removeSource(dem));
+   if((!s.master||!s.values.terrain)&&engine.getSource(dem)&&engine.getTerrain?.()?.source!==dem)safe(()=>engine.removeSource(dem));
    if(engine.setSky){const sky=s.enabled('atmosphere')?{'sky-color':'#326d93','horizon-color':'#b9d1db','fog-color':'#a0b7bc','sky-horizon-blend':.65,'horizon-fog-blend':levels.atmosphere/100,'fog-ground-blend':levels.atmosphere/100,'atmosphere-blend':.5}:original.sky;
     const sig=JSON.stringify(sky);if(sig!==original.skySig){safe(()=>engine.setSky(sky));original.skySig=sig;}}
    if(s.enabled('vegetation')){addLayer('vegetation',green,'fill',{'fill-color':'#477b43','fill-opacity':.22},{filter:['in',['coalesce',['get','class'],''],['literal',['wood','forest','grass','park','scrub']]]});addLayer('banks',water,'line',{'line-color':'#748d65','line-width':['interpolate',['linear'],['zoom'],11,.5,16,2],'line-opacity':.65});}
@@ -77,11 +81,12 @@
  function attach(map){
   clearTimeout(restoreTimer);clearInterval(waterTimer);waterTimer=0;engine=map;move=false;flight=!!root.nauticFlightPriority;s.motion(flight);terrainFailed=false;
   const style=map.getStyle(),layers=JSON.parse(JSON.stringify(style.layers||[])),extrusions=layers.filter(l=>l.type==='fill-extrusion'&&!/^nautic[-_]/.test(l.id));original={layers:layers.slice(),extrusions,hadVisibleBuildings:extrusions.some(l=>l.layout?.visibility!=='none'),sky:style.sky,skySig:JSON.stringify(style.sky)};
-  if(!initialized){s.set('buildings',extrusions.some(l=>l.layout?.visibility!=='none'));initialized=true;}
-  box.hidden=false;map.on('movestart',e=>{if(map!==engine||applying||e.nauticGPS===true)return;clearTimeout(restoreTimer);motion(true);});
+  const control={onAdd(){const group=doc.createElement('div');group.className='maplibregl-ctrl maplibregl-ctrl-group nautic-scene-master-control';group.append(master);return group;},onRemove(){master.parentElement?.remove();}};
+  if(map.addControl)map.addControl(control,'bottom-right');else wrap.append(master);
+  box.hidden=!s.master;map.on('movestart',e=>{if(map!==engine||applying||e.nauticGPS===true)return;clearTimeout(restoreTimer);motion(true);});
   map.on('moveend',e=>{if(map!==engine||applying||e.nauticGPS===true)return;clearTimeout(restoreTimer);restoreTimer=setTimeout(()=>{if(engine===map&&!map.isMoving?.())motion(false);},260);});
   map.on('error',e=>{if(map!==engine||e.sourceId!==dem&&e.source?.id!==dem&&e.tile?.sourceId!==dem)return;terrainFailed=true;setTimeout(()=>{if(map===engine)apply();},0);});
-  map.on('remove',()=>{if(map!==engine)return;clearTimeout(restoreTimer);clearInterval(waterTimer);waterTimer=0;engine=null;original=null;box.hidden=true;move=false;flight=false;s.motion(false);doc.documentElement.classList.remove('nautic-scene-suspended','nautic-scene-shadows');});apply();
+  map.on('remove',()=>{if(map!==engine)return;clearTimeout(restoreTimer);clearInterval(waterTimer);waterTimer=0;engine=null;original=null;box.hidden=true;master.remove();move=false;flight=false;s.motion(false);doc.documentElement.classList.remove('nautic-scene-suspended','nautic-scene-shadows');});apply();
  }
  root.addEventListener('nauticflightpriority',()=>{const was=s.suspended;flight=!!root.nauticFlightPriority;s.motion(move||flight);if(was!==s.suspended)apply();});
  root.NauticScene3D={attach,enabled:k=>s.enabled(k),suspended:()=>s.suspended,sunVector};

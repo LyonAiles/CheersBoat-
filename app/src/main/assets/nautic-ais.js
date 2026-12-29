@@ -152,7 +152,7 @@
  window.nauticAISPrepareRaceFlight=()=>{clearTimeout(paint);render(true);};
  window.nauticAISRaceStart=()=>{clearWideRequest();if(remoteCenter)clearRemote(false);else cancelRemote();raceExcludedShips.clear();draw();};
  window.addEventListener('nautic-race-change',()=>{if(!window.nauticFlightPriority)paintJournal();if(!raceActive()&&frameCache.points.some(p=>p.raceSailboat)){clearTimeout(paint);render(true);}else draw();if(!window.nauticFlightPriority)report();});
- window.nauticAISResumeNavigation=()=>{window.nauticCloseRace?.();const wasRemote=!!remoteCenter;if(wasRemote)clearRemote(false);if(radiusKm!==30)setRadius(30);else if(wasRemote&&enabled){lastWideSnapshot=0;wideSnapshot(true);}};
+ window.nauticAISResumeNavigation=()=>{const wasRace=raceActive();window.nauticCloseRace?.();const wasRemote=!!remoteCenter;if(wasRemote)clearRemote(false);if((wasRemote||wasRace)&&enabled){lastWideSnapshot=0;wideSnapshot(true);}};
  async function remoteSnapshot(force=false){
   if(window.nauticFlightPriority)return;
   if(!enabled||!foreground||document.hidden||!remoteCenter||remoteRequest||typeof fetch!=='function')return;

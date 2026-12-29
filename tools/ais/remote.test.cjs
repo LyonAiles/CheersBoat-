@@ -31,9 +31,10 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.ok(frame.points.some(p=>p.id==='227123458-ghost'&&p.remote&&p.ghost));
   assert.ok(!w.nauticAISWatchSeed().some(p=>p.mmsi==='227123458'));
   w.nauticAISResumeNavigation();await new Promise(r=>setTimeout(r,350));
-  assert.equal(overview.remote,null);d.getElementById('aisTrafficStatus').click();assert.equal(d.getElementById('aisRadius').value,'30');
+  assert.equal(overview.remote,null);d.getElementById('aisTrafficStatus').click();assert.equal(d.getElementById('aisRadius').value,'15','resume must not overwrite remembered radius');
   w.fetch=async()=>({ok:false,status:429});w.nauticFocusAISPoint({lat:42,lon:-83});await new Promise(r=>setTimeout(r,350));assert.match(d.getElementById('aisTrafficStatus').textContent,/Erreur AIS 429/);assert.ok(!frame.points.length);assert.ok(w.nauticAISWatchSeed().some(r=>r.mmsi==='227123457'));
 
+  w.nauticAISResumeNavigation();d.getElementById('aisTrafficStatus').click();const radius=d.getElementById('aisRadius');radius.value='500';radius.dispatchEvent(new w.Event('change'));w.nauticAISResumeNavigation();assert.equal(radius.value,'500');assert.equal(w.localStorage.getItem('nautic-ais-radius-km'),'500');
   const C=w.NauticAISCore,r=C.particulars({type:'event',msg_type:'ShipStaticData',mmsi:227123456,message:{MaximumStaticDraught:1.5,AirDraftMeters:3.4}});
   assert.equal(r.draft,1.5);assert.equal(r.airDraft,3.4);assert.match(C.vesselCard({...r,name:'Bateau'}),/TA 3,40 · TE 1,50 m · max. relevés/);
   console.log('PASS remote one-shot selection, radius filtering, local safety isolation, unified list and maximum received drafts');
