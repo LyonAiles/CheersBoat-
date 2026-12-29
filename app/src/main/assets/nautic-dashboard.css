@@ -1294,3 +1294,12 @@ html.nautic-flight-priority.nautic-orbit-visible #mapWrap .maplibregl-marker.nau
 
 #mapWrap #nauticSceneMaster{font-size:11px!important;font-weight:700;line-height:1!important}
 #mapWrap #nauticSceneMaster[aria-pressed=true]{color:#d9ffe9!important;background:#26767e!important;border-color:#96ebcd!important}
+
+/* Satellite uses the real imagery rather than the translucent seabed filter. */
+#app.nautic-bg-seabed #nauticVectorMap.nautic-satellite-chart .maplibregl-canvas{opacity:1;filter:none}
+#nauticSatelliteControls{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding-top:5px;border-top:1px solid #78afc2}
+#nauticSatelliteControls[hidden]{display:none!important}
+#nauticSatelliteControls>strong,#nauticSatelliteReset{grid-column:1/-1;font-size:11px}
+.nautic-satellite-range>span{flex:1 1 100%;font-size:11px;text-align:left}
+#nauticSatelliteReset{background:#173f54;color:#e3f7fd;border:1px solid #749cac;border-radius:6px;min-height:28px}
+#nauticScenePanel{max-height:min(65vh,calc(100dvh - 180px));overflow:auto;overscroll-behavior:contain}

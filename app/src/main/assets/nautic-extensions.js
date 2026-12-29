@@ -169,7 +169,7 @@ if(typeof MutationObserver==='function'){const observer=new MutationObserver(pos
 for(const event of ['resize','orientationchange','nauticstartupmap','nauticaisready','nautic-race-change'])window.addEventListener(event,positionRaceReturn);
 positionRaceReturn();
 const layers=document.createElement('button');layers.id='mapLayers';layers.textContent='▤';layers.title='Fond de carte';mapWrap.append(layers);
-const layerDefs={osm:{label:'OpenStreetMap',url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',maxZoom:19,attr:'© OpenStreetMap'},topo:{label:'Topographique',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',maxZoom:17,attr:'© OpenTopoMap'},sat:{label:'Satellite',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'© Esri'},
+const layerDefs={osm:{label:'OpenStreetMap',url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',maxZoom:19,attr:'© OpenStreetMap'},topo:{label:'Topographique',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',maxZoom:17,attr:'© OpenTopoMap'},sat:{label:'Satellite classique',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'© Esri'},
  streets:{label:'Routière Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'Tiles © Esri · HERE · Garmin · contributeurs'},
  relief:{label:'Topographique Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'Tiles © Esri · contributeurs'},
  sea:{label:'OpenSeaMap — balisage',url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',maxZoom:18,attr:'© OpenStreetMap'}};
@@ -324,7 +324,7 @@ function setChartPitch(value,save=false){
  if(save&&navigationPitchBackup===null){state.mapPitch=mapPitch;persist();}
  return mapPitch;
 }
-window.nauticSetChartPitch=value=>setChartPitch(value);
+window.nauticSetChartPitch=(value,save=false)=>setChartPitch(value,save);
 window.nauticAdjustMapPitch=delta=>setChartPitch(mapPitch+(delta===5?5:delta===-5?-5:0),true);
 // The land itinerary and the 5 km shop overview share a temporary flat view.
 function temporaryFlatView(owner,active){
@@ -346,7 +346,7 @@ function mapDialog(){
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
  const displayedTransparency=mapTransparency(state.mapTransparency);
  const colorSettings=[['mapWaterOnly','water','Transparence de l’eau'],['mapGreenOnly','green','Transparence de la végétation'],['mapLightOnly','light','Transparence des zones claires']];
- openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><button type="button" id="chooseGlobeMap">${tr("MapLibre · Globe","MapLibre · Globe","MapLibre · Wereldbol")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
+ openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><button type="button" id="chooseSatelliteMap" aria-pressed="${state.mapEngine==='vector'&&state.mapSatellite===true}">${tr("Satellite · MapLibre 3D","Satellite · MapLibre 3D","Satelliet · MapLibre 3D")}</button><button type="button" id="chooseGlobeMap">${tr("MapLibre · Globe","MapLibre · Globe","MapLibre · Wereldbol")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${state.mapEngine==='legacy'&&state.map===k}">${v.label}</button>`).join('')}</div>
  <label><input id="mapGlobeGrid" type="checkbox" ${state.globeGrid===true?'checked':''}> ${tr("Quadrillage du globe","Globe grid","Wereldbolraster")}</label>
  <label><input id="mapGlobeNight" type="checkbox" ${state.globeNight!==false?'checked':''}> ${tr("Jour et nuit sur le globe","Day and night on the globe","Dag en nacht op de wereldbol")}</label>
  <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice"><option value="auto" ${dayNight.choice==='auto'?'selected':''}>Automatique · jour/nuit</option>${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${dayNight.choice===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label,({liberty:'Liberty · huidig',bright:'Bright · kleurrijk',positron:'Positron · gedempt',dark:'Dark · nacht',fiord:'Fiord · donkerblauw'})[id]||label)}</option>`).join('')}</select><output id="mapPaletteEffective">${vectorPalettes[state.mapPalette]}</output></label>
@@ -366,8 +366,9 @@ function mapDialog(){
  get('mapSignCoverage').onclick=()=>{if(!window.nauticShowSignCoverage?.())alert('Active les panneaux et zoome sur la zone.');};
  const gear=get('mapLocalSettings'),local=get('mapLocalOptions');gear.onclick=()=>{local.hidden=!local.hidden;gear.setAttribute('aria-expanded',String(!local.hidden));window.nauticNumberObjects?.();};
  get('chooseNoMap').onclick=()=>{window.nauticCloseRace?.();racePreviousEngine=null;state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state);window.nauticShowGlobe?.();dialog.close();};
+ get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ get('chooseSatelliteMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapSatellite=true;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
+ get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapSatellite=false;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state);window.nauticShowGlobe?.();dialog.close();};
  get('mapGlobeNight').onchange=e=>{state.globeNight=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapGlobeGrid').onchange=e=>{state.globeGrid=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapPaletteChoice').onchange=e=>{dayNight.select(e.target.value);updateDayNight();};
@@ -390,7 +391,7 @@ function mapDialog(){
  transparency.onchange=()=>persist();
  const pitchInput=get('mapPitch'),pitchValue=get('mapPitchValue');
  dialog.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{
-  racePreviousEngine=null;state.map=b.dataset.map;state.mapEngine='legacy';persist();window.nauticApplyNavigation?.(state);
+  racePreviousEngine=null;state.map=b.dataset.map;state.mapEngine='legacy';state.mapSatellite=false;persist();window.nauticApplyNavigation?.(state);
   pitchInput.max=pitchLimit();pitchInput.value=clampMapPitch(mapPitch,pitchLimit());
   pitchValue.textContent=pitchInput.value+'°';
   dialog.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));

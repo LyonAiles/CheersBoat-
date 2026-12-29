@@ -4,6 +4,47 @@
  const keys=['terrain','buildings','atmosphere','water','sun','shadows','vegetation','wake'];
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
  const defaultLevels=Object.freeze({terrain:100,atmosphere:0,water:10});
+ // Use the same Esri imagery as the classic chart, but in the existing WebGL
+ // map. The original vector layers stay beneath it as a tile/error fallback.
+ const satelliteId='nautic-satellite',satelliteSource='nautic-satellite-imagery';
+ const satelliteDefaults=Object.freeze({brightness:0,contrast:0,saturation:0,opacity:100,places:true,waterways:true});
+ const satelliteViews=new WeakMap(),satelliteSettings={...satelliteDefaults};
+ function satellitePaint(v){
+  const n=(x,lo,hi)=>clamp(Number(x)||0,lo,hi)/100,b=n(v.brightness,-100,100);
+  return {'raster-opacity':n(v.opacity,0,100),'raster-brightness-min':Math.max(0,b),'raster-brightness-max':Math.min(1,1+b),'raster-contrast':n(v.contrast,-100,100),'raster-saturation':n(v.saturation,-100,100),'raster-fade-duration':200};
+ }
+ function satelliteRole(layer){
+  const source=layer['source-layer']||'',id=layer.id||'';
+  if(layer.type==='fill-extrusion')return 'buildings';
+  if(source==='waterway'&&(layer.type==='line'||layer.type==='symbol')||layer.type==='symbol'&&(source==='water_name'||/waterway|water.name|river.name/i.test(id)))return 'waterways';
+  if(layer.type==='symbol'&&(source==='place'||/place|settlement|city|town|village/i.test(id))&&layer.layout?.['text-field'])return 'places';
+  return null;
+ }
+ function applySatellite(map,v=satelliteSettings){
+  const view=satelliteViews.get(map);if(!view||!map.getLayer(satelliteId))return false;
+  for(const [key,value]of Object.entries(satellitePaint(v)))map.setPaintProperty(satelliteId,key,value);
+  for(const group of ['places','waterways'])for(const l of view[group])map.setLayoutProperty(l.id,'visibility',v[group]&&l.layout?.visibility!=='none'?'visible':'none');
+  return true;
+ }
+ function prepareSatellite(map,v=satelliteSettings){
+  if(!map||satelliteViews.has(map))return !!map&&satelliteViews.has(map);
+  const base=JSON.parse(JSON.stringify(map.getStyle()?.layers||[])),view={places:[],waterways:[],buildings:[],failed:false};
+  try{
+   map.addSource(satelliteSource,{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri'});
+   map.addLayer({id:satelliteId,type:'raster',source:satelliteSource,paint:satellitePaint(v)});
+   for(const l of base){const role=satelliteRole(l);if(role)view[role].push(l);}
+   // Selected vectors and extrusions must sit ABOVE the photographs. Other
+   // symbol layers remain hidden rather than competing for label collisions.
+   for(const l of base)if(l.type==='symbol'&&!satelliteRole(l))map.setLayoutProperty(l.id,'visibility','none');
+   for(const group of ['buildings','waterways','places'])for(const l of view[group]){map.moveLayer(l.id);if(l.type==='symbol'&&l.layout?.['text-field']){map.setPaintProperty(l.id,'text-color','#f1f8fd');map.setPaintProperty(l.id,'text-halo-color','#15303c');map.setPaintProperty(l.id,'text-halo-width',1.25);}}
+   satelliteViews.set(map,view);applySatellite(map,v);return true;
+  }catch(_){
+   try{if(map.getLayer(satelliteId))map.removeLayer(satelliteId);if(map.getSource(satelliteSource))map.removeSource(satelliteSource);
+    for(const l of base){map.moveLayer(l.id);if(l.type==='symbol')map.setLayoutProperty(l.id,'visibility',l.layout?.visibility||'visible');}}catch(_){}
+   satelliteViews.delete(map);return false;
+  }
+ }
+
  function state(){const values=Object.fromEntries(keys.map(k=>[k,k!=='atmosphere']));let master=false,auto=false,moving=false;return {values,get master(){return master;},get auto(){return auto;},get moving(){return moving;},get suspended(){return master&&auto&&moving;},set(k,v){if(keys.includes(k))values[k]=!!v;else if(k==='auto')auto=!!v;else if(k==='master')master=!!v;},motion(v){moving=!!v;},enabled(k){return master&&!this.suspended&&values[k]===true;}};}
  // Approximate solar position in local east/north/up coordinates, then rotate
  // into the model's local +Z bow/+X port axes. Night retains a small fill light.
@@ -14,7 +55,7 @@
   const east=-Math.cos(decl)*Math.sin(ha),north=Math.cos(phi)*Math.sin(decl)-Math.sin(phi)*Math.cos(decl)*Math.cos(ha),up=Math.sin(phi)*Math.sin(decl)+Math.cos(phi)*Math.cos(decl)*Math.cos(ha);
   return {direction:[-east*Math.cos(a)+north*Math.sin(a),Math.max(.05,up),east*Math.sin(a)+north*Math.cos(a)],intensity:clamp(.18+Math.max(0,up)*.82,.18,1)};
  }
- if(typeof module!=='undefined'){module.exports={state,sunVector,keys,defaultLevels};return;}
+ if(typeof module!=='undefined'){module.exports={state,sunVector,keys,defaultLevels,satellitePaint,satelliteRole,prepareSatellite,applySatellite,satelliteDefaults};return;}
  const doc=root.document,wrap=doc?.getElementById('mapWrap');if(!wrap)return;
  const s=state(),id=k=>'nauticScene'+k[0].toUpperCase()+k.slice(1),tr=x=>root.NauticCatalog?.uiText(x)??x;
  const captions={terrain:'Relief 3D',buildings:'Bâtiments 3D',atmosphere:'Brume / horizon',water:'Eau animée',sun:'Lumière solaire',shadows:'Ombres des bateaux',vegetation:'Berges / végétation',wake:'Sillage visuel',auto:'Alléger hors GPS'};
@@ -31,10 +72,28 @@
   if(k in levels){const range=doc.createElement('input');range.type='range';range.min=k==='terrain'?50:0;range.max=k==='terrain'?200:100;range.step=5;range.value=levels[k];range.id=id(k)+'Level';const out=doc.createElement('output');out.textContent=range.value+' %';range.oninput=()=>{levels[k]=Number(range.value);out.textContent=range.value+' %';apply();};row.append(range,out);ranges.set(k,range);}
   panel.append(row);
  }
+ const satPanel=doc.createElement('section');satPanel.id='nauticSatelliteControls';satPanel.hidden=true;
+ const satTitle=doc.createElement('strong');satPanel.append(satTitle);
+ const satRanges=new Map(),satButtons=new Map();
+ const satLabels={pitch:['Inclinaison','Tilt','Kanteling'],brightness:['Luminosité','Brightness','Helderheid'],contrast:['Contraste','Contrast','Contrast'],saturation:['Saturation','Saturation','Verzadiging'],opacity:['Opacité satellite','Satellite opacity','Satellietdekking'],places:['Villes et villages','Towns and villages','Steden en dorpen'],waterways:['Voies navigables','Waterways','Vaarwegen']};
+ const localLabel=(key)=>{const lang=root.NauticCatalog?.language?.()||'fr';return satLabels[key][lang==='en'?1:lang==='nl'?2:0];};
+ for(const k of ['pitch','brightness','contrast','saturation','opacity']){
+  const row=doc.createElement('label');row.className='nautic-scene-row nautic-satellite-range';const name=doc.createElement('span'),range=doc.createElement('input'),out=doc.createElement('output');
+  range.type='range';range.id='nauticSatellite'+k[0].toUpperCase()+k.slice(1);range.min=k==='opacity'||k==='pitch'?0:-100;range.max=k==='pitch'?80:100;range.step=5;range.value=k==='pitch'?0:satelliteSettings[k];out.textContent=range.value+(k==='pitch'?'°':' %');
+  range.oninput=()=>{const v=Number(range.value);out.textContent=v+(k==='pitch'?'°':' %');if(k==='pitch')root.nauticSetChartPitch?.(v);else{satelliteSettings[k]=v;if(engine)safe(()=>applySatellite(engine));}};if(k==='pitch')range.onchange=()=>root.nauticSetChartPitch?.(Number(range.value),true);row.append(name,range,out);satPanel.append(row);satRanges.set(k,{range,out,name});
+ }
+ for(const k of ['places','waterways']){const row=doc.createElement('div');row.className='nautic-scene-row';const b=doc.createElement('button');b.type='button';b.id='nauticSatellite'+k[0].toUpperCase()+k.slice(1);b.setAttribute('aria-pressed','true');b.onclick=()=>{satelliteSettings[k]=!satelliteSettings[k];b.setAttribute('aria-pressed',String(satelliteSettings[k]));if(engine)safe(()=>applySatellite(engine));};row.append(b);satPanel.append(row);satButtons.set(k,b);}
+ const satReset=doc.createElement('button');satReset.type='button';satReset.id='nauticSatelliteReset';satReset.onclick=()=>{Object.assign(satelliteSettings,satelliteDefaults);syncSatControls();if(engine)safe(()=>applySatellite(engine));};satPanel.append(satReset);panel.append(satPanel);
+ function syncSatControls(){
+  satPanel.hidden=!engine||!satelliteViews.has(engine);
+  const lang=root.NauticCatalog?.language?.()||'fr';satTitle.textContent=lang==='en'?'Satellite imagery':lang==='nl'?'Satellietbeelden':'Images satellite';satReset.textContent=lang==='en'?'Reset imagery':lang==='nl'?'Beeld herstellen':'Réinitialiser les images';
+  for(const [k,{range,out,name}]of satRanges){name.textContent=localLabel(k);range.setAttribute('aria-label',name.textContent);range.value=k==='pitch'?Math.round(engine?.getPitch?.()||0):satelliteSettings[k];out.textContent=range.value+(k==='pitch'?'°':' %');}
+  for(const [k,b]of satButtons){b.textContent=localLabel(k);b.setAttribute('aria-pressed',String(satelliteSettings[k]));}
+ }
  const status=doc.createElement('small');status.id='nauticSceneStatus';status.setAttribute('role','status');panel.append(status);box.append(toggle,panel);wrap.append(box);
- function labels(){master.title=tr('Vue 3D');master.setAttribute('aria-label',master.title);toggle.textContent=tr('Palette 3D');for(const [k,b]of buttons)b.textContent=tr(captions[k]);for(const [k,r]of ranges)r.setAttribute('aria-label',tr(captions[k]));}
+ function labels(){master.title=tr('Vue 3D');master.setAttribute('aria-label',master.title);toggle.textContent=tr('Palette 3D');for(const [k,b]of buttons)b.textContent=tr(captions[k]);for(const [k,r]of ranges)r.setAttribute('aria-label',tr(captions[k]));syncSatControls();}
  master.onclick=e=>{e.stopPropagation();s.set('master',!s.master);terrainFailed=false;if(!s.master){open=false;panel.hidden=true;toggle.setAttribute('aria-expanded','false');}apply();};
- toggle.onclick=()=>{if(!s.master)return;open=!open;panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};labels();root.addEventListener('nautic-language-change',labels);
+ toggle.onclick=()=>{if(!s.master)return;open=!open;panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)syncSatControls();};labels();root.addEventListener('nautic-language-change',labels);
  const safe=fn=>{try{return fn();}catch(_){return false;}};
  const layerId=k=>'nautic-scene-'+k,dem='nautic-terrain-dem',texture='nautic-scene-wave-texture';
  const findLayer=(layers,source,type)=>layers.find(l=>l['source-layer']===source&&l.type===type&&!/^nautic[-_]/.test(l.id));
@@ -43,7 +102,7 @@
   const lid=layerId(k);if(engine.getLayer(lid))return true;if(!base)return false;
   const l={id:lid,type,source:base.source,...(base['source-layer']?{'source-layer':base['source-layer']}:{ }),...(base.filter?{filter:base.filter}:{}),minzoom:11,layout:{visibility:'none'},paint,...extra};
   // Place effects just after the source layer (below roads and chart overlays).
-  const layers=engine.getStyle().layers,i=layers.findIndex(x=>x.id===base.id),before=layers[i+1]?.id;
+  const layers=engine.getStyle().layers,i=layers.findIndex(x=>x.id===base.id),satellite=satelliteViews.get(engine),before=satellite?(satellite.buildings[0]?.id||satellite.waterways[0]?.id||satellite.places[0]?.id||layers.find(x=>x.id==='nautic-solar-night')?.id):layers[i+1]?.id;
   return safe(()=>{engine.addLayer(l,before);return true;});
  }
  function image(){
@@ -57,7 +116,7 @@
   try{
    master.setAttribute('aria-pressed',String(s.master));box.hidden=!engine||!s.master;
    for(const [k,b]of buttons){const on=k==='auto'?s.auto:s.values[k];b.setAttribute('aria-pressed',String(on));b.dataset.suspended=String(k!=='auto'&&on&&s.suspended);}
-   status.textContent=tr(s.suspended?'3D suspendue pendant le déplacement':terrainFailed?'Relief indisponible · réessayer':'Réglages temporaires');
+   status.textContent=tr(s.suspended?'3D suspendue pendant le déplacement':satelliteViews.get(engine)?.failed?'Images satellite indisponibles · fond vectoriel conservé':terrainFailed?'Relief indisponible · réessayer':'Réglages temporaires');
    doc.documentElement.classList.toggle('nautic-scene-suspended',s.suspended);doc.documentElement.classList.toggle('nautic-scene-shadows',s.enabled('shadows'));
    if(!engine||!original)return;
    const layers=original.layers,building=findLayer(layers,'building','fill'),water=findLayer(layers,'water','fill'),green=findLayer(layers,'landcover','fill')||findLayer(layers,'landuse','fill');
@@ -83,11 +142,11 @@
   const style=map.getStyle(),layers=JSON.parse(JSON.stringify(style.layers||[])),extrusions=layers.filter(l=>l.type==='fill-extrusion'&&!/^nautic[-_]/.test(l.id));original={layers:layers.slice(),extrusions,hadVisibleBuildings:extrusions.some(l=>l.layout?.visibility!=='none'),sky:style.sky,skySig:JSON.stringify(style.sky)};
   const control={onAdd(){const group=doc.createElement('div');group.className='maplibregl-ctrl maplibregl-ctrl-group nautic-scene-master-control';group.append(master);return group;},onRemove(){master.parentElement?.remove();}};
   if(map.addControl)map.addControl(control,'bottom-right');else wrap.append(master);
-  box.hidden=!s.master;map.on('movestart',e=>{if(map!==engine||applying||e.nauticGPS===true)return;clearTimeout(restoreTimer);motion(true);});
+  box.hidden=!s.master;syncSatControls();map.on('pitchend',()=>{if(engine===map)syncSatControls();});map.on('movestart',e=>{if(map!==engine||applying||e.nauticGPS===true)return;clearTimeout(restoreTimer);motion(true);});
   map.on('moveend',e=>{if(map!==engine||applying||e.nauticGPS===true)return;clearTimeout(restoreTimer);restoreTimer=setTimeout(()=>{if(engine===map&&!map.isMoving?.())motion(false);},260);});
-  map.on('error',e=>{if(map!==engine||e.sourceId!==dem&&e.source?.id!==dem&&e.tile?.sourceId!==dem)return;terrainFailed=true;setTimeout(()=>{if(map===engine)apply();},0);});
-  map.on('remove',()=>{if(map!==engine)return;clearTimeout(restoreTimer);clearInterval(waterTimer);waterTimer=0;engine=null;original=null;box.hidden=true;master.remove();move=false;flight=false;s.motion(false);doc.documentElement.classList.remove('nautic-scene-suspended','nautic-scene-shadows');});apply();
+  map.on('sourcedata',e=>{if(map===engine&&e.sourceId===satelliteSource&&e.isSourceLoaded&&satelliteViews.get(map)?.failed){satelliteViews.get(map).failed=false;status.textContent=tr('Réglages temporaires');}});map.on('error',e=>{if(map===engine&&satelliteViews.has(map)&&(e.sourceId===satelliteSource||e.source?.id===satelliteSource||e.tile?.sourceId===satelliteSource)){satelliteViews.get(map).failed=true;status.textContent='Images satellite indisponibles · fond vectoriel conservé';}if(map!==engine||e.sourceId!==dem&&e.source?.id!==dem&&e.tile?.sourceId!==dem)return;terrainFailed=true;setTimeout(()=>{if(map===engine)apply();},0);});
+  map.on('remove',()=>{if(map!==engine)return;clearTimeout(restoreTimer);clearInterval(waterTimer);waterTimer=0;engine=null;original=null;box.hidden=true;syncSatControls();master.remove();move=false;flight=false;s.motion(false);doc.documentElement.classList.remove('nautic-scene-suspended','nautic-scene-shadows');});apply();
  }
  root.addEventListener('nauticflightpriority',()=>{const was=s.suspended;flight=!!root.nauticFlightPriority;s.motion(move||flight);if(was!==s.suspended)apply();});
- root.NauticScene3D={attach,enabled:k=>s.enabled(k),suspended:()=>s.suspended,sunVector};
+ root.NauticScene3D={attach,prepareSatellite,enabled:k=>s.enabled(k),suspended:()=>s.suspended,sunVector};
 })(typeof window!=='undefined'?window:globalThis);

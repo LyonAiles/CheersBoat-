@@ -48,8 +48,8 @@
      ctx.drawImage(source,0,0,canvas.width,canvas.height);
      decorate?.(ctx,canvas.width,canvas.height);
      // No dashboard/controls are captured. Preserve attribution in the actual image.
-     ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(0,canvas.height-18,canvas.width,18);
-     ctx.fillStyle='#15394a';ctx.font='11px sans-serif';ctx.fillText('© OpenStreetMap contributors · OpenMapTiles · OpenFreeMap',5,canvas.height-5);
+     const satellite=!!engine.getLayer?.('nautic-satellite');ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(0,canvas.height-(satellite?32:18),canvas.width,satellite?32:18);
+     ctx.fillStyle='#15394a';ctx.font='11px sans-serif';if(satellite)ctx.fillText('Imagery © Esri',5,canvas.height-19);ctx.fillText('© OpenStreetMap contributors · OpenMapTiles · OpenFreeMap',5,canvas.height-5);
      return canvas.toDataURL('image/jpeg',.76);
  }
  function snapshot(engine,signal,canvas){
@@ -81,6 +81,7 @@
    const coords=coordinates(route),first=coords[0];
    engine=new root.maplibregl.Map({container:host,style:spec.style,center:first,zoom:12,interactive:false,attributionControl:false,pixelRatio:1,canvasContextAttributes:{preserveDrawingBuffer:true}});
    await event(engine,'load',signal,18000);
+   if(spec.satellite&&!root.NauticScene3D?.prepareSatellite(engine))throw Error('satellite unavailable');
    engine.addSource('postcard-route',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:coords}}});
    engine.addLayer({id:'postcard-halo',type:'line',source:'postcard-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':8,'line-opacity':.88}});
    engine.addLayer({id:'postcard-trace',type:'line',source:'postcard-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#087baf','line-width':5}});

@@ -18,6 +18,42 @@ const code=fs.readFileSync('app/src/main/assets/nautic-scene-3d.js','utf8'),core
   events.get('moveend')({});await new Promise(r=>setTimeout(r,300));assert.equal(w.NauticScene3D.suspended(),false);assert.ok(terrain);
   d.getElementById('nauticSceneMaster').click();assert.equal(d.getElementById('nauticScenePalette').hidden,true);assert.equal(terrain,null);assert.equal(engine.getLayer('nautic-scene-water').layout.visibility,'none');d.getElementById('nauticSceneMaster').click();assert.equal(d.getElementById('nauticScenePanel').hidden,true);assert.ok(terrain);
   events.get('remove')();assert.equal(d.getElementById('nauticScenePalette').hidden,true);
+  // Build a fresh satellite engine with representative OpenMapTiles layers.
+  // Actual raster properties, ordering and recovery are exercised rather than
+  // merely checking slider HTML.
+  const base=[
+   {id:'water',type:'fill',source:'tiles','source-layer':'water'},
+   {id:'land',type:'fill',source:'tiles','source-layer':'landcover'},
+   {id:'building',type:'fill',source:'tiles','source-layer':'building'},
+   {id:'city',type:'symbol',source:'tiles','source-layer':'place',layout:{'text-field':['get','name']}},
+   {id:'roads',type:'symbol',source:'tiles','source-layer':'transportation_name',layout:{'text-field':['get','name']}},
+   {id:'canal',type:'line',source:'tiles','source-layer':'waterway'},
+   {id:'canal-name',type:'symbol',source:'tiles','source-layer':'waterway',layout:{'text-field':['get','name']}}
+  ];
+  const satEvents=new Map(),satSources=new Map(),satImages=new Set();let savedPitch=0;
+  let satTerrain=null;
+  const sat={...engine,getStyle:()=>({layers:base}),getLayer:id=>base.find(l=>l.id===id),getSource:id=>satSources.get(id),addSource:(id,src)=>satSources.set(id,src),removeSource:id=>satSources.delete(id),addLayer:(l,before)=>{const i=base.findIndex(x=>x.id===before);if(i<0)base.push(l);else base.splice(i,0,l)},moveLayer(id){const i=base.findIndex(l=>l.id===id);base.push(base.splice(i,1)[0]);},setLayoutProperty(id,k,v){const l=this.getLayer(id);l.layout={...l.layout,[k]:v};},setPaintProperty(id,k,v){const l=this.getLayer(id);l.paint={...l.paint,[k]:v};},getTerrain:()=>satTerrain,setTerrain:t=>satTerrain=t,hasImage:id=>satImages.has(id),addImage:id=>satImages.add(id),on:(k,f)=>satEvents.set(k,f),getPitch:()=>savedPitch};
+  assert.equal(w.NauticScene3D.prepareSatellite(sat),true);
+  assert.equal(satSources.get('nautic-satellite-imagery').type,'raster');
+  assert.match(satSources.get('nautic-satellite-imagery').tiles[0],/World_Imagery/);
+  assert.ok(base.findIndex(l=>l.id==='nautic-satellite')<base.findIndex(l=>l.id==='city'));
+  assert.equal(sat.getLayer('roads').layout.visibility,'none');
+  sat.addLayer({id:'nautic-solar-night',type:'fill'});sat.addLayer({id:'nautic-route',type:'line'});
+  w.NauticScene3D.attach(sat);d.getElementById('nauticScenePaletteToggle').click();
+  assert.equal(d.getElementById('nauticSatelliteControls').hidden,false);
+  assert.ok(base.findIndex(l=>l.id==='nautic-scene-buildings')>base.findIndex(l=>l.id==='nautic-satellite'));
+  assert.ok(base.findIndex(l=>l.id==='nautic-scene-buildings')<base.findIndex(l=>l.id==='nautic-route'));
+  const adjust=(id,value)=>{const input=d.getElementById('nauticSatellite'+id);input.value=value;input.oninput();};
+  adjust('Brightness',25);adjust('Contrast',-40);adjust('Saturation',50);adjust('Opacity',65);
+  const paint=sat.getLayer('nautic-satellite').paint;
+  assert.equal(paint['raster-brightness-min'],.25);assert.equal(paint['raster-brightness-max'],1);assert.equal(paint['raster-contrast'],-.4);assert.equal(paint['raster-saturation'],.5);assert.equal(paint['raster-opacity'],.65);
+  let pitchPersisted=false;w.nauticSetChartPitch=(v,save)=>{savedPitch=v;pitchPersisted=save===true;};adjust('Pitch',75);assert.equal(savedPitch,75);assert.equal(pitchPersisted,false);d.getElementById('nauticSatellitePitch').onchange();assert.equal(pitchPersisted,true);
+  const places=d.getElementById('nauticSatellitePlaces');places.click();assert.equal(sat.getLayer('city').layout.visibility,'none');places.click();assert.equal(sat.getLayer('city').layout.visibility,'visible');
+  const waterways=d.getElementById('nauticSatelliteWaterways');waterways.click();assert.equal(sat.getLayer('canal').layout.visibility,'none');waterways.click();assert.equal(sat.getLayer('canal').layout.visibility,'visible');
+  d.getElementById('nauticSatelliteReset').click();assert.equal(sat.getLayer('nautic-satellite').paint['raster-opacity'],1);assert.equal(sat.getLayer('nautic-satellite').paint['raster-contrast'],0);
+  d.getElementById('nauticSceneMaster').click();assert.equal(satTerrain,null);assert.ok(sat.getLayer('nautic-satellite'),'imagery survives 3D toggle');
+  satEvents.get('remove')();
+
  }finally{dom.window.close();}
  console.log('PASS scene palette: independent effects, GPS excluded, manual motion suspension and restoration');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -35,6 +35,7 @@ const base=path.resolve(__dirname,'../../app/src/main/assets');
  await capture.collect(route,{size,onImage:(shot,image)=>images.push([shot,image])});
  assert.equal(removed,1);assert.equal(images.length,4);assert.ok(images[0][0].overview);assert.ok(images.every(x=>x[1].startsWith('data:image/jpeg')));
  assert.equal(camera[0].pitch,0);assert.equal(camera[1].pitch,65);assert.match(attribution,/OpenStreetMap/);assert.equal(w.document.querySelector('.postcard-capture-host'),null);assert.equal(liveChanged,false);
+ const fakeSat={getCanvas:()=>({width:700,height:420}),getLayer:id=>id==='nautic-satellite'?{}:null};let credits=[];w.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){},fillRect(){},fillText(s){credits.push(s);}});capture.captureRendered(fakeSat,w.document.createElement('canvas'));assert.ok(credits.some(s=>s.includes('Esri')));assert.ok(credits.some(s=>s.includes('OpenStreetMap')));
  const signal=new w.AbortController();await assert.rejects(capture.collect(route,{size,signal:signal.signal,onProgress:()=>signal.abort()}),/cancelled/);
  assert.equal(removed,2);assert.equal(w.document.querySelector('.postcard-capture-host'),null);
  w.close();console.log('PASS isolated chart renderer, overview, 3D stage frames, attribution, cancellation and cleanup');
