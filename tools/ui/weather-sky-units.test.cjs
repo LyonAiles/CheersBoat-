@@ -90,15 +90,22 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
   w.weatherForecast={time:[Math.floor(Date.now()/1000)+3600],wind_speed_10m:[12],wind_gusts_10m:[41],precipitation:[7.2]};
   w.weatherIcon=()=> '🌧️';w.displayUnits=()=>w.NauticUnits;
   w.eval(app.slice(app.indexOf('function weatherRows('),app.indexOf('function renderWeatherGustLine()'))+app.slice(app.indexOf('function weatherUiText('),app.indexOf('function speedDialog()'))+';window.renderForecast=renderWeatherForecast;');
+  w.localStorage.setItem('nautic-compass-degrees','false');
   w.eval(app.slice(app.indexOf('let lastCompassBearing='),app.indexOf('function mapViewAtGps()')));
   const box=w.$('localWeatherForecast'),north=w.$('compass'),rose=w.$('nauticCompassRose');
-  assert.equal(rose.dataset.degrees,'false');assert.equal(rose.querySelectorAll('.rose-degree').length,12);assert.equal(rose.querySelectorAll('.rose-degree')[11].textContent,'330°');w.nauticSetCompassDegrees(true);assert.equal(rose.dataset.degrees,'true');assert.equal(w.localStorage.getItem('nautic-compass-degrees'),'true');w.nauticSetCompassDegrees(false);assert.equal(rose.dataset.degrees,'false');
+  assert.equal(rose.dataset.degrees,'true');assert.equal(rose.querySelectorAll('.rose-degree').length,12);assert.equal(rose.querySelectorAll('.rose-degree')[11].textContent,'330°');w.nauticSetCompassDegrees(false);assert.equal(rose.dataset.degrees,'true');
   assert.equal(rose.dataset.contrast,'day');w.nauticCompassContrast('dark');assert.equal(rose.dataset.contrast,'night');w.nauticCompassContrast('fiord');assert.equal(rose.dataset.contrast,'night');w.nauticCompassContrast('liberty');assert.equal(rose.dataset.contrast,'day');
   assert.equal(rose.hidden,false);assert.equal(north.getAttribute('aria-pressed'),'true');w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
   w.nauticDeviceHeading(JSON.stringify({status:'ok',heading:270}));assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)');assert.match(w.$('nauticCompassSource').textContent,/270°/);
   w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)','map rotation must not override device heading');
   w.nauticDeviceHeading({status:'low',heading:45});assert.match(w.$('nauticCompassSource').textContent,/précision faible/);
   w.nauticDeviceHeading({status:'unreliable',heading:null});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');assert.match(w.$('nauticCompassSource').textContent,/Orientation de la carte/);
+  assert.match(w.$('nauticCompassSource').textContent,/non fiable/);
+  w.nauticDeviceHeading({status:'unavailable',heading:null});assert.match(w.$('nauticCompassSource').textContent,/indisponible/);
+  w.nauticGpsCompassCourse(90);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-90 150 150)');assert.match(w.$('nauticCompassSource').textContent,/Cap GPS/);
+  w.nauticDeviceHeading({status:'ok',heading:25});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-25 150 150)');
+  w.nauticDeviceHeading({status:'silent',heading:null});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-90 150 150)');
+  w.nauticGpsCompassCourse(null);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
   north.click();assert.ok(rose.hidden);assert.equal(w.localStorage.getItem('nautic-compass-rose'),'false');north.click();assert.ok(!rose.hidden);
   for(const [lang,required,absent] of [
    ['nl',['Regen','Wind 12 km/h, uit 198°','windstoten 23 km/h','neerslag over de periode','Bron Open-Meteo','Lokale tijd van het apparaat.'],['Pluie','précipitations','provenance','actualisé']],
@@ -110,6 +117,15 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
    assert.equal(rose.querySelector('[data-rose-cardinal="3"]').textContent,lang==='fr'?'O':'W');
    assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
   }
+  // Legacy false scale preference is ignored. Never show a misleading
+  // scale when there is no chart or projected distance is unavailable.
+  w.localStorage.setItem('nautic-map-scale','false');
+  w.nauticScaleDistance=()=>105;w.nauticEvery=()=>{};
+  w.eval(fs.readFileSync('app/src/main/assets/nautic-map-extras.js','utf8'));
+  const scale=w.$('nauticMapScale');assert.equal(scale.hidden,false);assert.equal(scale.textContent,'100 m');
+  w.$('mapWrap').classList.add('nautic-no-chart');w.nauticUpdateMapScale();assert.equal(scale.hidden,true);
+  w.$('mapWrap').classList.remove('nautic-no-chart');w.nauticUpdateMapScale();assert.equal(scale.hidden,false);
+  w.nauticScaleDistance=()=>NaN;w.nauticUpdateMapScale();assert.equal(scale.hidden,true);
   assert.match(fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8'),/#mapWrap #nauticCompassRose\{[^}]*pointer-events:none/);
   console.log('PASS full FR/EN/NL weather forecast, units, live large compass, language and toggle');
  }finally{dom.window.close();}

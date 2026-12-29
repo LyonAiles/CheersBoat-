@@ -113,7 +113,7 @@ function enableMapRotation(){const el=document.getElementById('map');if(!el)retu
  el.addEventListener('touchmove',e=>{if(e.touches.length!==2||!rotationGesture)return;userMapRotation=rotationGesture.base+angle(e.touches[0],e.touches[1])-rotationGesture.angle;manualRotationUntil=Date.now()+8000;rotateMap()},{passive:true});
  el.addEventListener('touchend',e=>{if(e.touches.length<2)rotationGesture=null},{passive:true});}
 // Distinguish the magnetic device compass from the camera bearing fallback.
-let lastCompassBearing=0,deviceCompassSample=null,compassExpiry=null,lastCompassDisplay=null;
+let lastCompassBearing=0,deviceCompassSample=null,compassExpiry=null,lastCompassDisplay=null,compassSensorStatus="waiting",compassGpsSample=null,compassGpsExpiry=null;
 function installCompassRose(){
  const north=$('compass'),wrap=$('mapWrap');if(!north||!wrap)return;
  const rose=document.createElement('div');rose.id='nauticCompassRose';rose.setAttribute('aria-hidden','true');
@@ -130,12 +130,9 @@ function installCompassRose(){
  window.addEventListener('nautic-language-change',()=>{language();renderCompass(true);});language();
 }
 installCompassRose();
-window.nauticCompassDegreesEnabled=()=>{try{return localStorage.getItem('nautic-compass-degrees')==='true';}catch(_){return false;}};
-window.nauticSetCompassDegrees=value=>{
- const rose=$('nauticCompassRose');if(rose)rose.dataset.degrees=String(value===true);
- try{localStorage.setItem('nautic-compass-degrees',String(value===true));}catch(_){}
-};
-window.nauticSetCompassDegrees(window.nauticCompassDegreesEnabled());
+window.nauticCompassDegreesEnabled=()=>true;
+window.nauticSetCompassDegrees=()=>{const rose=$('nauticCompassRose');if(rose)rose.dataset.degrees='true';};
+window.nauticSetCompassDegrees();
 window.nauticCompassContrast=palette=>{const rose=$('nauticCompassRose');if(rose)rose.dataset.contrast=['dark','fiord'].includes(palette)?'night':'day';};
 window.nauticCompassContrast(window.nauticActivePalette?.());
 window.nauticNorthBearing=bearing=>{
@@ -145,24 +142,34 @@ window.nauticNorthBearing=bearing=>{
 window.nauticDeviceHeading=raw=>{
  let sample;try{sample=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){return;}
  clearTimeout(compassExpiry);
+ compassSensorStatus=sample?.status||'waiting';
  deviceCompassSample=sample&&['ok','low'].includes(sample.status)&&Number.isFinite(sample.heading)?sample:null;
- if(deviceCompassSample)compassExpiry=setTimeout(()=>{deviceCompassSample=null;renderCompass(true);},4000);
+ if(deviceCompassSample)compassExpiry=setTimeout(()=>{deviceCompassSample=null;compassSensorStatus='silent';renderCompass(true);},4000);
+ renderCompass();
+};
+// A GPS course is not a magnetic heading. Only confirmed fresh movement
+// may supply this fallback; a stationary device still needs a compass sensor.
+window.nauticGpsCompassCourse=course=>{
+ clearTimeout(compassGpsExpiry);
+ compassGpsSample=Number.isFinite(course)&&course>=0&&course<360?course:null;
+ if(compassGpsSample!==null)compassGpsExpiry=setTimeout(()=>{compassGpsSample=null;renderCompass(true);},12000);
  renderCompass();
 };
 function renderCompass(force=false){
  const north=$('compass');if(!north)return;
  const sample=deviceCompassSample;
- const angle=((sample?.heading??lastCompassBearing)%360+360)%360;
- const status=sample?.status||'map';
- const rounded=Math.round(angle)%360,display=status+'/'+rounded;
+ const angle=((sample?.heading??compassGpsSample??lastCompassBearing)%360+360)%360;
+ const status=sample?.status||(compassGpsSample!==null?'gps':'map');
+ const rounded=Math.round(angle)%360,display=status+'/'+rounded+'/'+compassSensorStatus;
  if(!force&&display===lastCompassDisplay)return;lastCompassDisplay=display;
  if(north.classList.contains('chart-toolbar-button')){const icon=north.querySelector('svg');if(icon)icon.style.transform=`rotate(${-angle}deg)`;}else north.style.transform=`rotate(${-angle}deg)`;
  const dial=$('nauticCompassRose')?.querySelector('.rose-turn');if(dial){dial.setAttribute('transform',`rotate(${-angle} 150 150)`);dial.style.setProperty('--rose-degree-upright',angle+'deg');}
- const tr=window.NauticCatalog?.uiText;
- const source=status==='map'?'Orientation de la carte':status==='low'?'Cap magnétique · précision faible':'Cap magnétique';
- const readout=(tr?.(source)||source)+' · '+rounded+'°';
+ const tr=fr=>window.NauticUI?.translate?.(fr)||window.NauticCatalog?.uiText?.(fr)||fr;
+ const source=status==='gps'?'Cap GPS · déplacement':status==='map'?'Orientation de la carte':status==='low'?'Cap magnétique · précision faible':'Cap magnétique';
+ const diagnostic=!sample?({'unavailable':'Capteur magnétique indisponible','unreliable':'Capteur magnétique non fiable','silent':'Capteur magnétique sans réponse','waiting':'Recherche du capteur magnétique'}[compassSensorStatus]):null;
+ const readout=tr(source)+' · '+rounded+'°'+(diagnostic?' · '+tr(diagnostic):'');
  const caption=$('nauticCompassSource');if(caption)caption.textContent=readout;
- north.title=readout;north.setAttribute('aria-label',(tr?.('Afficher ou masquer la grande boussole')||'Afficher ou masquer la grande boussole')+' · '+readout);
+ north.title=readout;north.setAttribute('aria-label',tr('Afficher ou masquer la grande boussole')+' · '+readout);
 }
 renderCompass(true);
 function mapViewAtGps(){
@@ -411,6 +418,8 @@ function onPos(result){
   }
  }
  speed=gpsDisplaySpeed(valid?speed:null,speedLastMotion,now,uncertainty);
+ if(course!==null&&!headingCandidate&&Number.isFinite(targetHeading))window.nauticGpsCompassCourse(targetHeading);
+ else if(!valid||Number.isFinite(p.speed)&&p.speed<.5||!Number.isFinite(speed)||speed<=0)window.nauticGpsCompassCourse(null);
  renderSpeedUnits();
  window.nauticSpeedGauge?.(speed);
  if(!confirmed&&stationarySince===0)stationarySince=now;

@@ -15,6 +15,14 @@
   ['Fond de carte indisponible · fond vectoriel conservé','Chart background unavailable · vector map retained','Kaartachtergrond niet beschikbaar · vectorkaart behouden','Sfondo cartografico non disponibile · mappa vettoriale mantenuta','Fondo de mapa no disponible · se conserva el mapa vectorial','Kartenhintergrund nicht verfügbar · Vektorkarte bleibt erhalten']
  ];
  for(const [fr,...values] of rasterStrings)for(const [i,lang] of ['en','nl','it','es','de'].entries())dictionaries[lang]?.set(fr,values[i]);
+ const compassStrings=[
+  ['Cap GPS · déplacement','GPS course · moving','GPS-koers · onderweg','Rotta GPS · in movimento','Rumbo GPS · en movimiento','GPS-Kurs · in Bewegung'],
+  ['Capteur magnétique indisponible','Magnetic sensor unavailable','Magnetische sensor niet beschikbaar','Sensore magnetico non disponibile','Sensor magnético no disponible','Magnetsensor nicht verfügbar'],
+  ['Capteur magnétique non fiable','Magnetic sensor unreliable','Magnetische sensor onbetrouwbaar','Sensore magnetico inaffidabile','Sensor magnético no fiable','Magnetsensor unzuverlässig'],
+  ['Capteur magnétique sans réponse','Magnetic sensor not responding','Magnetische sensor reageert niet','Sensore magnetico senza risposta','Sensor magnético sin respuesta','Magnetsensor antwortet nicht'],
+  ['Recherche du capteur magnétique','Searching for magnetic sensor','Magnetische sensor zoeken','Ricerca del sensore magnetico','Buscando sensor magnético','Magnetsensor wird gesucht']
+ ];
+ for(const [fr,...values] of compassStrings)for(const [i,lang] of ['en','nl','it','es','de'].entries())dictionaries[lang]?.set(fr,values[i]);
  const templates=(catalog.uiPatterns||[]).map(row=>({...row,regex:new RegExp(row.pattern,row.flags)}));
  const tr=(fr,en,nl)=>{const translated=catalog.uiText?.(fr);return translated&&translated!==fr?translated:catalog.language()==='en'?en:catalog.language()==='nl'?nl:fr;};
  function translate(value,lang=catalog.language(),context=''){
