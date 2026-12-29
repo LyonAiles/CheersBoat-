@@ -25,7 +25,7 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  }
  assert.equal(c.lookup(1001).id,'mapWaterOnly');assert.deepEqual(Array.from(c.lookup(1001).location.steps),['mapLayers','mapLocalSettings']);
  assert.equal(c.lookup(1014).id,'mapPaletteColors');assert.equal(c.lookup(1015).id,'mapPaletteColorsReset');assert.equal(c.lookup(1012).id,'mapGreenOnly');assert.equal(c.lookup(1013).id,'mapLightOnly');for(const n of [1012,1013])assert.deepEqual(Array.from(c.lookup(n).location.steps),['mapLayers','mapLocalSettings']);
- assert.equal(c.lookup(956).location.status,'retired');
+ assert.equal(c.lookup(956).location.status,'retired');for(const n of [994,1028,1036])assert.equal(c.lookup(n).location.status,'retired');
  assert.equal(c.language(),'fr');
  w.eval(fs.readFileSync(assets+'nautic-sav.js','utf8'));
  w.eval(fs.readFileSync(assets+'nautic-help.js','utf8'));

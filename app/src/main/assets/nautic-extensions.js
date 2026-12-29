@@ -107,7 +107,7 @@ function equipmentDialog(camera=0){
  get('equipmentSearch').onclick=()=>scanEquipment(get('equipmentResults'),camera);
 }
 function scanEquipment(box,camera=0){
- box.textContent='Recherche de 32 adresses, de .101 à .132…';
+ box.textContent='Recherche sur le réseau Wi-Fi…';
  const opened=camera?nativeCall('discoverForCamera',camera):nativeCall('scanLocalDevices');
  if(!opened)box.textContent='Recherche disponible dans l’application Android.';
 }
@@ -116,10 +116,10 @@ function networkAddressReport(){
  try{rows=JSON.parse(readSetting('nautic-network-last')||'[]').map(ip=>({ip}))}catch(e){}
  try{states=JSON.parse(readSetting('nautic-network-status')||readSetting('nautic-network-states')||'{}')}catch(e){}
  if(!rows.length){try{rows=JSON.parse(readSetting('nautic-network-results')||'[]')}catch(e){}}
- rows.sort((a,b)=>Number(a.ip.split('.').pop())-Number(b.ip.split('.').pop()));
+ rows.sort((a,b)=>a.ip.localeCompare(b.ip,undefined,{numeric:true}));
  return rows.length?'<p class="muted">Dernière analyse mémorisée (🔌 = réponse sans vidéo · ❔ = aucune réponse aux tests) :</p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">'+rows.map(d=>{
  const kind=states[d.ip]||(d.responding===false?'offline':d.rtsp?'unknown':d.responding?'unknown':'pending');
- const symbol=kind==='camera'?'📷':kind==='offline'?'❔':kind==='unknown'?'🔌':'◌';
+ const symbol=kind==='camera'?'📷':kind==='rtsp'?'🎥':kind==='offline'?'❔':kind==='unknown'?'🔌':'◌';
  return '<div class="emPanel">'+symbol+' '+esc(d.ip)+'</div>';
  }).join('')+'</div>':'<p class="muted">Aucune analyse enregistrée.</p>';
 }
@@ -359,9 +359,6 @@ function mapDialog(){
  <label class="nautic-map-transparency">${objectLabel("mapTransparency","Transparence des boutons et pop-up")} <output id="mapTransparencyValue">${displayedTransparency} %</output><input type="range" id="mapTransparency" min="0" max="80" step="5" value="${displayedTransparency}"></label>
  <label>Rafraîchissement du point GPS : <output id="gpsMapRefreshValue">1 s</output><input type="range" id="gpsMapRefresh" data-object-number="714" min="0" max="4" step="1" value="2" aria-label="Cadence d’affichage GPS sur la carte"></label>
  <p class="muted">Cadence d’affichage de la position sur la carte, selon les relevés GPS disponibles.</p>
- <label><input id="mapShowScale" type="checkbox" ${localStorage.getItem('nautic-map-scale')==='true'?'checked':''}> ${objectLabel('mapShowScale','Échelle cartographique')}</label>
- <label><input id="mapLowerToolbar" type="checkbox" ${window.nauticLowerToolbarEnabled?.()?'checked':''}> ${objectLabel('mapLowerToolbar','Menu inférieur de la carte')}</label>
- <label><input id="mapCompassDegrees" type="checkbox" ${window.nauticCompassDegreesEnabled?.()?'checked':''}> ${objectLabel('mapCompassDegrees','Degrés sur la boussole')}</label>
  <fieldset><legend>${tr("Transparences sélectives · MapLibre","Selective transparency · MapLibre","Selectieve transparantie · MapLibre")}</legend>
  ${colorSettings.map(([id,kind,label])=>{const percent=window.nauticWaterOnly?.getTransparency(kind)??0;return '<label>'+objectLabel(id,label)+' <output>'+percent+' %</output><input id="'+id+'" type="range" min="0" max="100" step="5" value="'+percent+'"></label>';}).join('')}</fieldset>
  <details id="mapPaletteColors"><summary>Transparence par couleur</summary><p class="muted">Réglages propres à cette palette. Attention : les routes et les libellés du fond peuvent devenir moins visibles. Les couleurs personnalisées priment sur les réglages sélectifs pour les couches concernées.</p><div id="mapPaletteColorRows"></div><button id="mapPaletteColorsReset" type="button">Réinitialiser les couleurs de cette palette</button></details></section>
@@ -384,9 +381,6 @@ function mapDialog(){
  gpsSlider.value=String(Math.max(0,gpsSteps.indexOf(window.nauticGpsRefresh?.()||1000)));
  labelGps(gpsSteps[Number(gpsSlider.value)]);
  gpsSlider.oninput=()=>{const ms=gpsSteps[Number(gpsSlider.value)];labelGps(ms);window.nauticSetGpsRefresh?.(ms);};
- const lowerToolbar=get('mapLowerToolbar');lowerToolbar.onchange=()=>window.nauticSetLowerToolbar?.(lowerToolbar.checked);
- const compassDegrees=get('mapCompassDegrees');compassDegrees.onchange=()=>window.nauticSetCompassDegrees?.(compassDegrees.checked);
- const scale=get('mapShowScale');scale.onchange=()=>{localStorage.setItem('nautic-map-scale',String(scale.checked));window.nauticUpdateMapScale?.();};
  const transparency=get('mapTransparency');
  transparency.oninput=()=>{
   state.mapTransparency=mapTransparency(Number(transparency.value));
@@ -722,6 +716,10 @@ appearanceCSS.textContent=`
 #nauticContactsButton{font-size:clamp(10px,1.5vw,14px);white-space:nowrap;padding:6px 9px}
 dialog.nautic-full #dialogContent .emChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px}
 dialog.nautic-full #dialogContent .emChoice{min-height:48px}
+/* SOS: the five emergency services remain side by side, with readable labels and touch targets. */
+dialog.nautic-full #dialogContent #emUrgent{grid-template-columns:repeat(5,minmax(60px,1fr));gap:4px;overflow-x:auto;padding:2px 0 5px}
+dialog.nautic-full #dialogContent #emUrgent .emChoice{min-height:80px;flex-direction:column;justify-content:center;text-align:center;padding:5px 2px;gap:3px}
+dialog.nautic-full #dialogContent #emUrgent .emChoice strong{font-size:clamp(10px,2.4vw,14px);overflow-wrap:anywhere;line-height:1.15}
 dialog.nautic-full #dialogContent .emPanel{margin:4px 0;padding:5px}
 dialog.nautic-full #dialogContent h3{margin:7px 0 4px}
 #boatCard h3,#boatCard p{position:relative;text-shadow:0 1px 4px #000,0 1px 9px #000;background:transparent!important}

@@ -36,12 +36,12 @@ public class CameraMosaicActivity extends Activity {
   final int sourceIndex=CameraDisplaySource.index(this,index);
   String address="";try{
    address=TrematageAccess.address(this,sourceIndex);if(!address.startsWith("rtsp://"))throw new Exception("Caméra non configurée");Uri uri=Uri.parse(address);
-   SharedPreferences credentials=getSharedPreferences("nautic_camera_private",MODE_PRIVATE);String user=credentials.getString("username"+sourceIndex,credentials.getString("username","")),pass=credentials.getString("password"+sourceIndex,credentials.getString("password",""));if(user.isEmpty())throw new Exception("Identifiants à renseigner dans Paramètres");
+   SharedPreferences credentials=getSharedPreferences("nautic_camera_private",MODE_PRIVATE);String user=credentials.getString("username"+sourceIndex,credentials.getString("username","")),pass=credentials.getString("password"+sourceIndex,credentials.getString("password",""));if(user.isEmpty()&&!credentials.contains("username"+sourceIndex))throw new Exception("Identifiants à renseigner dans Paramètres");
    String tapoHost=Uri.parse(TrematageAccess.address(this,TrematageAccess.index(this))).getHost();String path=CameraStreamPolicy.preview(uri.getPath(),false,sourceIndex==1||java.util.Objects.equals(tapoHost,uri.getHost()));
-   String stream="rtsp://"+Uri.encode(user)+":"+Uri.encode(pass)+"@"+uri.getHost()+":"+(uri.getPort()>0?uri.getPort():554)+path;
+   String stream="rtsp://"+(user.isEmpty()?"":Uri.encode(user)+":"+Uri.encode(pass)+"@")+uri.getHost()+":"+(uri.getPort()>0?uri.getPort():554)+path+(uri.getEncodedQuery()==null?"":"?"+uri.getEncodedQuery());
    ExoPlayer player=new ExoPlayer.Builder(this,new DefaultRenderersFactory(this).setEnableDecoderFallback(true)).build();players.add(player);player.setVideoTextureView(view);player.setVolume(0);
    player.addListener(new Player.Listener(){@Override public void onVideoSizeChanged(VideoSize size){if(size.width>0&&size.height>0){ratio[0]=(float)size.width*size.pixelWidthHeightRatio/size.height;resize.run();}}@Override public void onPlayerError(PlaybackException error){frame.setContentDescription("Caméra "+(40+index)+" indisponible, toucher pour ouvrir seule");}});
-   player.setMediaSource(new RtspMediaSource.Factory().setForceUseRtpTcp(true).createMediaSource(MediaItem.fromUri(stream)));player.prepare();player.play();
+   player.setMediaSource(CameraNetworkDiscovery.rtspFactory(this,Uri.parse(stream)).createMediaSource(MediaItem.fromUri(stream)));player.prepare();player.play();
   }catch(Exception e){frame.setContentDescription("Caméra "+(40+index)+" non disponible");}
   final String url=address;View.OnClickListener open=v->{if(!url.startsWith("rtsp://"))return;Intent i=new Intent(this,CameraActivity.class);i.putExtra("url",url);i.putExtra("cameraIndex",sourceIndex);i.putExtra("singleCamera",true);startActivity(i);};frame.setOnClickListener(open);view.setOnClickListener(open);return frame;
  }

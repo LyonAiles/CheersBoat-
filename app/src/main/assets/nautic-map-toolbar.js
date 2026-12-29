@@ -7,7 +7,7 @@
  // Draw the transducer and its expanding acoustic beam, independent of fonts.
  sonar.innerHTML='<svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h24l-4 5H8L4 5Z" fill="currentColor" fill-opacity=".26"/><path d="M13 10h6v4h-6zM13 14 5 28M19 14l8 14M10 19q6 4 12 0M8 23q8 6 16 0M6 27q10 8 20 0"/></svg>';
  sonar.setAttribute('aria-controls','nauticSondeur');sonar.setAttribute('aria-expanded','false');
- const ais=create('nauticMapAIS',()=>doc.getElementById('aisTrafficStatus')?.click());
+ const ais=create('nauticMapAIS',()=>{if(typeof root.nauticOpenAISJournal==='function')root.nauticOpenAISJournal();else doc.getElementById('aisTrafficStatus')?.click();});
  const north=doc.getElementById('compass');
  const rotation=north?.querySelector('svg')?.style.transform||north?.style.transform||'';
  if(north){
@@ -139,11 +139,10 @@
   lower.append(b);
  }
  wrap.after(lower);
- const prefKey='nautic-map-lower-toolbar';
- let lowerEnabled=false;try{lowerEnabled=(root.NauticAndroid?.readSetting?.(prefKey)||root.localStorage.getItem(prefKey))==='true';}catch(_){}
- function showLower(){lower.hidden=!lowerEnabled;wrap.classList.toggle('nautic-lower-toolbar-visible',lowerEnabled);doc.getElementById('app')?.classList.toggle('nautic-lower-toolbar-active',lowerEnabled);}
- root.nauticLowerToolbarEnabled=()=>lowerEnabled;
- root.nauticSetLowerToolbar=value=>{lowerEnabled=value===true;try{root.localStorage.setItem(prefKey,String(lowerEnabled));root.NauticAndroid?.writeSetting?.(prefKey,String(lowerEnabled));}catch(_){}showLower();height();};
+ // Permanent toolbar: old false preferences cannot hide it after an update.
+ function showLower(){lower.hidden=false;wrap.classList.add('nautic-lower-toolbar-visible');doc.getElementById('app')?.classList.add('nautic-lower-toolbar-active');}
+ root.nauticLowerToolbarEnabled=()=>true;
+ root.nauticSetLowerToolbar=()=>{showLower();height();};
  showLower();syncQuick();
  root.dispatchEvent(new CustomEvent('nautic-chart-layers',{detail:'all'}));
  function language(){lower.setAttribute('aria-label',root.NauticCatalog?.text('mapLowerToolbar','name')||'Menu inférieur de la carte');[...lower.children].forEach((b,i)=>{const entry=quick[i];const name=entry?(root.NauticCatalog?.text(entry[1],'name')||entry[2]):tr('En attente')+' '+(i+1);b.title=name;b.setAttribute('aria-label',name);});bar.setAttribute('aria-label',tr('Carte'));for(const {button,label,name,id} of labels){label.textContent=tr(id==='nauticMapDayNight'?({'auto':'Auto','liberty':'Jour','dark':'Nuit'}[root.nauticDayNightMode?.()]||name):id==='sondeurToggle'&&root.nauticSondeurSourceMode?.()==='demo'?'Démo':name);if(id==='nauticMapDayNight'){button.title=tr('Jour/nuit')+' · '+label.textContent;button.setAttribute('aria-label',button.title);}if(id==='nauticNavigationResume'){button.title=root.NauticCatalog?.text(id,'name')||tr('Reprise');button.setAttribute('aria-label',button.title);}else if(id==='sondeurToggle'){button.setAttribute('aria-label',root.nauticSondeurSourceMode?.()==='demo'?tr('Démonstration sans sonde'):tr('Sonde'));}else if(!id||id==='nauticMapAIS')button.setAttribute('aria-label',tr(name));}}

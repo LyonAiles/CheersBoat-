@@ -401,7 +401,7 @@ final class DashboardCameras {
      owner.applyCrop();
     }
    });
-   player.setMediaSource(new RtspMediaSource.Factory().setForceUseRtpTcp(true).createMediaSource(MediaItem.fromUri(uri)));player.prepare();player.play();
+   player.setMediaSource(CameraNetworkDiscovery.rtspFactory(activity,Uri.parse(uri)).createMediaSource(MediaItem.fromUri(uri)));player.prepare();player.play();
   }
   Bitmap capture(){
    if(!rendered||!texture.isAvailable()||lastFrame==0)return null;
@@ -492,7 +492,7 @@ final class DashboardCameras {
     if(!url.startsWith("rtsp://")){if(id.equals("mapCameraPreview"))alertWait("NO_RTSP");tile.message.setText("📷");tile.unavailable(true);continue;}
     Uri uri=Uri.parse(url);android.content.SharedPreferences p=activity.getSharedPreferences("nautic_camera_private",0);
     String user=p.getString("username"+index,p.getString("username","")),pass=p.getString("password"+index,p.getString("password",""));
-    if(user.isEmpty()){if(id.equals("mapCameraPreview"))alertWait("AUTH_CONFIG");tile.message.setText(NauticLanguage.text(activity,"⚙ Identifiants caméra"));tile.unavailable(true);continue;}
+    if(user.isEmpty()&&!p.contains("username"+index)){if(id.equals("mapCameraPreview"))alertWait("AUTH_CONFIG");tile.message.setText(NauticLanguage.text(activity,"⚙ Identifiants caméra"));tile.unavailable(true);continue;}
     String tapoHost=Uri.parse(TrematageAccess.address(activity,TrematageAccess.index(activity))).getHost();
     String path=uri.getPath();
     if(lens!=0)path=lens==1?"/stream6":"/stream1";
@@ -501,7 +501,7 @@ final class DashboardCameras {
     path=inMap&&tapo&&CameraStreamPolicy.hasTapoQualityPair(path)
      ?CameraStreamPolicy.viewingQuality(path,!data.optBoolean("mapHd",false))
      :CameraStreamPolicy.preview(path,mobile,tapo);
-    String stream="rtsp://"+Uri.encode(user)+":"+Uri.encode(pass)+"@"+uri.getHost()+":"+(uri.getPort()>0?uri.getPort():554)+path;
+    String stream="rtsp://"+(user.isEmpty()?"":Uri.encode(user)+":"+Uri.encode(pass)+"@")+uri.getHost()+":"+(uri.getPort()>0?uri.getPort():554)+path+(uri.getEncodedQuery()==null?"":"?"+uri.getEncodedQuery());
     if(id.equals("mapCameraPreview")){
      JSONObject alert=data.optJSONObject("alertTrace");
      if(alert!=null&&alert.optInt("camera")==index&&alert.optInt("lens")==lens)pendingAlertUri=stream;

@@ -7,6 +7,8 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Surface;
 import org.json.JSONObject;
 
@@ -17,6 +19,24 @@ final class DeviceCompass implements SensorEventListener {
  private final Sink sink;
  private final SensorManager manager;
  private Sensor rotation, accelerometer, magnetometer;
+ private final Handler handler=new Handler(Looper.getMainLooper());
+ private final int[] candidates={Sensor.TYPE_ROTATION_VECTOR,Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR};
+ private int selected=-1;
+ private long lastGood,lastEvent,selectedAt;
+ private final Runnable watchdog=new Runnable(){@Override public void run(){
+  if(!running)return;
+  long now=SystemClock.elapsedRealtime();
+  if(selected<0)send("unavailable",null,false);
+  else if(now-selectedAt>=5000&&(lastGood==0||now-lastGood>5000)){
+   // A registered vector sensor is not proof that it actually delivers a
+   // reliable absolute heading. Try the alternate sensor, then raw sensors.
+   int previous=selected;
+   if(hasCandidate(previous+1)){
+    if(!select(previous+1))select(previous);
+   }else send(lastEvent==0||now-lastEvent>5000?"silent":"unreliable",null,false);
+  }
+  handler.postDelayed(this,5000);
+ }};
  private final float[] matrix=new float[9],gravity=new float[3],magnetic=new float[3];
  private boolean running,haveGravity,haveMagnetic,vertical;
  private int magneticAccuracy=SensorManager.SENSOR_STATUS_UNRELIABLE;
@@ -25,22 +45,39 @@ final class DeviceCompass implements SensorEventListener {
   this.activity=activity;this.sink=sink;
   manager=(SensorManager)activity.getSystemService(Context.SENSOR_SERVICE);
  }
+ private boolean hasCandidate(int from){
+  if(manager==null)return false;
+  for(int i=from;i<candidates.length;i++)if(manager.getDefaultSensor(candidates[i])!=null)return true;
+  return from<=candidates.length&&manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)!=null&&manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)!=null;
+ }
+ private boolean select(int from){
+  if(manager==null)return false;
+  manager.unregisterListener(this);rotation=null;selected=-1;
+  haveGravity=haveMagnetic=vertical=false;lastGood=lastEvent=lastSent=0;selectedAt=SystemClock.elapsedRealtime();
+  for(int i=from;i<candidates.length;i++){
+   Sensor candidate=manager.getDefaultSensor(candidates[i]);
+   if(candidate!=null&&manager.registerListener(this,candidate,SensorManager.SENSOR_DELAY_UI)){rotation=candidate;selected=i;break;}
+  }
+  if(selected<0&&from<=candidates.length){
+   accelerometer=manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+   magnetometer=manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+   magneticAccuracy=SensorManager.SENSOR_STATUS_UNRELIABLE;
+   if(accelerometer!=null&&magnetometer!=null&&manager.registerListener(this,accelerometer,SensorManager.SENSOR_DELAY_UI)&&manager.registerListener(this,magnetometer,SensorManager.SENSOR_DELAY_UI))selected=candidates.length;
+  }
+  if(selected<0)manager.unregisterListener(this);
+  send(selected<0?"unavailable":"waiting",null,false);
+  return selected>=0;
+ }
  void start(){
   if(running)return;
-  running=true;haveGravity=haveMagnetic=vertical=false;lastSent=0;
-  if(manager==null){send("unavailable",null,false);return;}
-  rotation=manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-  if(rotation==null)rotation=manager.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
-  if(rotation!=null&&manager.registerListener(this,rotation,SensorManager.SENSOR_DELAY_UI))return;
-  rotation=null;accelerometer=manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-  magnetometer=manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
-  magneticAccuracy=SensorManager.SENSOR_STATUS_UNRELIABLE;
-  if(accelerometer!=null&&magnetometer!=null&&manager.registerListener(this,accelerometer,SensorManager.SENSOR_DELAY_UI)&&manager.registerListener(this,magnetometer,SensorManager.SENSOR_DELAY_UI))return;
-  manager.unregisterListener(this);send("unavailable",null,false);
+  running=true;selected=-1;
+  if(manager==null)send("unavailable",null,false);else select(0);
+  // Repeat missing-sensor status once the WebView has finished loading.
+  handler.removeCallbacks(watchdog);handler.postDelayed(watchdog,5000);
  }
  void stop(){
-  running=false;if(manager!=null)manager.unregisterListener(this);
-  send("unavailable",null,false);
+  running=false;handler.removeCallbacks(watchdog);if(manager!=null)manager.unregisterListener(this);
+  send("waiting",null,false);
  }
  @Override public void onAccuracyChanged(Sensor sensor,int accuracy){
   if(sensor.getType()==Sensor.TYPE_MAGNETIC_FIELD)magneticAccuracy=accuracy;
@@ -48,9 +85,10 @@ final class DeviceCompass implements SensorEventListener {
  @Override public void onSensorChanged(SensorEvent event){
   if(!running)return;
   int type=event.sensor.getType(),accuracy=event.accuracy;
+  lastEvent=SystemClock.elapsedRealtime();
   if(rotation!=null){
-   if(event.sensor!=rotation)return;
-   SensorManager.getRotationMatrixFromVector(matrix,event.values);
+   if(event.sensor!=rotation||event.values.length<3)return;
+   try{SensorManager.getRotationMatrixFromVector(matrix,event.values);}catch(RuntimeException invalid){return;}
   }else{
    if(event.values.length<3)return;
    if(type==Sensor.TYPE_ACCELEROMETER){System.arraycopy(event.values,0,gravity,0,3);haveGravity=true;}
@@ -61,7 +99,7 @@ final class DeviceCompass implements SensorEventListener {
   long now=SystemClock.elapsedRealtime();
   if(now-lastSent<200)return;
   lastSent=now;
-  if(accuracy==SensorManager.SENSOR_STATUS_UNRELIABLE){send("unreliable",null,false);return;}
+  if(accuracy<=SensorManager.SENSOR_STATUS_UNRELIABLE){send("unreliable",null,false);return;}
   // Screen top in world east/north axes. If held upright, use the rear
   // camera axis instead: the direction in which the user points the phone.
   int display=activity.getWindowManager().getDefaultDisplay().getRotation();
@@ -74,6 +112,7 @@ final class DeviceCompass implements SensorEventListener {
   if(Math.hypot(east,north)<.15){send("unreliable",null,false);return;}
   double degrees=(Math.toDegrees(Math.atan2(east,north))+360)%360;
   if(!Double.isFinite(degrees)){send("unreliable",null,false);return;}
+  lastGood=now;
   send(accuracy==SensorManager.SENSOR_STATUS_ACCURACY_LOW?"low":"ok",degrees,vertical);
  }
  private void send(String status,Double heading,boolean vertical){

@@ -1,3 +1,12 @@
+## 29 décembre — SAV avant MAJ
+- #1022 : appel direct au journal AIS depuis le raccourci de barre de carte, même lorsque son indicateur 945 est masqué ; tester sur carte satellite/3D avec fiche bateau ouverte. Capture reçue, aucune cause certaine démontrée sur le matériel.
+- #31 : cinq services SOS sur une seule rangée horizontale, libellés lisibles et défilement horizontal uniquement sur écran très étroit ; aucune modification des numéros, mode test ou mécanisme de confirmation.
+
+## 29 décembre — détection des caméras sur point d’accès (préparation)
+- Reprise depuis la branche locale `nautic-preparation` (dernières demandes hauteur d’eau, barre de carte et boussole conservées). Recherche caméra/équipement 853 : supprimer la fenêtre fixe .101–.132, dériver les IPv4 locales du préfixe Wi-Fi (/22 à /30), privilégier les adresses déjà configurées, sonder sur le Wi-Fi et borner à 16 connexions simultanées ; aucun balayage Internet, arrêt en quittant l’écran.
+- Candidats RTSP distincts des vidéos vérifiées ; bouton IP dans la caméra, relance automatique après échec des flux visibles si l’ancienne adresse ne répond pas sur le Wi-Fi. Choisir la caméra, vérifier une image avec le compte/chemin correspondant, puis confirmer l’enregistrement ; aucune réattribution silencieuse. Les flux locaux de l’écran caméra, de la mosaïque et des aperçus utilisent la route Wi-Fi. Traductions FR/EN/NL/IT/ES/DE.
+- À tester sur téléphone + point d’accès après MAJ : changement IP hors .101–.132, deux objectifs TC47, caméra Tuya avec RTSP activé, annulation et retour au TP-Link, coexistence 4G/Wi-Fi. Limites : réseau isolant les clients, RTSP désactivé/propriétaire, sous-réseau > /22 ou absence IPv4. Pas de compilation ni publication avant demande explicite.
+
 ## 26 décembre — MAJ demandée : fenêtre AIS, priorités A/B
 - Barre haute AIS : engrenage à côté du ? et fermeture ; liste unifiée GPS/distant, commandes Fiches AIS, Fiches distantes et Retour GPS supprimées de ce menu (997, 1010, 1011, 1049, 1050 réservés, retirés de la localisation). Le 1045 reste le retour GPS. Clic sur ligne = rejoindre le bateau et popup compact. Liste responsive, lignes stables, en-têtes triables, filtres accessibles.
 - TA/TE : seuls les maximums reçus par MMSI sont mémorisés dans un cache local borné de 2000 bateaux, sans rapports fournisseurs bruts ; afficher une seule ligne max. relevés, jamais une valeur inventée. Ce sont des maxima historiques observés, pas des tirants actuels certifiés.

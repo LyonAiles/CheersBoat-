@@ -13,6 +13,7 @@ try {
  assert.deepEqual(calls,['ready'],'complete initialization reaches native bootstrap');
  const get=id=>w.document.getElementById(id);
  const originalCompass=get('compass'),originalLayers=get('mapLayers');let journals=0;get('aisTrafficStatus').onclick=()=>journals++;
+ w.localStorage.setItem('nautic-map-lower-toolbar','false');
  w.eval(fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8'));
  assert.equal(get('nauticMapToolbar').querySelectorAll('.chart-toolbar-slot').length,8);
  assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,0);
@@ -138,15 +139,15 @@ try {
 
 
  assert.equal(new Set([...lower.children].map(b=>b.style.getPropertyValue('--lower-slot-color'))).size,8);
- assert.equal(lower.hidden,true);
+ assert.equal(lower.hidden,false);
  Object.defineProperty(get('nauticMapToolbar'),'offsetHeight',{value:48});
  w.nauticSetLowerToolbar(true);assert.equal(lower.hidden,false);
  assert.equal(get('mapWrap').style.getPropertyValue('--nautic-lower-toolbar-height'),'24px');
  assert.equal(lower.style.getPropertyValue('--nautic-lower-toolbar-height'),'24px');
  assert.ok(get('mapWrap').classList.contains('nautic-lower-toolbar-visible'));
- assert.equal(w.localStorage.getItem('nautic-map-lower-toolbar'),'true');
- w.nauticSetLowerToolbar(false);assert.equal(lower.hidden,true);
- assert.ok(!get('mapWrap').classList.contains('nautic-lower-toolbar-visible'));
+ assert.equal(w.nauticLowerToolbarEnabled(),true);
+ w.nauticSetLowerToolbar(false);assert.equal(lower.hidden,false);
+ assert.ok(get('mapWrap').classList.contains('nautic-lower-toolbar-visible'));
 
  assert.deepEqual([...get('nauticMapReadouts').children].map(el=>el.id),['nauticTidalStatus','aisTrafficStatus','mapGps']);
  const mainSonde=get('sondeurToggle');
