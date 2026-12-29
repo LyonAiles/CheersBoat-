@@ -140,10 +140,12 @@
  uniform mat4 mvp;
  uniform vec3 ais;
  uniform vec3 inverseScale;
+ uniform vec3 sunDirection;
+ uniform float sunIntensity;
  out vec3 shade;out float height;
  void main(){
   vec3 n=normalize(normal*inverseScale);
-  float light=.48+.52*max(dot(n,normalize(vec3(-.4,.85,.35))),0.);
+  float light=.48+.52*sunIntensity*max(dot(n,normalize(sunDirection)),0.);
   shade=pow(max(mix(material,ais,tint*.72)*light,vec3(0.)),vec3(1./2.2));
   height=position.y;gl_Position=mvp*vec4(position,1.);
  }`;
@@ -158,7 +160,7 @@
   const a=program(gl,gl.VERTEX_SHADER,vs),b=program(gl,gl.FRAGMENT_SHADER,fs);
   s.program=gl.createProgram();gl.attachShader(s.program,a);gl.attachShader(s.program,b);gl.linkProgram(s.program);gl.deleteShader(a);gl.deleteShader(b);
   if(!gl.getProgramParameter(s.program,gl.LINK_STATUS))throw Error('cargo shader link');
-  s.uniforms=Object.fromEntries(['mvp','ais','inverseScale','opacity'].map(n=>[n,gl.getUniformLocation(s.program,n)]));
+  s.uniforms=Object.fromEntries(['mvp','ais','inverseScale','opacity','sunDirection','sunIntensity'].map(n=>[n,gl.getUniformLocation(s.program,n)]));
  }
  function geometry(s,gl,asset){
   if(s.gpu.has(asset))return s.gpu.get(asset);
@@ -204,6 +206,7 @@
       const o=mercator.fromLngLat([p.lon,p.lat],0),worldX=o.x+Math.round(center-o.x);gl.bindVertexArray(g.vao);
       gl.uniformMatrix4fv(s.uniforms.mvp,false,x.screen?raceMatrix(x.screen,m,x.span):mul(matrix,modelMatrix(o,p.hullCourse,m.length,m.beam,worldX,x.scale??1,f)));
       gl.uniform3fv(s.uniforms.ais,rgb(p.color));gl.uniform3f(s.uniforms.inverseScale,spec.beam/m.beam,1/heightFactor(m),spec.length/m.length);
+      const sun=root.NauticScene3D?.enabled('sun')?root.NauticScene3D.sunVector(new Date(),p.lat,p.lon,p.hullCourse??0):null;gl.uniform3fv(s.uniforms.sunDirection,sun?.direction||[-.4,.85,.35]);gl.uniform1f(s.uniforms.sunIntensity,sun?.intensity??1);
       gl.uniform1f(s.uniforms.opacity,clamp(m.opacity??1,p.ghost?.04:.4,1));gl.drawArrays(gl.TRIANGLES,0,g.count);drawn.push(x);
      }
      restore(s);s.hidden=drawn.map(x=>x.svg);s.drawnIds=new Set(drawn.map(x=>x.p.id));for(const x of s.hidden)x.style.opacity='0';
@@ -268,7 +271,7 @@
    const w=Math.max(200,canvas.clientWidth),h=Math.max(180,canvas.clientHeight),ratio=Math.min(2,root.devicePixelRatio||1);if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);dirty=true;}
    const g=gl&&(geometry(s,gl,spec.high)||geometry(s,gl,spec.low));
    canvas.hidden=!g;fallback.hidden=!!g;
-   if(g&&dirty){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.055,.20,.27,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(s.program);gl.bindVertexArray(g.vao);gl.uniformMatrix4fv(s.uniforms.mvp,false,Float32Array.from(galleryMatrix(spec,view.angle,w,h,view.elevation,view.zoom)));gl.uniform3fv(s.uniforms.ais,[.17,.54,.67]);gl.uniform3f(s.uniforms.inverseScale,1,1,1);gl.uniform1f(s.uniforms.opacity,1);gl.drawArrays(gl.TRIANGLES,0,g.count);gl.bindVertexArray(null);}
+   if(g&&dirty){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.055,.20,.27,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(s.program);gl.bindVertexArray(g.vao);gl.uniformMatrix4fv(s.uniforms.mvp,false,Float32Array.from(galleryMatrix(spec,view.angle,w,h,view.elevation,view.zoom)));gl.uniform3fv(s.uniforms.ais,[.17,.54,.67]);gl.uniform3f(s.uniforms.inverseScale,1,1,1);gl.uniform3fv(s.uniforms.sunDirection,[-.4,.85,.35]);gl.uniform1f(s.uniforms.sunIntensity,1);gl.uniform1f(s.uniforms.opacity,1);gl.drawArrays(gl.TRIANGLES,0,g.count);gl.bindVertexArray(null);}
    else if(!g&&fallback.getAttribute('src')!=='models/'+key+'_profile.png')fallback.src='models/'+key+'_profile.png';
    dirty=false;frame=root.requestAnimationFrame(draw);
   };

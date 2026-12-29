@@ -1275,3 +1275,19 @@ html.nautic-flight-priority.nautic-orbit-visible #mapWrap .maplibregl-marker.nau
 
 #vesselGalleryCanvas{touch-action:none;cursor:grab}#vesselGalleryCanvas:active{cursor:grabbing}
 #vesselGalleryPause[aria-pressed="true"]{background:#236e7e;border-color:#a4e1f4}
+
+/* Temporary live graphics palette, distinct from navigation controls. */
+#nauticScenePalette{position:absolute;z-index:855;top:calc(var(--sondeur-toolbar-height,36px) + 5px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 14px);pointer-events:none;color:#e3f7fd;text-align:center}
+#nauticScenePalette[hidden],#nauticScenePanel[hidden],#mapWrap.nautic-no-chart #nauticScenePalette{display:none!important}
+#nauticScenePaletteToggle{pointer-events:auto;background:#103c51e8;color:#e3f7fd;border:1px solid #78afc2;border-radius:8px;min-height:32px;padding:4px 10px;font-size:12px}
+#nauticScenePanel{pointer-events:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:5px;margin-top:3px;max-width:350px;background:#123d50ed;border:1px solid #78afc2;border-radius:9px}
+.nautic-scene-row{display:flex;flex-wrap:wrap;gap:2px;align-items:center;min-width:0}
+.nautic-scene-row>button{flex:1 1 100%;min-height:34px;background:#173f54;color:#e3f7fd;border:1px solid #749cac;border-radius:6px;padding:3px;font-size:11px;white-space:normal}
+.nautic-scene-row>button[aria-pressed=true]{background:#26767e;border-color:#96ebcd}
+.nautic-scene-row>button[data-suspended=true]{opacity:.55}
+.nautic-scene-row input{width:calc(100% - 44px);min-width:40px;height:20px;margin:0;padding:0;accent-color:#77d6bc}
+.nautic-scene-row output{font-size:10px;flex:0 0 42px;text-align:right}
+#nauticSceneStatus{grid-column:1/-1;font-size:10px;min-height:13px}
+.nautic-scene-suspended #nauticWeatherSky{display:none!important}
+.nautic-scene-shadows .nautic-ais-map-marker.nautic-scene-shadow:before{content:"";position:absolute;left:15%;right:10%;top:45%;height:28%;border-radius:50%;background:#10232d55;filter:blur(2px);pointer-events:none;transform:translate(6px,5px);z-index:-1}
+.nautic-scene-wake{position:absolute;left:50%;top:50%;width:18px;height:var(--wake-length,25px);transform-origin:50% 0;clip-path:polygon(47% 0,0 100%,45% 45%,50% 25%,55% 45%,100% 100%,53% 0);background:linear-gradient(#c9edf5a0,#c9edf500);pointer-events:none;z-index:-1}
