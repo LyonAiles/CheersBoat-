@@ -203,7 +203,7 @@ window.nauticChartSelection=engine=>{
  const selected=navigationMapEngine(engine);if(selected!=='none')state.lastMapEngine=selected;
  mapWrap.classList.toggle('nautic-no-chart',selected==='none');
  mapWrap.dataset.nauticQuickChart=selected==='legacy'?'classic':selected==='none'?'none':state.mapRaster&&state.mapRaster!=='sat'?'printed':'vector';
- window.dispatchEvent(new Event('nautic-chart-mode'));
+ window.dispatchEvent(new window.Event('nautic-chart-mode'));
 };
 window.nauticChartSelection(state.mapEngine);
 window.nauticClearChart=()=>{
