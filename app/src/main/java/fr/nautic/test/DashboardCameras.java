@@ -524,7 +524,7 @@ final class DashboardCameras {
     path=inMap&&tapo&&CameraStreamPolicy.hasTapoQualityPair(path)
      ?CameraStreamPolicy.viewingQuality(path,!data.optBoolean("mapHd",false))
      :CameraStreamPolicy.preview(path,mobile,tapo);
-    String stream="rtsp://"+(user.isEmpty()||p.getBoolean("rtspAnonymous"+index,false)?"":Uri.encode(user)+":"+Uri.encode(pass)+"@")+uri.getHost()+":"+(uri.getPort()>0?uri.getPort():554)+path+(uri.getEncodedQuery()==null?"":"?"+uri.getEncodedQuery());
+    String stream="rtsp://"+(user.isEmpty()?"":Uri.encode(user)+":"+Uri.encode(pass)+"@")+uri.getHost()+":"+(uri.getPort()>0?uri.getPort():554)+path+(uri.getEncodedQuery()==null?"":"?"+uri.getEncodedQuery());
     if(id.equals("mapCameraPreview")){
      JSONObject alert=data.optJSONObject("alertTrace");
      if(alert!=null&&alert.optInt("camera")==index&&alert.optInt("lens")==lens)pendingAlertUri=stream;
