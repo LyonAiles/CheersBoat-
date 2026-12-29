@@ -240,7 +240,7 @@
   neutral=neutral||(!ghost&&(heading===null||r.raceSailboat&&zoom<14));
   const mainDetail=height>=16&&width>=10,deckDetail=height>=32&&width>=12;
   // Use the very same GLB mesh as a lightweight image when GPU rendering,
-  // declared dimensions or heading is unavailable. Unknown heading is screen-aligned.
+  // the 3D budget is exceeded. Unknown heading in the fallback is screen-aligned.
   const family=(!ghost||r.raceSailboat)&&window.NauticCargo3D?.displayFamily(r),sprite=family?'models/'+family+'_'+(neutral?'profile':'plan')+'.png':null;
   const fallback=neutral?'<path d="M1 17H23L19 24H5Z M5 16V10H9V6H15V10H19V16Z" fill="'+color+'"/><path d="M2 17H22 M8 13H16" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1"/>':'<path d="'+shape[0]+'" fill="'+color+'"/>'+(mainDetail?'<path d="'+shape[1]+'" fill="'+(deckDetail?'#fff':'none')+'" fill-opacity=".12" stroke="#fff" stroke-opacity=".92" stroke-width="1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>':'')+(deckDetail&&shape[2]?'<path d="'+shape[2]+'" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>':'');
   // The old neutral view combined a wide SVG with a beam-derived, very

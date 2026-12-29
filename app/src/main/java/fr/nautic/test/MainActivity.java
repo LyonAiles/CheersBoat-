@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
  private final java.util.concurrent.atomic.AtomicBoolean trematageBusy=new java.util.concurrent.atomic.AtomicBoolean();
  private boolean dashboardVisible=false,mapManipulating=false;
  private RaceCommentary raceCommentary;
- private boolean reducedWithButton=false;
+ private final NauticUpdates updates=new NauticUpdates(this);
  void dashboardClick(String id,boolean held){interactionSound(held?"hold":"click");js(held?"nauticDashboardHold":"nauticDashboardClick",id);}
  private android.media.ToneGenerator interactionTone;
  void interactionSound(String kind){runOnUiThread(()->{
@@ -234,7 +234,7 @@ public class MainActivity extends Activity {
  private NotesPad notesPad;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
- @Override protected void onPause(){if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
+ @Override protected void onPause(){updates.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -313,7 +313,6 @@ public class MainActivity extends Activity {
   if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)
    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},GPS);
   web.loadUrl("file:///android_asset/index.html");
-  NauticUpdates.check(this);
  }
  private void toast(String s){runOnUiThread(()->Toast.makeText(this,NauticLanguage.text(this,s),Toast.LENGTH_LONG).show());}
  private void js(String name,String value){
@@ -755,7 +754,7 @@ public class MainActivity extends Activity {
    try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
    catch(Exception e){return "?";}
   }
-  @JavascriptInterface public void minimizeApp(){runOnUiThread(()->reducedWithButton=moveTaskToBack(true));}
+  @JavascriptInterface public void minimizeApp(){runOnUiThread(()->moveTaskToBack(true));}
   @JavascriptInterface public boolean phoneRoleActive(){
    try{android.telecom.TelecomManager t=getSystemService(android.telecom.TelecomManager.class);return t!=null&&getPackageName().equals(t.getDefaultDialerPackage());}catch(Exception e){return false;}
   }
@@ -919,7 +918,7 @@ public class MainActivity extends Activity {
   super.onResume();phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();WatchService.foreground(this);WaterDailyReceiver.schedule(this,false);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");refreshDashboardPhone();
-  if(reducedWithButton){reducedWithButton=false;NauticUpdates.check(this);}
+  updates.resume();
   String saved=getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-v04","");
   if(!saved.isEmpty())js("nauticCameraAddressSync",saved);
  }

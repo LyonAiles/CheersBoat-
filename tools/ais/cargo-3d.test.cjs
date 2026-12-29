@@ -10,13 +10,14 @@ for(const spec of Object.values(C.MODELS))for(const level of ['high','low']){
 for(const [type,expected] of [[70,'cargo'],[79,'cargo'],[80,'citerne'],[89,'citerne'],[60,'passager'],[69,'passager'],[40,'passager'],[30,'peche'],[35,'militaire'],[36,'voilier'],[37,'plaisance'],[31,'remorqueur'],[32,'remorqueur'],[52,'remorqueur'],[0,null]])assert.equal(C.family(type),expected);
 assert.equal(C.descriptor({shipType:80,length:110,beam:11.4},.85).family,'citerne');
 assert.equal(C.descriptor({shipType:36,length:8,beam:2.5},.85).family,'voilier');
-assert.equal(C.descriptor({shipType:36,length:8,beam:2.5,lengthAtLeast:true},.85),null);
+assert.equal(C.descriptor({shipType:36,length:8,beam:2.5,lengthAtLeast:true},.85).illustrativeSize,true);
+assert.equal(C.descriptor({shipType:36},.85).length,C.MODELS.voilier.length);
 assert.equal(C.descriptor({shipType:52,length:15,beam:5},.85).family,'remorqueur');
 assert.equal(C.descriptor({shipType:80,length:41,beam:9},.85).family,'citerne');
 for(const type of [70,80,60,37,36,30,35,52])for(const mode of ['plan','profile']){const f=fs.readFileSync('app/src/main/assets/models/'+C.family(type)+'_'+mode+'.png');assert.equal(f.subarray(1,4).toString(),'PNG');assert.ok(f.length>500);}
 
 const p={id:'1',lon:2,lat:48,ghost:false,hullCourse:0,color:'#345678',cargo3D:{length:85,beam:9.5,opacity:.85}};
-assert.ok(C.eligible(p));assert.ok(!C.eligible({...p,ghost:true}));assert.ok(!C.eligible({...p,hullCourse:null}));assert.ok(!C.eligible({...p,cargo3D:{length:undefined,beam:9}}));assert.ok(C.eligible({...p,cargo3D:{length:220,beam:30}}));assert.ok(!C.eligible({...p,cargo3D:{length:600,beam:100}}));
+assert.ok(C.eligible(p));assert.ok(!C.eligible({...p,ghost:true}));assert.ok(C.eligible({...p,hullCourse:null}));assert.equal(C.illustrationCourse({...p,hullCourse:null}),45);assert.equal(C.illustrationCourse(p),0);assert.ok(!C.eligible({...p,cargo3D:{length:undefined,beam:9}}));assert.ok(C.eligible({...p,cargo3D:{length:220,beam:30}}));assert.ok(!C.eligible({...p,cargo3D:{length:600,beam:100}}));
 for(const span of [2,12,14,22,42,240,480,1200]){assert.ok(C.eligible(p));assert.ok(C.displayScale(span)>0);assert.equal(C.displayScale(span)*span,Math.max(22,span));}
 assert.equal(C.displayScale(.01),64);assert.equal(C.displayScale(NaN),0);assert.equal(C.displayScale(0),0);
 const o={x:.5,y:.6,z:0,meterInMercatorCoordinateUnits:()=>.000001};
@@ -50,7 +51,7 @@ window.NauticCargo3D.update(map,many);layer.render(gl,{defaultProjectionData:{ma
 const sailCandidate={p:{...p,id:'sail',cargo3D:{family:'voilier',length:11.5,beam:3.55,opacity:.85}},svg:{style:{}},distance:1,span:70};
 window.NauticCargo3D.update(map,[sailCandidate]);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(sailCandidate.svg.style.opacity,'0');assert.equal(reads,3);
 
-window.NauticCargo3D.update(map,[candidate]);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(svg.style.opacity,'0');layer.onRemove(map,gl);assert.equal(svg.style.opacity,'');
+window.NauticCargo3D.update(map,[{...candidate,p:{...p,hullCourse:null}}]);layer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(svg.style.opacity,'0','losing heading retains the GLB');layer.onRemove(map,gl);assert.equal(svg.style.opacity,'');
 console.log('PASS local cargo GLB, meter axes, zoom continuity, rendering budget, marker fallback');
 const aisCore=require('../../app/src/main/assets/nautic-ais-core.js');
 assert.equal(aisCore.presumedFamily({length:12}), 'plaisance');

@@ -42,6 +42,11 @@ try{
   const candidate=candidates[0];assert.ok(candidate.screen,'screen-space GLB no longer shrinks with map perspective');assert.ok(candidate.span>=40);if(pitch===70){assert.ok(candidate.span>=previousSpan);previousSpan=candidate.span;}
   assert.equal(candidate.screen.x,200);assert.equal(candidate.screen.y,200);
  }
+ const stopped={...model,hullCourse:null,stationary:true};context.window.nauticVectorAIS(geo,[stopped]);
+ assert.equal(candidates.length,1);assert.ok(Number.isFinite(candidates[0].screen.angle));assert.equal(candidates[0].p.hullCourse,null);assert.match(markers[0].el.title,/Cap inconnu/);
+ const angleBefore=candidates[0].screen.angle,oldBearing=vector.getBearing;vector.getBearing=()=>120;
+ const projectBefore=vector.project;vector.project=coord=>{const q=projectBefore(coord);return {x:200-(q.y-200),y:200+(q.x-200)};};events.get('move')();assert.notEqual(candidates[0].screen.angle,angleBefore,'unknown-heading model rotates with map');vector.getBearing=oldBearing;vector.project=projectBefore;
+ context.window.nauticVectorAIS(geo,[{...stopped,cargo3D:cargo.descriptor({shipType:36},1)}]);assert.equal(candidates.length,1);assert.match(markers[0].el.title,/Gabarit indicatif/);
  context.window.nauticVectorAIS(geo,[{...directional,raceSailboat:true,estimatedRank:1,raceLeader:'≈1 Test',cargo3D:cargo.descriptor({raceSailboat:true},1)}]);
  assert.equal(markers[0].el.querySelector('.nautic-race-leader'),null);
  let showLeader=false;context.window.NauticRace={leaderCards:()=>showLeader};context.window.nauticVectorAIS(geo,[{...directional,label:'≈1 Test\nMonocoque\n12 m',raceSailboat:true,estimatedRank:1,raceLeader:'≈1 Test'}]);assert.equal(markers[0].el.querySelector('.nautic-race-leader'),null);showLeader=true;context.paintAISMarkers();assert.equal(markers[0].el.querySelector('.nautic-race-leader').textContent,'≈1 Test\nMonocoque\n12 m');delete context.window.NauticRace;

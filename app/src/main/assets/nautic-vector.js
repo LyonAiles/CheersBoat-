@@ -1489,11 +1489,11 @@
     const angle=b2&&Math.hypot(b2.x-q.x,b2.y-q.y)>.1?Math.atan2(b2.x-q.x,-(b2.y-q.y))*180/Math.PI:45;
     cargoCandidates.push({p,svg,distance:display.distance,span,screen:{x:q.x,y:q.y,width:host.clientWidth||bounds?.width,height:host.clientHeight||bounds?.height,angle,pitch:vector.getPitch()}});
     el.style.width=Math.max(28,Math.min(220,span+8))+'px';el.style.height=Math.max(32,Math.min(220,span+8))+'px';
-   }else if(!sceneSuspended&&(!flight||orbit)&&!underCompass&&svg&&display.visible&&!p.raceSailboat&&cargo?.eligible(p)&&(vector.getProjection?.()?.type!=='globe'||zoom>=6)){
+   }else if(!sceneSuspended&&(!flight||orbit)&&!underCompass&&svg&&!p.raceSailboat&&cargo?.eligible(p)&&(vector.getProjection?.()?.type!=='globe'||zoom>=6)){
     const m=p.cargo3D,mpp=40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**zoom);
     const span=cargo.screenSpan(m,zoom,mpp,minSpan);
-    const next=M.advance(p,p.hullCourse,Math.max(20,mpp*4)),b2=vector.project([next.lon,next.lat]);
-    const angle=Math.hypot(b2.x-q.x,b2.y-q.y)>.1?Math.atan2(b2.x-q.x,-(b2.y-q.y))*180/Math.PI:(p.hullCourse-bearing);
+    const course=cargo.illustrationCourse(p),next=M.advance(p,course,Math.max(20,mpp*4)),b2=vector.project([next.lon,next.lat]);
+    const angle=Number.isFinite(b2.x)&&Number.isFinite(b2.y)&&Math.hypot(b2.x-q.x,b2.y-q.y)>.1?Math.atan2(b2.x-q.x,-(b2.y-q.y))*180/Math.PI:(course-bearing);
     cargoCandidates.push({p,svg,distance:display.distance,span,screen:{x:q.x,y:q.y,width:host.clientWidth||bounds?.width||430,height:host.clientHeight||bounds?.height||600,angle,pitch}});
     el.style.width=Math.max(size[0],Math.min(240,span+12))+'px';el.style.height=Math.max(size[1],Math.min(240,span+12))+'px';
    }
@@ -1630,7 +1630,7 @@
    }
    aisTrailData=raceNative?{...geo,features:(geo.features||[]).filter(f=>!f.properties?.raceTrace)}:geo;aisTrailCamera=null;paintAISTrails();
    const ids=new Set(points.map(p=>p.id));for(const [id,m]of aisMarkers)if(!ids.has(id)){m.getElement()._nauticOpenPopup?.remove();m.remove();aisMarkers.delete(id);}
-   for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const q=marker.getLngLat();if(window.nauticSelectAISPoint?.({lat:q.lat,lon:q.lng}))return;aisPopup(marker);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();el.title=p.label;el.style.zIndex=p.ghost?'5':p.raceLeader?String(30-p.estimatedRank):'10';}
+   for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const q=marker.getLngLat();if(window.nauticSelectAISPoint?.({lat:q.lat,lon:q.lng}))return;aisPopup(marker);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();el.title=p.label;if(p.cargo3D&&!p.raceSailboat&&!p.ghost){const lang=window.NauticCatalog?.language?.()||'fr',notices={fr:['Cap inconnu · orientation indicative','Gabarit indicatif'],en:['Unknown heading · illustrative orientation','Illustrative dimensions'],nl:['Koers onbekend · indicatieve oriëntatie','Indicatieve afmetingen']}[lang]||['Cap inconnu · orientation indicative','Gabarit indicatif'];if(!Number.isFinite(p.hullCourse))el.title+='\n'+notices[0];if(p.cargo3D.illustrativeSize)el.title+='\n'+notices[1];}el.style.zIndex=p.ghost?'5':p.raceLeader?String(30-p.estimatedRank):'10';}
    aisPoints=points;paintAISMarkers();
    return true;
   }catch(_){return false;}

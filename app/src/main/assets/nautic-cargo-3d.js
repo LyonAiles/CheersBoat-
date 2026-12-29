@@ -54,11 +54,15 @@
  function descriptor(r,opacity){
   const f=displayFamily(r);if(!f)return null;const m={family:f,length:r?.length,beam:r?.beam,opacity};
   if(r?.raceSailboat){const spec=MODELS.voilier;return {...m,length:Number.isFinite(m.length)&&m.length>=3&&m.length<=120&&!r.lengthAtLeast?m.length:spec.length,beam:Number.isFinite(m.beam)&&m.beam>=1&&m.beam<=30&&!r.beamAtLeast?m.beam:spec.beam,race:true};}
-  // Unknown/lower-bound size must not become a fabricated measured footprint.
-  // Those boats still receive the same family thumbnail in the symbol renderer.
-  return !r.lengthAtLeast&&!r.beamAtLeast&&dimensions(m)?m:null;
+  // Missing dimensions do not turn a known family into a flat sprite.
+  // Nominal dimensions are for the illustrative model ONLY, never AIS data.
+  if(!r.lengthAtLeast&&!r.beamAtLeast&&dimensions(m))return m;
+  const spec=MODELS[f], [minL,maxL,minB,maxB]=spec.range;
+  return {...m,length:!r.lengthAtLeast&&Number.isFinite(m.length)&&m.length>=minL&&m.length<=maxL?m.length:spec.length,beam:!r.beamAtLeast&&Number.isFinite(m.beam)&&m.beam>=minB&&m.beam<=maxB?m.beam:spec.beam,illustrativeSize:true};
  }
- function eligible(p){return !!(p?.cargo3D&&(p.raceSailboat||!p.ghost&&Number.isFinite(p.hullCourse))&&dimensions(p.cargo3D));}
+ function eligible(p){return !!(p?.cargo3D&&(p.raceSailboat||!p.ghost)&&dimensions(p.cargo3D));}
+ // A neutral bearing belongs exclusively to the illustration, not the AIS report.
+ function illustrationCourse(p){return Number.isFinite(p.hullCourse)?p.hullCourse:45;}
  function heightFactor(m){const spec=MODELS[m.family||'cargo'];return clamp(Math.sqrt(m.length/spec.length*m.beam/spec.beam),.55,2.5);}
  // The same triangle budget covers all families. A small charge per draw also
  // accounts for state/CPU overhead. Prioritize visible size, then proximity.
@@ -208,9 +212,9 @@
       const p=x.p,m=p.cargo3D,f=m.family||'cargo',spec=MODELS[f],g=geometry(s,gl,x.asset)||geometry(s,gl,spec.low);
       if(!g)continue;
       const o=mercator.fromLngLat([p.lon,p.lat],0),worldX=o.x+Math.round(center-o.x);gl.bindVertexArray(g.vao);
-      gl.uniformMatrix4fv(s.uniforms.mvp,false,x.screen?raceMatrix(x.screen,m,x.span):mul(matrix,modelMatrix(o,p.hullCourse,m.length,m.beam,worldX,x.scale??1,f)));
+      gl.uniformMatrix4fv(s.uniforms.mvp,false,x.screen?raceMatrix(x.screen,m,x.span):mul(matrix,modelMatrix(o,illustrationCourse(p),m.length,m.beam,worldX,x.scale??1,f)));
       gl.uniform3fv(s.uniforms.ais,rgb(p.color));gl.uniform3f(s.uniforms.inverseScale,spec.beam/m.beam,1/heightFactor(m),spec.length/m.length);
-      const sun=root.NauticScene3D?.enabled('sun')?root.NauticScene3D.sunVector(new Date(),p.lat,p.lon,p.hullCourse??0):null;gl.uniform3fv(s.uniforms.sunDirection,sun?.direction||[-.4,.85,.35]);gl.uniform1f(s.uniforms.sunIntensity,sun?.intensity??1);
+      const sun=root.NauticScene3D?.enabled('sun')?root.NauticScene3D.sunVector(new Date(),p.lat,p.lon,illustrationCourse(p)):null;gl.uniform3fv(s.uniforms.sunDirection,sun?.direction||[-.4,.85,.35]);gl.uniform1f(s.uniforms.sunIntensity,sun?.intensity??1);
       gl.uniform1f(s.uniforms.opacity,clamp(m.opacity??1,p.ghost?.04:.4,1));gl.drawArrays(gl.TRIANGLES,0,g.count);drawn.push(x);
      }
      restore(s);s.hidden=drawn.map(x=>x.svg);s.drawnIds=new Set(drawn.map(x=>x.p.id));for(const x of s.hidden)x.style.opacity='0';
@@ -289,6 +293,6 @@
   get('vesselGalleryBack').onclick=()=>{clean();back?.();};select.onchange=()=>{view={angle:25,elevation:28,zoom:1};dirty=true;};
   frame=root.requestAnimationFrame(draw);
  }
- const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS,profileSize,screenSpan,galleryMatrix,galleryGesture,openGallery};
+ const api={decode,eligible,illustrationCourse,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS,profileSize,screenSpan,galleryMatrix,galleryGesture,openGallery};
  if(typeof module!=='undefined')module.exports=api;else root.NauticCargo3D=api;
 })(typeof window!=='undefined'?window:globalThis);
