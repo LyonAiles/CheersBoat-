@@ -1,0 +1,15 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const java='app/src/main/java/fr/nautic/test/';
+const activity=fs.readFileSync(java+'CameraActivity.java','utf8'),main=fs.readFileSync(java+'MainActivity.java','utf8'),access=fs.readFileSync(java+'TrematageAccess.java','utf8'),ui=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');
+assert.match(activity,/!hasConfiguredCamera\(\)\|\|!hasCameraAccount\(\)\)showCameraSetup\(\)/);
+assert.match(activity,/draftSlot=cameraIndex;draftUser=noAuth\.isChecked\(\)/);
+assert.match(activity,/if\(!noAuth\.isChecked\(\)&&\(u\.isEmpty\(\)\|\|pw\.isEmpty\(\)\)\)/);
+assert.match(activity,/PasswordTransformationMethod\.getInstance/);assert.match(activity,/HideReturnsTransformationMethod\.getInstance/);assert.match(activity,/show\.setOnCheckedChangeListener/);
+assert.match(activity,/draftSlot==slot\?draftUser/);assert.match(activity,/draftSlot==slot\?draftPassword/);
+assert.match(activity,/advanced\.setVisibility\(View\.GONE\)/);assert.match(activity,/advanced\.setVisibility\(View\.VISIBLE\);info\.setText/);
+assert.match(activity,/if\(verified\[0\]!=null\).*saveDiscoveredCamera/);assert.match(activity,/cfg\.put\("cam"\+slot,url\)/);
+assert.match(activity,/getSharedPreferences\(PREF,MODE_PRIVATE\)\.edit\(\)\.putString\("username"\+slot,user\)\.putString\("password"\+slot,password\)/);
+assert(!access.includes('192.168.1.101'));assert(!ui.includes('192.168.1.101'));assert.match(main,/int sourceIndex=index;String address=TrematageAccess\.address/);
+assert.match(ui,/settingCam\$\{i\}Discover/);assert.match(ui,/if\(changed&&field\)field.value=saved\[key\]/);
+assert.match(activity,/!settingsOnly&&!settingUp&&!discovering/);
+console.log('PASS first-use camera installation, local credentials, optional reveal, verified save, real slot, settings synchronization and lifecycle guards');

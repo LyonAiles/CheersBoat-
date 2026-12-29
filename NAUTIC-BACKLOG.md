@@ -1,3 +1,16 @@
+## 29 décembre — assistant d’installation des caméras, MAJ demandée
+- Premier clic sur un emplacement caméra non renseigné : assistant natif, sans adresse IP fictive ni redirection vers une caméra simulée. La simulation des aperçus est conservée. Le lancement global de CheersBoat ne déclenche pas de recherche intrusive : le premier clic caméra ouvre l’installation.
+- Indiquer le chemin du compte local Tapo (et disponibilité RTSP/ONVIF pour les autres modèles), ouverture de Tapo, nom d’utilisateur/mot de passe masqué par défaut avec option d’affichage, possibilité explicite de caméra sans compte. Recherche Wi-Fi après saisie ; identifiants de travail en mémoire, sélection du périphérique, vérification de l’image, puis mémorisation de l’adresse et du compte dans les paramètres de l’emplacement réel. Réglages techniques repliés sauf échec ; possibilité de relancer directement depuis les paramètres. Aucun mot de passe transmis à un serveur ni essayé sur tous les hôtes.
+- Réponse vidéo encore à valider sur matériel : VLC fonctionne avec .243/stream1, corrections de qualité, transport et diagnostic intégrées.
+
+## 29 décembre — diagnostic VLC confirme la caméra .243
+- Lionel confirme que `rtsp://192.168.189.243:554/stream1` fonctionne dans VLC. La recherche et ce chemin sont donc accessibles ; la cause dans le lecteur CheersBoat reste à déterminer.
+- Rétablir la fabrique de sockets normale quand le Wi-Fi est la route Android par défaut, garder le lien Wi-Fi imposé lorsque la 4G est prioritaire. Choix TCP / UDP-TCP (UDP avec repli Media3 TCP), un seul essai alternatif automatique du transport sur le même chemin quand la route Wi-Fi le permet, sans retenter après refus d’identifiants. Mémoriser le transport effectivement validé par image pour les lecteurs intégrés. Essai sur matériel nécessaire ; aucune compilation ni publication sans MAJ.
+
+## 29 décembre — retour 0.4.549 : caméras détectées, vidéo non validée (préparation)
+- Sur le nouveau point d’accès, 253/253 adresses balayées et deux ports 554 accessibles (.207 et .243). Les deux tests en /stream1 pour le même emplacement caméra 2 échouent. La cause exacte (authentification, chemin, transport, décodage) n’est pas encore vérifiée.
+- Rétablir le flux léger /stream2 (ou /stream7 pour l’objectif orientable) comme premier essai, proposer les quatre chemins Tapo, repli unique vers l’autre qualité du même objectif sans relance si refus identifié 401/403. Conserver les chemins personnalisés, la qualité réellement vérifiée et la confirmation de l’image ; 20 s maximum par essai et code d’erreur Media3/RTSP sans chaîne d’authentification. Aucun changement de la recherche IP ni compilation sans MAJ.
+
 ## 29 décembre — SAV avant MAJ
 - #1022 : appel direct au journal AIS depuis le raccourci de barre de carte, même lorsque son indicateur 945 est masqué ; tester sur carte satellite/3D avec fiche bateau ouverte. Capture reçue, aucune cause certaine démontrée sur le matériel.
 - #31 : cinq services SOS sur une seule rangée horizontale, libellés lisibles et défilement horizontal uniquement sur écran très étroit ; aucune modification des numéros, mode test ou mécanisme de confirmation.

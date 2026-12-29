@@ -90,7 +90,7 @@ window.nauticCameraAddressSync=raw=>{
  try{
   const saved=JSON.parse(raw);
   const report=get('settingNetworkReport');if(report)report.innerHTML=networkAddressReport();
-  for(let i=1;i<=3;i++)if(typeof saved['cam'+i]==='string'&&saved['cam'+i])cfg['cam'+i]=saved['cam'+i];
+  for(let i=1;i<=3;i++){const key='cam'+i;if(typeof saved[key]!=='string')continue;const changed=cfg[key]!==saved[key];cfg[key]=saved[key];const field=get('settingCam'+i);if(changed&&field)field.value=saved[key];}
  }catch(e){}
 };
 const plugsButton=document.createElement('button');plugsButton.id='nauticPlugsButton';plugsButton.textContent='🔌 Prises';plugsButton.title='Prises intelligentes';
@@ -576,6 +576,8 @@ const gauges=document.querySelector('#app .gauges');
 if(get('nauticCallsSlot'))get('nauticCallsSlot').appendChild(contactButton);else if(gauges){const slot=document.createElement('div');slot.id='nauticCallsSlot';slot.appendChild(contactButton);gauges.insertBefore(slot,gauges.firstChild);}else header.appendChild(contactButton);
 function cameraDialogNative(i){
  const key='cam'+i,url=cfg[key]||'';
+ if(!url.trim()&&nativeCall('discoverForCamera',i))return;
+ if(/^rtsp:\/\//i.test(url)&&nativeCall('openRtspForCamera',url,i))return;
  openModal('Caméra '+i,`<div class="nauticCameraStage" id="cameraStage">
  <div class="viewer" id="viewer"><span id="camMessage">Caméra non connectée — adresse à configurer dans Paramètres</span><img id="cameraImg" hidden alt="Flux caméra"><video id="cameraVideo" autoplay muted playsinline hidden></video></div>
  <div class="camOverlay"><button id="camClose" aria-label="Fermer">✕</button><button id="camPTZ" title="Commandes de mouvement">✥</button><button id="camQuality" title="Résolution">HD</button><button id="camPhone" title="Caméra du téléphone">📷</button></div>
@@ -652,7 +654,7 @@ function updateCameras(){
   body.style.backgroundSize='cover';body.style.backgroundPosition='center';
   card.oncontextmenu=e=>{e.preventDefault();equipmentDialog(i)};
   card.onclick=()=>{
-   const address=(cfg['cam'+i]||(i===1?'rtsp://192.168.1.101:554/stream1':'')).trim();
+   const address=(cfg['cam'+i]||'').trim();
    if(/^rtsp:\/\//i.test(address)){if(!nativeCall('openRtspForCamera',address,i))nativeCall('openRtsp',address);}
    else if(c.app==='other'&&c.package.trim())nativeCall('openCameraApp',c.package.trim(),c.scheme);
    else if(!nativeCall('discoverForCamera',i))equipmentDialog(i);
@@ -865,6 +867,7 @@ function settingsDialog(sounderSection=false){
  ${field('Lien profond (facultatif)','settingCam'+i+'Scheme',state['camera'+i].scheme)}
  ${field('Adresse RTSP / MJPEG / HTTP','settingCam'+i,cfg['cam'+i])}
  <button type="button" id="settingCam${i}Credentials">Identifiants locaux RTSP</button>
+ <button type="button" id="settingCam${i}Discover">🔎 Rechercher les caméras</button>
  <button type="button" id="settingCam${i}Photo">🖼 Image du panneau</button>
  <button type="button" id="settingCam${i}Scan">🔎 Tester les activités Android</button>
  <div id="settingCam${i}ScanResults" class="muted"></div>
@@ -950,6 +953,7 @@ function settingsDialog(sounderSection=false){
  for(let i=1;i<=3;i++){
   get('settingCam'+i+'App').value=state['camera'+i].app;
   get('settingCam'+i+'Credentials').onclick=()=>nativeCall('configureRtsp',i);
+  get('settingCam'+i+'Discover').onclick=()=>nativeCall('discoverForCamera',i);
   get('settingCam'+i+'Photo').onclick=()=>{window.nauticCameraPhotoPending=i;nativeCall('pickImage')};
   get('settingCam'+i+'Scan').onclick=()=>{
    const pkg=get('settingCam'+i+'Package').value.trim()||(get('settingCam'+i+'App').value==='tapo'?'com.tplink.iot':'');

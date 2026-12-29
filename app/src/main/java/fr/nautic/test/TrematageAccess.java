@@ -10,7 +10,7 @@ final class TrematageAccess {
  static int index(Context c){return prefs(c).getInt("shortcutIndex",1);}
  static String address(Context c,int index)throws Exception{
   JSONObject cfg=new JSONObject(c.getSharedPreferences("nautic_settings",Context.MODE_PRIVATE).getString("nautic-v04","{}"));
-  String address=cfg.optString("cam"+index,"");return address.isEmpty()&&index==1?"rtsp://192.168.1.101:554/stream1":address;
+  return cfg.optString("cam"+index,"").trim();
  }
  static TrematageSession.Store store(Context c,String key){
   android.content.SharedPreferences p=prefs(c);

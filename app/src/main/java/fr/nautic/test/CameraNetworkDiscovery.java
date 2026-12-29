@@ -36,10 +36,23 @@ final class CameraNetworkDiscovery {
   if(unsupported)throw new IllegalArgumentException("Unsupported Wi-Fi prefix");
   return null;
  }
- /** Local streams use the same Wi-Fi route as discovery; remote streams retain normal routing. */
- static androidx.media3.exoplayer.rtsp.RtspMediaSource.Factory rtspFactory(Context context,android.net.Uri uri){
+ /** Avoid binding a second socket factory when Android already routes through this Wi-Fi.
+  * Network binding is still mandatory when mobile data is the default route. */
+ boolean isDefault(Context context){
+  ConnectivityManager cm=(ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
+  return cm!=null&&network.equals(cm.getActiveNetwork());
+ }
+ private static String transportKey(android.net.Uri uri){return "transport."+uri.getHost()+":"+(uri.getPort()>0?uri.getPort():554);}
+ static String transport(Context context,android.net.Uri uri){return context.getSharedPreferences("nautic_camera_private",Context.MODE_PRIVATE).getString(transportKey(uri),CameraTransportPolicy.TCP);}
+ static void rememberTransport(Context context,android.net.Uri uri,String mode){context.getSharedPreferences("nautic_camera_private",Context.MODE_PRIVATE).edit().putString(transportKey(uri),mode).apply();}
+ static androidx.media3.exoplayer.rtsp.RtspMediaSource.Factory rtspFactory(Context context,android.net.Uri uri){return rtspFactory(context,uri,transport(context,uri));}
+ static androidx.media3.exoplayer.rtsp.RtspMediaSource.Factory rtspFactory(Context context,android.net.Uri uri,String mode){
   androidx.media3.exoplayer.rtsp.RtspMediaSource.Factory factory=new androidx.media3.exoplayer.rtsp.RtspMediaSource.Factory().setForceUseRtpTcp(true);
-  try{CameraNetworkDiscovery local=wifi(context);if(local!=null&&local.range.contains(uri.getHost()))factory.setSocketFactory(local.network.getSocketFactory());}catch(Exception ignored){}
+  try{CameraNetworkDiscovery local=wifi(context);if(local!=null&&local.range.contains(uri.getHost())){
+   boolean wifiIsDefault=local.isDefault(context);
+   factory.setForceUseRtpTcp(CameraTransportPolicy.forceTcp(mode,wifiIsDefault));
+   if(!CameraTransportPolicy.defaultRoute(wifiIsDefault))factory.setSocketFactory(local.network.getSocketFactory());
+  }}catch(Exception ignored){}
   return factory;
  }
  /** 1 = open, 0 = refused (host responded), -1 = no response. */
