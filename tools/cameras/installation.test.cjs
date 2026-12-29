@@ -19,7 +19,7 @@ assert.match(activity,/onStop\(\)\{persistInstallationDraft\(\)/);
 assert.match(activity,/CameraInstallationDraft.clear\(this,slot\)/);
 assert.match(activity,/advanced\.setVisibility\(View\.GONE\)/);assert.match(activity,/advanced\.setVisibility\(View\.VISIBLE\);\}info\.setText/);
 assert.match(activity,/if\(verified\[0\]!=null\).*saveDiscoveredCamera/);assert.match(activity,/cfg\.put\("cam"\+slot,url\)/);
-assert.match(activity,/getSharedPreferences\(PREF,MODE_PRIVATE\)\.edit\(\)\.putString\("username"\+slot,user\)\.putString\("password"\+slot,password\)/);
+assert.match(activity,/getSharedPreferences\(PREF,MODE_PRIVATE\)\.edit\(\)\.putString\("username"\+slot,user.isEmpty\(\)\?credentialForSlot\("username",slot\):user\)\.putString\("password"\+slot,user.isEmpty\(\)\?credentialForSlot\("password",slot\):password\)\.putBoolean\("rtspAnonymous"\+slot,user.isEmpty\(\)\)/);
 assert(!access.includes('192.168.1.101'));assert(!ui.includes('192.168.1.101'));assert.match(main,/int sourceIndex=index;String address=TrematageAccess\.address/);
 assert.match(ui,/settingCam\$\{i\}Discover/);assert.match(ui,/if\(changed&&field\)field.value=saved\[key\]/);
 assert.match(activity,/!settingsOnly&&!settingUp&&!discovering/);
@@ -33,6 +33,7 @@ assert(!activity.includes("sameWifiHelp"));assert(!activity.includes("FLAG_SECUR
 assert.match(activity,/currentWifiName\(\).*?[\s\S]*?getSSID\(\)/);
 assert.match(draft,/put\("wifiName",wifiName\)/);assert.match(draft,/put\("nameConfirmed",nameConfirmed\)/);
 assert.match(wizard,/confirmNetwork\(\);rememberWifi\(\);persistInstallationDraft\(\);probingBeforeCredentials=true;showDiscovery\(\)/);
-assert.match(activity,/if\(probingBeforeCredentials&&!installationDraft.accountReady\(\)\)\{\s*if\(scanComplete\)requestCameraCredentials/);
+assert.match(activity,/originalAnonymous=automatic&&\(user.length\(\)==0\|\|pass.length\(\)==0\)/);
+assert.match(activity,/user.isEmpty\(\)&&installationDraft!=null&&!installationDraft.user.isEmpty\(\)&&!installationDraft.password.isEmpty\(\)/);
 assert.match(activity,/settingUp&&networkHelpVisible\)renderInstallationStep/);
 console.log('PASS first-use camera installation, local credentials, optional reveal, verified save, real slot, settings synchronization and lifecycle guards');
