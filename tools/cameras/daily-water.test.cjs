@@ -3,17 +3,42 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
 async function scenario(mode,source){
  const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://boat.test/?mode='+mode+'&lat=47&lon=2',runScripts:'outside-only'});
  try{
-  const w=dom.window,errors=[],alphas=[];w.localStorage.setItem('monbateau_admin_v065','1');w.addEventListener('error',e=>errors.push(e.error));
+  const w=dom.window,errors=[],alphas=[],writes=[];let shared=2.26;w.localStorage.setItem('monbateau_admin_v065','1');w.addEventListener('error',e=>errors.push(e.error));
   const g=new Proxy({globalAlpha:1,measureText:()=>({width:60}),createLinearGradient:()=>({addColorStop(){}}),arc(){alphas.push(this.globalAlpha);}},{get:(t,k)=>k in t?t[k]:(()=>{})});
   w.HTMLCanvasElement.prototype.getContext=()=>g;
-  w.fetch=async url=>({ok:true,json:async()=>String(url).includes('actualiser_niveau_bateau')?[{date:'2026-12-10',minimum:2.25,maximum:2.25,average:2.25,source,finalized:false}]:String(url).includes('releves_bief_partages')?[{date:'2026-12-10',hauteur:2.26}]:String(url).includes('open-meteo')?{daily:{time:[],precipitation_sum:[]}}:{data:[]}});
+  w.fetch=async (url,options={})=>{
+   const u=String(url);
+   if(u.includes('releves_bief_saisies')){const value=JSON.parse(options.body);writes.push(value);shared=value.hauteur;return {ok:true,json:async()=>[]};}
+   return {ok:true,json:async()=>u.includes('actualiser_niveau_bateau')?(source==='empty'?[]:[
+    {date:'2026-12-09',minimum:2.28,maximum:2.28,average:2.28,source,finalized:true},
+    {date:'2026-12-10',minimum:2.25,maximum:2.25,average:2.25,source,finalized:false}
+   ]):u.includes('releves_bief_partages')?[{date:'2026-12-10',hauteur:shared}]:u.includes('open-meteo')?{daily:{time:[],precipitation_sum:[]}}:{data:[]}};
+  };
   w.eval(fs.readFileSync(path.join(root,'js/app.js'),'utf8'));
   for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));
   assert.equal(w.document.querySelector('.waterCard').hidden,false,'daily boat chart is independent of location');
   const note=w.document.getElementById('dailyWaterStatus').textContent;
-  assert(note.includes(source==='test'?'TEST':'Complément virtuel'));assert(note.includes('moyenne 2,25 m'));
-  assert(w.document.getElementById('waterHint').textContent.includes('2,25 m'));
-  assert(alphas.includes(.45),'virtual points are attenuated');assert.deepEqual(errors,[]);
+  const $=id=>w.document.getElementById(id);
+  if(source==='empty')assert(note.includes('En attente'));
+  else {
+   assert(note.includes(source==='test'?'TEST':source==='sondeur'?'mesure réelle':'Complément virtuel'));assert(note.includes('moyenne 2,25 m'));
+   assert($('waterHint').textContent.includes(mode==='chatillon'?'2,26 m':'2,25 m'),'manual bief measurement cannot be overwritten by simulated summary');
+   assert.equal(alphas.includes(.45),source!=='sondeur','only virtual points are attenuated');
+  }
+  assert.equal($('manualWater').closest('.waterCard').hidden,false);
+  assert.equal($('editPanel').hidden,false);
+  $('manualWater').open=true;$('measureDate').value='2026-12-10';$('measureHeight').value='1,68';$('addMeasure').click();
+  for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));
+  assert($('manualWaterStatus').textContent.includes(mode==='chatillon'?'transmis':'enregistré sur cet appareil'));
+  assert($('waterHint').textContent.includes('1,68 m'),'manual value displayed immediately');
+  assert($('waterHint').textContent.includes('manuel'));
+  if(mode==='chatillon')assert.deepEqual(writes,[{date:'2026-12-10',hauteur:1.68}]);
+  else{
+   assert.deepEqual(writes,[],'no foreign measurement sent to the Chatillon bief');
+   assert.equal(JSON.parse(w.localStorage.getItem('monbateau_manual_boat_v1'))[0].height,1.68);
+  }
+  $('measureHeight').value=' ';$('addMeasure').click();assert($('manualWaterStatus').textContent.includes('valide'));
+  assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 }
-(async()=>{for(const mode of ['chatillon','gps','saved'])for(const source of ['test','carried'])await scenario(mode,source);console.log('PASS: test/carried min-max-mean, attenuated points and chart for all locations');})().catch(e=>{console.error(e);process.exit(1);});
+(async()=>{for(const mode of ['chatillon','gps','saved'])for(const source of ['test','carried','sondeur','empty'])await scenario(mode,source);console.log('PASS: manual and sonar summaries in the same card, observed values outrank simulated ones, local/shared isolation and empty-sonar fallback');})().catch(e=>{console.error(e);process.exit(1);});
