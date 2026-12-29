@@ -142,3 +142,11 @@ for(const [family,spec] of Object.entries(C.MODELS)){
   assert.ok(Math.abs(projectedLength-75)<.01,'screen span independent of pitch and heading');
  }
 }
+
+// Verify the exact dimensions of every real sprite, not just its SVG container.
+for(const family of Object.keys(C.MODELS)){
+ const png=require('node:fs').readFileSync('app/src/main/assets/models/'+family+'_profile.png');
+ for(const size of [42,88,220]){
+  const profile=C.profileSize(family,size);assert.equal(profile.viewWidth,png.readUInt32BE(16));assert.equal(profile.viewHeight,png.readUInt32BE(20));assert.equal(profile.width,size);assert.ok(Math.abs(profile.height-size*profile.viewHeight/profile.viewWidth)<=.5);
+ }
+}

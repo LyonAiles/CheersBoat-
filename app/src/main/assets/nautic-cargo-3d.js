@@ -24,6 +24,10 @@
   secours:{length:9,beam:3.4,high:'secours',low:'secours_lod',highCost:236,lowCost:184,range:[3,100,1,30]},
   bac:{length:65,beam:13,high:'bac',low:'bac_lod',highCost:244,lowCost:224,range:[10,150,3,35]}
  };
+ // Exact bounds of the 15 bundled, tightly cropped profile PNGs. The
+ // unknown-heading view must fit those bounds, not a generic 4:3 canvas.
+ const PROFILE_HEIGHTS=Object.freeze({cargo:47,passager:55,plaisance:58,voilier:154,peche:69,militaire:50,remorqueur:60,service:70,drague:67,catamaran:63,citerne:44,pousseur:96,croisiere:47,secours:78,bac:49});
+ function profileSize(family,lengthPixels){const h=PROFILE_HEIGHTS[family];if(!h)return null;const width=Math.max(1,Math.round(lengthPixels));return {width,height:Math.max(1,Math.round(width*h/154)),viewWidth:154,viewHeight:h};}
  function family(type){
   if(!Number.isInteger(type))return null;
   if(type>=70&&type<=79)return 'cargo';
@@ -285,6 +289,6 @@
   get('vesselGalleryBack').onclick=()=>{clean();back?.();};select.onchange=()=>{view={angle:25,elevation:28,zoom:1};dirty=true;};
   frame=root.requestAnimationFrame(draw);
  }
- const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS,screenSpan,galleryMatrix,galleryGesture,openGallery};
+ const api={decode,eligible,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS,profileSize,screenSpan,galleryMatrix,galleryGesture,openGallery};
  if(typeof module!=='undefined')module.exports=api;else root.NauticCargo3D=api;
 })(typeof window!=='undefined'?window:globalThis);
