@@ -16,15 +16,15 @@ import org.json.JSONObject;
 /** A per-camera interrupted installation, encrypted locally with an Android Keystore key.
  * It is never used for ordinary streaming until a real frame has been confirmed. */
 final class CameraInstallationDraft {
- static final int INSTALL=1,ACCOUNT=2,CREDENTIALS=3,WIFI=4;
+ static final int INSTALL=1,NETWORK=2,CREDENTIALS=3,SEARCH=4;
  private static final String ALIAS="cheersboat.camera.installation.v1", PREF="nautic_camera_installation";
  int step=INSTALL,port=554;
  boolean noAuth=false;
  String user="",password="",host="",path="",mode=CameraTransportPolicy.TCP;
  boolean accountReady(){return noAuth||(!user.trim().isEmpty()&&!password.isEmpty());}
- void confirmInstallation(){step=ACCOUNT;}
- void confirmAccount(boolean anonymous){noAuth=anonymous;step=anonymous?WIFI:CREDENTIALS;}
- boolean confirmCredentials(){if(!accountReady())return false;step=WIFI;return true;}
+ void confirmInstallation(){step=NETWORK;}
+ void confirmNetwork(){if(step==NETWORK)step=CREDENTIALS;}
+ boolean confirmCredentials(){if(!accountReady())return false;step=SEARCH;return true;}
  private static SecretKey key()throws Exception{
   KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
   java.security.Key existing=store.getKey(ALIAS,null);if(existing instanceof SecretKey)return (SecretKey)existing;
@@ -38,9 +38,9 @@ final class CameraInstallationDraft {
    String[] fields=sealed.split(":",2);Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(fields[0],Base64.NO_WRAP)));
    cipher.updateAAD(("camera:"+slot).getBytes(StandardCharsets.UTF_8));
    JSONObject data=new JSONObject(new String(cipher.doFinal(Base64.decode(fields[1],Base64.NO_WRAP)),StandardCharsets.UTF_8));
-   CameraInstallationDraft d=new CameraInstallationDraft();d.step=Math.max(INSTALL,Math.min(WIFI,data.optInt("step",INSTALL)));d.noAuth=data.optBoolean("noAuth",false);
+   CameraInstallationDraft d=new CameraInstallationDraft();d.step=Math.max(INSTALL,Math.min(SEARCH,data.optInt("step",INSTALL)));d.noAuth=data.optBoolean("noAuth",false);
    d.user=data.optString("user","");d.password=data.optString("password","");d.host=data.optString("host","");d.port=data.optInt("port",554);d.path=data.optString("path","");d.mode=data.optString("mode",CameraTransportPolicy.TCP);
-   if(d.step==WIFI&&!d.accountReady())d.step=CREDENTIALS;
+   if(d.step==SEARCH&&!d.accountReady())d.step=CREDENTIALS;
    return d;
   }catch(Exception ignored){return null;}
  }
