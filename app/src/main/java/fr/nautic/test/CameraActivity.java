@@ -47,23 +47,47 @@ public class CameraActivity extends Activity {
  private boolean wizardActive=false,draftWarning=false;
  private final java.util.List<CameraNetworkDiscovery.Result> recoveryCandidates=new java.util.ArrayList<>();
  private int recoveryPosition;
- private boolean watchAfterVerify,checkingRememberedWatch,awaitingCandidate,scanComplete;
+ private boolean watchAfterVerify,checkingRememberedWatch,awaitingCandidate,scanComplete,accountRejected,returningFromWifi;
  private TextView scanMessage;
  private boolean recoveringAddress(){return !equipmentSearch();}
  private void presentNextRecovery(int generation){
   if(!currentScan(generation)||previewDialog!=null||!awaitingCandidate)return;
+  // Finish discovering IP addresses before asking for or testing account details.
+  if(!scanComplete)return;
+  if(recoveryCandidates.isEmpty()){searchOutcome(tr("Aucune caméra RTSP accessible. Vérifie le point d’accès et le réseau des caméras."),true);return;}
+  loadInstallationDraft(cameraIndex);
+  if(!(wizardActive?installationDraft.accountReady():hasCameraAccount())){requestAccount(false);return;}
   if(recoveryPosition<recoveryCandidates.size()){
    awaitingCandidate=false;
    CameraNetworkDiscovery.Result candidate=recoveryCandidates.get(recoveryPosition++);
    verifyCandidate(candidate.host,candidate.port,cameraIndex,true,generation);
-  }else if(scanComplete&&scanMessage!=null)scanMessage.setText(tr("Aucune caméra confirmée."));
+  }else if(accountRejected)requestAccount(true);
+  else searchOutcome(tr("Aucune caméra confirmée."),false);
  }
- private void simpleSearchScreen(String message){
+ private LinearLayout simpleSearchScreen(String message){
   root.removeAllViews();
   LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setGravity(Gravity.CENTER);column.setPadding(dp(24),dp(24),dp(24),dp(24));column.setBackgroundColor(0xff091c2b);
   root.addView(column,new FrameLayout.LayoutParams(-1,-1));
   scanMessage=wizardText(column,message,20);
-  wizardButton(column,tr("Annuler"),()->finish());
+  wizardButton(column,tr("Annuler"),()->finish());return column;
+ }
+ private void searchOutcome(String message,boolean wifi){
+  LinearLayout column=simpleSearchScreen(message);
+  View cancel=column.getChildAt(column.getChildCount()-1);column.removeView(cancel);
+  if(wifi)wizardButton(column,tr("Ouvrir les réglages Wi-Fi"),()->{returningFromWifi=true;openWifiSettings();});
+  wizardButton(column,tr("Rechercher"),()->{scanInterrupted=true;showDiscovery();});
+  column.addView(cancel);
+ }
+ private void openWifiSettings(){try{startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));}catch(Exception ignored){}}
+ private String currentWifiName(){
+  try{
+   android.net.wifi.WifiManager wifi=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+   android.net.wifi.WifiInfo info=wifi==null?null:wifi.getConnectionInfo();
+   String name=info==null?null:info.getSSID();
+   if(name==null||name.isEmpty()||"<unknown ssid>".equalsIgnoreCase(name))return "";
+   if(name.startsWith("\"")&&name.endsWith("\""))name=name.substring(1,name.length()-1);
+   return name;
+  }catch(Exception ignored){return "";}
  }
  private void checkRememberedWatch(){
   stopScan();discovering=true;scanInterrupted=false;settingUp=false;checkingRememberedWatch=true;
@@ -173,8 +197,8 @@ public class CameraActivity extends Activity {
   if(settingsOnly){configure();return;}
   if(!discover&&(baseUrl==null||!baseUrl.startsWith("rtsp://")))discover=true;
   root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);setContentView(root);
-  if(watchAfterVerify&&hasConfiguredCamera()&&hasCameraAccount()){checkRememberedWatch();return;}
-  if(discover){if(equipmentSearch())showDiscovery();else if(!hasConfiguredCamera()||!hasCameraAccount())showCameraSetup();else showDiscovery();return;}
+  if(watchAfterVerify&&hasConfiguredCamera()&&hasCameraAccount()&&!savedWifiChanged()){checkRememberedWatch();return;}
+  if(discover){if(equipmentSearch())showDiscovery();else if(!hasConfiguredCamera()||!hasCameraAccount()||savedWifiChanged())showCameraSetup();else showDiscovery();return;}
   if(!hasCameraAccount()){showCameraSetup();return;}
   openCamera();
  }
@@ -183,8 +207,12 @@ public class CameraActivity extends Activity {
   else buildViews();
  }
  private boolean equipmentSearch(){return getIntent().getBooleanExtra("chooseCamera",false)&&!wizardActive;}
+ private boolean savedWifiChanged(){
+  String saved=getSharedPreferences(PREF,MODE_PRIVATE).getString("wifiName"+cameraIndex,""),current=currentWifiName();
+  return !saved.isEmpty()&&!current.isEmpty()&&!saved.equals(current);
+ }
  private boolean hasConfiguredCamera(){return cameraConfig().optString("cam"+cameraIndex,"").trim().toLowerCase(java.util.Locale.ROOT).startsWith("rtsp://");}
- private boolean hasCameraAccount(){String u=credential("username"),p=credential("password");return (!u.isEmpty()&&!p.isEmpty())||(u.isEmpty()&&getSharedPreferences(PREF,MODE_PRIVATE).contains("username"+cameraIndex));}
+ private boolean hasCameraAccount(){String u=credential("username"),p=credential("password");return (!u.trim().isEmpty()&&!p.isEmpty())||(u.isEmpty()&&p.isEmpty()&&getSharedPreferences(PREF,MODE_PRIVATE).contains("username"+cameraIndex));}
  private String cameraLabel(int slot){
   try{org.json.JSONObject settings=new org.json.JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}"));org.json.JSONObject camera=settings.optJSONObject("camera"+slot);if(camera!=null){String name=camera.optString("name","").trim();if(!name.isEmpty())return name;}}catch(Exception ignored){}
   return tr("Caméra")+" "+slot;
@@ -219,59 +247,69 @@ public class CameraActivity extends Activity {
  private Button wizardButton(LinearLayout form,String text,Runnable action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setMinHeight(dp(52));form.addView(b);b.setOnClickListener(v->action.run());return b;}
  private void openManufacturer(String pkg){Intent app=getPackageManager().getLaunchIntentForPackage(pkg);if(app!=null)startActivity(app);else{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id="+pkg)));}catch(Exception ignored){android.widget.Toast.makeText(this,tr("Installe d’abord l’application du fabricant depuis Google Play."),android.widget.Toast.LENGTH_LONG).show();}}}
  private void showCameraSetup(){
-  boolean editing=discovering&&hasConfiguredCamera()&&hasCameraAccount();
   wizardActive=true;loadInstallationDraft(cameraIndex);
-  if(editing||hasConfiguredCamera()&&hasCameraAccount()&&installationDraft.step==CameraInstallationDraft.INSTALL)installationDraft.step=CameraInstallationDraft.CREDENTIALS;
   renderInstallationStep();
  }
- private void renderInstallationStep(){
-  loadInstallationDraft(cameraIndex);persistInstallationDraft();settingUp=true;discovering=false;scanInterrupted=false;stopScan();release();releasePreview();root.removeAllViews();
+ private LinearLayout installationForm(){
+  settingUp=true;discovering=false;scanInterrupted=false;stopScan();release();releasePreview();root.removeAllViews();
   LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(16),dp(20),dp(12));form.setBackgroundColor(0xff091c2b);
   android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.setFillViewport(true);scroll.addView(form);root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-  int step=installationDraft.step;wizardText(form,cameraLabel(cameraIndex)+"  ·  "+step+"/5",15);
-  android.widget.ProgressBar bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(5);bar.setProgress(step);form.addView(bar,new LinearLayout.LayoutParams(-1,dp(8)));
-  if(step==CameraInstallationDraft.INSTALL){
-   wizardText(form,"📷  "+tr("Vois-tu déjà l’image de ta caméra ?"),23);
-   wizardText(form,tr("Dans l’application du fabricant, vérifie que la caméra est installée et que son image apparaît."),16);
-   wizardButton(form,tr("✓ Oui, je vois l’image"),()->{installationDraft.confirmInstallation();renderInstallationStep();});
-   Button notYet=new Button(this);notYet.setText(tr("Pas encore"));notYet.setAllCaps(false);form.addView(notYet);
-   LinearLayout guide=new LinearLayout(this);guide.setOrientation(LinearLayout.VERTICAL);guide.setVisibility(View.GONE);form.addView(guide);
-   notYet.setOnClickListener(v->guide.setVisibility(View.VISIBLE));
+  wizardText(form,cameraLabel(cameraIndex),15);return form;
+ }
+ private void renderInstallationStep(){
+  loadInstallationDraft(cameraIndex);
+  LinearLayout form=installationForm();
+  CameraNetworkDiscovery wifi=null;
+  try{wifi=CameraNetworkDiscovery.wifi(this);}catch(Exception ignored){}
+  if(wifi==null){
+   wizardText(form,tr("Wi-Fi local indisponible"),23);
+   wizardButton(form,tr("Ouvrir les réglages Wi-Fi"),()->{returningFromWifi=true;openWifiSettings();});
+   wizardButton(form,tr("Réessayer"),this::renderInstallationStep);
+  }else{
+   String name=currentWifiName();
+   wizardText(form,"📶  "+(name.isEmpty()?tr("Ta caméra est-elle connectée à ce Wi-Fi ?"):tr("Ta caméra est-elle connectée à :")+"\n"+name),23);
+   wizardButton(form,tr("Confirmer"),()->{installationDraft.wifiName=name;persistInstallationDraft();showDiscovery();});
+   wizardButton(form,tr("Ouvrir les réglages Wi-Fi"),()->{returningFromWifi=true;openWifiSettings();});
+   LinearLayout guide=new LinearLayout(this);guide.setOrientation(LinearLayout.VERTICAL);guide.setVisibility(View.GONE);
+   wizardButton(form,tr("Pas encore"),()->guide.setVisibility(View.VISIBLE));form.addView(guide);
    wizardText(guide,tr("Branche la caméra, ouvre son application puis utilise Ajouter une caméra. Suis ses instructions Wi-Fi jusqu’à l’image en direct."),16);
    wizardButton(guide,tr("Ouvrir l’application Tapo"),()->openManufacturer("com.tplink.iot"));
    wizardButton(guide,tr("Ouvrir l’application Smart Life / Tuya"),()->{Intent smart=getPackageManager().getLaunchIntentForPackage("com.tuya.smart");if(smart!=null)startActivity(smart);else openManufacturer("com.tuya.smartlife");});
-   wizardText(guide,tr("Reviens ici quand tu vois l’image, puis confirme."),15);
-  }else if(step==CameraInstallationDraft.ACCOUNT){
-   wizardText(form,"🔑  "+tr("As-tu un compte local pour cette caméra ?"),23);
-   wizardText(form,tr("Utilise le compte local de la caméra, pas le compte de l’application."),16);
-   wizardButton(form,tr("✓ Oui, j’ai mes identifiants"),()->{installationDraft.confirmAccount(false);renderInstallationStep();});
-   Button no=new Button(this);no.setText(tr("Non, pas encore"));no.setAllCaps(false);form.addView(no);
-   LinearLayout guide=new LinearLayout(this);guide.setOrientation(LinearLayout.VERTICAL);guide.setVisibility(View.GONE);form.addView(guide);no.setOnClickListener(v->guide.setVisibility(View.VISIBLE));cameraAccountHelp(guide);
-   wizardText(guide,tr("Reviens ici avec le nom et le mot de passe du compte caméra."),15);
-   wizardButton(form,tr("Caméra sans identifiant ni mot de passe"),()->{new AlertDialog.Builder(this).setMessage(tr("Choisis cette option uniquement si ton fabricant confirme que le flux RTSP est sans authentification.")).setPositiveButton(tr("Confirmer"),(d,w)->{installationDraft.confirmAccount(true);renderInstallationStep();}).setNegativeButton(tr("Annuler"),null).show();});
-  }else if(step==CameraInstallationDraft.CREDENTIALS){
-   wizardText(form,"🔑  "+tr("Renseigne ton compte caméra"),23);
-   EditText user=new EditText(this);user.setSingleLine(true);user.setHint(tr("Identifiant du compte caméra"));user.setText(installationDraft.user);form.addView(user);
-   EditText pass=new EditText(this);pass.setSingleLine(true);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);pass.setHint(tr("Mot de passe caméra"));pass.setText(installationDraft.password);form.addView(pass);passwordVisibility(form,pass,true);
-   wizardText(form,tr("Tes saisies restent sur cet appareil, même si tu interromps l’installation."),14);
-   Button next=wizardButton(form,tr("Suivant"),()->{if(!installationDraft.confirmCredentials())return;android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(keyboard!=null)keyboard.hideSoftInputFromWindow(user.getWindowToken(),0);renderInstallationStep();});
-   next.setVisibility(installationDraft.accountReady()?View.VISIBLE:View.GONE);
-   android.text.TextWatcher remember=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){installationDraft.noAuth=false;installationDraft.user=user.getText().toString();installationDraft.password=pass.getText().toString();next.setVisibility(installationDraft.accountReady()?View.VISIBLE:View.GONE);scheduleDraft();}public void afterTextChanged(android.text.Editable e){}};
-   user.addTextChangedListener(remember);pass.addTextChangedListener(remember);
-   wizardButton(form,tr("Où trouver mes identifiants ?"),()->{installationDraft.step=CameraInstallationDraft.ACCOUNT;renderInstallationStep();});
-  }else{
-   wizardText(form,"📶  "+tr("Le même réseau Wi-Fi"),23);
-   wizardText(form,tr("Connecte le téléphone et les caméras au même Wi-Fi."),16);
-   wizardText(form,tr("Avec un autre smartphone : active son point d’accès Wi-Fi et connecte les caméras et cet appareil à ce réseau."),16);
-   TextView state=wizardText(form,"",15);
-   wizardButton(form,tr("Ouvrir les réglages Wi-Fi"),()->{try{startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));}catch(Exception ignored){}});
-   wizardButton(form,tr("✓ Elles sont sur le même Wi-Fi : rechercher"),()->{
-    if(!installationDraft.accountReady()){installationDraft.step=CameraInstallationDraft.CREDENTIALS;renderInstallationStep();return;}
-    try{if(CameraNetworkDiscovery.wifi(this)==null){state.setText(tr("Wi-Fi local indisponible"));return;}}catch(Exception error){state.setText(tr("Réseau Wi-Fi trop étendu ou non pris en charge."));return;}
-    persistInstallationDraft();showDiscovery();});
   }
-  if(step>CameraInstallationDraft.INSTALL)wizardButton(form,tr("Étape précédente"),()->{installationDraft.step=step==CameraInstallationDraft.WIFI&&installationDraft.noAuth?CameraInstallationDraft.ACCOUNT:step-1;renderInstallationStep();});
-  wizardButton(form,tr("Reprendre plus tard"),()->{persistInstallationDraft();finish();});
+  wizardButton(form,tr("Annuler"),()->finish());
+ }
+ private void requestAccount(boolean rejected){
+  wizardActive=true;loadInstallationDraft(cameraIndex);
+  if(rejected){installationDraft.noAuth=false;}
+  renderAccountStep(false,rejected);
+ }
+ private void renderAccountStep(boolean password,boolean rejected){
+  LinearLayout form=installationForm();
+  if(rejected)wizardText(form,tr("Identifiants caméra refusés"),16);
+  wizardText(form,password?tr("Mot de passe caméra"):tr("Nom du compte caméra"),23);
+  EditText field=new EditText(this);field.setSingleLine(true);
+  if(password)field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+  field.setText(password?installationDraft.password:installationDraft.user);form.addView(field);
+  if(password)passwordVisibility(form,field,true);
+  Button next=wizardButton(form,tr(password?"Rechercher":"Suivant"),()->{
+   if(password?!installationDraft.accountReady():installationDraft.user.trim().isEmpty())return;
+   persistInstallationDraft();
+   android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(keyboard!=null)keyboard.hideSoftInputFromWindow(field.getWindowToken(),0);
+   if(!password){renderAccountStep(true,false);return;}
+   // Reuse discovered IPs on the same Wi-Fi; never wait for another blind search.
+   CameraNetworkDiscovery now=null;try{now=CameraNetworkDiscovery.wifi(this);}catch(Exception ignored){}
+   if(now==null||discoveryNetwork==null||recoveryCandidates.isEmpty()||!now.network.equals(discoveryNetwork.network)||!now.range.contains(recoveryCandidates.get(0).host)){renderInstallationStep();return;}
+   discovering=true;settingUp=false;scanInterrupted=false;accountRejected=false;recoveryPosition=0;awaitingCandidate=true;scanComplete=true;
+   simpleSearchScreen(tr("Vérification de la vidéo…"));presentNextRecovery(scanGeneration);
+  });
+  next.setVisibility((password?installationDraft.accountReady():!installationDraft.user.trim().isEmpty())?View.VISIBLE:View.GONE);
+  field.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){
+   installationDraft.noAuth=false;if(password)installationDraft.password=s.toString();else installationDraft.user=s.toString();
+   next.setVisibility((password?installationDraft.accountReady():!installationDraft.user.trim().isEmpty())?View.VISIBLE:View.GONE);scheduleDraft();
+  }public void afterTextChanged(android.text.Editable e){}});
+  LinearLayout guide=new LinearLayout(this);guide.setOrientation(LinearLayout.VERTICAL);guide.setVisibility(View.GONE);
+  wizardButton(form,tr("Je ne sais pas"),()->guide.setVisibility(View.VISIBLE));form.addView(guide);cameraAccountHelp(guide);
+  wizardButton(form,tr("Annuler"),()->{persistInstallationDraft();finish();});
  }
  private void configure(){
   LinearLayout form=new LinearLayout(this);form.setPadding(dp(24),dp(8),dp(24),0);form.setOrientation(LinearLayout.VERTICAL);
@@ -491,8 +529,7 @@ public class CameraActivity extends Activity {
  private boolean currentScan(int generation){return generation==scanGeneration&&discovering&&!isFinishing()&&!isDestroyed();}
  private void showDiscovery(){
   if(discovering&&!scanInterrupted)return;
-  if(wizardActive&&(installationDraft==null||installationDraft.step!=CameraInstallationDraft.WIFI||!installationDraft.accountReady())){renderInstallationStep();return;}
-  stopScan();recoveryCandidates.clear();recoveryPosition=0;awaitingCandidate=true;scanComplete=false;checkingRememberedWatch=false;scanInterrupted=false;settingUp=false;discovering=true;release();releasePreview();root.removeAllViews();
+  stopScan();recoveryCandidates.clear();recoveryPosition=0;awaitingCandidate=true;scanComplete=false;accountRejected=false;checkingRememberedWatch=false;scanInterrupted=false;settingUp=false;discovering=true;release();releasePreview();root.removeAllViews();
   final boolean equipment=equipmentSearch();
   final LinearLayout results=new LinearLayout(this);results.setOrientation(LinearLayout.VERTICAL);
   final TextView scanProgress;
@@ -508,7 +545,7 @@ public class CameraActivity extends Activity {
   }
   try{discoveryNetwork=CameraNetworkDiscovery.wifi(this);}catch(IllegalArgumentException ex){scanProgress.setText(tr("Réseau Wi-Fi trop étendu ou non pris en charge."));return;}
   catch(Exception ex){discoveryNetwork=null;}
-  if(discoveryNetwork==null){scanProgress.setText(tr("Wi-Fi local indisponible"));return;}
+  if(discoveryNetwork==null){if(!equipment)searchOutcome(tr("Wi-Fi local indisponible"),true);else scanProgress.setText(tr("Wi-Fi local indisponible"));return;}
   final CameraNetworkDiscovery network=discoveryNetwork;
   org.json.JSONObject cfg=cameraConfig();java.util.List<String> known=new java.util.ArrayList<>();
   java.util.List<Integer> ports=new java.util.ArrayList<>();ports.add(554);
@@ -596,7 +633,7 @@ public class CameraActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle(automatic?cameraLabel(slot):cameraLabel(slot)+" — "+host+":"+port).setView(scroll).setPositiveButton(tr(automatic?"Valider":"Mémoriser et ouvrir"),null).setNegativeButton(tr("Annuler"),(d,w)->{if(automatic)finish();}).setNeutralButton(automatic&&!checkingRememberedWatch?tr("Caméra suivante"):null,null).create();
   previewDialog=dialog;if(automatic)dialog.setOnCancelListener(d->finish());dialog.setOnDismissListener(d->{if(previewDialog==dialog){previewDialog=null;persistInstallationDraft();releasePreview();}});dialog.show();
   if(automatic&&!checkingRememberedWatch)dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{awaitingCandidate=true;dialog.dismiss();root.post(()->presentNextRecovery(generation));});
-  Button save=dialog.getButton(AlertDialog.BUTTON_POSITIVE);save.setEnabled(false);save.setVisibility(View.GONE);
+  Button save=dialog.getButton(AlertDialog.BUTTON_POSITIVE);save.setEnabled(false);save.setVisibility(View.GONE);if(automatic)dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setVisibility(View.GONE);
   final String[] verified={null,null,null,null};
   android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){save.setEnabled(false);save.setVisibility(View.GONE);verified[0]=null;releasePreview();if(remembered)return;if(!installationDraft.noAuth||user.length()>0||pass.length()>0){installationDraft.user=user.getText().toString();installationDraft.password=pass.getText().toString();installationDraft.noAuth=false;}installationDraft.path=path.getText().toString();scheduleDraft();}public void afterTextChanged(android.text.Editable e){}};
   user.addTextChangedListener(invalidate);pass.addTextChangedListener(invalidate);path.addTextChangedListener(invalidate);
@@ -617,7 +654,7 @@ public class CameraActivity extends Activity {
    try{
     ExoPlayer player=new ExoPlayer.Builder(CameraActivity.this,new DefaultRenderersFactory(CameraActivity.this).setEnableDecoderFallback(true)).build();previewPlayer=player;previewView=view;view.setPlayer(player);player.setVolume(0);
     player.addListener(new Player.Listener(){
-     @Override public void onRenderedFirstFrame(){if(previewPlayer!=player)return;verified[0]=address;verified[1]=u;verified[2]=pw;verified[3]=actualMode;if(checkingRememberedWatch){checkingRememberedWatch=false;dialog.dismiss();activateVerifiedWatch();return;}info.setText(automatic?tr("Vérifie l’image avant de mémoriser l’adresse."):tr("Vidéo vérifiée")+" · "+suffix+" · "+actualMode);save.setEnabled(true);save.setVisibility(View.VISIBLE);try{scanStatuses.put(host,"camera");persistScan();}catch(Exception ignored){}}
+     @Override public void onRenderedFirstFrame(){if(previewPlayer!=player)return;verified[0]=address;verified[1]=u;verified[2]=pw;verified[3]=actualMode;if(checkingRememberedWatch){checkingRememberedWatch=false;dialog.dismiss();activateVerifiedWatch();return;}info.setText(automatic?tr("Vérifie l’image avant de mémoriser l’adresse."):tr("Vidéo vérifiée")+" · "+suffix+" · "+actualMode);save.setEnabled(true);save.setVisibility(View.VISIBLE);if(automatic)dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setVisibility(View.VISIBLE);try{scanStatuses.put(host,"camera");persistScan();}catch(Exception ignored){}}
      @Override public void onPlayerError(PlaybackException e){if(previewPlayer!=player)return;boolean hadFrame=verified[0]!=null;fail(suffix,actualMode,mayRetryQuality&&!hadFrame,mayRetryTransport&&!hadFrame,CameraRtspFailure.status(e),e.getErrorCodeName());}
      @Override public void onPlaybackStateChanged(int state){if(previewPlayer==player&&state==Player.STATE_READY&&verified[0]==null)info.setText(automatic?tr("Vérification de la vidéo…"):tr("Flux reçu, attente de la première image…")+" "+suffix);}
     });
@@ -640,12 +677,13 @@ public class CameraActivity extends Activity {
     tr("Vidéo inaccessible : vérifie les identifiants et le chemin RTSP.");
    // Only the protocol status and public Media3 error name are exposed, never URI or passwords.
    if(checkingRememberedWatch){checkingRememberedWatch=false;dialog.dismiss();scanInterrupted=true;root.post(()->showDiscovery());return;}
+   if(automatic){accountRejected|=CameraRtspFailure.authentication(response);awaitingCandidate=true;dialog.dismiss();root.post(()->presentNextRecovery(generation));return;}
    if(!automatic){if(CameraRtspFailure.authentication(response))accountFields.setVisibility(View.VISIBLE);else advanced.setVisibility(View.VISIBLE);}info.setText(automatic?message:message+" · "+(response>0?"RTSP "+response+" · ":"")+code+" · "+suffix+" · "+mode);
   }
  }
  PreviewAttempt attempt=new PreviewAttempt();
  transport.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-  public void onItemSelected(android.widget.AdapterView<?> parent,View item,int position,long id){if(installationDraft==null||remembered)return;installationDraft.mode=String.valueOf(transport.getSelectedItem());scheduleDraft();if(previewPlayer!=null){save.setEnabled(false);save.setVisibility(View.GONE);verified[0]=null;releasePreview();}}
+  public void onItemSelected(android.widget.AdapterView<?> parent,View item,int position,long id){if(installationDraft==null||remembered||automatic)return;installationDraft.mode=String.valueOf(transport.getSelectedItem());scheduleDraft();if(previewPlayer!=null){save.setEnabled(false);save.setVisibility(View.GONE);verified[0]=null;releasePreview();}}
   public void onNothingSelected(android.widget.AdapterView<?> parent){}
  });
  test.setOnClickListener(v->attempt.start(path.getText().toString().trim(),String.valueOf(transport.getSelectedItem()),true,true));
@@ -660,6 +698,7 @@ public class CameraActivity extends Activity {
    android.content.SharedPreferences.Editor credentials=getSharedPreferences(PREF,MODE_PRIVATE).edit().putString("username"+slot,user).putString("password"+slot,password);
    String verifiedPath=Uri.parse(url).getPath();
    if(CameraStreamPolicy.hasTapoQualityPair(verifiedPath))credentials.putBoolean("quality."+slot+(("/stream6".equals(verifiedPath)||"/stream7".equals(verifiedPath))?".mobile":".fixed"),"/stream2".equals(verifiedPath)||"/stream7".equals(verifiedPath));
+   String wifiName=currentWifiName();if(!wifiName.isEmpty())credentials.putString("wifiName"+slot,wifiName);
    credentials.apply();
    CameraNetworkDiscovery.rememberTransport(this,Uri.parse(url),mode);
    cameraIndex=slot;baseUrl=url;autoSearchUsed=true;settingUp=false;discovering=false;wizardActive=false;draftHandler.removeCallbacks(writeDraftTask);CameraInstallationDraft.clear(this,slot);draftSlot=0;installationDraft=null;stopScan();releasePreview();
@@ -672,7 +711,7 @@ public class CameraActivity extends Activity {
  private void releasePreview(){if(previewPlayer!=null){ExoPlayer player=previewPlayer;previewPlayer=null;if(previewView!=null){previewView.setPlayer(null);previewView=null;}player.release();}}
  private void release(){for(int i=0;i<2;i++)if(players[i]!=null){ExoPlayer player=players[i];players[i]=null;views[i].setPlayer(null);player.release();}}
  @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);if(controls!=null)controls.close();if(!settingsOnly&&!settingUp&&!discovering&&root!=null&&views[0]!=null)buildViews();}
- @Override protected void onStart(){super.onStart();activityStopped=false;trematageReceiver=TrematageAlerts.attach(this);int lens=mobileOnly?1:0;if(discovering&&scanInterrupted)showDiscovery();else if(root!=null&&!settingsOnly&&!settingUp&&!discovering&&views[lens]!=null&&players[lens]==null)buildViews();}
+ @Override protected void onStart(){super.onStart();activityStopped=false;trematageReceiver=TrematageAlerts.attach(this);int lens=mobileOnly?1:0;if(returningFromWifi){returningFromWifi=false;if(!equipmentSearch())showCameraSetup();else{scanInterrupted=true;showDiscovery();}}else if(discovering&&scanInterrupted)showDiscovery();else if(root!=null&&!settingsOnly&&!settingUp&&!discovering&&views[lens]!=null&&players[lens]==null)buildViews();}
  @Override protected void onStop(){persistInstallationDraft();activityStopped=true;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}if(controls!=null)controls.close();release();if(discovering){scanInterrupted=true;stopScan();}if(previewDialog!=null)previewDialog.dismiss();releasePreview();super.onStop();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
   super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.apply(this);
