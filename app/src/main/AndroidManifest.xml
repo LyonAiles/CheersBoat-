@@ -19,6 +19,7 @@
   <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
   <package android:name="com.tplink.iot"/>
   <package android:name="com.tuya.smart"/>
+  <package android:name="com.tuya.smartlife"/>
   <package android:name="fr.scssentinel.iscssentinel"/>
  </queries>
  <application android:resizeableActivity="true" android:label="CheersBoat" android:icon="@drawable/ic_cheersboat" android:roundIcon="@drawable/ic_cheersboat" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="true">

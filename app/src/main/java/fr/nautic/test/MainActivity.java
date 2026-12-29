@@ -681,7 +681,8 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void openCameraOrientations(int index){
    if(index>=1&&index<=3)runOnUiThread(()->showCameraOrientations(index));
   }
-  @JavascriptInterface public void toggleTrematage(){runTrematage(false);}
+  @JavascriptInterface public boolean trematageCameraConfigured(){try{return TrematageAccess.address(MainActivity.this,TrematageAccess.index(MainActivity.this)).startsWith("rtsp://");}catch(Exception e){return false;}}
+  @JavascriptInterface public void toggleTrematage(){if(!trematageCameraConfigured()){runOnUiThread(()->{js("nauticTrematageResult","");discoverForCamera(TrematageAccess.index(MainActivity.this));});return;}runTrematage(false);}
   private void runTrematage(boolean recover){
    if(!trematageBusy.compareAndSet(false,true)){js("nauticTrematageResult","Une commande Trématage est déjà en cours");return;}
    OperationLog.add(MainActivity.this,44,"PTZ","REQ");
@@ -699,7 +700,7 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public void openTrematageCamera(){runOnUiThread(()->{try{
    int index=TrematageAccess.index(MainActivity.this);String address=TrematageAccess.address(MainActivity.this,index);
-   if(!address.startsWith("rtsp://")){toast("Configurer la TC47 dans Paramètres");return;}
+   if(!address.startsWith("rtsp://")){discoverForCamera(index);return;}
    Intent i=new Intent(MainActivity.this,CameraActivity.class);i.putExtra("url",address);i.putExtra("cameraIndex",index);i.putExtra("mobileOnly",true);i.putExtra("autoControls",true);startActivity(i);
   }catch(Exception e){toast("Caméra mobile indisponible");}});}
   // SharedPreferences est indépendant du stockage WebView (file://).
@@ -897,7 +898,7 @@ public class MainActivity extends Activity {
    Intent i=new Intent(MainActivity.this,CameraActivity.class);i.putExtra("settings",true);i.putExtra("cameraIndex",index);startActivity(i);
   });}
   @JavascriptInterface public void openCameraMosaic(){runOnUiThread(()->startActivity(new Intent(MainActivity.this,CameraMosaicActivity.class)));}
-  @JavascriptInterface public void openDashboardCamera(int index){runOnUiThread(()->{try{if(index!=1&&index!=3)return;int sourceIndex=index;String address=TrematageAccess.address(MainActivity.this,sourceIndex);if(address==null||!address.startsWith("rtsp://")){discoverForCamera(sourceIndex);return;}Intent i=new Intent(MainActivity.this,CameraActivity.class);i.putExtra("url",address);i.putExtra("cameraIndex",sourceIndex);i.putExtra("singleCamera",true);startActivity(i);}catch(Exception e){toast("Caméra indisponible");}});}
+  @JavascriptInterface public void openDashboardCamera(int index){runOnUiThread(()->{try{if(index<1||index>3)return;int sourceIndex=index;String address=TrematageAccess.address(MainActivity.this,sourceIndex);if(address==null||!address.startsWith("rtsp://")){discoverForCamera(sourceIndex);return;}Intent i=new Intent(MainActivity.this,CameraActivity.class);i.putExtra("url",address);i.putExtra("cameraIndex",sourceIndex);i.putExtra("singleCamera",true);startActivity(i);}catch(Exception e){toast("Caméra indisponible");}});}
   @JavascriptInterface public void openRtspForCamera(String address,int index){runOnUiThread(()->{
    if(address==null||!address.startsWith("rtsp://")){discoverForCamera(index);return;}
    Intent i=new Intent(MainActivity.this,CameraActivity.class);

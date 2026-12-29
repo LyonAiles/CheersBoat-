@@ -51,9 +51,19 @@
   const gauges=document.querySelector('#app .gauges');if(gauges&&$('speedCard'))gauges.insertBefore(trematage,$('speedCard'));
  };
  window.nauticArrangeDashboard();
- const camera42=$('cam2Card'),open42=camera42?.onclick;
+ const camera42=$('cam2Card');
  let pending42=false;
- window.nauticBindCamera42=()=>{for(const index of [1,3]){const card=$('cam'+index+'Card');if(!card)continue;card.onclick=()=>call('openDashboardCamera',index);card.oncontextmenu=e=>{e.preventDefault();call('openCameraMosaic');};card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();card.click();}};}if(camera42){camera42.onclick=()=>{if(pending42||!bridge)return;pending42=true;call('toggleCamera42');};camera42.oncontextmenu=e=>{e.preventDefault();if(open42)open42.call(camera42,e);};camera42.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();camera42.click();}};}};window.nauticBindCamera42();
+ // A configurable control has exactly one entry point; a hold must never
+ // invoke a different feature or trigger a second click on release.
+ window.nauticBindConfigurableControl=(node,action)=>{
+  let held=false;
+  node.onpointerdown=()=>{held=false;};
+  node.onclick=e=>{if(held){held=false;return;}action();};
+  node.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();if(!held){held=true;action();}};
+  node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();held=false;action();}};
+ };
+ window.nauticBindCamera42=()=>{for(const index of [1,2,3]){const card=$('cam'+index+'Card');if(card)window.nauticBindConfigurableControl(card,()=>call('openDashboardCamera',index));}};
+ window.nauticBindCamera42();
  window.nauticCamera42Result=message=>{pending42=false;if(camera42)camera42.title=message||'';refresh();previews();};
  let pending=false,pendingSince=0,lastAlert42=0,lastPresentedAlert=0,alertViewPending=false,alertTrace=null,alertWaitReason='',lastAlert=0,alarmUntil=0,activationUntil=0,resultUntil=0,resultText='';
  window.nauticAlertViewPresented=trace=>{
@@ -111,14 +121,14 @@
  }catch(e){}}
  trematage.onclick=()=>{if(pending)return;if(!bridge){$('trematageState').textContent='Application Android requise';return;}pending=true;pendingSince=Date.now();refresh();try{if(typeof bridge.toggleTrematage!=='function')throw new Error('Commande Trématage indisponible');call('toggleTrematage');}catch(e){window.nauticTrematageResult(e.message);}};
  window.nauticAISTrematage=()=>{
-  if(!bridge||pending)return false;
+  if(!bridge||pending||call('trematageCameraConfigured')===false)return false;
   try{const state=JSON.parse(call('trematageStatus')||'{}');
    if(state.active===true)return true;
    if(state.active!==false||state.busy!==false)return false;
    logOperation(44,'SEND','AIS AUTO');trematage.click();return true;
   }catch(_){return false;}
  };
- trematage.oncontextmenu=e=>e.preventDefault();
+ trematage.oncontextmenu=e=>{e.preventDefault();if(call('trematageCameraConfigured')===false)trematage.click();};
  trematage.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();trematage.click();}};
  window.nauticTrematageResult=message=>{pending=false;resultText=message||'';resultUntil=Date.now()+7000;refresh();previews();};
  window.nauticTrematageAlert=()=>{
@@ -335,8 +345,8 @@
   const settings=$('sondeurSettings');
   if(settings)new MutationObserver(previews).observe(settings,{attributes:true,attributeFilter:['hidden']});
  });
- window.nauticDashboardClick=id=>{if(id===qualityTool.id||id===medallionTool.id||id===axisTool.id||id===captureTool.id)$(id).click();else if(id===centerView)switchMapCamera();else if(mapViews.includes(id))activateMapView(id);else if(id==='trematagePreview')trematage.click();else $(id.replace('Body','Card'))?.click();};
- window.nauticDashboardHold=id=>{if(id===centerView)openAxisMenu();else if(id==='trematagePreview')return;else $(id.replace('Body','Card'))?.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));};
+ window.nauticDashboardClick=id=>{if(id===qualityTool.id||id===medallionTool.id||id===axisTool.id||id===captureTool.id)$(id).click();else if(id===centerView)switchMapCamera();else if(mapViews.includes(id))activateMapView(id);else if(id==='trematagePreview')trematage.click();else if(/^cam[123]Body$/.test(id))call('openDashboardCamera',Number(id[3]));else $(id.replace('Body','Card'))?.click();};
+ window.nauticDashboardHold=id=>{if(id===centerView)openAxisMenu();else if(/^cam[123]Body$/.test(id))window.nauticDashboardClick(id);else if(id==='trematagePreview'){if(call('trematageCameraConfigured')===false)trematage.click();}else $(id.replace('Body','Card'))?.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));};
  const clampCrop=value=>Number.isFinite(value)?Math.max(-1,Math.min(1,value)):0;
  const cropKey=camera=>'nautic-camera-crop-'+camera;
  const liveCrops=new Map();
