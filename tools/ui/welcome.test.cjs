@@ -15,7 +15,7 @@ assert.ok(f.w.document.getElementById('nauticWelcomeRaces'));assert.equal(f.w.do
 assert.ok(f.cls().contains('nautic-resume-attention'));
 f.preload();assert.equal(f.w.nauticStartupPending,false);assert.deepEqual(f.calls,['map']);assert.ok(f.cls().contains('nautic-startup'));
 assert.equal(f.w.document.getElementById('nauticWelcomeProgress').value,0);
-f.w.nauticStartupChartState('ready');f.tick(7500);assert.equal(f.w.document.getElementById('nauticWelcomeProgress').value,.5);let invites=0;f.w.NauticAndroid={inviteFriend:()=>invites++};f.w.document.getElementById('nauticWelcomeShare').click();assert.equal(invites,1);assert.ok(f.cls().contains('nautic-startup'),'ready map waits for the choice');
+f.w.nauticStartupChartState('ready');f.tick(7500);assert.equal(f.w.document.getElementById('nauticWelcomeProgress').value,.5);let invites=0;f.w.NauticAndroid={inviteFriend:()=>invites++};f.w.document.getElementById('nauticWelcomeShare').click();assert.equal(invites,1);const share=f.w.document.getElementById('nauticWelcomeShare');assert.equal(share.parentElement.className,'nautic-welcome-brand');assert.equal(share.querySelector('img').getAttribute('src'),'models/voilier_profile.png');assert.match(share.textContent,/Partager l’application/);assert.ok(f.cls().contains('nautic-startup'),'ready map waits for the choice');
 f.expire();assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);
 assert.equal(f.w.nauticStartupCameraPending,false);assert.deepEqual(f.calls,['map','cameras','visible']);
 assert.ok(f.cls().contains('nautic-resume-attention'),'loading completion never acknowledges 1045');f.w.nauticAcknowledgeResume();assert.ok(f.cls().contains('nautic-resume-acknowledged'));

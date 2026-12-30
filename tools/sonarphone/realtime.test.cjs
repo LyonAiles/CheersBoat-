@@ -15,7 +15,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   const style=w.document.createElement('style');style.textContent=fs.readFileSync('app/src/main/assets/nautic-sondeur.css','utf8');w.document.head.append(style);
   w.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
   const get=id=>w.document.getElementById(id),bars=w.document.querySelector('.sondeur-bars');
-  Object.defineProperty(bars,'clientWidth',{value:300});
+  Object.defineProperty(bars,'clientWidth',{value:300});const motions=[];bars.animate=(frames,options)=>{motions.push({frames,options});return {cancel(){}}};
   const canvas=w.document.querySelector('.sondeur-relief');
   Object.defineProperties(canvas,{clientWidth:{value:420},clientHeight:{value:300}});
   assert.deepEqual(connections,[],'no connection on app startup');
@@ -26,8 +26,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   send([{depth:2,time:1000},{depth:2,time:1001},{depth:1.2,time:1002},{depth:2,time:1003}]);
   await tick();
   assert.deepEqual([...bars.children].map(n=>n.dataset.depth),['2','2','1.2','2'],'duplicate values and a short shallow peak each retain their own bar');
-  const node=bars.children[1];send([{depth:2,time:1004}]);await tick();
-  assert.equal(bars.children[1],node,'existing DOM columns are reused');assert.equal(bars.children.length,5);
+  const digits=get('sondeurDepthValue').firstChild;const node=bars.children[1];send([{depth:2,time:1004}]);await tick();
+  assert.equal(bars.children[1],node,'existing DOM columns are reused');assert.equal(get('sondeurDepthValue').firstChild,digits,'identical value preserves text node');assert.equal(bars.children.length,5);assert.ok(motions.some(m=>m.frames[0].translate.endsWith('px 0px')),'real columns ease their position without changing heights');
   assert.equal(bars.children[4].style.width,'2px','direct mode does not squeeze arrivals into subpixel columns');
   assert.equal(get('sondeurLiveSmooth').checked,false,'no interpolated delay in direct mode');
   const total=()=>sounds.reduce((n,a)=>n+a.plays,0);
@@ -49,6 +49,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.equal(w.getComputedStyle(bars.lastElementChild).borderRadius,'0','square columns have no corner gaps');
   send([{depth:1.9,time:1010}]);await tick();
   await new Promise(resolve=>w.setTimeout(resolve,130));
+  assert.equal(get('sondeurDepth').dataset.reception,'valid','short batched arrival gap is not a missing frame');
+  await new Promise(resolve=>w.setTimeout(resolve,270));
   assert.equal(get('sondeurDepthValue').textContent,'1,90','absence keeps the number without an asterisk');
   assert.equal(get('sondeurDepth').dataset.reception,'absent');
   assert.equal(bars.lastElementChild.dataset.heldDepth,'1.9');
@@ -64,9 +66,15 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.deepEqual(connections,[true],'display change does not reconnect the hardware');
   assert(crest.some(([x,y])=>x===210&&Math.abs(y-210)<1e-8),'centre crest reflects the real 2.10 m sample');
   send([{depth:1.8,time:1021}]);await tick();
-  assert(crest.some(([x,y])=>x===210&&Math.abs(y-180)<1e-8),'front updates using the next real sample');
-  const beforeMissing=clears;send([{depth:null,time:1022}]);await tick();
-  assert(clears>beforeMissing);assert.deepEqual(crest,[],'no echo must not create a seabed');
+  assert(crest.some(([x,y])=>x===210&&Math.abs(y-180)<1e-8),'crossing prudence immediately reflects the shallow measurement');
+  send([{depth:2.1,time:1022}]);await tick();
+  assert.equal(get('sondeurDepthValue').textContent,'2,10','readout is immediately measured, not interpolated');
+  await new Promise(resolve=>w.setTimeout(resolve,220));
+  assert(crest.some(([x,y])=>x===210&&Math.abs(y-210)<1e-8),'frontal easing reaches the actual measurement');
+  const beforeMissing=clears;send([{depth:null,time:1023}]);await tick();
+  assert(clears>beforeMissing);assert.ok(crest.length,'held last known seabed is retained without flashing');
+  assert.match(w.document.querySelector('.sondeur-front-caption').textContent,/Dernier fond connu/);
+  assert.equal(get('sondeurDepth').dataset.receptionLabel,'Dernière mesure');
   send([{depth:2.1,time:1023}]);await tick();
   get('sondeurToggle').click();assert.equal(plot.hidden,true,'third click hides the graph');
   const count=bars.children.length;
@@ -89,6 +97,6 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert(bars.children.length>=2,'missing frames create columns even before cadence can be estimated');
   assert.equal(bars.lastElementChild.dataset.heldDepth,'8');
   assert.deepEqual(errors,[]);
-  console.log('PASS: packet batches preserve duplicates, shallow peaks and order; rendering reuses existing bars without animation');
+  console.log('PASS: packet batches preserve duplicates, shallow peaks and order; rendering reuses actual bars, holds digits and smooths the frontal view');
  }finally{dom.window.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

@@ -7,7 +7,7 @@
  html.classList.add('nautic-startup','nautic-startup-cameras','nautic-resume-attention');
  const intro=doc.createElement('div');intro.id='nauticStartupIntro';
  intro.innerHTML='<div class="nautic-welcome-brand"><strong><span aria-hidden="true">⚓</span> CheersBoat</strong><small>Navigation · AIS · Sondeur · Caméras</small></div>';
- const share=doc.createElement('button');share.id='nauticWelcomeShare';share.type='button';share.innerHTML='<span aria-hidden="true">✉</span>';share.onclick=()=>root.NauticAndroid?.inviteFriend?.();intro.append(share);
+ const share=doc.createElement('button');share.id='nauticWelcomeShare';share.type='button';share.innerHTML='<img src="models/voilier_profile.png" alt="" aria-hidden="true"><span>Partager l’application</span>';share.onclick=()=>root.NauticAndroid?.inviteFriend?.();intro.querySelector('.nautic-welcome-brand').append(share);
  const gallery=doc.createElement('div');gallery.className='nautic-welcome-gallery';
  const choices=doc.createElement('div');choices.className='nautic-welcome-choices';gallery.append(choices);intro.append(gallery);
  const mapButton=doc.createElement('button');mapButton.id='nauticWelcomeMap';mapButton.type='button';mapButton.className='nautic-welcome-race';
@@ -23,7 +23,7 @@
  function render(){
   if(!visible)return;
   intro.classList.toggle('nautic-welcome-waiting',!holding);
-  mapLabel.textContent=tr('Carte');share.title=tr('Proposer CheersBoat à un ami');share.setAttribute('aria-label',share.title);
+  mapLabel.textContent=tr('Carte');share.title=tr('Partager l’application');share.querySelector('span').textContent=share.title;share.setAttribute('aria-label',share.title);
   if(!holding&&state==='ready'){
    visible=false;clearTimeout(timer);root.nauticStartupChartHidden=false;intro.remove();html.classList.remove('nautic-startup','nautic-welcome-only');
    root.dispatchEvent(new Event('nauticstartupmap'));return;

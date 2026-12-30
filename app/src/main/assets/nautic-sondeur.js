@@ -162,11 +162,13 @@
   if(weatherCard)weatherCard.append(waterTemperature);
   waterTemperature.hidden=true;
   let waterTemperatureRaw=null;
+  // Avoid replacing the text node when the displayed value is unchanged.
+  function setText(node,value){if(node.textContent!==value)node.textContent=value;}
   function showWaterTemperature(){
     const lang=window.NauticCatalog?.language()||'fr',units=window.NauticUnits;
     const value=Number.isFinite(waterTemperatureRaw)?(units?.value(waterTemperatureRaw,'°C')??waterTemperatureRaw):null;
     const unit=units?.unit('°C')||'°C';
-    waterTemperature.textContent=(value===null?'—':value.toLocaleString({fr:'fr-FR',en:'en-GB',nl:'nl-NL'}[lang]||'fr-FR',{maximumFractionDigits:1}))+' '+unit;
+    setText(waterTemperature,(value===null?'—':value.toLocaleString({fr:'fr-FR',en:'en-GB',nl:'nl-NL'}[lang]||'fr-FR',{maximumFractionDigits:1}))+' '+unit);
   }
   const depthOutput=get('sondeurDepth');depthOutput.hidden=true;
   // Keep the depth in its own overlay, not in the collapsible menu.
@@ -800,11 +802,26 @@
     }
     return out;
   }
-  let frontFix=null, frontDistance=0, frontFrame=null, frontLast=0;
+  let frontFix=null, frontDistance=0, frontFrame=null, frontLast=0,frontMotion=null;
+  function frontAt(now){
+    if(!frontMotion)return null;
+    const t=Math.max(0,Math.min(1,(now-frontMotion.start)/Math.max(1,frontMotion.duration))),ease=t*t*(3-2*t);
+    return {depth:frontMotion.from+(frontMotion.to-frontMotion.from)*ease,delta:frontMotion.fromDelta+(frontMotion.toDelta-frontMotion.fromDelta)*ease};
+  }
+  function frontMoving(){return !!(frontMotion&&performance.now()<frontMotion.start+frontMotion.duration);}
+  function frontTarget(depth,delta){
+    const now=performance.now(),prior=frontAt(now);
+    if(frontMotion?.to===depth&&frontMotion?.toDelta===delta)return prior;
+    // A lower, newly dangerous reading must not be delayed by a visual transition.
+    const danger=prior&&((depth<settings.alert&&prior.depth>=settings.alert)||(depth<settings.caution&&prior.depth>=settings.caution));
+    const duration=!prior||replay||danger||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:180;
+    frontMotion={from:duration?prior.depth:depth,to:depth,fromDelta:duration?prior.delta:delta,toDelta:delta,start:now,duration};
+    return duration?prior:{depth,delta};
+  }
   const frontCaption=panel.querySelector('.sondeur-front-caption');
   const frontMode=()=>quietDemo||plotOrientation==='front'||(plotOrientation===null&&settings.frontView==='front');
   function frontSpeed() {
-    if (replay || document.hidden || window.nauticFlightPriority) return 0;
+    if ((currentReading||history.at(-1))?.missing||replay || document.hidden || window.nauticFlightPriority) return 0;
     if (quietDemo) return timer !== null ? 1.4 * settings.simulationRate : 0;
     return frontFix && Date.now()-frontFix.t<10000 && frontFix.acc<=35 && Number.isFinite(frontFix.speed) && frontFix.speed>=.15
       ? Math.min(20,frontFix.speed) : 0;
@@ -812,13 +829,13 @@
   window.addEventListener('nauticgpsfix',event=>{frontFix=event.detail; if(frontMode()&&!plot.hidden) scheduleFront();});
   function stopFront(){if(frontFrame!==null)cancelAnimationFrame(frontFrame);frontFrame=null;frontLast=0;}
   function scheduleFront(){
-    if(frontFrame!==null||!frontMode()||plot.hidden||document.hidden||!frontSpeed()||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    if(frontFrame!==null||!frontMode()||plot.hidden||document.hidden||(!frontSpeed()&&!frontMoving())||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
     frontLast=performance.now();
     const tick=now=>{
       frontFrame=null;
-      if(!frontMode()||plot.hidden||document.hidden||!frontSpeed()){frontLast=0;return;}
-      if(now-frontLast>=65){frontDistance+=frontSpeed()*Math.min(.25,(now-frontLast)/1000);frontLast=now;drawFront();}
-      frontFrame=requestAnimationFrame(tick);
+      if(!frontMode()||plot.hidden||document.hidden||(!frontSpeed()&&!frontMotion)){frontLast=0;return;}
+      if(now-frontLast>=32||!frontMoving()){frontDistance+=frontSpeed()*Math.min(.25,(now-frontLast)/1000);frontLast=now;drawFront();}
+      if(frontSpeed()||frontMoving())frontFrame=requestAnimationFrame(tick);else frontLast=0;
     };
     frontFrame=requestAnimationFrame(tick);
   }
@@ -829,8 +846,15 @@
     if(relief.width!==pw)relief.width=pw;if(relief.height!==ph)relief.height=ph;
     ctx.setTransform(pw/w,0,0,ph/h,0,0);ctx.clearRect(0,0,w,h);
     const entry=replay?history.at(-1):currentReading||history.at(-1);
-    if(!entry||entry.missing)return; // No new surface is invented when the echo is missing.
-    const prev=history.at(-2),g=frontWaveGeometry(entry.depth,prev&&!prev.missing?prev.depth:null,settings.max,w,h,frontDistance*.045);
+    const missing=entry?.missing===true;
+    const depth=missing?(entry.heldDepth??entry.depth):entry?.depth;
+    const caption=missing?'Dernier fond connu · décor simulé':'Décor simulé';setText(frontCaption,window.NauticCatalog?.uiText(caption)||caption);
+    if(!Number.isFinite(depth)){frontMotion=null;return;}
+    // During a gap retain the last real measurement, explicitly labelled;
+    // do not synthesize a fresh measurement, or move the decorative surface.
+    const prev=history.findLast((e,i)=>i<history.length-1&&!e.missing&&Number.isFinite(e.depth));
+    const delta=missing?(frontMotion?.toDelta??0):prev?depth-prev.depth:0;
+    const visual=frontTarget(depth,delta),g=frontWaveGeometry(visual.depth,visual.depth-visual.delta,settings.max,w,h,frontDistance*.045);
     if(!g||g.y>=h)return;
     const surface=g.surface;
     const trace=()=>{ctx.beginPath();ctx.moveTo(0,surface(0));for(let i=1;i<=64;i++){const x=w*i/64;ctx.lineTo(x,surface(x));}};
@@ -871,7 +895,7 @@
     const front=frontMode();
     plot.style.opacity = front?'0.83':String(1 - settings.alpha / 100);
     plot.classList.toggle('sondeur-front-view',front);frontCaption.hidden=!front;
-    if(!front)stopFront();
+    if(!front){stopFront();frontMotion=null;}else stopLiveScroll();
     const reliefDemo = settings.demo === 'relief' && !get('sondeurTitle').dataset.live;
     plot.classList.toggle('sondeur-relief-demo', reliefDemo);
     if (reliefDemo && !front) {
@@ -927,6 +951,7 @@
     for (const node of [...bars.children]) if (!wanted.has(node)) node.remove();
     columns.forEach((node,index) => {if (bars.children[index] !== node) bars.insertBefore(node,bars.children[index] || null);});
     const latestBar = columns.at(-1);
+    smoothLiveStrip(visible);
     extension.className = 'sondeur-extension ' + (latestBar?.className || '').replace('sondeur-live-bar','');
     extension.style.height = latestBar?.dataset.depthHeight || '0';
   }
@@ -939,7 +964,20 @@
   const liveSmooth = get('sondeurLiveSmooth');
   liveSmooth.checked = settings.liveSmooth;
   liveSmooth.onchange = () => { settings.liveSmooth = liveSmooth.checked; cancelGraphAnimation(); saveSettings(); refreshView(); };
-  let scrollAnimation;
+  let scrollAnimation,liveScrollAnimation=null,liveScrollLast=null,liveScrollStart=0,liveScrollDuration=0,liveScrollOffset=0;
+  function stopLiveScroll(){liveScrollAnimation?.cancel();liveScrollAnimation=null;liveScrollLast=null;liveScrollOffset=0;}
+  function smoothLiveStrip(visible){
+    if(replay||!get('sondeurTitle').dataset.live||!bars.animate||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){stopLiveScroll();return;}
+    const latest=visible.at(-1);
+    if(!latest||latest===liveScrollLast)return;
+    const index=visible.indexOf(liveScrollLast),count=index>=0?visible.length-1-index:0,now=performance.now();
+    const unfinished=liveScrollAnimation?liveScrollOffset*Math.max(0,1-(now-liveScrollStart)/liveScrollDuration):0;
+    liveScrollAnimation?.cancel();liveScrollLast=latest;
+    if(!count){liveScrollAnimation=null;return;}
+    liveScrollOffset=Math.min(32,unfinished+count*settings.width);liveScrollStart=now;liveScrollDuration=Math.max(100,Math.min(220,displayPeriod()));
+    // Paint the real columns once, then ease their position, not their measured height.
+    liveScrollAnimation=bars.animate([{translate:liveScrollOffset+'px 0px'},{translate:'0px 0px'}],{duration:liveScrollDuration,easing:'linear'});
+  }
   scrollSteps.addEventListener('change', () => {
     scrollAnimation?.cancel();
     settings.scrollSteps = Number(scrollSteps.value);
@@ -973,9 +1011,9 @@
   }
   let reliefProgress = 1;
   function animateScroll(interval) {
-    cancelGraphAnimation();
     const live = Boolean(get('sondeurTitle').dataset.live);
-    if (live) return; // Sensor arrivals alone advance the columns; never translate the strip.
+    if (live) return; // Real columns have their own presentation-only motion.
+    cancelGraphAnimation();
     if ((live ? !settings.liveSmooth : settings.scrollSteps === 1) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const duration = Math.max(16, interval);
     if (plot.classList.contains('sondeur-relief-demo')) {
@@ -1030,7 +1068,7 @@
     if (liveRender !== null || window.nauticFlightPriority) return;
     liveRender = requestAnimationFrame(() => {liveRender = null;if (sonarEnabled && !document.hidden && !window.nauticFlightPriority) refreshView();});
   }
-  window.addEventListener('nauticflightpriority',()=>{if(window.nauticFlightPriority){stopFront();cancelGraphAnimation();if(liveRender!==null)cancelAnimationFrame(liveRender);liveRender=null;}else if(sonarEnabled){refreshView();scheduleFront();}});
+  window.addEventListener('nauticflightpriority',()=>{if(window.nauticFlightPriority){stopFront();cancelGraphAnimation();stopLiveScroll();if(liveRender!==null)cancelAnimationFrame(liveRender);liveRender=null;}else if(sonarEnabled){refreshView();scheduleFront();}});
   function setPlayButton(running) {
     playButton.textContent = running ? '⏸' : '▶';
     playButton.setAttribute('aria-label', !quietDemo ? 'Démonstration sans sonde' : running ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation');
@@ -1077,7 +1115,7 @@
       append(null, undefined, undefined, true);
       missingTimer = setTimeout(markMissing, Math.max(250, period));
     }
-    missingTimer = setTimeout(markMissing, Math.max(0, lastArrival + Math.max(100, period * 1.5) - performance.now()));
+    missingTimer = setTimeout(markMissing, Math.max(0, lastArrival + Math.max(350, period * 2.5) - performance.now()));
   }
 
   tempoMode.addEventListener('change', () => {
@@ -1238,7 +1276,7 @@
     inputs.caution.min = settings.alert;
     const current = replay ? history.at(-1) : currentReading || history.at(-1);
     panel.classList.toggle('sondeur-demonstration', quietDemo);
-    get('sondeurTitle').textContent=quietDemo?'DÉMO · FICTIF':initialProbe!==null?'Recherche sonde…':'Sonde';get('sondeurDemoStart').textContent=quietDemo?'Arrêter la démonstration':'Démonstration sans sonde';
+    setText(get('sondeurTitle'),quietDemo?'DÉMO · FICTIF':initialProbe!==null?'Recherche sonde…':'Sonde');setText(get('sondeurDemoStart'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
     playButton.hidden = true;
     playButton.title = quietDemo ? (timer !== null ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation') : 'Démonstration sans sonde';
     get('sondeurSimulationRate').closest('label').hidden = true;
@@ -1261,18 +1299,22 @@
     depthOutput.dataset.demoLabel=window.NauticCatalog?.uiText('DÉMO · FICTIF')||'DÉMO · FICTIF';
     depthOutput.dataset.searchLabel=window.NauticCatalog?.uiText('Recherche sonde…')||'Recherche sonde…';
     waterTemperature.dataset.waterLabel=window.NauticCatalog?.uiText('Eau')||'Eau';showWaterTemperature();
-    get('sondeurDepthValue').textContent = Number.isFinite(shownDepth) ? format.format(shownDepth) : measurementsVisible?'—':'';
-    reading.dataset.reception = missing ? (current?.absent ? 'absent' : 'no-echo') : 'valid';
+    setText(get('sondeurDepthValue'),Number.isFinite(shownDepth) ? format.format(shownDepth) : measurementsVisible?'—':'');
+    const receptionKey=missing?(Number.isFinite(shownDepth)?'Dernière mesure':'Sans écho'):'';const receptionLabel=window.NauticCatalog?.uiText(receptionKey)||receptionKey;
+    if(reading.dataset.receptionLabel!==receptionLabel)reading.dataset.receptionLabel=receptionLabel;
+    const reception=missing?(current?.absent?'absent':'no-echo'):'valid';if(reading.dataset.reception!==reception)reading.dataset.reception=reception;
     reading.title = missing ? (current?.absent ? 'Trame absente · dernière valeur connue' : 'Trame reçue · sans écho exploitable') : Number.isFinite(latest) && latest > settings.max ? 'Mesure hors de l’échelle graphique (' + settings.max + ' m)' : '';
     const level = !Number.isFinite(latest) ? '' : latest < settings.alert ? 'alert' : latest < settings.caution ? 'caution' : '';
-    reading.dataset.level = missing ? 'missing' : level;
+    // A reception gap is identified separately; it must not flash the held number.
+    const shownLevel=!Number.isFinite(shownDepth)?'':shownDepth<settings.alert?'alert':shownDepth<settings.caution?'caution':'';
+    if(reading.dataset.level!==shownLevel)reading.dataset.level=shownLevel;
     plot.dataset.level = level;
     get('sondeurAxisValue').textContent = settings.axis + ' %';
     plot.style.setProperty('--sondeur-axis', settings.axis + '%');
     plot.style.setProperty('--sondeur-bar-width', settings.width + 'px');
     plot.style.setProperty('--sondeur-half-bar', (settings.width / 2) + 'px');
     plot.style.setProperty('--sondeur-draft-position', (settings.draft / settings.max * 100) + '%');
-    if (!plot.hidden) draw();else stopFront();
+    if (!plot.hidden) draw();else{stopFront();stopLiveScroll();frontMotion=null;}
   }
   auto.addEventListener('change', () => {
     settings.auto = auto.checked;
@@ -1451,7 +1493,7 @@
     if (event.enabled && !sonarRequested) return;
     if(event.enabled&&event.state==='WIFI'&&initialProbe!==null){finishUnansweredProbe();if(quietDemo)return;}
     if(event.enabled&&(['WAIT','MASTER','BUSY','LIVE','NO_ECHO','LOST','FORMAT'].includes(event.state)||event.sample===true||event.samples?.length)){
-      cancelInitialProbe();get('sondeurTitle').textContent='Sonde';refreshView();
+      const probing=initialProbe!==null;cancelInitialProbe();if(probing){setText(get('sondeurTitle'),'Sonde');refreshView();}
     }
     sonarMetrics = {...sonarMetrics, ...event};
     window.nauticWater?.sonarBusy?.(event.enabled === true && ['LIVE','NO_ECHO'].includes(event.state));

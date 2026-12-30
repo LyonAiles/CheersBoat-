@@ -828,6 +828,8 @@
 
   {"id":"ui_sondeur_bottom_display","translations":{"fr":"Affichage du fond","en":"Bottom display","nl":"Bodemweergave","es":"Visualización del fondo","de":"Bodendarstellung","it":"Visualizzazione dello sfondo"}},
   {"id":"ui_sondeur_front_wave","translations":{"fr":"Onde frontale","en":"Frontal wave","nl":"Frontale golf","es":"Onda frontal","de":"Frontwelle","it":"Onda frontale"}},
+  {"id":"ui_sondeur_held_bottom","translations":{"fr":"Dernier fond connu · décor simulé","en":"Last known depth · simulated decoration","nl":"Laatst bekende bodem · gesimuleerde decoratie","it":"Ultimo fondale noto · scenario simulato","es":"Último fondo conocido · decoración simulada","de":"Letzter bekannter Grund · simulierte Szenerie"}},
+  {"id":"ui_sondeur_no_echo","translations":{"fr":"Sans écho","en":"No echo","nl":"Geen echo","it":"Nessun eco","es":"Sin eco","de":"Kein Echo"}},
   {"id":"ui_sondeur_simulated_decoration","translations":{"fr":"Décor simulé","en":"Simulated decoration","nl":"Gesimuleerde decoratie","it":"Scenario simulato","es":"Escenario simulado","de":"Simulierte Szenerie"}},
   {"id":"ui_race_title","translations":{"fr":"Sydney–Hobart 2026","en":"Sydney–Hobart 2026","nl":"Sydney–Hobart 2026","it":"Sydney–Hobart 2026","es":"Sydney–Hobart 2026","de":"Sydney–Hobart 2026"}},
   {"id":"ui_race_source","translations":{"fr":"AIS · Open Waters · 5 MMSI · UTC","en":"AIS · Open Waters · 5 MMSI · UTC","nl":"AIS · Open Waters · 5 MMSI · UTC","it":"AIS · Open Waters · 5 MMSI · UTC","es":"AIS · Open Waters · 5 MMSI · UTC","de":"AIS · Open Waters · 5 MMSI · UTC"}},
@@ -851,6 +853,7 @@
   {"id":"ui_keyboard_microphone","translations":{"fr":"Touche le micro du clavier ↓","en":"Tap the keyboard microphone ↓","nl":"Tik op de microfoon van het toetsenbord ↓","it":"Tocca il microfono della tastiera ↓","es":"Toca el micrófono del teclado ↓","de":"Tippe auf das Tastaturmikrofon ↓"}},
   {"id":"ui_ais_max_draught","translations":{"fr":"max. relevés","en":"max. reported","nl":"max. gemeld","it":"max. rilevamenti","es":"máx. datos","de":"max. Meldungen"}},
   {"id":"ui_arrival_city","translations":{"fr":"Ville d’arrivée","en":"Arrival city","nl":"Aankomstplaats","it":"Città di arrivo","es":"Ciudad de llegada","de":"Zielort"}},
+  {"id":"ui_welcome_share_app","translations":{"fr":"Partager l’application","en":"Share the app","nl":"De app delen","it":"Condividi l’app","es":"Compartir la aplicación","de":"App teilen"}},
   {"id":"ui_welcome_invite_friend","translations":{"fr":"Proposer CheersBoat à un ami","en":"Recommend CheersBoat to a friend","nl":"CheersBoat aan een vriend aanbevelen","it":"Consiglia CheersBoat a un amico","es":"Recomendar CheersBoat a un amigo","de":"CheersBoat einem Freund empfehlen"}},
   {"id":"ui_welcome_chart_intro","translations":{"fr":"Présentation de la carte","en":"Preparing to show the chart","nl":"Kaart wordt voorbereid","it":"Presentazione della carta","es":"Presentación de la carta","de":"Kartenvorschau"}},
   {"id":"ui_race_finished","translations":{"fr":"Arrivé","en":"Finished","nl":"Gefinisht","it":"Arrivato","es":"Llegado","de":"Im Ziel"}},

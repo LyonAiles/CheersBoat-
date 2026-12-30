@@ -14,7 +14,7 @@
  const watchActive=()=>watch.enabled&&watch.types.length>0;
  const freshFix=()=>{const t=fix?.sourceTime??fix?.t,n=Date.now();return C.valid(fix)&&Number.isFinite(t)&&n-t>=-5000&&n-t<=30000&&Number.isFinite(fix.acc)&&fix.acc>=0&&fix.acc<=100;};
  const watchShown=()=>watchActive()&&foreground&&!document.hidden;
- let loadedGroups='',watchSearchOrigin=null,watchTargets=[],watchRoutes=new Map(),routeSequence=0,announced=new Map(),bannerSignature='';
+ let retryAt=0,searchFailures=0,loadedGroups='',watchSearchOrigin=null,watchTargets=[],watchRoutes=new Map(),routeSequence=0,announced=new Map(),bannerSignature='';
  const banner=document.createElement('aside');banner.className='nautic-shop-alert';banner.hidden=true;banner.setAttribute('role','status');
  banner.style.cssText='position:fixed;left:8px;right:8px;bottom:12px;z-index:11000;display:grid;gap:4px;padding:8px;border:1px solid #86dbe3;border-radius:10px;background:#103746f5;color:#fff;box-shadow:0 3px 12px #0008';
  const bannerStyle=document.createElement('style');bannerStyle.textContent='.nautic-shop-alert[hidden]{display:none!important} #mapShops[data-watch="true"]{box-shadow:inset 0 -3px #8cebc3!important}';document.head.append(bannerStyle);(document.body||wrap).append(banner);
@@ -39,8 +39,9 @@
   if(!watchShown()||!watchTargets.length){banner.hidden=true;return;}
   const fragment=document.createDocumentFragment(),texts=[];
   for(const item of watchTargets){const r=watchRoutes.get(item.kind),button=document.createElement('button');button.type='button';button.style.cssText='text-align:left;white-space:normal;min-height:40px;border-left:4px solid '+colours[item.kind];const distance=C.distance(fix,item);
+   const coverage=item.source==='carte'?' · carte (partiel)':'';
    const detail=r?.key===item.key?(r.route&&C.distance(r.origin,fix)<=150?' · à pied '+metres(r.route.total):r.pending?' · trajet…':r.failed?' · accès à confirmer':''):'';
-   button.textContent=icons[item.kind]+' '+item.name+' · '+metres(distance)+' à vol d’oiseau'+detail;
+   button.textContent=icons[item.kind]+' '+item.name+' · '+metres(distance)+' à vol d’oiseau'+coverage+detail;
    button.onclick=()=>window.nauticMissionCroissant?.open(item);fragment.append(button);texts.push(item.key+'|'+button.textContent);
   }
   const signature=texts.join('\n');if(signature!==bannerSignature){bannerSignature=signature;banner.replaceChildren(fragment);}banner.hidden=false;
@@ -58,10 +59,15 @@
    Promise.resolve(window.nauticPreviewWalkRoute(origin,item,controller.signal)).then(route=>{if(watchRoutes.get(item.kind)!==record)return;record.route=route;}).catch(()=>{if(watchRoutes.get(item.kind)===record)record.failed=true;}).finally(()=>{clearTimeout(timer);if(watchRoutes.get(item.kind)===record){record.pending=false;record.controller=null;showTargets();drawRoutes();}});
   }
  }
+ function watchCovered(){return !!(center&&C.valid(fix)&&watch.types.every(t=>loadedGroups.split(',').includes(t))&&C.distance(center,fix)+watch.radius<=loadedRadius);}
  function checkWatch(){
   if(!watchShown()||!freshFix()){banner.hidden=true;svg.replaceChildren();return;}
   const now=Date.now(),nearest=new Map(),notices=[];
-  for(const item of items){if(!watch.types.includes(item.kind)||!loadedGroups.split(',').includes(item.kind))continue;const distance=C.distance(fix,item);if(distance>watch.radius)continue;const old=nearest.get(item.kind);if(!old||distance<old.distance)nearest.set(item.kind,{...item,distance});}
+  const covered=watchCovered(),known=items.filter(item=>loadedGroups.split(',').includes(item.kind));
+  // Loaded vector POIs are real data, but do not claim exhaustive coverage.
+  // Show them while the nearby server is unavailable or still searching.
+  const tileKnown=covered?[]:(window.nauticMapBakeries?.()||[]).filter(item=>!known.some(p=>p.kind===item.kind&&C.distance(p,item)<20));
+  for(const item of [...known,...tileKnown]){if(!watch.types.includes(item.kind))continue;const distance=C.distance(fix,item);if(distance>watch.radius)continue;const old=nearest.get(item.kind);if(!old||distance<old.distance)nearest.set(item.kind,{...item,distance});}
   watchTargets=[...nearest.values()].sort((a,b)=>a.distance-b.distance);
   for(const [key,record] of announced){if(C.distance(fix,record)>watch.radius+300&&now-record.at>1800000)announced.delete(key);}
   for(const item of watchTargets){if(!announced.has(item.key)&&![...announced.values()].some(p=>p.kind===item.kind&&p.name===item.name&&C.distance(p,item)<20)){notices.push(item);announced.set(item.key,{...item,at:now});}}
@@ -97,7 +103,7 @@
  function shown(){return enabled&&foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart');}
  let candidateItems=null,candidateTiles=null,candidates=[];
  function render(){
-  layer.hidden=!shown();if(!shown()){note.hidden=true;return;}
+  layer.hidden=!shown();if(!shown()){note.hidden=!(watchShown()&&(!watchTargets.length)&&searchState);note.textContent=searchState;return;}
   if(!C.valid(fix)){note.hidden=false;note.textContent='En attente du GPS';return;}
   const visibleRadius=window.nauticShopViewportRadius?.(fix);
   radius=Number.isFinite(visibleRadius)&&visibleRadius>0?Math.max(100,Math.min(5000,Math.ceil(visibleRadius))):defaultRadius;
@@ -116,11 +122,12 @@
   for(const [key,button]of markers)if(!keep.has(key)){button.remove();markers.delete(key);}
  }
  let nativeRequest=null,requestSequence=0;
- window.nauticBakeriesResult=raw=>{let data;try{data=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){return;}if(!nativeRequest||data.request!==nativeRequest.id)return;const waiting=nativeRequest;nativeRequest=null;data.error?waiting.reject(Error(data.error)):waiting.resolve({elements:data.elements});};
+ window.nauticBakeriesResult=raw=>{let data;try{data=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){return;}if(!nativeRequest||data.request!==nativeRequest.id)return;const waiting=nativeRequest;nativeRequest=null;if(data.error){const error=Error(data.error);error.retryAt=Number(data.retryAt)||0;waiting.reject(error);}else waiting.resolve({elements:data.elements});};
  async function lookup(origin,signal,requestRadius,groups){
   const bakeries=groups.includes('bakery'),food=groups.includes('food'),extra=groups.filter(t=>!['bakery','food'].includes(t));
   if(window.NauticAndroid?.searchMapServices||window.NauticAndroid?.searchMapShops||window.NauticAndroid?.searchMapBakeries)return new Promise((resolve,reject)=>{const id=++requestSequence;nativeRequest={id,resolve,reject};signal.addEventListener('abort',()=>{if(nativeRequest?.id===id){nativeRequest=null;reject(Error('Délai de recherche dépassé'));}},{once:true});try{if(extra.length&&window.NauticAndroid.searchMapServices)window.NauticAndroid.searchMapServices(id,origin.lat,origin.lon,requestRadius,bakeries,food,extra.join(','));else if(window.NauticAndroid.searchMapShops)window.NauticAndroid.searchMapShops(id,origin.lat,origin.lon,requestRadius,bakeries,food);else window.NauticAndroid.searchMapBakeries(id,origin.lat,origin.lon);}catch(error){nativeRequest=null;reject(error);}});
-  const area='(around:'+requestRadius+','+origin.lat+','+origin.lon+')',parts=[];
+  const dy=requestRadius/110000,dx=dy/Math.max(.001,Math.cos(Math.min(89.999,Math.abs(origin.lat)+dy)*Math.PI/180));
+  const area=origin.lat-dy>=-90&&origin.lat+dy<=90&&origin.lon-dx>=-180&&origin.lon+dx<=180?'('+[origin.lat-dy,origin.lon-dx,origin.lat+dy,origin.lon+dx].join(',')+')':'(around:'+requestRadius+','+origin.lat+','+origin.lon+')',parts=[];
   if(bakeries)parts.push('nwr["shop"~"^(bakery|pastry)$"]'+area+';nwr["cuisine"~"(^|;)(bakery|patisserie)(;|$)"]'+area+';');
   if(food)parts.push('nwr["shop"~"^(supermarket|convenience|grocery|greengrocer|deli)$"]'+area+';nwr["amenity"="marketplace"]'+area+';');
   for(const t of extra){const filter={pharmacy:'["amenity"="pharmacy"]',restaurant:'["amenity"~"^(restaurant|fast_food|cafe)$"]',fuel:'["amenity"="fuel"]',atm:'["amenity"="atm"]'}[t];if(filter)parts.push('nwr'+filter+area+';');}
@@ -134,20 +141,21 @@
   if(watching&&!mapActive&&watchSearchOrigin&&C.distance(watchSearchOrigin,fix)<100)return;
   const groups=[...new Set([...(mapActive?['bakery','food']:[]),...(watching?watch.types:[])])].sort(),signature=groups.join(',');
   const now=Date.now(),targetRadius=Math.max(mapActive?Math.min(radius,maxLookupRadius):0,watching?watch.radius:0),requestRadius=Math.ceil(targetRadius+queryMargin);
-  if(now-queriedAt<30000||center&&groups.every(t=>loadedGroups.split(',').includes(t))&&C.distance(center,fix)+targetRadius<=loadedRadius&&now-loadedAt<600000)return;
-  const initialWatchSearch=watching&&!watchSearchOrigin;const token=++generation;searchState='Commerces · recherche…';render();queriedAt=now;const origin={...fix};if(watching)watchSearchOrigin=origin;const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),(window.NauticAndroid?.searchMapServices||window.NauticAndroid?.searchMapShops||window.NauticAndroid?.searchMapBakeries)?70000:20000);
+  if(now<retryAt||now-queriedAt<30000)return;
+  if(center&&groups.every(t=>loadedGroups.split(',').includes(t))&&C.distance(center,fix)+targetRadius<=loadedRadius&&now-loadedAt<600000){if(watching&&!watchSearchOrigin)watchSearchOrigin={...fix};return;}
+  const initialWatchSearch=watching&&!watchSearchOrigin;const token=++generation;searchState='Commerces · recherche…';render();queriedAt=now;const origin={...fix};const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),(window.NauticAndroid?.searchMapServices||window.NauticAndroid?.searchMapShops||window.NauticAndroid?.searchMapBakeries)?70000:20000);
   try{
    const data=await lookup(origin,controller.signal,requestRadius,groups);if(token!==generation||(!enabled&&!watchActive()))return;if(!Array.isArray(data.elements))throw Error('Réponse incomplète');
    const unique=new Map();for(const e of data.elements){const p=e.center||e;if(!C.valid(p))continue;const item={key:e.type+'/'+e.id,lat:p.lat,lon:p.lon,kind:kind(e),name:e.tags?.name||categories[kind(e)],hours:e.tags?.opening_hours||''};if([...unique.values()].some(q=>q.name===item.name&&C.distance(q,item)<20))continue;unique.set(item.key,item);}
    if(C.distance(origin,fix)>500){searchState='Commerces · actualisation de la zone';return;}
-   items=[...unique.values()];center=origin;loadedAt=Date.now();loadedRadius=requestRadius;loadedGroups=signature;checkWatch();if(initialWatchSearch&&watchActive()&&!watchTargets.length)window.NauticAndroid?.objectLocationMessage?.('Aucun service repéré dans le rayon choisi');note.title='';searchState=items.some(p=>C.distance(fix,p)<=radius)?'':'Aucun commerce dans les données reçues';
-  }catch(error){if(token!==generation)return;const reason=String(error?.message||'');note.title=reason;searchState=/pause serveur|HTTP 429/i.test(reason)?'Commerces · serveur temporairement en pause':/délai|Abort|timeout/i.test(reason)||controller.signal.aborted?'Commerces · délai de recherche dépassé':'Commerces · recherche indisponible';if(initialWatchSearch&&watchActive())window.NauticAndroid?.objectLocationMessage?.(searchState);}
+   items=[...unique.values()];center=origin;loadedAt=Date.now();loadedRadius=requestRadius;loadedGroups=signature;retryAt=0;searchFailures=0;if(watching&&watchCovered())watchSearchOrigin=origin;checkWatch();if(initialWatchSearch&&watchActive()&&!watchTargets.length)window.NauticAndroid?.objectLocationMessage?.('Aucun service repéré dans le rayon choisi');note.title='';searchState=watching&&watchTargets.length||items.some(p=>C.distance(fix,p)<=(watching?watch.radius:radius))?'':'Aucun commerce dans les données reçues';
+  }catch(error){if(token!==generation)return;const reason=String(error?.message||'');note.title=reason;searchFailures=Math.min(searchFailures+1,4);const limited=/pause serveur|HTTP 429/i.test(reason);retryAt=Math.max(Number(error?.retryAt)||0,Date.now()+Math.min(300000,(limited?120000:60000)*2**(searchFailures-1)));searchState=limited?'Commerces · serveur en pause, reprise automatique':/délai|Abort|timeout/i.test(reason)||controller.signal.aborted?'Commerces · délai dépassé, reprise automatique':'Commerces · recherche indisponible, reprise automatique';checkWatch();}
   finally{clearTimeout(timer);if(token===generation){pending=null;render();}}
  }
  window.addEventListener('nauticgpsfix',e=>{fix=e.detail;tryOverview();render();checkWatch();search();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)banner.hidden=true;render();checkWatch();search();});
  let chartHidden=wrap.classList.contains('nautic-no-chart');
  new MutationObserver(()=>{const hidden=wrap.classList.contains('nautic-no-chart');if(hidden===chartHidden)return;chartHidden=hidden;tryOverview();render();search();}).observe(wrap,{attributes:true,attributeFilter:['class']});
- const tick=()=>{control.hidden=wrap.classList.contains('nautic-no-chart');if(enabled){tryOverview();render();}if(watchActive())checkWatch();if(enabled||watchActive())search();};if(window.nauticEvery)window.nauticEvery(tick,250,true);else setInterval(tick,1000);
+ const tick=()=>{control.hidden=wrap.classList.contains('nautic-no-chart');if(enabled){tryOverview();render();}if(watchActive()){checkWatch();if(!enabled)render();}if(enabled||watchActive())search();};if(window.nauticEvery)window.nauticEvery(tick,250,true);else setInterval(tick,1000);
  window.addEventListener('pagehide',()=>{foreground=false;pending?.abort();clearRoutes();render();});window.addEventListener('pageshow',()=>{foreground=true;tick();});
 })();

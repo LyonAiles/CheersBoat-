@@ -215,8 +215,8 @@
 .sondeur-bars > span {box-shadow:inset -1px 0 #ffffff12}
 
 /* Reception quality affects the number only; keep permanent object badges legible. */
-#sondeurDepth[data-reception="no-echo"] #sondeurDepthValue {opacity:.55}
-#sondeurDepth[data-reception="absent"] #sondeurDepthValue {opacity:.25}
+#sondeurDepth[data-reception="no-echo"] #sondeurDepthValue {opacity:1}
+#sondeurDepth[data-reception="absent"] #sondeurDepthValue {opacity:1}
 #sondeurDepth[data-reception="valid"] #sondeurDepthValue {opacity:1}
 
 /* One continuous palette, independent of depth thresholds and reception quality. */
@@ -260,3 +260,6 @@
 .sondeur-front-view :is(.sondeur-bars,.sondeur-extension,.sondeur-hull-outline){display:none}
 .sondeur-front-caption{position:absolute;bottom:5px;left:8px;z-index:2;color:#edf1f1;background:#172c35b3;border-radius:4px;padding:2px 6px;font-size:10px;pointer-events:none}
 .sondeur-front-caption[hidden]{display:none!important}
+
+/* Keep the measured digits steady; distinguish held values with a separate status. */
+#sondeurDepth[data-reception-label]:not([data-reception-label=""])::after{content:attr(data-reception-label);display:block;position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 10px/1.2 system-ui;background:#082a3cdb;color:#ffd69c;padding:2px 5px;border-radius:4px}

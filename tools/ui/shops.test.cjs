@@ -52,3 +52,20 @@ ctx.options.mapEngine='none';assert.equal(ctx.window.nauticFitShopsArea({lat:48.
  console.log('PASS proximity watch: closest per category, single lookup at rest, walking previews update in motion, automatic removal');
  }finally{dom.window.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+;(async()=>{
+ const dom=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',pretendToBeVisual:true,url:'https://nautic.test/'});
+ try{
+ const w=dom.window;let clock=1000000,tick,queries=0;w.Date.now=()=>clock;w.nauticEvery=fn=>tick=fn;
+ w.nauticMapBakeries=()=>[{key:'tile/pain',kind:'bakery',name:'Pain de la carte',lat:48.851,lon:2.3,source:'carte'}];
+ w.NauticAndroid={searchMapShops(id,lat,lon){queries++;if(queries===1)w.nauticBakeriesResult({request:id,error:'pause serveur',retryAt:clock+180000});else w.nauticBakeriesResult({request:id,elements:[{type:'node',id:10,lat:48.852,lon,tags:{shop:'bakery',name:'Pain confirmé'}}]});}};
+ for(const name of ['nautic-ais-core.js','nautic-bakeries.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
+ const gps=()=>w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.85,lon:2.3,t:clock,acc:5,speed:0}})),flush=()=>new Promise(setImmediate);
+ w.document.getElementById('mapShops').click();gps();await flush();
+ assert.equal(queries,1);const banner=w.document.querySelector('.nautic-shop-alert');assert.match(banner.textContent,/Pain de la carte.*partiel/);
+ clock+=179000;gps();tick();await flush();assert.equal(queries,1,'respect server retry timestamp, even with repeated fixes');
+ clock+=1000;gps();tick();await flush();assert.equal(queries,2,'failed search retries at rest automatically');assert.match(banner.textContent,/Pain confirmé/);assert.doesNotMatch(banner.textContent,/partiel/);
+ clock+=720000;gps();tick();await flush();assert.equal(queries,2,'successful search is still one lookup at rest');
+ console.log('PASS 976: local map fallback, server cooldown, recovery at rest and one completed search');
+ }finally{dom.window.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

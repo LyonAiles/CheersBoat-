@@ -602,7 +602,7 @@ public class MainActivity extends Activity {
      org.json.JSONObject result=new org.json.JSONObject().put("request",request);
      try{
       org.json.JSONArray found=NauticSigns.lookupNearbyServices(lat,lon,radius,bakeries,food,extras);result.put("elements",found);OperationLog.add(MainActivity.this,975,"BAKERY_OK",String.valueOf(found.length()));
-     }catch(java.io.IOException error){result.put("error",error.getMessage());OperationLog.add(MainActivity.this,975,"BAKERY_FAIL",error.getMessage());}
+     }catch(java.io.IOException error){result.put("error",error.getMessage()).put("retryAt",NauticSigns.shopsRetryAt());OperationLog.add(MainActivity.this,975,"BAKERY_FAIL",error.getMessage());}
      if(!isDestroyed())js("nauticBakeriesResult",result.toString());
     }catch(org.json.JSONException ignored){}
    },"nautic-bakeries").start();

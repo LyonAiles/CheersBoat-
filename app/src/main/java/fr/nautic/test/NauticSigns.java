@@ -32,7 +32,8 @@ final class NauticSigns {
  // Bakery requests have their own schedule. Actual server rate limits remain shared per endpoint.
  private static final java.util.concurrent.ConcurrentHashMap<String,Long> endpointRetryAt=new java.util.concurrent.ConcurrentHashMap<>();
  private static final Object bakeryLock=new Object();
- private static long bakeryRetryAt=0;
+ private static volatile long bakeryRetryAt=0;
+ static long shopsRetryAt(){return bakeryRetryAt;}
  static JSONArray lookupNearbyBakeries(double lat,double lon) throws IOException {return lookupNearbyShops(lat,lon,1000,true,false);}
  static JSONArray lookupNearbyShops(double lat,double lon,int radius,boolean bakeries,boolean food) throws IOException {
   return lookupNearbyServices(lat,lon,radius,bakeries,food,"");
@@ -44,7 +45,12 @@ final class NauticSigns {
   if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new IOException("position invalide");
   synchronized(bakeryLock){
    long now=System.currentTimeMillis();if(now<bakeryRetryAt)throw new IOException("pause serveur boulangeries");
-   String area="(around:"+radius+","+lat+","+lon+")";
+   // A small rectangle is indexed directly by Overpass and is cheaper
+   // than an around-filter over all candidate ways. Client filters by distance.
+   double dy=radius/110000.0,dx=dy/Math.max(.001,Math.cos(Math.toRadians(Math.min(89.999,Math.abs(lat)+dy))));
+   String area=lat-dy>=-90&&lat+dy<=90&&lon-dx>=-180&&lon+dx<=180
+    ?"("+(lat-dy)+","+(lon-dx)+","+(lat+dy)+","+(lon+dx)+")"
+    :"(around:"+radius+","+lat+","+lon+")";
    StringBuilder query=new StringBuilder("[out:json][timeout:18];(");
    if(bakeries)query.append("nwr[\"shop\"~\"^(bakery|pastry)$\"]").append(area).append(";nwr[\"cuisine\"~\"(^|;)(bakery|patisserie)(;|$)\"]").append(area).append(";");
    if(food)query.append("nwr[\"shop\"~\"^(supermarket|convenience|grocery|greengrocer|deli)$\"]").append(area).append(";nwr[\"amenity\"=\"marketplace\"]").append(area).append(";");
@@ -61,13 +67,15 @@ final class NauticSigns {
    }
    query.append(");out center tags;");
    byte[] payload=("data="+URLEncoder.encode(query.toString(),"UTF-8")).getBytes(StandardCharsets.UTF_8);
-   Set<String> errors=new LinkedHashSet<>();long earliest=Long.MAX_VALUE;boolean attempted=false;
+   Set<String> errors=new LinkedHashSet<>();long earliest=Long.MAX_VALUE;
    for(String endpoint:ENDPOINTS){
     long due=endpointRetryAt.getOrDefault(endpoint,0L);if(due>System.currentTimeMillis()){earliest=Math.min(earliest,due);errors.add("pause serveur");continue;}
-    try{attempted=true;JSONArray result=request(endpoint,payload);bakeryRetryAt=System.currentTimeMillis()+30000;return result;}
+    try{JSONArray result=request(endpoint,payload);bakeryRetryAt=System.currentTimeMillis()+30000;return result;}
     catch(Exception error){errors.add(error instanceof SocketTimeoutException?"délai réseau dépassé":error.getMessage()==null?"connexion impossible":error.getMessage());long retry=endpointRetryAt.getOrDefault(endpoint,0L);if(retry>System.currentTimeMillis())earliest=Math.min(earliest,retry);}
    }
-   bakeryRetryAt=Math.max(System.currentTimeMillis()+30000,attempted||earliest==Long.MAX_VALUE?0:earliest);
+   long failedAt=System.currentTimeMillis();
+   boolean allPaused=true;for(String endpoint:ENDPOINTS)if(endpointRetryAt.getOrDefault(endpoint,0L)<=failedAt){allPaused=false;break;}
+   bakeryRetryAt=Math.max(failedAt+60000,allPaused&&earliest!=Long.MAX_VALUE?earliest:0);
    throw new IOException(android.text.TextUtils.join(" / ",errors));
   }
  }
@@ -103,6 +111,7 @@ final class NauticSigns {
    connection.setRequestMethod("POST");
    connection.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
    connection.setRequestProperty("Accept","application/json");
+   connection.setRequestProperty("User-Agent","CheersBoat Android (OpenStreetMap navigation)");
    connection.setDoOutput(true);
    connection.setFixedLengthStreamingMode(payload.length);
    try(OutputStream output=connection.getOutputStream()){output.write(payload);}
