@@ -373,7 +373,7 @@ function resumeNavigationAtGps(direct=false){
 function onPos(result){
  if(window.nauticMapInteracting){window.nauticDeferredPosition=result;return;}
  const c=result.coords,now=Date.now();
- const p={lat:c.latitude,lon:c.longitude,acc:c.accuracy,t:now,speed:c.speed,head:c.heading};
+ const p={lat:c.latitude,lon:c.longitude,acc:c.accuracy,t:now,sourceTime:Number.isFinite(result.timestamp)?result.timestamp:now,speed:c.speed,head:c.heading};
  latest=p;
  window.dispatchEvent(new CustomEvent("nauticgpsfix",{detail:p}));
  speed=c.speed==null?null:Math.max(0,c.speed*3.6);

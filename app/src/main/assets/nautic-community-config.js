@@ -1,0 +1,2 @@
+/* Public API key only; never use a service-role key in the application. */
+window.NauticCommunityConfig=Object.freeze({"url":"https://smpadeitwacgcodkgllz.supabase.co/functions/v1/cheersboat-community","key":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNtcGFkZWl0d2FjZ2NvZGtnbGx6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0ODU0MzUsImV4cCI6MjEwODA2MTQzNX0._QgQgEvrDRVpvPcTuQq03Gu_HgfIvspfILBWKxTDrpM"});

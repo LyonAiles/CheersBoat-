@@ -1444,7 +1444,7 @@
    const underToolbar=toolbar?.height>0&&bounds&&q.y+bounds.top<toolbar.bottom&&q.y+bounds.top>=toolbar.top;
    if(outside||underToolbar){el.style.visibility='hidden';continue;}
    const azimuth=p.ghost?p.course:(p.hullCourse===undefined?p.course:p.hullCourse),neutral=!p.ghost&&(p.hullCourse===null||p.raceSailboat&&zoom<14);
-   const matrix=!neutral&&Number.isFinite(azimuth)&&M?.hullProjection?.(p,azimuth,zoom,coord=>vector.project(coord),q);
+   const matrix=!p.community&&!neutral&&Number.isFinite(azimuth)&&M?.hullProjection?.(p,azimuth,zoom,coord=>vector.project(coord),q);
    let screenCourse=null;
    if(!matrix&&Number.isFinite(azimuth)){
     const next=M.advance(p,azimuth,20),b=vector.project([next.lon,next.lat]);

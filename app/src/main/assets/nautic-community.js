@@ -1,0 +1,122 @@
+/* CheersBoat opt-in community positions. Never merge these reports into VHF AIS safety data. */
+(function(root){
+ 'use strict';
+ const TTL=90000;
+ const within=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+ const freshFix=(p,now=Date.now())=>!!p&&within(p.lat,-85,85)&&within(p.lon,-180,180)&&within(p.acc,0,50)&&within(p.sourceTime??p.t,now-30000,now+5000);
+ const coarse=p=>({lat:Math.round(p.lat*20)/20,lon:Math.round(p.lon*20)/20});
+ const tr=s=>root.NauticCatalog?.uiText(s)||s;
+ function rowFrom(value,now=Date.now()){
+  const b=value?.boat,t=Date.parse(value?.updated_at);
+  if(!/^[a-f0-9]{64}$/.test(value?.id||'')||!b||typeof b.name!=='string'||!b.name.trim()||b.name.length>48||!within(b.lat,-85,85)||!within(b.lon,-180,180)||!within(t,now-TTL,now+5000)||!within(b.fixTime,now-TTL,now+5000))return null;
+  return {id:value.id,time:Math.min(t,b.fixTime),name:b.name,lat:b.lat,lon:b.lon,accuracy:within(b.accuracy,0,50)?b.accuracy:null,speed:within(b.speed,0,100)?b.speed:null,course:within(b.course,0,359.999999)?b.course:null,
+   length:within(b.length,1,100)?b.length:null,beam:within(b.beam,.5,30)?b.beam:null,destination:typeof b.destination==='string'?b.destination.slice(0,64):'',status:['navigation','amarrage','mouillage'].includes(b.status)?b.status:''};
+ }
+ function payload(p,profile,now=Date.now()){
+  if(!freshFix(p,now)||!profile?.name?.trim())return null;
+  return {...profile,lat:p.lat,lon:p.lon,accuracy:p.acc,fixTime:p.sourceTime??p.t,speed:within(p.speed,0,100/3.6)?p.speed*3.6:null,course:within(p.head,0,359.999999)?p.head:null};
+ }
+ function point(r,now=Date.now()){
+  const dimensions=[r.length,r.beam].filter(v=>v!==null);
+  const label=[r.name,'CB · '+tr('Position communautaire — non AIS VHF'),r.length!==null&&r.beam!==null?dimensions.join(' × ')+' m':'',r.speed===null?'':r.speed.toFixed(1)+' km/h',r.course===null?'':Math.round(r.course)%360+'°',r.status?tr(({navigation:'Navigation',amarrage:'Amarrage',mouillage:'Mouillage'})[r.status]):'',r.destination,Math.max(0,Math.floor((now-r.time)/1000))+' s',r.accuracy===null?'':'GPS ±'+Math.round(r.accuracy)+' m'].filter(Boolean).join('\n');
+  return {id:'cb-'+r.id,community:true,lat:r.lat,lon:r.lon,label,remote:true,ghost:false,color:'#00d7c6',stationary:r.speed!==null&&r.speed<.7,course:r.course,hullCourse:r.course,
+   hitSize:()=>[34,38],html:(_bearing,angle)=>'<span style="display:inline-flex;flex-direction:column;align-items:center;color:#fff;font:bold 10px sans-serif"><span style="display:block;width:13px;height:20px;clip-path:polygon(50% 0,100% 42%,100% 100%,0 100%,0 42%);background:#00d7c6;border-radius:4px;transform:rotate('+(Number.isFinite(angle)?angle:Number.isFinite(r.course)?r.course-_bearing:0)+'deg)"></span><span style="padding:1px 3px;border:1px solid #00d7c6;background:#073a41;border-radius:4px">CB</span></span>'};
+ }
+ const core={TTL,freshFix,coarse,rowFrom,payload,point};
+ if(typeof module!=='undefined'&&module.exports){module.exports=core;return;}
+ if(!root.document)return;
+ const doc=root.document,config=root.NauticCommunityConfig;
+ let viewing=false,fore=true,fix=null,session=null,ownId=null,profile=null,rows=[],lastRead=0,lastWrite=0,readBusy=false,writeJob=null,epoch=0,writeState='',readState='',stopWarningUntil=0;
+ const active=()=>fore&&!doc.hidden;
+ const changed=()=>root.dispatchEvent(new CustomEvent('nautic-community-change'));
+ function state(){return {viewing,sharing:!!session,writeState,readState,count:rows.length};}
+ function status(){if(session)return 'CB · '+tr(writeState||'En attente du GPS');if(stopWarningUntil>Date.now())return 'CB · '+tr('Arrêt demandé · expiration automatique');if(viewing)return 'CB · '+(readState?tr(readState):rows.length+' '+tr('positions reçues'));return '';}
+ function points(){if(!viewing||!active()||doc.getElementById('mapWrap')?.classList.contains('nautic-no-chart'))return[];return rows.filter(r=>r.id!==ownId&&Date.now()-r.time<=TTL).map(r=>point(r));}
+ async function request(body,keepalive=false){
+  if(!config?.url||!config?.key)throw Error('configuration');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{
+   const r=await fetch(config.url,{method:'POST',headers:{apikey:config.key,Authorization:'Bearer '+config.key,'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(body),signal:controller.signal,keepalive});
+   if(!r.ok)throw Error('unavailable');return await r.json();
+  }finally{clearTimeout(timer);}
+ }
+ function newToken(){return Array.from(root.crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');}
+ async function stop(){
+  const token=session,prior=writeJob;
+  session=null;writeState='';changed();
+  if(!token)return;
+  // Serialize deletion behind any in-flight write. Server tombstone rejects delayed writes.
+  try{await prior;}catch(_){}
+  try{await request({action:'stop',token},true);}catch(_){stopWarningUntil=Date.now()+TTL+10000;changed();}
+ }
+ function setViewing(value){viewing=!!value;epoch++;rows=[];lastRead=0;readState=value?'En attente du GPS':'';if(!viewing)void stop();changed();tick();}
+ function start(p){
+  if(!active()||session||!p.name)return false;
+  try{session=newToken();}catch(_){return false;}
+  profile=p;ownId=null;viewing=true;lastWrite=0;lastRead=0;readState='En attente du GPS';writeState='En attente du GPS';changed();tick();return true;
+ }
+ function foreground(value){fore=String(value)!=='false';if(!fore){epoch++;rows=[];void stop();}else{lastRead=0;tick();}changed();}
+ async function read(now){
+  if(!viewing||!active()||!freshFix(fix,now)||readBusy||now-lastRead<20000)return;
+  readBusy=true;lastRead=now;const generation=epoch;if(readState==='En attente du GPS'){readState='Recherche…';changed();}
+  try{const result=await request({action:'nearby',...coarse(fix)});if(generation!==epoch||!viewing||!active())return;rows=(Array.isArray(result.boats)?result.boats:[]).slice(0,120).map(v=>rowFrom(v)).filter(Boolean);readState='';}
+  catch(_){if(generation===epoch){rows=[];readState='Réseau communautaire indisponible';}}
+  finally{readBusy=false;changed();}
+ }
+ function tick(){
+  const now=Date.now(),before=rows.length;if(stopWarningUntil&&now>=stopWarningUntil){stopWarningUntil=0;changed();}rows=rows.filter(r=>now-r.time<=TTL);if(rows.length!==before)changed();
+  if(!active())return;
+  if(viewing&&!freshFix(fix,now)&&readState!=='En attente du GPS'){readState='En attente du GPS';changed();}
+  if(session&&!freshFix(fix,now)){if(writeState!=='En attente du GPS'){writeState='En attente du GPS';changed();}}
+  if(session&&!writeJob&&now-lastWrite>=15000){
+   const boat=payload(fix,profile,now);if(boat){const token=session;lastWrite=now;
+    writeJob=request({action:'publish',token,boat}).then(r=>{if(session===token){ownId=r.id;writeState='Position partagée';changed();}}).catch(()=>{if(session===token){writeState='Diffusion indisponible';changed();}}).finally(()=>{writeJob=null;});
+   }
+  }
+  void read(now);
+ }
+ const clean=(v,n)=>String(v||'').replace(/[\x00-\x1f\x7f]/g,'').trim().slice(0,n);
+ function defaultProfile(){
+  let p={},boat={};try{p=JSON.parse(localStorage.getItem('nautic-community-profile')||'{}');boat=JSON.parse(localStorage.getItem('nautic-extensions')||'{}');}catch(_){}
+  return {name:clean(p.name||boat.boatName,48),destination:clean(p.destination,64),length:p.length??null,beam:p.beam??null,status:p.status||''};
+ }
+ function open(back){
+  if(typeof modal!=='function')return;
+  modal(tr('Réseau CheersBoat'),'<div id="communityPanel"></div>');
+  const panel=doc.getElementById('communityPanel');if(!panel)return;panel.style.cssText='display:grid;gap:8px;';
+  const add=(tag,text,parent=panel)=>{const n=doc.createElement(tag);if(text)n.textContent=tr(text);parent.append(n);return n;};
+  const button=(text,action,parent=panel)=>{const b=add('button',text,parent);b.type='button';b.onclick=action;return b;};
+  const refresh=()=>{if(!panel.isConnected)return;panel.replaceChildren();
+   add('p','Positions déclarées par les téléphones. Ne remplace pas l’AIS VHF.');
+   const info=add('p',null);info.dataset.communityStatus='true';info.textContent=status()||tr('Réseau désactivé');
+   if(!viewing){add('p','La réception interroge le serveur avec ta zone GPS approximative.');button('Voir les bateaux',()=>{setViewing(true);refresh();});}
+   else button('Arrêter la réception',()=>{setViewing(false);refresh();});
+   if(session){button('Arrêter le partage',()=>{void stop();refresh();});}
+   else button('Partager ma position',showProfile);
+   if(back)button('Retour',back);
+  };
+  function showProfile(){
+   panel.replaceChildren();
+   const p=defaultProfile();
+   add('p','Les informations ci-dessous et ta position exacte seront publiques sur ce réseau. Le partage s’arrête lorsque l’application passe en arrière-plan.');
+   function field(label,key,type,max){const l=add('label',label),f=doc.createElement('input');f.type=type;if(type==='text')f.maxLength=max;else{f.step='.1';f.min=key==='length'?'1':'.5';f.max=String(max);}f.value=p[key]??'';l.append(f);return f;}
+   const name=field('Nom du bateau','name','text',48),length=field('Longueur (m)','length','number',100),beam=field('Largeur (m)','beam','number',30),destination=field('Destination','destination','text',64);
+   const l=add('label','Statut'),select=doc.createElement('select');for(const [v,s]of [['','Non renseigné'],['navigation','Navigation'],['amarrage','Amarrage'],['mouillage','Mouillage']]){const o=add('option',s,select);o.value=v;}select.value=p.status;l.append(select);
+   const error=add('p','');
+   button('Confirmer le partage',()=>{
+    const v={name:clean(name.value,48),destination:clean(destination.value,64),length:length.value===''?null:Number(length.value),beam:beam.value===''?null:Number(beam.value),status:select.value};
+    if(!v.name||v.length!==null&&!within(v.length,1,100)||v.beam!==null&&!within(v.beam,.5,30)){error.textContent=tr('Vérifie le nom et les dimensions.');return;}
+    if(!start(v)){error.textContent=tr('Diffusion indisponible');return;}try{localStorage.setItem('nautic-community-profile',JSON.stringify(v));}catch(_){}refresh();
+   });
+   button('Annuler',refresh);
+  }
+  // Update only the visible status without resetting a profile currently being edited.
+  const listener=()=>{if(!panel.isConnected){root.removeEventListener('nautic-community-change',listener);return;}const info=panel.querySelector('[data-community-status]');if(info)info.textContent=status()||tr('Réseau désactivé');};
+  root.addEventListener('nautic-community-change',listener);refresh();
+ }
+ root.NauticCommunity={state,status,points,foreground,open};
+ root.addEventListener('nauticgpsfix',e=>{fix=e.detail;tick();});
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){epoch++;rows=[];void stop();changed();}else{lastRead=0;tick();}});
+ root.addEventListener('pagehide',()=>{void stop();});
+ setInterval(tick,5000);
+})(typeof window==='undefined'?globalThis:window);
