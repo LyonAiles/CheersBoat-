@@ -123,7 +123,7 @@ function installCompassRose(){
  rose.innerHTML='<svg viewBox="0 0 300 300" aria-hidden="true"><g class="rose-turn" fill="none" stroke="#eaf8ff"><circle cx="150" cy="150" r="137" stroke-width="1.2"/>'+marks+'<path d="M150 5 L145 15 L155 15 Z" fill="#ff6370" stroke="#ff6370"/><g fill="#eaf8ff" stroke="none" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">'+labels.map((v,i)=>'<text data-rose-cardinal="'+i+'" x="'+[150,261,150,39][i]+'" y="'+[39,150,261,150][i]+'">'+v+'</text>').join('')+'</g><g class="rose-degrees" fill="#eaf8ff" stroke="none" font-size="10" font-weight="600" text-anchor="middle" dominant-baseline="central">'+degrees+'</g></g></svg>';
  const caption=document.createElement('span');caption.id='nauticCompassSource';rose.append(caption);
  wrap.append(rose);let enabled=true;try{enabled=localStorage.getItem('nautic-compass-rose')!=='false';}catch(_){}
- const render=()=>{rose.hidden=!enabled;north.setAttribute('aria-pressed',String(enabled));};
+ const render=()=>{rose.hidden=!enabled;caption.hidden=!enabled;north.setAttribute('aria-pressed',String(enabled));};
  function toggle(){enabled=!enabled;try{localStorage.setItem('nautic-compass-rose',String(enabled));}catch(_){}render();}
  north.setAttribute('role','button');north.tabIndex=0;north.addEventListener('click',toggle);north.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}});render();
  const language=()=>{const west=rose.querySelector('[data-rose-cardinal="3"]');if(west)west.textContent=window.NauticCatalog?.language()==='fr'||!window.NauticCatalog?'O':'W';};

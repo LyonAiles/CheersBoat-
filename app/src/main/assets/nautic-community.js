@@ -22,15 +22,15 @@
  }
  function point(r,now=Date.now(),distant=false){
   const dimensions=[r.length,r.beam].filter(v=>v!==null);
-  const label=[r.name,'CB · '+tr('Position communautaire — non AIS VHF'),r.length!==null&&r.beam!==null?dimensions.join(' × ')+' m':'',r.speed===null?'':r.speed.toFixed(1)+' km/h',r.course===null?'':Math.round(r.course)%360+'°',r.status?tr(({navigation:'Navigation',amarrage:'Amarrage',mouillage:'Mouillage'})[r.status]):'',r.destination,Math.max(0,Math.floor((now-r.time)/1000))+' s',r.accuracy===null?'':'GPS ±'+Math.round(r.accuracy)+' m'].filter(Boolean).join('\n');
-  return {id:'cb-'+r.id,community:true,communityDistant:distant,lat:r.lat,lon:r.lon,label,remote:true,ghost:false,color:'#00d7c6',stationary:r.speed!==null&&r.speed<.7,course:r.course,hullCourse:r.course,
-   hitSize:()=>distant?[24,24]:[34,38],html:(_bearing,angle)=>distant?'<span style="display:block;width:8px;height:8px;border:1px solid #073a41;background:#00d7c6;border-radius:50%"></span>':'<span style="display:inline-flex;flex-direction:column;align-items:center;color:#fff;font:bold 10px sans-serif"><span style="display:block;width:13px;height:20px;clip-path:polygon(50% 0,100% 42%,100% 100%,0 100%,0 42%);background:#00d7c6;border-radius:4px;transform:rotate('+(Number.isFinite(angle)?angle:Number.isFinite(r.course)?r.course-_bearing:0)+'deg)"></span><span style="padding:1px 3px;border:1px solid #00d7c6;background:#073a41;border-radius:4px">CB</span></span>'};
+  const label=[r.name,r.own?tr('Ma position'):null,'CB · '+tr('Position communautaire — non AIS VHF'),r.length!==null&&r.beam!==null?dimensions.join(' × ')+' m':'',r.speed===null?'':r.speed.toFixed(1)+' km/h',r.course===null?'':Math.round(r.course)%360+'°',r.status?tr(({navigation:'Navigation',amarrage:'Amarrage',mouillage:'Mouillage'})[r.status]):'',r.destination,Math.max(0,Math.floor((now-r.time)/1000))+' s',r.accuracy===null?'':'GPS ±'+Math.round(r.accuracy)+' m'].filter(Boolean).join('\n');
+  return {id:'cb-'+r.id,community:true,communityOwn:r.own===true,communityDistant:distant,lat:r.lat,lon:r.lon,label,remote:true,ghost:false,color:'#00d7c6',stationary:r.speed!==null&&r.speed<.7,course:r.course,hullCourse:r.course,
+   hitSize:zoom=>r.own?[48,48]:distant&&!(zoom>=13)?[24,24]:[34,38],html:(_bearing,angle,zoom)=>r.own?'<span class="nautic-community-own" style="position:relative;display:block;width:40px;height:40px;border:2px solid #00d7c6;border-radius:50%;box-shadow:0 0 0 1px #073a41;flex:none"><span style="position:absolute;left:100%;top:50%;transform:translateY(-50%);white-space:nowrap;color:#fff;font:bold 10px sans-serif;padding:2px 3px;border:1px solid #00d7c6;background:#073a41;border-radius:4px">CB</span></span>':distant&&!(zoom>=13)?'<span style="display:block;width:8px;height:8px;border:1px solid #073a41;background:#00d7c6;border-radius:50%"></span>':'<span style="display:inline-flex;flex-direction:column;align-items:center;color:#fff;font:bold 10px sans-serif"><span style="display:block;width:13px;height:20px;clip-path:polygon(50% 0,100% 42%,100% 100%,0 100%,0 42%);background:#00d7c6;border-radius:4px;transform:rotate('+(Number.isFinite(angle)?angle:Number.isFinite(r.course)?r.course-_bearing:0)+'deg)"></span><span style="padding:1px 3px;border:1px solid #00d7c6;background:#073a41;border-radius:4px">CB</span></span>'};
  }
  const core={TTL,freshFix,coarse,rowFrom,payload,point,scopeOf,distance,visibleRange};
  if(typeof module!=='undefined'&&module.exports){module.exports=core;return;}
  if(!root.document)return;
  const doc=root.document,config=root.NauticCommunityConfig;
- let viewing=false,fore=true,fix=null,session=null,ownId=null,profile=null,rows=[],lastRead=0,lastWrite=0,readBusy=false,writeJob=null,epoch=0,writeState='',readState='',stopWarningUntil=0;
+ let viewing=false,fore=true,fix=null,session=null,ownId=null,ownRow=null,profile=null,rows=[],lastRead=0,lastWrite=0,readBusy=false,writeJob=null,epoch=0,writeState='',readState='',stopWarningUntil=0;
  let scope=scopeOf(),scopeKey='';
  const active=()=>fore&&!doc.hidden;
  const center=()=>scope.remote||fix;
@@ -43,9 +43,16 @@
  function refreshScope(){if(syncScope()){changed();tick();}}
 
  const changed=()=>root.dispatchEvent(new CustomEvent('nautic-community-change'));
- function state(){return {viewing,sharing:!!session,writeState,readState,count:rows.length};}
- function status(){if(session)return 'CB · '+tr(writeState||'En attente du GPS');if(stopWarningUntil>Date.now())return 'CB · '+tr('Arrêt demandé · expiration automatique');if(viewing)return 'CB · '+(readState?tr(readState):rows.length+' '+tr('positions reçues'));return '';}
- function points(){if(!viewing||!active()||doc.getElementById('mapWrap')?.classList.contains('nautic-no-chart'))return[];const c=center();if(!c)return[];return rows.filter(r=>r.id!==ownId&&Date.now()-r.time<=TTL&&visibleRange(r,c,scope)).map(r=>point(r,Date.now(),distance(r,c)>scope.radius));}
+ function receivedRows(){const c=center(),now=Date.now();return viewing&&active()&&c&&centerReady(now)?rows.filter(r=>r.id!==ownId&&now-r.time<=TTL&&visibleRange(r,c,scope)):[];}
+ // An acknowledgement is necessary: a local GPS fix alone is not a shared position.
+ function sharedOwn(){const c=center(),now=Date.now();return viewing&&active()&&session&&ownRow&&now-ownRow.time<=TTL&&c&&visibleRange(ownRow,c,scope)?ownRow:null;}
+ function displayRows(){const own=sharedOwn();return [...(own?[own]:[]),...receivedRows()];}
+ function state(){return {viewing,sharing:!!session,writeState,readState,count:receivedRows().length,ownVisible:!!sharedOwn()};}
+ function status(){if(!viewing)return '';const count=receivedRows().length;return 'CB · '+(sharedOwn()?tr('Ma position')+' · ':'')+count+' '+(count===1?tr('position reçue'):tr('positions reçues'))+(readState?' · '+tr(readState):'');}
+ function sharingStatus(){return tr('Partage')+' : '+tr(session?writeState||'En attente du GPS':stopWarningUntil>Date.now()?'Arrêt demandé · expiration automatique':'Désactivé');}
+ function receptionStatus(){return viewing?status():tr('Réception désactivée');}
+ function vessels(){return displayRows().map(r=>({...r,mmsi:'cb-'+r.id,community:true,received:r.time}));}
+ function points(){if(doc.getElementById('mapWrap')?.classList.contains('nautic-no-chart'))return[];const c=center();return displayRows().map(r=>point(r,Date.now(),distance(r,c)>scope.radius));}
  async function request(body,keepalive=false){
   if(!config?.url||!config?.key)throw Error('configuration');
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
@@ -57,7 +64,7 @@
  function newToken(){return Array.from(root.crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');}
  async function stop(){
   const token=session,prior=writeJob;
-  session=null;writeState='';changed();
+  session=null;ownRow=null;writeState='';changed();
   if(!token)return;
   // Serialize deletion behind any in-flight write. Server tombstone rejects delayed writes.
   try{await prior;}catch(_){}
@@ -67,7 +74,7 @@
  function start(p){
   if(!active()||session||!p.name)return false;
   try{session=newToken();}catch(_){return false;}
-  profile=p;ownId=null;viewing=true;lastWrite=0;lastRead=0;readState='En attente du GPS';writeState='En attente du GPS';changed();tick();return true;
+  profile=p;ownId=null;ownRow=null;rows=[];viewing=true;lastWrite=0;lastRead=0;readState='En attente du GPS';writeState='En attente du GPS';changed();tick();return true;
  }
  function foreground(value){fore=String(value)!=='false';if(!fore){epoch++;rows=[];void stop();}else{lastRead=0;tick();}changed();}
  async function read(now){
@@ -78,13 +85,13 @@
   finally{readBusy=false;changed();}
  }
  function tick(){
-  const now=Date.now(),before=rows.length;if(syncScope())changed();if(stopWarningUntil&&now>=stopWarningUntil){stopWarningUntil=0;changed();}rows=rows.filter(r=>now-r.time<=TTL);if(rows.length!==before)changed();
+  const now=Date.now(),before=rows.length;if(ownRow&&now-ownRow.time>TTL){ownRow=null;changed();}if(syncScope())changed();if(stopWarningUntil&&now>=stopWarningUntil){stopWarningUntil=0;changed();}rows=rows.filter(r=>now-r.time<=TTL);if(rows.length!==before)changed();
   if(!active())return;
   if(viewing&&!centerReady(now)&&readState!=='En attente du GPS'){readState='En attente du GPS';changed();}
   if(session&&!freshFix(fix,now)){if(writeState!=='En attente du GPS'){writeState='En attente du GPS';changed();}}
   if(session&&!writeJob&&now-lastWrite>=15000){
    const boat=payload(fix,profile,now);if(boat){const token=session;lastWrite=now;
-    writeJob=request({action:'publish',token,boat}).then(r=>{if(session===token){ownId=r.id;writeState='Position partagée';changed();}}).catch(()=>{if(session===token){writeState='Diffusion indisponible';changed();}}).finally(()=>{writeJob=null;});
+    writeJob=request({action:'publish',token,boat}).then(r=>{if(session===token){if(r.ok!==true||!(/^[a-f0-9]{64}$/).test(r.id||''))throw Error('acknowledgement');ownId=r.id;const confirmed=rowFrom({id:r.id,boat,updated_at:new Date().toISOString()});ownRow=confirmed?{...confirmed,own:true}:null;writeState='Position partagée';changed();}}).catch(()=>{if(session===token){writeState='Diffusion indisponible';changed();}}).finally(()=>{writeJob=null;});
    }
   }
   void read(now);
@@ -103,7 +110,8 @@
   const refresh=()=>{if(!panel.isConnected)return;panel.replaceChildren();
    add('p','Positions déclarées par les téléphones. Ne remplace pas l’AIS VHF.');
    add('p',tr('Rayon AIS · GPS')+' : '+scope.radius+' km · '+tr('Points AIS lointains')+' : '+scope.overview+' km');
-   const info=add('p',null);info.dataset.communityStatus='true';info.textContent=status()||tr('Réseau désactivé');
+   const reception=add('p',null);reception.dataset.communityStatus='reception';reception.textContent=receptionStatus();
+   const sharing=add('p',null);sharing.dataset.communityStatus='sharing';sharing.textContent=sharingStatus();
    if(!viewing){add('p','La réception interroge le serveur avec ta zone GPS approximative.');button('Voir les bateaux',()=>{setViewing(true);refresh();});}
    else button('Arrêter la réception',()=>{setViewing(false);refresh();});
    if(session){button('Arrêter le partage',()=>{void stop();refresh();});}
@@ -126,10 +134,10 @@
    button('Annuler',refresh);
   }
   // Update only the visible status without resetting a profile currently being edited.
-  const listener=()=>{if(!panel.isConnected){root.removeEventListener('nautic-community-change',listener);return;}const info=panel.querySelector('[data-community-status]');if(info)info.textContent=status()||tr('Réseau désactivé');};
+  const listener=()=>{if(!panel.isConnected){root.removeEventListener('nautic-community-change',listener);return;}const reception=panel.querySelector('[data-community-status="reception"]'),sharing=panel.querySelector('[data-community-status="sharing"]');if(reception)reception.textContent=receptionStatus();if(sharing)sharing.textContent=sharingStatus();};
   root.addEventListener('nautic-community-change',listener);refresh();
  }
- root.NauticCommunity={state,status,points,foreground,open,refreshScope};
+ root.NauticCommunity={state,status,points,vessels,foreground,open,refreshScope};
  root.addEventListener('nauticgpsfix',e=>{fix=e.detail;tick();});
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){epoch++;rows=[];void stop();changed();}else{lastRead=0;tick();}});
  root.addEventListener('pagehide',()=>{void stop();});

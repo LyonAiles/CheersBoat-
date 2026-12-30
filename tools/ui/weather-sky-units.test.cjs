@@ -106,7 +106,7 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
   w.nauticDeviceHeading({status:'ok',heading:25});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-25 150 150)');
   w.nauticDeviceHeading({status:'silent',heading:null});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-90 150 150)');
   w.nauticGpsCompassCourse(null);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
-  north.click();assert.ok(rose.hidden);assert.equal(w.localStorage.getItem('nautic-compass-rose'),'false');north.click();assert.ok(!rose.hidden);
+  north.click();assert.ok(rose.hidden);assert.ok(w.$('nauticCompassSource').hidden);assert.equal(w.localStorage.getItem('nautic-compass-rose'),'false');north.click();assert.ok(!rose.hidden);assert.ok(!w.$('nauticCompassSource').hidden);
   for(const [lang,required,absent] of [
    ['nl',['Regen','Wind 12 km/h, uit 198°','windstoten 23 km/h','neerslag over de periode','Bron Open-Meteo','Lokale tijd van het apparaat.'],['Pluie','précipitations','provenance','actualisé']],
    ['en',['Rain','Wind 7 mph, from 198°','gusts 14 mph','precipitation over the period','Local device time.'],['Pluie','précipitations','provenance','actualisé']],
@@ -126,7 +126,10 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
   w.$('mapWrap').classList.add('nautic-no-chart');w.nauticUpdateMapScale();assert.equal(scale.hidden,true);
   w.$('mapWrap').classList.remove('nautic-no-chart');w.nauticUpdateMapScale();assert.equal(scale.hidden,false);
   w.nauticScaleDistance=()=>NaN;w.nauticUpdateMapScale();assert.equal(scale.hidden,true);
-  assert.match(fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8'),/#mapWrap #nauticCompassRose\{[^}]*pointer-events:none/);
+  const layoutCss=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
+  assert.match(layoutCss,/#mapWrap #nauticCompassRose\{[^}]*pointer-events:none/);
+  assert.match(layoutCss,/#mapWrap #nauticCompassRose\{[^}]*--nautic-readout-height/);
+  const toolbar=fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8');assert.match(toolbar,/\['nauticCompassSource','bakerySearchStatus'/);assert.match(toolbar,/ResizeObserver\(readoutHeight\)\.observe\(readouts\)/);
   console.log('PASS full FR/EN/NL weather forecast, units, live large compass, language and toggle');
  }finally{dom.window.close();}
 }

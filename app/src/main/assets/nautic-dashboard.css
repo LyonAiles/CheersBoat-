@@ -931,8 +931,8 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #nauticWeatherPopup .nautic-weather-option{display:flex;align-items:center;gap:7px;min-height:40px;padding:5px 3px;border-bottom:1px solid #42728266}
 
 /* Full chart compass: only the ring and ticks are drawn, leaving the map touchable. */
-#mapWrap #nauticCompassRose{position:absolute;inset:calc(var(--sondeur-toolbar-height,36px) + 10px) 9px 10px;display:grid;place-items:center;z-index:4;pointer-events:none;overflow:hidden}
-#mapWrap #nauticCompassSource{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);white-space:normal;width:max-content;max-width:90%;text-align:center;font-size:10px;font-weight:600;text-shadow:0 1px 3px #001c30;color:#eaf8ff;background:#0b3145bb;border-radius:4px;padding:2px 6px}
+#mapWrap #nauticCompassRose{position:absolute;inset:calc(var(--sondeur-toolbar-height,36px) + 10px) 9px calc(var(--nautic-readout-height,0px) + 22px);display:grid;place-items:center;z-index:4;pointer-events:none;overflow:hidden}
+#mapWrap #nauticCompassSource{white-space:normal;width:fit-content;max-width:100%;text-align:left;overflow-wrap:anywhere;font-size:10px;font-weight:600;text-shadow:0 1px 3px #001c30;color:#eaf8ff;background:#0b3145bb;border-radius:4px;padding:2px 6px}
 #mapWrap #nauticCompassRose svg{opacity:.38;width:100%;height:100%;max-width:100%;max-height:100%;pointer-events:none;filter:drop-shadow(0 1px 1px #082a42)}
 /* Light map palettes: a subtle dark rim keeps the dial readable over pale buildings. */
 #mapWrap #nauticCompassRose .rose-degrees{display:none}
@@ -940,7 +940,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #mapWrap #nauticCompassRose .rose-degree{transform-box:fill-box;transform-origin:center;transform:rotate(var(--rose-degree-upright,0deg))}
 #mapWrap #nauticCompassRose[data-contrast="day"] svg{opacity:.76;filter:drop-shadow(0 0 1px #071e2b) drop-shadow(0 1px 1.1px #071e2be6)}
 #mapWrap #nauticCompassRose[data-contrast="day"] .rose-turn text{stroke:#153044;stroke-width:1.6;paint-order:stroke fill;stroke-linejoin:round}
-#mapWrap #nauticCompassRose[hidden],#mapWrap.nautic-no-chart #nauticCompassRose{display:none!important}
+#mapWrap #nauticCompassSource[hidden],#mapWrap.nautic-no-chart #nauticCompassSource,#mapWrap #nauticCompassRose[hidden],#mapWrap.nautic-no-chart #nauticCompassRose{display:none!important}
 #mapWrap #compass[role="button"]{cursor:pointer;touch-action:manipulation}
 
 /* Eight chart slots, two reserved. SAV numbers follow the actual squares. */
@@ -975,7 +975,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 
 /* Bottom readouts remain in separate rows; GPS and chart scale share the baseline. */
 #app #mapWrap.nautic-chart-toolbar #nauticMapReadouts{position:absolute;left:8px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:calc(100% - 112px);z-index:742;pointer-events:none}
-#app #mapWrap.nautic-chart-toolbar #nauticMapReadouts :is(#mapGps,#aisTrafficStatus,#nauticTidalStatus,#nauticCoastalTide,#nauticPkStatus){position:relative!important;inset:auto!important;margin:0!important;max-width:100%!important;box-sizing:border-box;pointer-events:auto}
+#app #mapWrap.nautic-chart-toolbar #nauticMapReadouts :is(#nauticCompassSource,#mapGps,#aisTrafficStatus,#nauticTidalStatus,#nauticCoastalTide,#nauticPkStatus){position:relative!important;inset:auto!important;margin:0!important;max-width:100%!important;box-sizing:border-box;pointer-events:auto}
 #app #mapWrap.nautic-chart-toolbar #nauticMapReadouts [hidden]{display:none!important}
 #app #mapWrap.sondeur-deployed #nauticMapReadouts{display:none!important}
 
@@ -1330,3 +1330,5 @@ html.nautic-flight-priority.nautic-orbit-visible #mapWrap .maplibregl-marker.nau
 html[lang="it"] #app.nautic-sav-reveal #dashboardPhone:after{content:"Telefono"}
 html[lang="es"] #app.nautic-sav-reveal #dashboardPhone:after{content:"Teléfono"}
 html[lang="de"] #app.nautic-sav-reveal #dashboardPhone:after{content:"Telefon"}
+
+html.nautic-startup #nauticCompassSource{visibility:hidden!important}

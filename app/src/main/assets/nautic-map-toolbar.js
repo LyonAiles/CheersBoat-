@@ -154,9 +154,12 @@
  root.addEventListener('resize',height);if(typeof ResizeObserver==='function')new ResizeObserver(height).observe(bar);
  // Keep chart readouts in a shared bottom stack instead of separately competing for space.
  const readouts=doc.createElement('div');readouts.id='nauticMapReadouts';
- for(const id of ['bakerySearchStatus','nauticTidalStatus','nauticCoastalTide','aisTrafficStatus','nauticPkStatus','mapGps']){
+ for(const id of ['nauticCompassSource','bakerySearchStatus','nauticTidalStatus','nauticCoastalTide','aisTrafficStatus','nauticPkStatus','mapGps']){
   const el=doc.getElementById(id);if(el)readouts.append(el);
  }
  wrap.append(readouts);
+ const readoutHeight=()=>wrap.style.setProperty('--nautic-readout-height',readouts.offsetHeight+'px');
+ if(typeof ResizeObserver==='function')new ResizeObserver(readoutHeight).observe(readouts);
+ root.addEventListener('resize',readoutHeight);readoutHeight();
  language();sync();height();
 })();
