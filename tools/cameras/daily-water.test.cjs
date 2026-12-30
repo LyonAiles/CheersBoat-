@@ -26,13 +26,15 @@ async function scenario(mode,source){
    assert.equal(alphas.includes(.45),source!=='sondeur','only virtual points are attenuated');
   }
   assert.equal($('manualWater').closest('.waterCard').hidden,false);
+  assert.notEqual($('manualWater').tagName,'DETAILS','manual entry must never be collapsed behind a summary');
+  assert.equal($('manualWater').hidden,false);
   assert.equal($('editPanel').hidden,false);
   $('manualWater').open=true;$('measureDate').value='2026-12-10';$('measureHeight').value='1,68';$('addMeasure').click();
   for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));
   assert($('manualWaterStatus').textContent.includes(mode==='chatillon'?'transmis':'enregistré sur cet appareil'));
   assert($('waterHint').textContent.includes('1,68 m'),'manual value displayed immediately');
   assert($('waterHint').textContent.includes('manuel'));
-  if(mode==='chatillon')assert.deepEqual(writes,[{date:'2026-12-10',hauteur:1.68}]);
+  if(mode==='chatillon'){assert.deepEqual(writes,[{date:'2026-12-10',hauteur:1.68}]);assert($('manualWaterStatus').textContent.includes('vérifié'));}
   else{
    assert.deepEqual(writes,[],'no foreign measurement sent to the Chatillon bief');
    assert.equal(JSON.parse(w.localStorage.getItem('monbateau_manual_boat_v1'))[0].height,1.68);

@@ -60,6 +60,10 @@
   const spec=MODELS[f], [minL,maxL,minB,maxB]=spec.range;
   return {...m,length:!r.lengthAtLeast&&Number.isFinite(m.length)&&m.length>=minL&&m.length<=maxL?m.length:spec.length,beam:!r.beamAtLeast&&Number.isFinite(m.beam)&&m.beam>=minB&&m.beam<=maxB?m.beam:spec.beam,illustrativeSize:true};
  }
+ // The local GPS vessel is a visual object, never an AIS report.
+ function ownDescriptor(profile={}){
+  return descriptor({shipType:37,length:Number(profile.length)||undefined,beam:Number(profile.beam)||undefined},1);
+ }
  function eligible(p){return !!(p?.cargo3D&&(p.raceSailboat||!p.ghost)&&dimensions(p.cargo3D));}
  // A neutral bearing belongs exclusively to the illustration, not the AIS report.
  function illustrationCourse(p){return Number.isFinite(p.hullCourse)?p.hullCourse:45;}
@@ -67,7 +71,7 @@
  // The same triangle budget covers all families. A small charge per draw also
  // accounts for state/CPU overhead. Prioritize visible size, then proximity.
  function selectCandidates(candidates,budget=INITIAL_BUDGET,previous=new Map()){
-  const ordered=candidates.filter(x=>eligible(x.p)).slice().sort((a,b)=>(b.span??100)-(a.span??100)||a.distance-b.distance),selected=[];let remaining=Math.max(budget,ordered.filter(x=>x.p.raceSailboat).length*402);
+  const ordered=candidates.filter(x=>eligible(x.p)).slice().sort((a,b)=>Number(!!b.p.ownGps)-Number(!!a.p.ownGps)||(b.span??100)-(a.span??100)||a.distance-b.distance),selected=[];let remaining=Math.max(budget,ordered.filter(x=>x.p.raceSailboat).length*402);
   for(const x of ordered){
    // Bound draw calls independently of triangle count; the other boats retain their SVGs.
    if(!x.p.raceSailboat&&selected.filter(y=>!y.p.raceSailboat).length>=MAX_MODELS)continue;
@@ -227,9 +231,20 @@
    onRemove(_map,gl){dispose(s,gl);}
   });
  }
+ function mapState(map){
+  if(owner!==map){restore(state);owner=map;state={ais:[],own:null,candidates:[],hidden:[],drawnIds:new Set(),gpu:new Map(),unavailable:new Set(),levels:new Map(),budget:INITIAL_BUDGET,lastFrame:null,frameSamples:0,frameMean:0,failed:false};}
+  return state;
+ }
  function update(map,candidates){
-  if(owner!==map){restore(state);owner=map;state={candidates:[],hidden:[],drawnIds:new Set(),gpu:new Map(),unavailable:new Set(),levels:new Map(),budget:INITIAL_BUDGET,lastFrame:null,frameSamples:0,frameMean:0,failed:false};}
-  const s=state;if(!map||!s)return;
+  if(!map)return;
+  const s=mapState(map);s.ais=candidates;refresh(map,s);
+ }
+ function updateOwn(map,candidate){
+  if(!map)return;
+  const s=mapState(map);s.own=candidate;refresh(map,s);
+ }
+ function refresh(map,s){
+  const candidates=s.own?[s.own,...s.ais]:s.ais;
   if(!candidates.length&&!s.candidates.length&&!s.hidden.length)return;
   s.candidates=selectCandidates(candidates,s.budget,s.levels);s.levels=new Map(s.candidates.map(x=>[x.p.id,x.level]));
   const current=new Set(s.candidates.map(x=>x.svg));
@@ -296,6 +311,6 @@
   get('vesselGalleryBack').onclick=()=>{clean();back?.();};select.onchange=()=>{view={angle:25,elevation:28,zoom:1};dirty=true;};
   frame=root.requestAnimationFrame(draw);
  }
- const api={decode,eligible,illustrationCourse,displayScale,modelMatrix,mul,update,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS,profileSize,screenSpan,galleryMatrix,galleryGesture,openGallery};
+ const api={decode,eligible,illustrationCourse,displayScale,modelMatrix,mul,update,updateOwn,ownDescriptor,family,displayFamily,descriptor,selectCandidates,adaptBudget,raceSpan,raceMatrix,MODELS,profileSize,screenSpan,galleryMatrix,galleryGesture,openGallery};
  if(typeof module!=='undefined')module.exports=api;else root.NauticCargo3D=api;
 })(typeof window!=='undefined'?window:globalThis);

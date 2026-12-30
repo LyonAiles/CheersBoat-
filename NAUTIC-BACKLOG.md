@@ -278,3 +278,6 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 - Navily : 1,2 million d'utilisateurs revendiqués, géolocalisation et partenariats de diffusion (pas de preuve d'accès aux positions en temps réel). https://www.navily.com/fr/port/discover ; https://blog.navily.com/en/blog/discover-the-all-new-navily-map/
 - Boat Beacon/Pocket Mariner : partage local NMEA et intégrations/licences commerciales, pas d'accès réciproque public attesté aux positions des smartphones. https://pocketmariner.com/commercial-services/aiswatch/fleetwatch/
 - Signal K (https://signalk.org/specification/) : format ouvert envisagé, pas une fédération de positions déjà accessible. Proposer à terme un accord réciproque et volontaire, non-MMSI et source/âge identifiables, droit de retrait, périmètre et licence explicites, sans confondre avec l'AIS VHF. Aucun réseau externe connecté, aucune position collectée ou redistribuée, aucun contact envoyé.
+
+## 30 décembre — SAV #39
+- Recherche de bateaux par leur nom, AIS et réseau CheersBoat : demande reçue, à traiter séparément ; ne pas retarder la correction de la saisie manuelle de hauteur d’eau.

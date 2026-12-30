@@ -151,3 +151,34 @@ for(const family of Object.keys(C.MODELS)){
   const profile=C.profileSize(family,size);assert.equal(profile.viewWidth,png.readUInt32BE(16));assert.equal(profile.viewHeight,png.readUInt32BE(20));assert.equal(profile.width,size);assert.ok(Math.abs(profile.height-size*profile.viewHeight/profile.viewWidth)<=.5);
  }
 }
+
+// Own vessel remains drawn without sharing/radio targets, at rest and under load.
+const ownModel=C.ownDescriptor({length:13.4,beam:4.3});
+assert.deepEqual(ownModel,{family:'plaisance',length:13.4,beam:4.3,opacity:1});
+assert.ok(C.eligible({cargo3D:C.ownDescriptor()}));
+const ownSvg={style:{opacity:''}},own={p:{...p,id:'local-gps-own-vessel',ownGps:true,hullCourse:null,cargo3D:ownModel},svg:ownSvg,distance:0,span:48};
+const crowded=Array.from({length:30},(_,i)=>({...candidate,p:{...p,id:'other-'+i},span:200,distance:i+1}));
+const chosen=C.selectCandidates([...crowded,own]);assert.equal(chosen[0].p.id,own.p.id);assert.equal(chosen.length,12);
+const ownMap={...map,getLayer:()=>ownLayer,addLayer(x){ownLayer=x;x.onAdd(ownMap,gl);}};let ownLayer=null;
+window.NauticCargo3D.updateOwn(ownMap,own);
+assert.equal(ownSvg.style.opacity,'','keep GPS fallback until successful draw');
+ownLayer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(ownSvg.style.opacity,'0');
+window.NauticCargo3D.update(ownMap,[]);ownLayer.render(gl,{defaultProjectionData:{mainMatrix:I}});
+assert.equal(ownSvg.style.opacity,'0','empty AIS reception does not remove own boat');
+window.NauticCargo3D.updateOwn(ownMap,null);assert.equal(ownSvg.style.opacity,'','invalidated GPS restores the fallback');
+ownLayer.onRemove(ownMap,gl);
+console.log('PASS own GPS vessel independent of AIS, readable and prioritized within the existing GPU budget');
+
+// Exercise the real map positioning bridge with no AIS controller or sharing.
+const vectorSource=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
+const ownCode=vectorSource.slice(vectorSource.indexOf(' let own3DMap=null'),vectorSource.indexOf(' window.nauticPositionBoat=positionBoat'));
+const fallback={style:{}},boat={hidden:true,dataset:{},style:{setProperty(){}}},fix={lat:47,lon:2,acc:3,t:Date.now()};
+const viewport={clientWidth:300,clientHeight:600,getBoundingClientRect:()=>({left:0,top:0}),classList:{contains:()=>false}};
+const updates=[],engine={getZoom:()=>17,getPitch:()=>45,getBearing:()=>20,getProjection:()=>({type:'mercator'})};
+const context={window:{NauticCargo3D:{...C,updateOwn:(_map,c)=>updates.push(c)}},localStorage:{getItem:()=>JSON.stringify({length:13.4,beam:4.3})},$:(id)=>id==='mapBoat'?boat:fallback,active:true,vector:engine,wrap:viewport,host:viewport,stableFix:fix,latest:fix,heading:50,validPoint:p=>Number.isFinite(p?.lat)};
+vm.createContext(context);vm.runInContext(ownCode+'\npositionBoat();',context);
+assert.equal(boat.hidden,false);assert.equal(updates[0].screen.x,150);assert.equal(updates[0].screen.y,400);assert.equal(updates[0].screen.angle,30);
+assert.equal(updates[0].p.cargo3D.length,13.4);
+context.heading=null;vm.runInContext('positionBoat()',context);assert.equal(updates.at(-1).p.hullCourse,null);
+context.latest={...fix,t:Date.now()-40000};vm.runInContext('positionBoat()',context);assert.equal(boat.hidden,true);assert.equal(updates.at(-1),null);
+console.log('PASS actual GPS display bridge, stationary/unknown heading, stale-fix invalidation');

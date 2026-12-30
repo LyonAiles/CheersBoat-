@@ -39,3 +39,23 @@ async function scenario(query){
  const missing=await scenario('?mode=saved');assert(!missing.requests.some(u=>u.includes('open-meteo')),'missing saved point must not silently use Chatillon');
  console.log('PASS: net decline, rise/plateau stability, GPS/saved location weather and local river isolation');
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+// Exercise save/confirmation without a browser dependency. A failed readback
+// must preserve the user's typed observation instead of claiming success.
+(async()=>{
+ const html=fs.readFileSync('app/src/main/assets/mon-bateau/index.html','utf8');
+ assert.match(html,/<div id="manualWater" class="manualWater"><h3>/);
+ const code=source.slice(source.indexOf('async function publishMeasurement('),source.indexOf("\n$('addMeasure').onclick"));
+ const nodes={addMeasure:{disabled:false},manualWaterStatus:{},measureHeight:{value:'1,68'}},requests=[];
+ let confirmed=false;
+ const c={ $:id=>nodes[id], isChatillon:true, localStorage:{getItem:()=> '1'}, API:'https://test/history', WRITE_API:'https://test/write',KEY:'test',
+  fetch:async(url,options)=>{requests.push([url,options]);return {ok:true,json:async()=>confirmed?[{date:'2026-12-30',hauteur:1.68}]:[]};},
+  manualRevision:0, local:[], official:[],saveLocal(){},drawWater(){},updateToday(){} };
+ vm.createContext(c);vm.runInContext(code,c);
+ await vm.runInContext("publishMeasurement('2026-12-30',1.68)",c);
+ assert.match(nodes.manualWaterStatus.textContent,/vérification indisponible/);assert.equal(nodes.measureHeight.value,'1,68');
+ confirmed=true;await vm.runInContext("publishMeasurement('2026-12-30',1.68)",c);
+ assert.match(nodes.manualWaterStatus.textContent,/vérifié/);assert.equal(nodes.measureHeight.value,'');
+ assert.equal(c.official[0].hauteur,1.68);assert(requests.some(([url,options])=>url.includes('date=eq.2026-12-30')&&options.cache==='no-store'));
+ console.log('PASS: permanently visible manual entry and server-confirmed shared reading, unconfirmed input retained');
+})().catch(error=>{console.error(error);process.exitCode=1});
