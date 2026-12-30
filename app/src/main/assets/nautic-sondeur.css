@@ -260,6 +260,3 @@
 .sondeur-front-view :is(.sondeur-bars,.sondeur-extension,.sondeur-hull-outline){display:none}
 .sondeur-front-caption{position:absolute;bottom:5px;left:8px;z-index:2;color:#edf1f1;background:#172c35b3;border-radius:4px;padding:2px 6px;font-size:10px;pointer-events:none}
 .sondeur-front-caption[hidden]{display:none!important}
-
-.sondeur-vertical-view .sondeur-relief{display:block}
-.sondeur-vertical-view :is(.sondeur-bars,.sondeur-extension,.sondeur-depth-marks,.sondeur-hull-outline,.sondeur-alert-mark){display:none}

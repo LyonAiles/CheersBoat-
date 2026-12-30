@@ -171,7 +171,7 @@ try {
  const livePlot=w.document.querySelector('.sondeur-plot');get('sondeurAlpha').value='0';get('sondeurAlpha').dispatchEvent(new w.Event('input'));get('sondeurScene').value='photo';get('sondeurScene').dispatchEvent(new w.Event('change'));assert.equal(livePlot.style.opacity,'0.36');assert.equal(livePlot.dataset.scene,'none');get('sondeurAlpha').value='64';get('sondeurScene').value='none';
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WAIT',beam:8}));
  const callsBeforeClose=calls.length;
- mainSonde.click();assert.ok(w.document.querySelector('.sondeur-plot').classList.contains('sondeur-vertical-view'),'second click switches the same sensor to vertical history');
+ mainSonde.click();assert.ok(w.document.querySelector('.sondeur-plot').classList.contains('sondeur-front-view'),'second click switches the same sensor to frontal wave used by the demo');
  mainSonde.click();assert.ok(w.document.querySelector('.sondeur-plot').hidden,'third click restores chart without disconnecting a recognized sonar');
  assert.equal(calls.length,callsBeforeClose);assert.ok(get('sondeurDepth').hidden,'942 disappears with the plot');
  assert.ok(w.document.querySelector('.sondeur-tools').hidden,'never opens submenu');

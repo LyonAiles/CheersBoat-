@@ -834,7 +834,7 @@ function settingsDialog(sounderSection=false){
  ${field('Latitude mémorisée (de −90 à 90)','settingBoatLat',state.boatLocation?.lat??'')}
  ${field('Longitude mémorisée (de −180 à 180)','settingBoatLon',state.boatLocation?.lon??'')}
  <button type="button" id="settingBoatRemember">Mémoriser ma position actuelle</button><p class="muted" id="settingBoatLocationStatus">La photo du port et les données du bief sont affichées seulement avec le choix Châtillon.</p>
- <h3>Navigation</h3>${field('Seuil de déplacement confirmé (m)','settingMove',state.moveThreshold,'number')}${field('Arrêt prolongé (minutes)','settingStop',state.stopMinutes,'number')}
+ <h3>Navigation</h3><button type="button" id="settingShopWatch">Veille des services à proximité</button>${field('Seuil de déplacement confirmé (m)','settingMove',state.moveThreshold,'number')}${field('Arrêt prolongé (minutes)','settingStop',state.stopMinutes,'number')}
  <h3>Carte et ouvrages fluviaux</h3>
  <label>Base partagée de navigation (adresse HTTPS, facultative)<input type="url" id="settingNavigationBase" value="${esc(native?.readSetting('nautic-data-base-url')||'')}" placeholder="https://…/navigation"></label>
  <p class="muted">Les lots sont conservés sur cet appareil. Sans base partagée configurée : recherche externe, une zone à la fois. Les informations VNF actuelles restent à revérifier.</p>
@@ -911,6 +911,7 @@ function settingsDialog(sounderSection=false){
 
  dialog.addEventListener('close',()=>window.nauticPreviewWorkSize?.(Number(state.waterwayIconSize)||120),{once:true});
  get('settingWaterwayIconSize').oninput=e=>{get('settingWorkSizeValue').textContent=e.target.value+'%';window.nauticPreviewWorkSize?.(Number(e.target.value));};
+ get('settingShopWatch')?.addEventListener('click',()=>{dialog.close();window.nauticShops?.openWatch?.();});
  get('settingWaterLevel').onclick=()=>nativeCall('openWaterLevel');
  get('settingRemoteTwin').onclick=()=>nativeCall('openRemoteTwin');
  get('settingPlugsButton').onclick=()=>equipmentDialog();

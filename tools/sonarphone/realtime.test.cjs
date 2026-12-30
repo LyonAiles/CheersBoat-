@@ -4,12 +4,20 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  try{
   const w=dom.window,errors=[];w.addEventListener('error',e=>errors.push(e.error));
   const sounds=[];w.Audio=function(src){const a=new w.EventTarget();a.src=src;a.plays=0;a.pause=()=>{};a.play=()=>{a.plays++;return Promise.resolve();};sounds.push(a);return a;};
-  w.HTMLCanvasElement.prototype.getContext=()=>null;
+  // Record the actual frontal crest drawn with live samples, not only CSS classes.
+  let path=[],crest=[],clears=0;
+  const ctx={setTransform(){},clearRect(){clears++;crest=[];},beginPath(){path=[];},
+    moveTo(x,y){path.push([x,y]);},lineTo(x,y){path.push([x,y]);},
+    closePath(){},createLinearGradient(){return {addColorStop(){}};},fill(){},
+    save(){},clip(){},restore(){},ellipse(){},quadraticCurveTo(){},stroke(){crest=path.slice();}};
+  w.HTMLCanvasElement.prototype.getContext=()=>ctx;
   const connections=[];w.NauticAndroid={sonarPhoneReady(){},sonarPhoneConnect(enabled){connections.push(enabled);}};
   const style=w.document.createElement('style');style.textContent=fs.readFileSync('app/src/main/assets/nautic-sondeur.css','utf8');w.document.head.append(style);
   w.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
   const get=id=>w.document.getElementById(id),bars=w.document.querySelector('.sondeur-bars');
   Object.defineProperty(bars,'clientWidth',{value:300});
+  const canvas=w.document.querySelector('.sondeur-relief');
+  Object.defineProperties(canvas,{clientWidth:{value:420},clientHeight:{value:300}});
   assert.deepEqual(connections,[],'no connection on app startup');
   get('sondeurToggle').click();assert.deepEqual(connections,[true],'297 starts physical acquisition');
   const base=Date.now()-1010;
@@ -52,14 +60,22 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.equal(get('sondeurDepthValue').textContent,'2,10');
   assert(sounds.every(a=>a.loop===false),'threshold sounds do not loop');
   const plot=w.document.querySelector('.sondeur-plot');
-  get('sondeurToggle').click();assert.ok(plot.classList.contains('sondeur-vertical-view'),'second click switches to vertical history');
+  get('sondeurToggle').click();assert.ok(plot.classList.contains('sondeur-front-view'),'second click switches to frontal wave used by the demo');
+  assert.deepEqual(connections,[true],'display change does not reconnect the hardware');
+  assert(crest.some(([x,y])=>x===210&&Math.abs(y-210)<1e-8),'centre crest reflects the real 2.10 m sample');
+  send([{depth:1.8,time:1021}]);await tick();
+  assert(crest.some(([x,y])=>x===210&&Math.abs(y-180)<1e-8),'front updates using the next real sample');
+  const beforeMissing=clears;send([{depth:null,time:1022}]);await tick();
+  assert(clears>beforeMissing);assert.deepEqual(crest,[],'no echo must not create a seabed');
+  send([{depth:2.1,time:1023}]);await tick();
   get('sondeurToggle').click();assert.equal(plot.hidden,true,'third click hides the graph');
   const count=bars.children.length;
   send([{depth:1.7,time:1030}]);await tick();
   assert.equal(get('sondeurDepthValue').textContent,'1,70','hidden graph still receives depth');
   assert.equal(bars.children.length,count,'hidden graph creates no columns');
   get('sondeurToggle').click();assert.equal(plot.hidden,false,'short click resumes graph');
-  send([{depth:1.6,time:1040}]);await tick();assert.equal(bars.children.length,count+1);
+  const resumedCount=bars.children.length;
+  send([{depth:1.6,time:1040}]);await tick();assert.equal(bars.children.length,resumedCount+1);
   get('sondeurToggle').dispatchEvent(new w.MouseEvent('pointerdown',{button:0}));
   await new Promise(resolve=>w.setTimeout(resolve,700));
   get('sondeurToggle').dispatchEvent(new w.MouseEvent('pointerup',{button:0}));get('sondeurToggle').click();

@@ -595,17 +595,30 @@ public class MainActivity extends Activity {
    },"nautic-map-works").start();
   }
   @JavascriptInterface public void searchMapBakeries(int request,double lat,double lon){searchMapShops(request,lat,lon,1000,true,false);}
-  @JavascriptInterface public void searchMapShops(int request,double lat,double lon,int radius,boolean bakeries,boolean food){
+  @JavascriptInterface public void searchMapShops(int request,double lat,double lon,int radius,boolean bakeries,boolean food){searchMapServices(request,lat,lon,radius,bakeries,food,"");}
+  @JavascriptInterface public void searchMapServices(int request,double lat,double lon,int radius,boolean bakeries,boolean food,String extras){
    new Thread(()->{
     try{
      org.json.JSONObject result=new org.json.JSONObject().put("request",request);
      try{
-      org.json.JSONArray found=NauticSigns.lookupNearbyShops(lat,lon,radius,bakeries,food);result.put("elements",found);OperationLog.add(MainActivity.this,975,"BAKERY_OK",String.valueOf(found.length()));
+      org.json.JSONArray found=NauticSigns.lookupNearbyServices(lat,lon,radius,bakeries,food,extras);result.put("elements",found);OperationLog.add(MainActivity.this,975,"BAKERY_OK",String.valueOf(found.length()));
      }catch(java.io.IOException error){result.put("error",error.getMessage());OperationLog.add(MainActivity.this,975,"BAKERY_FAIL",error.getMessage());}
      if(!isDestroyed())js("nauticBakeriesResult",result.toString());
     }catch(org.json.JSONException ignored){}
    },"nautic-bakeries").start();
   }
+  @JavascriptInterface public void shopProximityNotice(String message){runOnUiThread(()->{
+   if(message==null||message.isEmpty()||!dashboardVisible||isFinishing()||isDestroyed())return;
+   try{
+    android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);if(nm==null)return;
+    String channel="nautic_shop_proximity";
+    if(android.os.Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new android.app.NotificationChannel(channel,"Services à proximité",android.app.NotificationManager.IMPORTANCE_DEFAULT));
+    android.app.PendingIntent open=android.app.PendingIntent.getActivity(MainActivity.this,1466,new Intent(MainActivity.this,MainActivity.class),android.app.PendingIntent.FLAG_UPDATE_CURRENT|android.app.PendingIntent.FLAG_IMMUTABLE);
+    android.app.Notification.Builder b=android.os.Build.VERSION.SDK_INT>=26?new android.app.Notification.Builder(MainActivity.this,channel):new android.app.Notification.Builder(MainActivity.this);
+    String text=message.length()>400?message.substring(0,400):message;
+    nm.notify(1466,b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Services à proximité").setContentText(text).setStyle(new android.app.Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build());
+   }catch(Exception ignored){}
+  });}
   @JavascriptInterface public void searchMapSigns(int request,double south,double west,double north,double east){
    new Thread(()->{
     try{

@@ -802,8 +802,7 @@
   }
   let frontFix=null, frontDistance=0, frontFrame=null, frontLast=0;
   const frontCaption=panel.querySelector('.sondeur-front-caption');
-  const frontMode=()=>quietDemo||(plotOrientation===null&&settings.frontView==='front');
-  const verticalMode=()=>!quietDemo&&plotOrientation==='vertical';
+  const frontMode=()=>quietDemo||plotOrientation==='front'||(plotOrientation===null&&settings.frontView==='front');
   function frontSpeed() {
     if (replay || document.hidden || window.nauticFlightPriority) return 0;
     if (quietDemo) return timer !== null ? 1.4 * settings.simulationRate : 0;
@@ -866,47 +865,15 @@
   }
   const frontView=get('sondeurFrontView');frontView.value=settings.frontView;
   frontView.addEventListener('change',()=>{settings.frontView=frontView.value==='front'?'front':'bars';plotOrientation=null;stopFront();saveSettings();refreshView();});
-  // Same real samples, with time advancing downwards and depth across.
-  // Missing echoes are distinct gaps rather than a fabricated bottom.
-  function drawVerticalHistory(){
-    const w=relief.clientWidth,h=relief.clientHeight,ctx=reliefContext;
-    if(!w||!h||!ctx)return;
-    const ratio=Math.min(window.devicePixelRatio||1,2),pw=Math.round(w*ratio),ph=Math.round(h*ratio);
-    if(relief.width!==pw)relief.width=pw;if(relief.height!==ph)relief.height=ph;
-    ctx.setTransform(pw/w,0,0,ph/h,0,0);ctx.clearRect(0,0,w,h);
-    const top=25,row=Math.max(2,settings.width),count=Math.max(0,Math.floor((h-top)/row));
-    const entries=count?history.slice(-count):[];
-    const depthX=d=>Math.max(0,Math.min(w,d/settings.max*w));
-    ctx.fillStyle='#102c3b';ctx.fillRect(0,0,w,h);
-    entries.forEach((entry,i)=>{
-      const y=h-(entries.length-i)*row;
-      if(entry.missing||!Number.isFinite(entry.depth)){ctx.fillStyle='#70518b';ctx.fillRect(0,y,3,row);return;}
-      const x=depthX(entry.depth);
-      ctx.fillStyle='#080b0f';ctx.fillRect(x,y,w-x,row);
-      ctx.fillStyle=entry.depth<settings.alert?'#ff5267':entry.depth<settings.caution?'#ffb03e':'#c3d9de';
-      ctx.fillRect(Math.min(w-2,x),y,2,row);
-    });
-    ctx.font='11px system-ui';ctx.textBaseline='top';
-    const step=settings.max<=4?.5:Math.ceil(settings.max/6);
-    for(let d=0;d<=settings.max+.0001;d+=step){
-      const x=depthX(d);ctx.fillStyle='#a6c5d955';ctx.fillRect(x,top,1,h-top);ctx.fillStyle='#e2f5fc';
-      const label=format.format(d)+' m';ctx.fillText(label,Math.max(2,Math.min(w-ctx.measureText(label).width-2,x+2)),3);
-    }
-    for(const [d,color] of [[settings.alert,'#ff5267'],[settings.caution,'#ffb03e'],[settings.draft,'#70d7dc']]){
-      if(d>=0&&d<=settings.max){ctx.fillStyle=color;ctx.fillRect(depthX(d),top,1,h-top);}
-    }
-  }
   let barCache = new WeakMap(),barCacheKey = null;
   function draw() {return window.nauticResources?window.nauticResources.measure('Sonde',drawSonar):drawSonar();}
   function drawSonar() {
-    const front=frontMode(),vertical=verticalMode();
-    plot.classList.toggle('sondeur-vertical-view',vertical);
+    const front=frontMode();
     plot.style.opacity = front?'0.83':String(1 - settings.alpha / 100);
     plot.classList.toggle('sondeur-front-view',front);frontCaption.hidden=!front;
     if(!front)stopFront();
-    const reliefDemo = !vertical&&settings.demo === 'relief' && !get('sondeurTitle').dataset.live;
+    const reliefDemo = settings.demo === 'relief' && !get('sondeurTitle').dataset.live;
     plot.classList.toggle('sondeur-relief-demo', reliefDemo);
-    if(vertical){drawVerticalHistory();return;}
     if (reliefDemo && !front) {
       drawRelief();
       return;
@@ -1169,8 +1136,7 @@
   for (const control of [waveColor, waveThickness, wideMarks, waterSpace]) control.disabled=true;
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
-      if(!plot.hidden&&verticalMode())drawVerticalHistory();
-      else if(!plot.hidden&&frontMode())drawFront();
+      if(!plot.hidden&&frontMode())drawFront();
       else if (!plot.hidden && plot.classList.contains('sondeur-relief-demo')) drawRelief();
     }).observe(plot);
   }
@@ -1344,7 +1310,7 @@
       manualPlot = true;plotOrientation='horizontal';openAutomaticSonde();
     } else if(initialProbe!==null) {stopSondeCompletely();return;}
     else if(!manualPlot){manualPlot=true;plotOrientation='horizontal';}
-    else if(!verticalMode()){plotOrientation='vertical';}
+    else if(!frontMode()){plotOrientation='front';}
     else {manualPlot=false;plotOrientation=null;}
     autoSuppressed = !manualPlot;
     refreshView();

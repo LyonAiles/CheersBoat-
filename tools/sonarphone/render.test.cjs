@@ -51,7 +51,7 @@ const plants=sample.filter(d=>d.plant).length;
 assert.ok(plants/sample.length>.48&&plants/sample.length<.62,'slightly more plants without suppressing stones');
 assert.ok(decor.every(d=>d.age>=0&&d.age<=1&&d.fade>=0&&d.fade<=1));
 const before=front.frontDecor(150),after=front.frontDecor(150.01);for(const d of before.filter(d=>d.age<.999)){assert.ok(after.some(e=>Math.abs(e.age-d.age-.01/60)<1e-8&&e.lane===d.lane&&e.plant===d.plant),'individual object remains stable while moving');}
-const speedContext={replay:null,document:{hidden:false},quietDemo:false,Date:{now:()=>10000},frontFix:{t:9990,acc:8,speed:2},settings:{simulationRate:1},timer:1};
+const speedContext={window:{},replay:null,document:{hidden:false},quietDemo:false,Date:{now:()=>10000},frontFix:{t:9990,acc:8,speed:2},settings:{simulationRate:1},timer:1};
 vm.createContext(speedContext);vm.runInContext(src.slice(src.indexOf('  function frontSpeed()'),src.indexOf("  window.addEventListener('nauticgpsfix'")),speedContext);
 assert.equal(speedContext.frontSpeed(),2);speedContext.frontFix.speed=0;assert.equal(speedContext.frontSpeed(),0);
 speedContext.frontFix={t:-1000,acc:10,speed:2};assert.equal(speedContext.frontSpeed(),0);

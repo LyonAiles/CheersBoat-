@@ -35,7 +35,12 @@ final class NauticSigns {
  private static long bakeryRetryAt=0;
  static JSONArray lookupNearbyBakeries(double lat,double lon) throws IOException {return lookupNearbyShops(lat,lon,1000,true,false);}
  static JSONArray lookupNearbyShops(double lat,double lon,int radius,boolean bakeries,boolean food) throws IOException {
-  if(radius<100||radius>5500||(!bakeries&&!food))throw new IOException("recherche hors limites");
+  return lookupNearbyServices(lat,lon,radius,bakeries,food,"");
+ }
+ static JSONArray lookupNearbyServices(double lat,double lon,int radius,boolean bakeries,boolean food,String extras) throws IOException {
+  Set<String> selected=new LinkedHashSet<>();
+  if(extras!=null&&extras.length()<=80)for(String type:extras.split(","))if(java.util.Arrays.asList("pharmacy","restaurant","fuel","atm").contains(type))selected.add(type);
+  if(radius<100||radius>5500||(!bakeries&&!food&&selected.isEmpty()))throw new IOException("recherche hors limites");
   if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new IOException("position invalide");
   synchronized(bakeryLock){
    long now=System.currentTimeMillis();if(now<bakeryRetryAt)throw new IOException("pause serveur boulangeries");
@@ -43,6 +48,17 @@ final class NauticSigns {
    StringBuilder query=new StringBuilder("[out:json][timeout:18];(");
    if(bakeries)query.append("nwr[\"shop\"~\"^(bakery|pastry)$\"]").append(area).append(";nwr[\"cuisine\"~\"(^|;)(bakery|patisserie)(;|$)\"]").append(area).append(";");
    if(food)query.append("nwr[\"shop\"~\"^(supermarket|convenience|grocery|greengrocer|deli)$\"]").append(area).append(";nwr[\"amenity\"=\"marketplace\"]").append(area).append(";");
+   for(String type:selected){
+    String filter;
+    switch(type){
+     case "pharmacy":filter="[\"amenity\"=\"pharmacy\"]";break;
+     case "restaurant":filter="[\"amenity\"~\"^(restaurant|fast_food|cafe)$\"]";break;
+     case "fuel":filter="[\"amenity\"=\"fuel\"]";break;
+     case "atm":filter="[\"amenity\"=\"atm\"]";break;
+     default:continue;
+    }
+    query.append("nwr").append(filter).append(area).append(";");
+   }
    query.append(");out center tags;");
    byte[] payload=("data="+URLEncoder.encode(query.toString(),"UTF-8")).getBytes(StandardCharsets.UTF_8);
    Set<String> errors=new LinkedHashSet<>();long earliest=Long.MAX_VALUE;boolean attempted=false;
