@@ -15,11 +15,15 @@ final class DailyWaterSampler {
  private static JSONObject fix;private static long anchorTime,lastFixTime,lastSend,inactiveSince;
  private static double anchorLat,anchorLon;
  private static long dayStart=-1,windowStart=-1;private static int phase;
- private static double offset;private static String day;
+ private static double offset;private static String day,scheduledTime;
  private static final ArrayList<Double> windows=new ArrayList<>();
  private static final TreeMap<Integer,ArrayList<Double>> seconds=new TreeMap<>();
  private static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("nautic_daily_water",Context.MODE_PRIVATE);}
  private static JSONObject settings(Context c){try{return new JSONObject(c.getSharedPreferences("nautic_settings",Context.MODE_PRIVATE).getString("nautic-extensions","{}"));}catch(Exception e){return new JSONObject();}}
+ static String readingTime(JSONObject s){
+  String value=s.optString("dailyWaterTime","18:00");
+  return value.matches("(?:[01]\\d|2[0-3]):[0-5]\\d")?value:"18:00";
+ }
  static boolean enabled(Context c){
   JSONObject s=settings(c),location=s.optJSONObject("boatLocation");
   return s.optBoolean("dailyWaterEnabled",false)&&Double.isFinite(s.optDouble("dailyWaterOffsetCm",Double.NaN))&&(location==null||"chatillon".equals(location.optString("mode","chatillon")))&&c.getSharedPreferences("nautic_sonarphone",Context.MODE_PRIVATE).getBoolean("knownSounder",false);
@@ -51,14 +55,15 @@ final class DailyWaterSampler {
   long now=System.currentTimeMillis();
   Calendar local=Calendar.getInstance(TimeZone.getTimeZone("Europe/Paris"));local.setTimeInMillis(now);
   String today=String.format(Locale.ROOT,"%04d-%02d-%02d",local.get(Calendar.YEAR),local.get(Calendar.MONTH)+1,local.get(Calendar.DAY_OF_MONTH));
-  Calendar target=(Calendar)local.clone();target.set(Calendar.HOUR_OF_DAY,18);target.set(Calendar.MINUTE,0);target.set(Calendar.SECOND,0);target.set(Calendar.MILLISECOND,0);long start=target.getTimeInMillis();
+  String configuredTime=readingTime(settings(app));
+  Calendar target=(Calendar)local.clone();target.set(Calendar.HOUR_OF_DAY,Integer.parseInt(configuredTime.substring(0,2)));target.set(Calendar.MINUTE,Integer.parseInt(configuredTime.substring(3,5)));target.set(Calendar.SECOND,0);target.set(Calendar.MILLISECOND,0);long start=target.getTimeInMillis();
   sendPending(now);
   if(dayStart<0){
    if(now<start||now>start+5000||today.equals(prefs(app).getString("attempted",""))||!stationary(now)||!SonarPhoneLink.compatibleWifiAvailable(app)||!prefs(app).getString("pendingDay","").isEmpty())return;
-   offset=settings(app).optDouble("dailyWaterOffsetCm",Double.NaN);
+   offset=settings(app).optDouble("dailyWaterOffsetCm",Double.NaN);scheduledTime=configuredTime;
    prefs(app).edit().putString("attempted",today).apply();day=today;dayStart=start;phase=0;windows.clear();
   }
-  if(!stationary(now)||!SonarPhoneLink.compatibleWifiAvailable(app)||Double.compare(offset,settings(app).optDouble("dailyWaterOffsetCm",Double.NaN))!=0){abort();return;}
+  if(!configuredTime.equals(scheduledTime)||!stationary(now)||!SonarPhoneLink.compatibleWifiAvailable(app)||Double.compare(offset,settings(app).optDouble("dailyWaterOffsetCm",Double.NaN))!=0){abort();return;}
   long next=dayStart+phase*300000L;
   if(windowStart<0){
    if(now<next)return;

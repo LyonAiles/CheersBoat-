@@ -52,7 +52,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.equal(get('sondeurDepthValue').textContent,'2,10');
   assert(sounds.every(a=>a.loop===false),'threshold sounds do not loop');
   const plot=w.document.querySelector('.sondeur-plot');
-  get('sondeurToggle').click();assert.equal(plot.hidden,true,'short click hides the graph');
+  get('sondeurToggle').click();assert.ok(plot.classList.contains('sondeur-vertical-view'),'second click switches to vertical history');
+  get('sondeurToggle').click();assert.equal(plot.hidden,true,'third click hides the graph');
   const count=bars.children.length;
   send([{depth:1.7,time:1030}]);await tick();
   assert.equal(get('sondeurDepthValue').textContent,'1,70','hidden graph still receives depth');

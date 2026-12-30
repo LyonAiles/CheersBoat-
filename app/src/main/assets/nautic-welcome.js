@@ -14,7 +14,7 @@
  const mapLabel=doc.createElement('span');mapLabel.className='nautic-welcome-race-label';mapLabel.textContent='Carte';mapButton.append(mapImage,mapLabel);choices.append(mapButton);
  const races=doc.createElement('div');races.id='nauticWelcomeRaces';races.setAttribute('aria-label','Régates');choices.append(races);
  const tidal=doc.createElement('div');tidal.id='nauticWelcomeTide';tidal.hidden=true;tidal.innerHTML='<div class="nautic-welcome-tide-track"><span class="nautic-welcome-tide-bubble"></span><span class="nautic-welcome-tide-label"></span></div>';intro.append(tidal);
- const loading=doc.createElement('small');loading.id='nauticStartupLoading';loading.hidden=true;loading.setAttribute('role','status');intro.append(loading);wrap.append(intro);
+ const loading=doc.createElement('small');loading.id='nauticStartupLoading';loading.hidden=true;loading.setAttribute('role','status');intro.append(loading);const progress=doc.createElement('progress');progress.id='nauticWelcomeProgress';progress.max=1;progress.setAttribute('aria-label','Chargement de la carte');intro.append(progress);wrap.append(intro);
  let timer=0,preloaded=false,state='loading',holding=true,visible=true;
  const tr=value=>root.NauticCatalog?.uiText(value)||value;
  const releaseCameras=()=>{if(!root.nauticStartupCameraPending)return;root.nauticStartupCameraPending=false;html.classList.remove('nautic-startup-cameras');root.nauticDashboardResume?.();};
@@ -32,6 +32,9 @@
   html.classList.toggle('nautic-startup',state!=='none');
   loading.textContent=tr(state==='failed'?'Carte indisponible':'Chargement de la carte…');
   loading.hidden=holding&&state!=='failed';
+  progress.hidden=state==='none'||state==='failed';
+  if(state==='ready')progress.value=1;else progress.removeAttribute('value');
+  progress.setAttribute('aria-label',tr('Chargement de la carte…'));
  }
  function refreshRaces(){root.NauticRace?.renderWelcome?.(races);}
  function returnMap(){
