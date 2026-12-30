@@ -70,7 +70,12 @@ def parse(html, now):
         if any(re.fullmatch(r'(?:RET|RETIRED|DNF|WITHDRAWN)(?:\s*[-–]\s*(?:AT SEA|IN PORT))?',v,re.I) for v in cells):
             retired.add(name);boats[name]={'name':name,'retired':True};continue
         order=int(cells[0]) if cells[0].isdigit() and 1<=int(cells[0])<=1000 else None
-        boat={'name':name,'rank':order};pos=coordinates(cells[2]) if len(cells)>2 else None
+        # A final status must be explicitly published, not inferred from rank,
+        # speed or proximity to Hobart. The tracker may append the finish time.
+        finished=any(re.fullmatch(r'(?:FINISHED|FINISH(?:ED)?(?: AT)?[: ]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)',v,re.I) for v in cells)
+        boat={'name':name,'rank':order}
+        if finished:boat.update(finished=True,finishRank=order)
+        pos=coordinates(cells[2]) if len(cells)>2 and not finished else None
         if pos:
             boat.update(lat=pos[0],lon=pos[1],speed=number(cells[5],0,60) if len(cells)>5 else None,course=number(cells[6],0,359.999) if len(cells)>6 else None)
         if name in boats:raise ValueError('duplicate yacht')
@@ -112,6 +117,17 @@ def update(path, now):
     if old.get('asOf','')>data['asOf']: return
     # Retirements once confirmed remain confirmed; a missing row is not a reversal.
     data['retired']=sorted(set(data['retired'])|set(old.get('retired',[])))
+    # Keep confirmed finish statuses even when later snapshots omit a yacht.
+    by_name={b['name']:b for b in data['boats']}
+    for b in old.get('boats',[]):
+        if b.get('finished') and b['name'] not in data['retired']:
+            fresh=by_name.get(b['name'])
+            if not fresh or not fresh.get('finished'):
+                saved={'name':b['name'],'rank':None,'finished':True,'finishRank':b.get('finishRank')}
+                if fresh: fresh.clear();fresh.update(saved)
+                else:data['boats'].append(saved)
+    # A previously confirmed finish cannot be reclassified as active by a
+    # position-only update. Explicit organizer corrections still take priority.
     if all(data[k]==old.get(k) for k in ('race','leaders','retired')): data['id']=old['id']
     else: data['id']=hashlib.sha256(json.dumps({k:data[k] for k in ('race','asOf','leaders','retired')},sort_keys=True).encode()).hexdigest()[:32]
     path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')

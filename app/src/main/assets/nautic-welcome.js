@@ -7,6 +7,7 @@
  html.classList.add('nautic-startup','nautic-startup-cameras','nautic-resume-attention');
  const intro=doc.createElement('div');intro.id='nauticStartupIntro';
  intro.innerHTML='<div class="nautic-welcome-brand"><strong><span aria-hidden="true">⚓</span> CheersBoat</strong><small>Navigation · AIS · Sondeur · Caméras</small></div>';
+ const share=doc.createElement('button');share.id='nauticWelcomeShare';share.type='button';share.innerHTML='<span aria-hidden="true">✉</span>';share.onclick=()=>root.NauticAndroid?.inviteFriend?.();intro.append(share);
  const gallery=doc.createElement('div');gallery.className='nautic-welcome-gallery';
  const choices=doc.createElement('div');choices.className='nautic-welcome-choices';gallery.append(choices);intro.append(gallery);
  const mapButton=doc.createElement('button');mapButton.id='nauticWelcomeMap';mapButton.type='button';mapButton.className='nautic-welcome-race';
@@ -15,14 +16,14 @@
  const races=doc.createElement('div');races.id='nauticWelcomeRaces';races.setAttribute('aria-label','Régates');choices.append(races);
  const tidal=doc.createElement('div');tidal.id='nauticWelcomeTide';tidal.hidden=true;tidal.innerHTML='<div class="nautic-welcome-tide-track"><span class="nautic-welcome-tide-bubble"></span><span class="nautic-welcome-tide-label"></span></div>';intro.append(tidal);
  const loading=doc.createElement('small');loading.id='nauticStartupLoading';loading.hidden=true;loading.setAttribute('role','status');intro.append(loading);const progress=doc.createElement('progress');progress.id='nauticWelcomeProgress';progress.max=1;progress.setAttribute('aria-label','Chargement de la carte');intro.append(progress);wrap.append(intro);
- let timer=0,preloaded=false,state='loading',holding=true,visible=true;
+ let timer=0,preloaded=false,state='loading',holding=true,visible=true,holdStarted=Date.now(),frame=0;
  const tr=value=>root.NauticCatalog?.uiText(value)||value;
  const releaseCameras=()=>{if(!root.nauticStartupCameraPending)return;root.nauticStartupCameraPending=false;html.classList.remove('nautic-startup-cameras');root.nauticDashboardResume?.();};
  const preload=()=>{if(preloaded)return;preloaded=true;root.nauticStartupPending=false;if(root.nauticPrepareStartupMap)root.nauticPrepareStartupMap();else root.nauticApplyNavigation?.();};
  function render(){
   if(!visible)return;
   intro.classList.toggle('nautic-welcome-waiting',!holding);
-  mapLabel.textContent=tr('Carte');
+  mapLabel.textContent=tr('Carte');share.title=tr('Proposer CheersBoat à un ami');share.setAttribute('aria-label',share.title);
   if(!holding&&state==='ready'){
    visible=false;clearTimeout(timer);root.nauticStartupChartHidden=false;intro.remove();html.classList.remove('nautic-startup','nautic-welcome-only');
    root.dispatchEvent(new Event('nauticstartupmap'));return;
@@ -33,8 +34,8 @@
   loading.textContent=tr(state==='failed'?'Carte indisponible':'Chargement de la carte…');
   loading.hidden=holding&&state!=='failed';
   progress.hidden=state==='none'||state==='failed';
-  if(state==='ready')progress.value=1;else progress.removeAttribute('value');
-  progress.setAttribute('aria-label',tr('Chargement de la carte…'));
+  if(holding){progress.value=Math.min(.99,Math.max(0,(Date.now()-holdStarted)/15000));progress.setAttribute('aria-label',tr('Présentation de la carte'));}
+  else{progress.removeAttribute('value');progress.setAttribute('aria-label',tr('Chargement de la carte…'));}
  }
  function refreshRaces(){root.NauticRace?.renderWelcome?.(races);}
  function returnMap(){
@@ -42,7 +43,8 @@
   if(state==='none')root.nauticWelcomeReturnMap?.();
   render();
  }
- function arm(){clearTimeout(timer);timer=setTimeout(()=>{if(doc.getElementById('app')?.classList.contains('nautic-sav-reveal')){arm();return;}returnMap();},15000);}
+ function animate(){frame=0;if(!visible||!holding)return;render();frame=root.requestAnimationFrame(animate);}
+ function arm(){clearTimeout(timer);holdStarted=Date.now();if(frame)root.cancelAnimationFrame(frame);frame=0;animate();timer=setTimeout(()=>{if(doc.getElementById('app')?.classList.contains('nautic-sav-reveal')){arm();return;}returnMap();},15000);}
  root.nauticOpenWelcome=()=>{
   if(visible&&holding){arm();refreshRaces();return;}
   visible=true;holding=true;root.nauticStartupChartHidden=true;

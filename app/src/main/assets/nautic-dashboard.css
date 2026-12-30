@@ -1342,9 +1342,11 @@ html.nautic-startup #nauticCompassSource{visibility:hidden!important}
 #mapWrap #nauticCommunityAlert{position:absolute;top:calc(var(--sondeur-toolbar-height,36px) + 10px);left:8px;right:8px;z-index:850;padding:6px;border:1px solid #60e7d5;background:#0b4149eb;border-radius:6px;text-align:center;color:#fff;font-size:12px;pointer-events:none}
 #mapWrap.nautic-no-chart #nauticCommunityAlert,#nauticCommunityAlert[hidden]{display:none!important}
 
-#mapWrap #nauticWelcomeProgress{position:absolute;bottom:2px;left:2%;width:96%;height:3px;appearance:none;border:0;border-radius:3px;background:#a4d5e033;overflow:hidden;color:#76d7e5;accent-color:#76d7e5;pointer-events:none}
+#mapWrap #nauticWelcomeProgress{position:absolute;bottom:5px;left:-6.8182%;width:113.6364%;height:6px;appearance:none;border:0;border-radius:3px;background:#a4d5e033;overflow:hidden;color:#76d7e5;accent-color:#76d7e5;pointer-events:none}
 #mapWrap #nauticWelcomeProgress[hidden]{display:none!important}
 #mapWrap #nauticWelcomeProgress::-webkit-progress-bar{background:#a4d5e033;border-radius:3px}
 #mapWrap #nauticWelcomeProgress::-webkit-progress-value{background:#76d7e5;border-radius:3px}
 #mapWrap #nauticWelcomeProgress:indeterminate{background:linear-gradient(90deg,transparent 0%,#76d7e5 50%,transparent 100%) 0 0/35% 100% no-repeat,#a4d5e033;animation:nauticWelcomeLoading 1.5s linear infinite}
 @keyframes nauticWelcomeLoading{from{background-position:-55% 0,0 0}to{background-position:155% 0,0 0}}
+
+#mapWrap #nauticWelcomeShare{position:absolute;right:10px;top:10px;z-index:2;width:44px;height:44px;border:1px solid #78c5d6;border-radius:12px;background:#073647e6;color:#e4faff;font-size:26px;cursor:pointer;pointer-events:auto}

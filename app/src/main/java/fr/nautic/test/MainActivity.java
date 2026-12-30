@@ -785,6 +785,42 @@ public class MainActivity extends Activity {
    try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
    catch(Exception e){return "?";}
   }
+  @JavascriptInterface public void inviteFriend(){runOnUiThread(()->{
+   String subject="CheersBoat — et si on naviguait ensemble ?";
+   String body="Bonjour !\n\nJe te fais découvrir CheersBoat, un compagnon de navigation fluviale et maritime pour Android.\n\n"
+      +"• Cartes, position GPS et itinéraires : prépare tes escales.\n"
+      +"• AIS et partage de position communautaire (ne remplacent pas la veille ni l’AIS VHF).\n"
+      +"• Caméras et sondeur compatibles : garde un œil sur le bateau et la profondeur.\n"
+      +"• Météo, journal de bord, suivi de régates et commerces proches.\n\n"
+      +"Téléchargement de la version Android signée :\nhttps://github.com/LyonAiles/CheersBoat-/releases/latest/download/app-release.apk\n\n"
+      +"Installation : ouvre ce lien officiel, télécharge le fichier APK puis ouvre-le. Android peut demander d’autoriser cette source d’installation car l’application n’est pas distribuée par Google Play. Ne l’autorise que pour cette installation si tu fais confiance à la source, puis retire cette autorisation. Ne désactive pas Play Protect ; en cas d’alerte de sécurité ou de blocage, n’installe pas le fichier.\n\n"
+      +"À bientôt sur l’eau !\nCheersBoat";
+   java.util.ArrayList<Uri> photos=new java.util.ArrayList<>();
+   try{
+    java.io.File dir=new java.io.File(getCacheDir(),"invite-photos");
+    if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException();
+    String[] assets={"voile-turquoise.jpg","sondeur-eau.jpg"};
+    for(String name:assets){
+     java.io.File file=new java.io.File(dir,name);
+     try(InputStream in=getAssets().open(name);java.io.FileOutputStream out=new java.io.FileOutputStream(file)){
+      byte[] buffer=new byte[8192];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
+     }
+     photos.add(androidx.core.content.FileProvider.getUriForFile(MainActivity.this,getPackageName()+".sondeur-files",file));
+    }
+   }catch(Exception ignored){photos.clear();}
+   try{
+    Intent intent=new Intent(photos.isEmpty()?Intent.ACTION_SEND:Intent.ACTION_SEND_MULTIPLE);
+    intent.setType("message/rfc822");intent.putExtra(Intent.EXTRA_SUBJECT,subject);
+    intent.putExtra(Intent.EXTRA_TEXT,body+(photos.isEmpty()?"":"\n\nPhotos d’illustration."));
+    if(!photos.isEmpty()){
+     intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM,photos);
+     android.content.ClipData clip=android.content.ClipData.newRawUri("Illustrations CheersBoat",photos.get(0));
+     for(int n=1;n<photos.size();n++)clip.addItem(new android.content.ClipData.Item(photos.get(n)));
+     intent.setClipData(clip);intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    }
+    startActivity(Intent.createChooser(intent,"Proposer CheersBoat à un ami"));
+   }catch(Exception e){toast("Aucune application de messagerie disponible");}
+  });}
   @JavascriptInterface public void minimizeApp(){runOnUiThread(()->moveTaskToBack(true));}
   @JavascriptInterface public boolean phoneRoleActive(){
    try{android.telecom.TelecomManager t=getSystemService(android.telecom.TelecomManager.class);return t!=null&&getPackageName().equals(t.getDefaultDialerPackage());}catch(Exception e){return false;}

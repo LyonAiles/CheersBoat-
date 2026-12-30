@@ -137,9 +137,9 @@
   for(const b of data.boats){if(typeof b?.name!=='string'||!b.name.trim()||b.name.length>100)continue;const key=normalize(b.name);if(!key||records.has(key))continue;
    const rank=Number.isInteger(b.rank)&&b.rank>0&&b.rank<=1000?b.rank:null;if(rank&&ranks.has(rank))return null;if(rank)ranks.add(rank);
    const reported=Date.parse(b.positionAsOf),dated=b.positionAsOf==null||(Number.isFinite(reported)&&reported>=courseStart&&reported<=time&&now-reported<=3*day);
-   const retired=b.retired===true||data.retired?.some?.(n=>normalize(n)===key),position=dated&&!retired&&Number.isFinite(b.lat)&&Number.isFinite(b.lon)&&b.lat>=-50&&b.lat<=-25&&b.lon>=140&&b.lon<=165;
+   const retired=b.retired===true||data.retired?.some?.(n=>normalize(n)===key),finished=!retired&&b.finished===true,finishRank=finished&&Number.isInteger(b.finishRank)&&b.finishRank>0&&b.finishRank<=1000?b.finishRank:null,position=dated&&!retired&&!finished&&Number.isFinite(b.lat)&&Number.isFinite(b.lon)&&b.lat>=-50&&b.lat<=-25&&b.lon>=140&&b.lon<=165;
    const positionTime=b.positionAsOf!=null&&dated?reported:time;
-   records.set(key,{name:b.name,key,time:positionTime,rank,retired:!!retired,position,lat:position?b.lat:null,lon:position?b.lon:null,speed:Number.isFinite(b.speed)&&b.speed>=0&&b.speed<=60?b.speed*1.852:null,course:Number.isFinite(b.course)&&b.course>=0&&b.course<360?b.course:null});
+   records.set(key,{name:b.name,key,time:positionTime,rank,retired:!!retired,finished,finishRank,position,lat:position?b.lat:null,lon:position?b.lon:null,speed:Number.isFinite(b.speed)&&b.speed>=0&&b.speed<=60?b.speed*1.852:null,course:Number.isFinite(b.course)&&b.course>=0&&b.course<360?b.course:null});
   }for(const name of Array.isArray(data.retired)?data.retired:[]){if(typeof name!=='string'||!name.trim()||name.length>100)continue;const key=normalize(name);if(!records.has(key))records.set(key,{name,key,time,rank:null,retired:true,position:false,lat:null,lon:null,speed:null,course:null});}return records.size?records:null;
  }
  function headOfRace(entries){const live=entries.filter(r=>r.raceVisible&&!r.raceRetired&&raceProgress(r));const ranked=live.filter(r=>r.estimatedRank>0).sort((a,b)=>a.estimatedRank-b.estimatedRank);const ordered=ranked.length?ranked:live.slice().sort((a,b)=>raceProgress(a).remaining-raceProgress(b).remaining);if(!ordered.length)return [];const lead=ordered[0];return [lead,...ordered.slice(1,3).filter(p=>gapDistance(lead,p)<=45000)];}
@@ -170,12 +170,13 @@
     // Keep only actual last positions, never attach the new bulletin time.
     for(const [key,old] of official){
      const fresh=records.get(key);
-     if(!old.position||Date.now()-old.time>3*day||fresh?.retired)continue;
+     if(old.finished&&!fresh?.retired&&!fresh?.finished){records.set(key,{...old,rank:null});continue;}
+     if(!old.position||Date.now()-old.time>3*day||fresh?.retired||fresh?.finished)continue;
      if(!fresh?.position)records.set(key,{...old,rank:fresh?.rank??null});
     }
     official=records;
     for(const [key,b] of official){if(!b.position)continue;const history=officialHistory.get(key)||[];if(!history.length||history.at(-1).time<b.time)history.push({lat:b.lat,lon:b.lon,time:b.time});officialHistory.set(key,history.filter(p=>Date.now()-p.time<=6*3600000).slice(-180));}
-    try{root.localStorage.setItem('cheersboat-race-official:'+race,JSON.stringify({...data,boats:[...official.values()].map(b=>({name:b.name,rank:b.rank,retired:b.retired,lat:b.position?b.lat:null,lon:b.position?b.lon:null,positionAsOf:new Date(b.time).toISOString(),speed:Number.isFinite(b.speed)?b.speed/1.852:null,course:b.course}))}));}catch(_){}notify();
+    try{root.localStorage.setItem('cheersboat-race-official:'+race,JSON.stringify({...data,boats:[...official.values()].map(b=>({name:b.name,rank:b.rank,retired:b.retired,finished:b.finished,finishRank:b.finishRank,lat:b.position?b.lat:null,lon:b.position?b.lon:null,positionAsOf:new Date(b.time).toISOString(),speed:Number.isFinite(b.speed)?b.speed/1.852:null,course:b.course}))}));}catch(_){}notify();
    }speakLatest();
   }).catch(()=>{}).finally(()=>{clearTimeout(deadline);if(newsRequest===ctl){newsRequest=null;if(!fitted&&(official.size||rows.size||!request))fit();watchNews();}});
  }
@@ -195,7 +196,7 @@
   const byKey=new Map(entries.map(r=>[normalize(r.name),r]));
   for(const b of official.values()){
    const previous=byKey.get(b.key),history=officialHistory.get(b.key)||[],fresh=now-b.time<=3*day;
-   if(b.retired){if(previous)byKey.delete(b.key);continue;}
+   if(b.retired||b.finished){if(previous)byKey.delete(b.key);continue;}
    if(!fresh)continue;
    if(b.position&&(!previous||!previous.raceDated||!previous.raceVisible||previous.time<b.time)){
     const id=previous?.mmsi||byName.get(b.key)?.id||'race-'+b.key;
@@ -320,7 +321,7 @@
   if(entry.trackCache?.key!==key){const coords=trackSegments(entry.observations||[],now).map(segment=>segment.map(p=>[p.lon,p.lat]));entry.trackCache={key,coords};}
   return entry.trackCache.coords;
  }
- root.NauticRace={get title(){return title},get logo(){return logo},get fleet(){return roster()},get course(){return course},centre:currentCentre,leaderCards:()=>opened&&landed,leaderDismissed:id=>dismissedLeaders.has(String(id)),dismissLeader:id=>dismissedLeaders.add(String(id)),tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,phase:()=>[...official.values()].some(b=>b.position&&Date.now()-b.time<=6*3600000)?'Positions officielles et AIS':phase,retired:name=>official.get(normalize(name))?.retired===true,prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||roster().find(b=>b.id===id||'race-'+normalize(b.name)===id)?.color,fit,close};
+ root.NauticRace={get title(){return title},get logo(){return logo},get fleet(){return roster()},get course(){return course},centre:currentCentre,leaderCards:()=>opened&&landed,leaderDismissed:id=>dismissedLeaders.has(String(id)),dismissLeader:id=>dismissedLeaders.add(String(id)),tracks,predictionLifetime,active:()=>opened,tracking:()=>tracking,stop,observations:id=>(rows.get(String(id))?.observations||[]).slice(),rows:materialize,phase:()=>[...official.values()].some(b=>b.position&&Date.now()-b.time<=6*3600000)?'Positions officielles et AIS':phase,retired:name=>official.get(normalize(name))?.retired===true,finalStatus:name=>{const b=official.get(normalize(name));if(b?.retired)return {label:'Abandon',rank:null};if(b?.finished)return {label:'Arrivé',rank:b.finishRank};return null;},prediction:racePrediction,color:id=>rows.get(id)?.raw.boat.color||roster().find(b=>b.id===id||'race-'+normalize(b.name)===id)?.color,fit,close};
  const catalogUrl='https://raw.githubusercontent.com/LyonAiles/CheersBoat-/race-catalog/catalog.json';
  let listing=catalogue(null),selectedId=fallback.id,catalogAt=0,loading=null;
  function cached(){try{return JSON.parse(root.localStorage.getItem('cheersboat-race-catalog-v1')||'null');}catch(_){return null;}}

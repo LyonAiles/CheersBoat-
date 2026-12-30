@@ -20,6 +20,8 @@ assert.deepEqual(head.map(b=>b.name),['First Light','Wild Thing 100']);
 const outlier={raceVisible:true,estimatedRank:1,lat:48.2,lon:-1.6};
 assert.equal(R.headOfRace([outlier,...head.map(b=>({...b,raceVisible:true,estimatedRank:b.rank}))])[0].name,'First Light');
 assert.deepEqual(R.headOfRace([outlier]),[]);
+const finalRows=R.officialFleet({...tracker,boats:tracker.boats.map((b,i)=>i===0?{...b,finished:true,finishRank:1}:b)},tracker.race,now);
+assert.equal(finalRows.get('FIRSTLIGHT').finished,true);assert.equal(finalRows.get('FIRSTLIGHT').finishRank,1);assert.equal(finalRows.get('FIRSTLIGHT').position,false);
 const retained=R.officialFleet({...tracker,asOf:new Date(now+7*3600000).toISOString(),boats:[{...tracker.boats[0],positionAsOf:new Date(now).toISOString()}]},tracker.race,now+7*3600000);
 assert.equal(retained.get('FIRSTLIGHT').time,now);
 assert.equal(R.officialFleet(tracker,tracker.race,now+7*3600000).get('FIRSTLIGHT').time,officialRows.get('FIRSTLIGHT').time);

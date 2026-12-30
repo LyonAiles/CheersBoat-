@@ -16,3 +16,7 @@ for invalid in [html.replace('Line Honours','IRC'),html.replace('RETIRED - AT SE
 print('PASS official rank, explicit retirement and stale/invalid source rejection')
 
 assert results_url(dt.datetime(2026,12,27,9,27,tzinfo=dt.timezone.utc)).endswith("category=1154&raceTime=2026-12-27T20%3A10%3A00")
+
+finished=parse(html.replace('40°21′S 150°56′E','FINISHED',1),now)['boats'][0]
+assert finished['finished'] and finished['finishRank']==1 and 'lat' not in finished
+assert 'finished' not in r['boats'][1]
