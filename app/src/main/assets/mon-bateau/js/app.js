@@ -23,7 +23,7 @@ const allMeasurements=()=>{
  const m=new Map();
  for(const x of dailyWater)m.set(x.date,{date:x.date,height:Number(x.average),minimum:Number(x.minimum),maximum:Number(x.maximum),virtual:virtualSource(x.source),source:x.source,finalized:x.finalized});
  if(isChatillon){
-  for(const x of official)m.set(x.date,{date:x.date,height:Number(x.hauteur),local:false,source:'manual'});
+  for(const x of official)m.set(x.date,{date:x.date,height:Number(x.hauteur),local:false,source:x.source==='sondeur'?'sondeur':'manual'});
   for(const x of local)m.set(x.date,{...x,local:true,source:'manual'});
  }else for(const x of boatManual)m.set(x.date,{...x,local:true,source:'manual'});
  return [...m.values()].filter(x=>Number.isFinite(x.height)).sort((a,b)=>a.date.localeCompare(b.date));
@@ -34,7 +34,7 @@ async function fetchLevels(){
  try{
   const headers={apikey:KEY,'Content-Type':'application/json'};
   const [historyResult,summaryResult]=await Promise.allSettled([
-   isChatillon?fetch(API+'?select=date,hauteur&order=date.asc',{headers,cache:'no-store'}):Promise.resolve({ok:true,json:async()=>[]}),
+   isChatillon?fetch(API+'?select=date,hauteur,source&order=date.asc',{headers,cache:'no-store'}):Promise.resolve({ok:true,json:async()=>[]}),
    fetch(RPC_API+'actualiser_niveau_bateau',{method:'POST',headers,body:'{}'})
   ]);
   const history=historyResult.value,summary=summaryResult.value;
@@ -42,9 +42,11 @@ async function fetchLevels(){
   if(summary?.ok){const d=await summary.json();if(Array.isArray(d))dailyWater=d;}
   else throw Error('Synthèse indisponible');
   if(isChatillon&&!history?.ok)throw Error('Relevés manuels indisponibles');
-  const last=dailyWater.at(-1);
+  const last=dailyWater.at(-1),automatic=official.filter(x=>x.source==='sondeur').sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
   const note=$('dailyWaterStatus');
-  if(last){
+  if(automatic&&(!last||automatic.date>=last.date)){
+   note.textContent='Sondeur · relevé automatique vérifié · '+automatic.date.split('-').reverse().join('/')+' · '+fmt(automatic.hauteur)+' m.';
+  }else if(last){
    note.textContent=(last.source==='test'?'TEST · valeur simulée':last.source==='carried'?'Complément virtuel · dernière donnée valide':virtualSource(last.source)?'Synthèse · source non confirmée':'Sondeur · mesure réelle')+
     ' · minimum '+fmt(last.minimum)+' m · maximum '+fmt(last.maximum)+' m · moyenne '+fmt(last.average)+' m'+
     (last.finalized?' · bilan de 20 h':' · bilan provisoire du jour')+'.';
@@ -147,10 +149,11 @@ $('waterPast').onclick=()=>$('waterScroll').scrollTo({left:0,behavior:'smooth'})
 $('refresh').onclick=()=>{if(locationMode==='gps')resolveLocation();else{refresh();fetchLevels();fetchRivers()}};
 window.setInterval?.(()=>{if(!document.hidden)fetchLevels();},60000);
 document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)fetchLevels();});
-let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{render();if(isChatillon&&!$('editPanel').hidden)loadVisitStats()},150)});trackVisit();resolveLocation();fetchLevels();
+// Initialize manual controls before weather, GPS or sonar can fail.
 $('measureScope').textContent=isChatillon?'Relevé partagé du bief de Châtillon-sur-Loire.':'Relevé du bateau enregistré sur cet appareil, sans modifier les données du bief de Châtillon.';
 if(!isChatillon){$('unlockBox').hidden=true;$('editPanel').hidden=false;$('waterVisitStats').hidden=true;}
-else if(localStorage.getItem('monbateau_admin_v065')==='1'){$('unlockBox').hidden=true;$('editPanel').hidden=false;$('waterVisitStats').hidden=false;loadVisitStats();}
+else {let unlocked=false;try{unlocked=localStorage.getItem('monbateau_admin_v065')==='1';}catch(_){}if(unlocked){$('unlockBox').hidden=true;$('editPanel').hidden=false;$('waterVisitStats').hidden=false;loadVisitStats();}}
+let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{render();if(isChatillon&&!$('editPanel').hidden)loadVisitStats()},150)});trackVisit();resolveLocation();fetchLevels();
 
 function validPosition(lat,lon){return lat!==null&&lon!==null&&lat!==''&&lon!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lon))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lon))<=180;}
 function showPosition(lat,lon){

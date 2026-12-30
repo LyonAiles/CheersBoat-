@@ -25,7 +25,8 @@ async function scenario(mode,source){
    assert($('waterHint').textContent.includes(mode==='chatillon'?'2,26 m':'2,25 m'),'manual bief measurement cannot be overwritten by simulated summary');
    assert.equal(alphas.includes(.45),source!=='sondeur','only virtual points are attenuated');
   }
-  assert.equal($('manualWater').closest('.waterCard').hidden,false);
+  assert.equal($('manualWater').closest('.card').hidden,false);
+  assert.equal(w.document.querySelector('main').firstElementChild.id,'manualWater','input is the first card');
   assert.notEqual($('manualWater').tagName,'DETAILS','manual entry must never be collapsed behind a summary');
   assert.equal($('manualWater').hidden,false);
   assert.equal($('editPanel').hidden,false);

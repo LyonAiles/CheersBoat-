@@ -801,7 +801,11 @@ document.addEventListener('pointercancel',()=>{if(dragging){dragging.el.classLis
 applyAppearance();
 
 function settingsDialog(sounderSection=false){
- openModal(tr('Paramètres','Settings'),`<p class="muted">Fenêtre redimensionnable selon l’appareil.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option><option value="it">Italiano</option><option value="es">Español</option><option value="de">Deutsch</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide CheersBoat")}</button></div><h3>Apparence et disposition</h3>
+ openModal(tr('Paramètres','Settings'),`<p class="muted">Fenêtre redimensionnable selon l’appareil.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option><option value="it">Italiano</option><option value="es">Español</option><option value="de">Deutsch</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide CheersBoat")}</button></div><h3>Hauteur d’eau automatique</h3>
+ <label>Correction de hauteur d’eau (cm)<input id="settingDailyWaterOffset" type="text" inputmode="decimal" placeholder="Ex. 25" value="${esc(state.dailyWaterOffsetCm??'')}"></label>
+ <label><input id="settingDailyWaterEnabled" type="checkbox" ${state.dailyWaterEnabled===true?'checked':''}> Relevé quotidien à 18 h · bief de Châtillon</label>
+ <p class="muted">Dénivellement + vase. Correction du relevé partagé uniquement, jamais des alertes du sondeur.</p>
+ <h3>Apparence et disposition</h3>
  <label>Modèle de présentation<select class="nautic-select" id="settingLayout"><option value="navigation">Navigation</option><option value="manoeuvres">Manœuvres — caméras agrandies</option><option value="custom">Personnalisé</option></select></label>
  <button type="button" id="settingArrange">↔ Déplacer les panneaux</button>
  <label>Thème<select class="nautic-select" id="settingTheme"><option value="nautic">CheersBoat bleu</option><option value="day">Jour clair</option><option value="night">Nuit rouge</option><option value="contrast">Contraste élevé</option><option value="custom">Couleurs personnalisées</option></select></label>
@@ -1061,6 +1065,11 @@ function settingsDialog(sounderSection=false){
   dialog.querySelectorAll('[data-alert-watch]').forEach(e=>{const id=e.dataset.alertWatch;if(!state.alertTypes[id])state.alertTypes[id]={};state.alertTypes[id][e.dataset.alertType]=e.checked;});
   const boatMode=get('settingBoatLocation').value,boatLat=Number(get('settingBoatLat').value.trim().replace(',','.')),boatLon=Number(get('settingBoatLon').value.trim().replace(',','.'));
   if(boatMode==='saved'&&(!get('settingBoatLat').value.trim()||!get('settingBoatLon').value.trim()||!Number.isFinite(boatLat)||!Number.isFinite(boatLon)||Math.abs(boatLat)>90||Math.abs(boatLon)>180)){alert((window.NauticUI?.translate||String)('Saisis une latitude et une longitude valides pour le point mémorisé.'));return;}
+  const correctionInput=get('settingDailyWaterOffset').value.trim().replace(',','.'),correction=Number(correctionInput),dailyWaterOn=get('settingDailyWaterEnabled').checked;
+  if((dailyWaterOn&&!correctionInput)||(correctionInput&&(!/^[+-]?\d+(?:\.\d+)?$/.test(correctionInput)||!Number.isFinite(correction)||Math.abs(correction)>500))){alert('Saisis une correction en centimètres (0 si aucune correction).');return;}
+  if(dailyWaterOn&&boatMode!=='chatillon'){alert('Le relevé automatique partagé est réservé au bief de Châtillon.');return;}
+  state.dailyWaterOffsetCm=correctionInput?correction:null;
+  state.dailyWaterEnabled=dailyWaterOn;
   state.boatLocation={mode:boatMode,lat:get('settingBoatLat').value.trim()?boatLat:null,lon:get('settingBoatLon').value.trim()?boatLon:null};
   state.moveThreshold=Math.max(3,Number(get('settingMove').value)||8);
   state.stopMinutes=Math.max(1,Number(get('settingStop').value)||20);

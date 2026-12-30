@@ -281,3 +281,8 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 
 ## 30 décembre — SAV #39
 - Recherche de bateaux par leur nom, AIS et réseau CheersBoat : demande reçue, à traiter séparément ; ne pas retarder la correction de la saisie manuelle de hauteur d’eau.
+
+## 30 décembre — accès manuel dans Mon bateau, application ET site
+- Lionel confirme l'absence de zone de saisie dans les deux accès. Le site indépendant LyonAiles/mon-bateau contient encore l'ancien formulaire en bas de page, masqué hors mode Châtillon.
+- Préparation : mettre le formulaire web dans la première carte, avant les données météo/sondeur, avec accès existant et sélection locale/partagée distincte. Le bouton Android permanent ouvre le dialogue de relevé partagé du bief de Châtillon; vérification avant fermeture et rafraîchissement du graphique. Empêcher le mélange de ressources WebView mises en cache.
+- À la prochaine demande MAJ : publier aussi index.html, js/app.js et css/style.css du dossier app/src/main/assets/mon-bateau sur le dépôt distinct LyonAiles/mon-bateau, après contrôle de la version courante. Vérifier la publication du site ainsi que l'APK. Ne pas modifier de relevés réels pour tester.

@@ -16,10 +16,12 @@ import org.json.JSONArray;
 /** SP200A adapter with a background service consumer. Bind this UDP socket to Wi-Fi, never the whole app. */
 final class SonarPhoneLink {
  interface Listener {void event(String json);}
- private final Context context;private volatile Listener listener;private volatile Listener backgroundListener;
+ private final Context context;private volatile Listener listener;private volatile Listener backgroundListener;private volatile Listener dailyListener;
  void listener(Listener l){listener=l;}
  void backgroundListener(Listener l){backgroundListener=l;}
- private void deliver(String value){Listener l=backgroundListener!=null?backgroundListener:listener;if(l!=null)l.event(value);}
+ private void deliver(String value){Listener daily=dailyListener;if(daily!=null)daily.event(value);Listener l=backgroundListener!=null?backgroundListener:listener;if(l!=null&&(daily==null||prefs().getBoolean("enabled",false)))l.event(value);}
+ synchronized void dailyStart(Listener observer){dailyListener=observer;start();}
+ synchronized void dailyStop(){dailyListener=null;if(!prefs().getBoolean("enabled",false))stop();}
  private volatile SonarFrameBatch directDelivery;
  private volatile DatagramSocket socket;private volatile Thread worker;
  private int lastDepthWhole=-1,lastDepthFraction,lastDepthUnit;private long lastDepthEdgeLog;
@@ -32,7 +34,7 @@ final class SonarPhoneLink {
  }
  private android.content.SharedPreferences prefs(){return context.getSharedPreferences("nautic_sonarphone",Context.MODE_PRIVATE);}
  synchronized void start(){
-  if(worker!=null||!prefs().getBoolean("enabled",false))return;
+  if(worker!=null||(!prefs().getBoolean("enabled",false)&&dailyListener==null))return;
   rateAt=0;receivedHz=0;
   directDelivery=new SonarFrameBatch(samples->{
    if(worker==null)return;
@@ -134,6 +136,7 @@ final class SonarPhoneLink {
      }
      if(!recognize(self))break;
      if(reading.hasEcho){
+      if(!prefs().getBoolean("knownSounder",false))prefs().edit().putBoolean("knownSounder",true).apply();
       if(lastDepthWhole>=0&&lastDepthUnit==reading.units&&lastDepthWhole!=reading.whole&&now-lastDepthEdgeLog>=10000){
        OperationLog.add(context,297,"DEPTH_EDGE","u="+reading.units+" "+lastDepthWhole+":"+lastDepthFraction+">"+reading.whole+":"+reading.fraction);lastDepthEdgeLog=now;
       }

@@ -44,7 +44,7 @@ async function scenario(query){
 // must preserve the user's typed observation instead of claiming success.
 (async()=>{
  const html=fs.readFileSync('app/src/main/assets/mon-bateau/index.html','utf8');
- assert.match(html,/<div id="manualWater" class="manualWater"><h3>/);
+ assert.match(html,/<main class="wrap">\s*<section id="manualWater" class="card manualWater"><h3>/);
  const code=source.slice(source.indexOf('async function publishMeasurement('),source.indexOf("\n$('addMeasure').onclick"));
  const nodes={addMeasure:{disabled:false},manualWaterStatus:{},measureHeight:{value:'1,68'}},requests=[];
  let confirmed=false;
@@ -59,3 +59,19 @@ async function scenario(query){
  assert.equal(c.official[0].hauteur,1.68);assert(requests.some(([url,options])=>url.includes('date=eq.2026-12-30')&&options.cache==='no-store'));
  console.log('PASS: permanently visible manual entry and server-confirmed shared reading, unconfirmed input retained');
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+const nativeBoat=fs.readFileSync('app/src/main/java/fr/nautic/test/BoatActivity.java','utf8');
+const nativeWater=fs.readFileSync('app/src/main/java/fr/nautic/test/WaterLevelDialog.java','utf8');
+assert.match(nativeBoat,/manual\.setOnClickListener\(v->WaterLevelDialog\.open\(this,/);
+assert.match(nativeBoat,/layout\.addView\(manual[\s\S]*layout\.addView\(web/);
+assert.match(nativeBoat,/LOAD_NO_CACHE/);
+assert.match(nativeWater,/if \(verified\) \{[\s\S]*onSaved\.run\(\)/);
+assert.match(nativeWater,/Bief de Châtillon-sur-Loire/);
+const dailySource=fs.readFileSync('app/src/main/java/fr/nautic/test/DailyWaterSampler.java','utf8');
+assert.match(dailySource,/Calendar.HOUR_OF_DAY,18/);
+assert.match(dailySource,/phase\*300000L/);
+assert.match(dailySource,/now-windowStart>=30000/);
+assert.match(dailySource,/stationary\(now\)/);
+assert.match(dailySource,/WaterSampleMath.corrected\(windows,offset\)/);
+assert.match(dailySource,/WaterLevelDialog.publishSonar/);
+assert.match(source,/select=date,hauteur,source/);

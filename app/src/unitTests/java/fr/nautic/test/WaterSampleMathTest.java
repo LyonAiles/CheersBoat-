@@ -1,0 +1,22 @@
+package fr.nautic.test;
+import org.junit.Test;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import static org.junit.Assert.*;
+public class WaterSampleMathTest {
+ @Test public void stableMedianRejectsOutliersAndAppliesCorrectionOnlyOnce(){
+  List<Double> values=new ArrayList<>();for(int i=0;i<28;i++)values.add(1.7+(i%3)*.01);values.add(4.0);values.add(.2);
+  assertEquals(1.71,WaterSampleMath.stableWindow(values),.01);
+  assertEquals(2.01,WaterSampleMath.corrected(Arrays.asList(1.70,1.71,1.72),30),.0001);
+  assertEquals(1.51,WaterSampleMath.corrected(Arrays.asList(1.70,1.71,1.72),-20),.0001);
+ }
+ @Test public void incompleteOrMovingOrUnstableNeverProducesMeasurement(){
+  assertTrue(Double.isNaN(WaterSampleMath.stableWindow(Arrays.asList(1.7,1.7))));
+  List<Double> moving=new ArrayList<>();for(int i=0;i<30;i++)moving.add(1.5+i*.02);
+  assertTrue(Double.isNaN(WaterSampleMath.stableWindow(moving)));
+  assertTrue(Double.isNaN(WaterSampleMath.corrected(Arrays.asList(1.7,1.9,1.7),25)));
+  assertTrue(Double.isNaN(WaterSampleMath.corrected(Arrays.asList(1.7,1.7),25)));
+  assertTrue(Double.isNaN(WaterSampleMath.corrected(Arrays.asList(4.9,4.9,4.9),25)));
+ }
+}

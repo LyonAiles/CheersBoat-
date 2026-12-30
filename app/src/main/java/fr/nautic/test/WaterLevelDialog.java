@@ -30,6 +30,7 @@ final class WaterLevelDialog {
   connection.setConnectTimeout(10000);
   connection.setReadTimeout(10000);
   connection.setInstanceFollowRedirects(false);
+  connection.setUseCaches(false);
   connection.setRequestProperty("apikey", KEY);
   try {
    if (payload != null) {
@@ -56,8 +57,24 @@ final class WaterLevelDialog {
  }
 
  static void refreshDaily() throws Exception {request("/rpc/actualiser_niveau_bateau",new JSONObject());}
+ // Idempotent daily upload; a separate source preserves manual corrections.
+ static boolean publishSonar(String date,double value) throws Exception {
+  if(!date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")||!Double.isFinite(value)||value<=0||value>5)return false;
+  String path="/releves_bief_saisies?select=hauteur&source=eq.sondeur&date=eq."+date;
+  JSONArray existing=new JSONArray(request(path,null));
+  if(existing.length()==0){
+   try{request("/releves_bief_saisies",new JSONObject().put("date",date).put("hauteur",value).put("source","sondeur"));}
+   catch(Exception ambiguous){/* Verify even if connection was lost after commit. */}
+   existing=new JSONArray(request(path,null));
+  }
+  for(int i=0;i<existing.length();i++)if(Math.abs(existing.getJSONObject(i).getDouble("hauteur")-value)<.000001)return true;
+  return false;
+ }
 
- static void open(Activity activity) {
+
+ static void open(Activity activity) {open(activity,null);}
+
+ static void open(Activity activity,Runnable onSaved) {
   Calendar date = Calendar.getInstance(TimeZone.getTimeZone("Europe/Paris"));
   LinearLayout fields = new LinearLayout(activity);
   fields.setOrientation(LinearLayout.VERTICAL);
@@ -67,6 +84,9 @@ final class WaterLevelDialog {
    date.set(year, month, day);
    dateButton.setText(dateLabel(date));
   }, date.get(Calendar.YEAR), date.get(Calendar.MONTH), date.get(Calendar.DAY_OF_MONTH)).show());
+  android.widget.TextView scope=new android.widget.TextView(activity);
+  scope.setText("Bief de Châtillon-sur-Loire · relevé partagé");
+  fields.addView(scope);
   fields.addView(dateButton);
 
   EditText height = new EditText(activity);
@@ -81,6 +101,7 @@ final class WaterLevelDialog {
     .setNegativeButton(NauticLanguage.text(activity,"Annuler"), null)
     .setPositiveButton(NauticLanguage.text(activity,"Enregistrer le relevé"), null)
     .create();
+  final boolean[] awaitingVerification={false};
   dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
    String value = height.getText().toString().trim().replace(',', '.');
    if (!value.matches("[0-9]+(\\.[0-9]+)?") || Double.parseDouble(value) > 5) {
@@ -90,17 +111,17 @@ final class WaterLevelDialog {
    String selectedDate = dateLabel(date);
    Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
    save.setEnabled(false);
+   height.setEnabled(false);dateButton.setEnabled(false);
    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
    dialog.setCancelable(false);
    new Thread(() -> {
     String message;
-    boolean sent = false;
+    boolean sent = awaitingVerification[0];
+    boolean confirmed = false;
     try {
      JSONObject payload = new JSONObject().put("date", selectedDate).put("hauteur", Double.parseDouble(value));
-     request("/releves_bief_saisies", payload);
-     sent = true;
+     if(!sent){request("/releves_bief_saisies", payload);sent = true;}
      JSONArray rows = new JSONArray(request("/releves_bief_partages?select=hauteur&date=eq." + selectedDate, null));
-     boolean confirmed = false;
      for (int i = 0; i < rows.length(); i++) {
       if (Math.abs(rows.getJSONObject(i).getDouble("hauteur") - Double.parseDouble(value)) < 0.000001) confirmed = true;
      }
@@ -111,11 +132,18 @@ final class WaterLevelDialog {
     }
     final String result = message;
     final boolean accepted = sent;
+    final boolean verified = confirmed;
     activity.runOnUiThread(() -> {
      if (activity.isFinishing() || activity.isDestroyed()) return;
      Toast.makeText(activity, result, Toast.LENGTH_LONG).show();
-     if (accepted) dialog.dismiss();
-     else {
+     if (verified) {
+      dialog.dismiss();
+      if(onSaved!=null)onSaved.run();
+     } else {
+      awaitingVerification[0]=accepted;
+      if(accepted){save.setText(NauticLanguage.text(activity,"Vérifier"));}
+      else{height.setEnabled(true);dateButton.setEnabled(true);}
+
       save.setEnabled(true);
       dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
       dialog.setCancelable(true);
