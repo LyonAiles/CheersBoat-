@@ -12,13 +12,13 @@ android {
     defaultConfig {
         applicationId "fr.nautic.test"
         minSdk 23
-        targetSdk 28
+        targetSdk 31
         versionCode = Integer.parseInt((project.findProperty("nauticVersionCode") ?: "2").toString())
         versionName = (project.findProperty("nauticVersionName") ?: "0.4.2").toString()
     }
 
-    // Distribution directe hors Google Play : conserver le comportement Android existant.
-    // À revoir lors de la migration vers un targetSdk récent.
+    // Android 12 target is required for a user-approved concurrent local Wi-Fi.
+    // Distribution directe hors Google Play ; migration ultérieure distincte.
     lint {
         disable "ExpiredTargetSdkVersion"
     }

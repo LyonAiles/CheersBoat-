@@ -23,6 +23,7 @@
     <div class="sondeur-settings" id="sondeurSettings" hidden>
       <h3>Liaison SonarPhone SP200A</h3>
       <output id="sonarPhoneStatus" role="status">Liaison arrêtée</output>
+      <button type="button" id="sonarDualWifi" hidden>Double Wi-Fi · point d’accès + sonde</button>
       <label>Faisceau <select id="sonarPhoneBeam"><option value="8">20° · étroit</option><option value="2">40° · large</option></select></label>
       <button type="button" id="sonarPhoneConnect">Connecter le SP200A</button>
       <button type="button" id="sondeurDemoStart">Démonstration sans sonde</button>
@@ -131,7 +132,7 @@
   reservedSettings.id = 'sondeurReservedSettings';
   reservedSettings.hidden = true;
   reservedSettings.setAttribute('inert','');
-  const publicIds = new Set(['sonarPhoneStatus','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView']);
+  const publicIds = new Set(['sonarPhoneStatus','sonarDualWifi','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView']);
   for (const element of [...settingsPanel.children]) {
     const control = element.matches('label') ? element.querySelector('input,select') : element;
     const publicHeading = element.matches('h3') &&
@@ -252,7 +253,17 @@
   let lastSave = 0, saveTask = null, saveIdle = false;
   let alertRecorded = false;
   let simulatedAlertCount = 0, quietDemo=false;
-  let initialProbe=null;
+  let initialProbe=null,dualWifiWaiting=false;
+  const dualButton=get('sonarDualWifi');
+  dualButton.hidden=window.NauticAndroid?.sonarDualWifiSupported?.()!==true;
+  dualButton.onclick=()=>{dualWifiWaiting=true;window.NauticAndroid?.openSonarDualWifi?.();};
+  window.nauticSonarDualWifiResult=state=>{
+    const waiting=dualWifiWaiting;dualWifiWaiting=false;
+    if(state==='CONNECTED'&&waiting&&!sonarRequested){manualPlot=true;plotOrientation='horizontal';openAutomaticSonde();}
+    else if(state==='DEMO'&&waiting)startQuietDemo();
+    else if(state==='DISCONNECTED')stopSondeCompletely();
+    else if(waiting&&!sonarRequested){manualPlot=false;refreshView();}
+  };
   function cancelInitialProbe(){if(initialProbe!==null){clearTimeout(initialProbe);initialProbe=null;}}
   function nativeRecognizedSonde(){
     try{return window.NauticAndroid?.sonarPhoneResponseRecognized?.()===true;}catch(_){return false;}
@@ -266,6 +277,9 @@
     if(!window.NauticAndroid?.sonarPhoneConnect){startQuietDemo();return;}
     // Without a compatible network the SP200A adapter cannot reach a sensor.
     // Do not wait for UDP retries. An unknown network state still gets discovery.
+    if(window.NauticAndroid?.sonarDualWifiShouldOffer?.()===true){
+      dualWifiWaiting=true;window.NauticAndroid.openSonarDualWifi();return;
+    }
     let wifiAvailable=true;
     try{wifiAvailable=window.NauticAndroid.sonarPhoneWifiAvailable?.()!==false;}catch(_){}
     if(!wifiAvailable){startQuietDemo();return;}
@@ -1328,6 +1342,7 @@
   let holdTimer = null, suppressSondeClick = false;
   function stopSondeCompletely() {
     cancelInitialProbe();
+    if(dualWifiWaiting){dualWifiWaiting=false;window.NauticAndroid?.cancelSonarDualWifi?.();}
     quietDemo=false;sonarRequested = false;manualPlot = false;plotOrientation=null;autoSuppressed = true;waterTemperatureRaw=null;showWaterTemperature();delete waterTemperature.dataset.stale;
     endReplay();stop();clearTimeout(missingTimer);lastArrival = null;lastSensorTime = null;
     delete get('sondeurTitle').dataset.live;
@@ -1349,7 +1364,7 @@
     if (suppressSondeClick) {suppressSondeClick = false;return;}
     if (!sonarEnabled) return;
     window.nauticSondeurMenu(false);
-    if(quietDemo){stopSondeCompletely();return;}
+    if(quietDemo||dualWifiWaiting){stopSondeCompletely();return;}
     if (!sonarRequested) {
       manualPlot = true;plotOrientation='horizontal';openAutomaticSonde();
     } else if(initialProbe!==null) {stopSondeCompletely();return;}

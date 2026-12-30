@@ -21,8 +21,11 @@ try{
  control.checked=true;control.dispatchEvent(new w.Event('change'));assert.equal(streams.length,0,'GPS required');
  w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:47.59,lon:2.75,t:Date.now()}}));assert.equal(streams.length,1);assert.equal(w.document.getElementById('aisTrafficStatus').hidden,false,'945 remains accessible to adjust the monitoring radius');
  streams[0].onmessage({data:JSON.stringify({type:'welcome'})});await new Promise(r=>setTimeout(r,300));assert.equal(w.document.getElementById('aisTrafficStatus').hidden,false,'945 remains accessible to adjust the monitoring radius');
+ w.nauticStartupChartHidden=true;
  streams[0].onmessage({data:JSON.stringify({type:'event',mmsi:227123456,msg_type:'PositionReport',lat:47.59,lon:2.75,time:new Date().toISOString(),message:{Valid:true},source:'test'})});
- await new Promise(r=>setTimeout(r,300));assert.equal(features.length,1);
+ await new Promise(r=>setTimeout(r,300));assert.equal(features.length,0,'startup reception must not paint hidden AIS markers');assert.equal(streams[0].closed,undefined,'live reception is preserved');
+ w.nauticStartupChartHidden=false;w.dispatchEvent(new w.Event('nauticstartupmap'));
+ await new Promise(r=>setTimeout(r,300));assert.equal(features.length,1,'first received vessel shown on reveal');
  assert.equal(features[0].options.closeButton,false);assert.equal(features[0].options.className,'nautic-ais-vessel-popup');const popup=w.document.createElement('div');popup.append(features[0].content);features[0].popupopen({popup:{getElement:()=>popup}});popup.firstChild.click();assert.equal(features[0].closedPopup,true,'tap anywhere on a Leaflet AIS popup to dismiss it');
  assert.equal(w.document.getElementById('aisTrafficStatus').hidden,false,'945 remains accessible to adjust the monitoring radius');streams[0].onerror();await new Promise(r=>setTimeout(r,300));assert.equal(w.document.getElementById('aisTrafficStatus').hidden,false,'945 remains accessible to adjust the monitoring radius');
  const original=features[0];

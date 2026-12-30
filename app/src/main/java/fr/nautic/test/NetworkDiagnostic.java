@@ -30,7 +30,7 @@ final class NetworkDiagnostic {
     if(caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)){wifiCount++;wifiInternet|=validated;}
     if(caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))mobileInternet|=validated;
    }
-   result.put("wifiCount",wifiCount).put("wifiInternet",wifiInternet).put("mobileInternet",mobileInternet);
+   result.put("sonarWifi",DualWifiSonar.status()).put("primaryWifi",DualWifiSonar.primaryPresent(context)).put("wifiCount",wifiCount).put("wifiInternet",wifiInternet).put("mobileInternet",mobileInternet);
   }catch(Exception ignored){}
   return result.toString();
  }

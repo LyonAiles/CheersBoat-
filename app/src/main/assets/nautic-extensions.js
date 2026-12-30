@@ -120,6 +120,9 @@ function networkDiagnosticReport(){
   translate('Réseaux Wi-Fi observés')+' : '+(Number.isInteger(d.wifiCount)?d.wifiCount:'—'),
   translate('Internet par Wi-Fi')+' : '+status(d.wifiInternet),translate('Internet mobile')+' : '+status(d.mobileInternet)];
  if(d.dualWifi==='yes'&&Number(d.target)<31)lines.push(translate('Activation du second Wi-Fi à adapter dans CheersBoat.'));
+ if(d.sonarWifi==='CONNECTED')lines.push('Wi-Fi sondeur : '+translate('Oui'),'Point d’accès maintenu : '+status(d.primaryWifi));
+ else if(d.sonarWifi==='PENDING')lines.push('Wi-Fi sondeur : connexion…');
+ else if(d.dualWifi==='yes'&&Number(d.target)>=31)lines.push('Double Wi-Fi : à connecter depuis Sonde');
  return lines.join('\n');
 }
 function showNetworkDiagnostic(){const box=get('settingNetworkDiagnostic');if(box)box.textContent=networkDiagnosticReport();}

@@ -67,17 +67,17 @@ final class SonarPhoneLink {
  boolean responseRecognized(){return recognized&&prefs().getBoolean("enabled",false);}
  private synchronized boolean recognize(Thread owner){if(!current(owner))return false;recognized=true;return true;}
  private static Network wifi(Context context){
+  Network leased=DualWifiSonar.network();if(leased!=null)return leased;
+  if(DualWifiSonar.pending())return null;
   ConnectivityManager cm=(ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
+  if(cm==null)return null;Network fallback=null;
   for(Network n:cm.getAllNetworks()){
-   NetworkCapabilities caps=cm.getNetworkCapabilities(n);LinkProperties props=cm.getLinkProperties(n);
-   if(caps==null||!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||props==null)continue;
-   for(LinkAddress a:props.getLinkAddresses()){
-    byte[] ip=a.getAddress().getAddress();int prefix=a.getPrefixLength();
-    if(ip.length==4&&prefix>=24&&prefix<=30&&(ip[0]&255)==192&&(ip[1]&255)==168&&(ip[2]&255)==1){
-     int mask=(255<<(32-prefix))&255;if(((ip[3]&255)&mask)==(1&mask))return n;
-    }
-   }
-  }return null;
+   NetworkCapabilities caps=cm.getNetworkCapabilities(n);
+   if(caps==null||!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||!DualWifiSonar.eligible(cm.getLinkProperties(n)))continue;
+   if(!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))return n;
+   if(fallback==null)fallback=n;
+  }
+  return fallback;
  }
  private void state(String value){
   if(!value.equals(lastState)){lastState=value;OperationLog.add(context,297,"SONAR",value);if(!value.equals("LIVE")&&!value.equals("NO_ECHO"))emit(null,value);}

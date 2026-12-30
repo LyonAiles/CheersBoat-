@@ -315,6 +315,33 @@ public class MainActivity extends Activity {
    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},GPS);
   web.loadUrl("file:///android_asset/index.html");
  }
+ private void showSonarDualWifi(){
+  if(!DualWifiSonar.supported(this)){toast("Double Wi-Fi non pris en charge par cet appareil");js("nauticSonarDualWifiResult","UNSUPPORTED");return;}
+  if(DualWifiSonar.active()){
+   new AlertDialog.Builder(this).setTitle("Double Wi-Fi").setMessage(DualWifiSonar.network()!=null?"Le Wi-Fi de la sonde est distinct du point d’accès.":"Connexion Android en cours.")
+    .setNegativeButton("Retour",(d,w)->js("nauticSonarDualWifiResult","CANCEL"))
+    .setPositiveButton("Arrêter le second Wi-Fi",(d,w)->{DualWifiSonar.release();js("nauticSonarDualWifiResult","DISCONNECTED");}).show();return;
+  }
+  if(DualWifiSonar.internetWifi(this)==null){toast("Connecte d’abord le téléphone au point d’accès Wi-Fi.");js("nauticSonarDualWifiResult","PRIMARY_REQUIRED");return;}
+  if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
+   toast("Autorise la localisation précise, puis réessaie.");requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},GPS);js("nauticSonarDualWifiResult","CANCEL");return;
+  }
+  LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);int dp=(int)(16*getResources().getDisplayMetrics().density);fields.setPadding(dp,dp,dp,0);
+  TextView info=new TextView(this);info.setText("Le point d’accès reste connecté. Indique le Wi-Fi de la sonde.");fields.addView(info);
+  EditText ssid=new EditText(this);ssid.setSingleLine(true);ssid.setHint("Nom du Wi-Fi SonarPhone");ssid.setText(getSharedPreferences("nautic_dual_wifi",MODE_PRIVATE).getString("ssid",""));fields.addView(ssid);
+  EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Mot de passe Wi-Fi (vide si réseau ouvert)");password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);fields.addView(password);
+  android.widget.CheckBox show=new android.widget.CheckBox(this);show.setText("Afficher le mot de passe");show.setOnCheckedChangeListener((b,on)->{password.setTransformationMethod(on?null:android.text.method.PasswordTransformationMethod.getInstance());password.setSelection(password.length());});fields.addView(show);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Internet + sondeur").setView(fields).setNegativeButton("Annuler",(d,w)->js("nauticSonarDualWifiResult","CANCEL")).setNeutralButton("Démo",(d,w)->js("nauticSonarDualWifiResult","DEMO")).setPositiveButton("Connecter",null).create();
+  dialog.setOnCancelListener(d->js("nauticSonarDualWifiResult","CANCEL"));dialog.show();
+  dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+   String name=ssid.getText().toString(),pass=password.getText().toString();
+   if(name.trim().isEmpty()||name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>32){ssid.setError("Nom Wi-Fi invalide");return;}
+   if(!pass.isEmpty()&&(pass.length()<8||pass.length()>63)){password.setError("8 à 63 caractères");return;}
+   getSharedPreferences("nautic_dual_wifi",MODE_PRIVATE).edit().putString("ssid",name).apply();
+   dialog.dismiss();
+   DualWifiSonar.start(this,name,pass,state->{if(isDestroyed())return;js("nauticSonarDualWifiResult",state);if(!"CONNECTED".equals(state))toast("Double Wi-Fi : connexion non établie.");});
+  });
+ }
  private void toast(String s){runOnUiThread(()->Toast.makeText(this,NauticLanguage.text(this,s),Toast.LENGTH_LONG).show());}
  private void js(String name,String value){
   String escaped=org.json.JSONObject.quote(value==null?"":value);
@@ -453,6 +480,7 @@ public class MainActivity extends Activity {
    }catch(Exception ignored){return "";}
   }
   @JavascriptInterface public void watchConfigure(String json){try{JSONObject o=new JSONObject(json);WatchService.prefs(MainActivity.this).edit().putString("config",o.toString()).apply();DailyWaterSampler.fix(o.optJSONObject("fix"));}catch(Exception ignored){}}
+  @JavascriptInterface public void watchGpsFix(String json){try{DailyWaterSampler.fix(new JSONObject(json));}catch(Exception ignored){}}
   @JavascriptInterface public String watchFix(){return WatchService.prefs(MainActivity.this).getString("fix","null");}
   @JavascriptInterface public String watchReplay(){return WatchService.prefs(MainActivity.this).getString("events","[]");}
   @JavascriptInterface public boolean watchPendingAlert(){boolean pending=WatchService.prefs(MainActivity.this).getBoolean("redPending",false);WatchService.prefs(MainActivity.this).edit().putBoolean("redPending",false).apply();return pending;}
@@ -465,6 +493,11 @@ public class MainActivity extends Activity {
    new Thread(()->{String snapshot=NetworkDiagnostic.snapshot(getApplicationContext());if(!isDestroyed())js("nauticNetworkDiagnostic",snapshot);},"cheersboat-network-diagnostic").start();
   }
   @JavascriptInterface public String dailyWaterStatus(){return DailyWaterSampler.status();}
+  @JavascriptInterface public boolean sonarDualWifiShouldOffer(){return DualWifiSonar.shouldOffer(MainActivity.this);}
+  @JavascriptInterface public boolean sonarDualWifiSupported(){return DualWifiSonar.supported(MainActivity.this);}
+  @JavascriptInterface public String sonarDualWifiStatus(){return DualWifiSonar.status();}
+  @JavascriptInterface public void openSonarDualWifi(){runOnUiThread(()->showSonarDualWifi());}
+  @JavascriptInterface public void cancelSonarDualWifi(){runOnUiThread(()->{DualWifiSonar.release();js("nauticSonarDualWifiResult","CANCEL");});}
   @JavascriptInterface public boolean sonarPhoneWifiAvailable(){return SonarPhoneLink.compatibleWifiAvailable(MainActivity.this);}
   @JavascriptInterface public boolean sonarPhoneResponseRecognized(){SonarPhoneLink link=sonarPhone;return link!=null&&link.responseRecognized();}
   @JavascriptInterface public void sonarPhoneConnect(boolean enabled,int beam){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.configure(enabled,beam);});}
@@ -783,6 +816,7 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public boolean writeSetting(String key,String value){
    boolean saved=getSharedPreferences("nautic_settings",MODE_PRIVATE).edit().putString(key,value).commit();
+   if(saved&&"nautic-extensions".equals(key))DailyWaterSampler.settingsChanged();
    return saved;
   }
   @JavascriptInterface public String versionName(){
@@ -1002,7 +1036,7 @@ public class MainActivity extends Activity {
   });}
  }
  @Override protected void onResume(){
-  super.onResume();phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();WatchService.foreground(this);DailyWaterSampler.foreground(this,sonarPhone);WaterDailyReceiver.schedule(this,false);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
+  super.onResume();phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();DailyWaterSampler.foreground(this,sonarPhone);WatchService.foreground(this);WaterDailyReceiver.schedule(this,false);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");refreshDashboardPhone();
   updates.resume();
@@ -1131,7 +1165,7 @@ public class MainActivity extends Activity {
     r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
  }
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){if(postcardReplayCache!=null)postcardReplayCache.close();if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){if(postcardReplayCache!=null)postcardReplayCache.close();if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(!WatchService.running())DualWifiSonar.release();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
   super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.applyDashboard(this);
  }

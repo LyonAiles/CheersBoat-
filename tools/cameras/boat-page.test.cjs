@@ -85,10 +85,16 @@ assert.match(dailySource,/now-windowStart>=30000/);
 assert.match(dailySource,/stationary\(now\)/);
 assert.match(dailySource,/requestLocationUpdates\(LocationManager.GPS_PROVIDER,2000,0,GPS,MAIN.getLooper\(\)\)/);
 assert.match(dailySource,/now>=start-120000L&&now<=start\+DailyWaterSchedule.START_GRACE/);
-assert.match(dailySource,/if\(!needed\|\|!foreground\)/);
+assert.match(dailySource,/WatchService.hasAisGps\(\)/);
 assert.match(dailySource,/report\(stationaryReason\(now\)\)/);
 assert.match(dailySource,/WaterSampleMath.corrected\(windows,offset\)/);
 assert.match(dailySource,/WaterLevelDialog.publishSonar/);
 assert.match(dailySource,/if\(outcome==WaterLevelDialog.PublishResult.CONFIRMED\)\{[^}]*notice/);
 assert.match(dailySource,/outcome!=WaterLevelDialog.PublishResult.UNCONFIRMED/);
 assert.match(source,/select=date,hauteur,source/);
+
+assert.match(dailySource,/DailyWaterSchedule.nextCheck\(now,start,attempted,dayStart>=0\)/);
+assert.doesNotMatch(dailySource,/pendingDay[^\n]*return;\}/,'pending uploads must not block new samples');
+assert.match(dailySource,/if\(allInBief&&inBief\(\)\)/,'shared data remains geographically restricted');
+assert.match(dailySource,/pendingReadings/,'offline readings persist by date');
+assert.match(mainActivity,/DailyWaterSampler.settingsChanged\(\)/,'changing time reschedules native timer');

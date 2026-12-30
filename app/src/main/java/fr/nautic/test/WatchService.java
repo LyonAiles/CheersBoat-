@@ -20,6 +20,7 @@ public class WatchService extends Service implements LocationListener {
  private long started,lastPacket,lastGps,lastSonar,flushAt;private String aisState="arrêté",sonarState="arrêtée";private final ArrayList<JSONObject> events=new ArrayList<>();private final HashMap<String,Long> alerts=new HashMap<>();
  private android.media.MediaPlayer sonarSound;private long sonarSoundAt;
  static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("nautic_watch",MODE_PRIVATE);}
+ static boolean running(){return requested||active!=null;}
  static boolean owns(SonarPhoneLink s){return requested&&sharedSonar==s;}
  // The foreground-service notice is mandatory; it must never become an alert
  // about missing information. Only observed/specific safety events can alert.
@@ -33,9 +34,10 @@ public class WatchService extends Service implements LocationListener {
   boolean useAis=false;try{useAis=new JSONObject(prefs(c).getString("config","{}")).optBoolean("ais");}catch(Exception ignored){}
   boolean useSonar=link!=null&&c.getSharedPreferences("nautic_sonarphone",MODE_PRIVATE).getBoolean("enabled",false);
   if(!useAis&&!useSonar&&!DailyWaterSampler.enabled(c))return;requested=true;sharedSonar=link;
-  Intent i=new Intent(c,WatchService.class);if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);
+  Intent i=new Intent(c,WatchService.class);try{if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);}catch(RuntimeException refused){requested=false;OperationLog.add(c,297,"WATCH","START_REFUSED");}
  }
  static SonarPhoneLink takeSonar(){return sharedSonar;}
+ static boolean hasAisGps(){WatchService s=active;return s!=null&&s.ais&&s.gps!=null;}
  static void foreground(Context c){WatchService s=active;if(s!=null){s.save();s.stopSelf();}else c.stopService(new Intent(c,WatchService.class));}
  public IBinder onBind(Intent i){return null;}
  public void onCreate(){super.onCreate();active=this;started=System.currentTimeMillis();try{JSONArray saved=new JSONArray(prefs(this).getString("events","[]"));for(int i=Math.max(0,saved.length()-500);i<saved.length();i++)events.add(saved.getJSONObject(i));}catch(Exception ignored){}network=Executors.newSingleThreadExecutor();}
@@ -49,8 +51,8 @@ public class WatchService extends Service implements LocationListener {
   requested=true;if(wake==null){wake=((PowerManager)getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Nautic:veilles");wake.acquire();}
   if(sharedSonar==null&&(getSharedPreferences("nautic_sonarphone",MODE_PRIVATE).getBoolean("enabled",false)||DailyWaterSampler.enabled(this)))sharedSonar=new SonarPhoneLink(this,null,false);
   DailyWaterSampler.background(this,sharedSonar);DailyWaterSampler.fix(fix);ais=config.optBoolean("ais");if(sharedSonar!=null){sharedSonar.backgroundListener(this::sonar);sharedSonar.start();sonarState="recherche";}
-  if(engine==null){engine=new WebView(this);engine.getSettings().setJavaScriptEnabled(true);engine.getSettings().setAllowFileAccess(true);engine.addJavascriptInterface(new Bridge(),"WatchBridge");engine.setWebViewClient(new WebViewClient(){public void onPageFinished(WebView v,String url){ready=true;call("nauticWatchConfigure",config);if(fix!=null)call("nauticWatchFix",fix);connect();}});engine.loadUrl("file:///android_asset/nautic-watch.html");}
-  try{gps=(LocationManager)getSystemService(LOCATION_SERVICE);if((ais||DailyWaterSampler.enabled(this))&&checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER})if(gps.isProviderEnabled(provider))gps.requestLocationUpdates(provider,2000,0,this);}}catch(Exception e){lastGps=0;}
+  if(ais&&engine==null){engine=new WebView(this);engine.getSettings().setJavaScriptEnabled(true);engine.getSettings().setAllowFileAccess(true);engine.addJavascriptInterface(new Bridge(),"WatchBridge");engine.setWebViewClient(new WebViewClient(){public void onPageFinished(WebView v,String url){ready=true;call("nauticWatchConfigure",config);if(fix!=null)call("nauticWatchFix",fix);connect();}});engine.loadUrl("file:///android_asset/nautic-watch.html");}
+  try{gps=(LocationManager)getSystemService(LOCATION_SERVICE);if(ais&&checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER})if(gps.isProviderEnabled(provider))gps.requestLocationUpdates(provider,2000,0,this);}}catch(Exception e){lastGps=0;}
   main.removeCallbacks(health);main.post(health);return START_STICKY;
  }
  private Notification notification(String text){
@@ -87,5 +89,5 @@ public class WatchService extends Service implements LocationListener {
   PendingIntent open=PendingIntent.getActivity(this,1401,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nautic_watch_alert"):new Notification.Builder(this);getSystemService(NotificationManager.class).notify(1410+Math.abs(kind.hashCode()%100),b.setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle(text).setContentText(kind.equals("tow")?data:"Toucher pour ouvrir CheersBoat").setStyle(kind.equals("tow")?new Notification.BigTextStyle().bigText(data):new Notification.BigTextStyle().bigText("Toucher pour ouvrir CheersBoat")).setContentIntent(open).setAutoCancel(true).build());OperationLog.add(this,31,"WATCH",kind);
  });}
  public class Bridge {@JavascriptInterface public void record(String json){WatchService.this.record(json);}@JavascriptInterface public void alert(String kind,String text,String data){WatchService.this.alert(kind,text,data);}}
- public void onDestroy(){DailyWaterSampler.stopped();stopped=true;generation++;if(connection!=null)connection.disconnect();if(network!=null)network.shutdownNow();main.removeCallbacks(health);if(gps!=null)gps.removeUpdates(this);if(wake!=null&&wake.isHeld())wake.release();if(sharedSonar!=null)sharedSonar.backgroundListener(null);if(sonarSound!=null){sonarSound.release();sonarSound=null;}save();if(engine!=null){engine.removeJavascriptInterface("WatchBridge");engine.destroy();engine=null;}requested=false;active=null;stopForeground(true);super.onDestroy();}
+ public void onDestroy(){DailyWaterSampler.stopped();if(!DailyWaterSampler.isForeground())DualWifiSonar.release();stopped=true;generation++;if(connection!=null)connection.disconnect();if(network!=null)network.shutdownNow();main.removeCallbacks(health);if(gps!=null)gps.removeUpdates(this);if(wake!=null&&wake.isHeld())wake.release();if(sharedSonar!=null)sharedSonar.backgroundListener(null);if(sonarSound!=null){sonarSound.release();sonarSound=null;}save();if(engine!=null){engine.removeJavascriptInterface("WatchBridge");engine.destroy();engine=null;}requested=false;active=null;stopForeground(true);super.onDestroy();}
 }

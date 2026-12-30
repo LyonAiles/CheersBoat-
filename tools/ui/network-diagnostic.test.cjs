@@ -11,3 +11,14 @@ ctx.window.nauticNetworkDiagnostic('{}');assert.match(box.textContent,/Internet 
 const java=fs.readFileSync('app/src/main/java/fr/nautic/test/NetworkDiagnostic.java','utf8');assert.match(java,/sdk>=31/);assert.match(java,/isStaConcurrencyForLocalOnlyConnectionsSupported/);assert.match(java,/NET_CAPABILITY_VALIDATED/);assert.doesNotMatch(java,/bindProcessToNetwork|requestNetwork\(|setWifiEnabled/);
 const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');assert.match(css,/\.nautic-welcome-brand\{[^}]*left:50%[^}]*padding:0/);assert.match(css,/\.nautic-welcome-brand strong\{[^}]*8vw/);
 console.log('PASS: passive dual Wi-Fi capability and validated Internet diagnostics; logo centered');
+
+ctx.window.nauticNetworkDiagnostic(JSON.stringify({dualWifi:'yes',target:31,wifiCount:2,wifiInternet:true,mobileInternet:false,sonarWifi:'CONNECTED',primaryWifi:true}));
+assert.match(box.textContent,/Wi-Fi sondeur : Oui/);assert.match(box.textContent,/Point d’accès maintenu : Oui/);
+const dual=fs.readFileSync('app/src/main/java/fr/nautic/test/DualWifiSonar.java','utf8'),link=fs.readFileSync('app/src/main/java/fr/nautic/test/SonarPhoneLink.java','utf8'),gradle=fs.readFileSync('app/build.gradle','utf8');
+assert.match(gradle,/targetSdk 31/);assert.match(dual,/isStaConcurrencyForLocalOnlyConnectionsSupported/);
+assert.match(dual,/removeCapability\(NetworkCapabilities.NET_CAPABILITY_INTERNET\)/);
+assert.match(dual,/net.equals\(primary\)\|\|!primaryPresent\(app\)/);
+assert.match(dual,/manager.requestNetwork\(wanted,callback\)/);assert.match(dual,/unregisterNetworkCallback/);
+assert.doesNotMatch(dual+link,/bindProcessToNetwork|setWifiEnabled/);
+assert.match(link,/DualWifiSonar.network\(\)/);assert.match(link,/network.bindSocket\(s\)/);
+console.log('PASS double Wi-Fi opt-in local-only request, route isolation and primary-link confirmation');
