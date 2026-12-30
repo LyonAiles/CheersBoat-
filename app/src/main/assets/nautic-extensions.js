@@ -833,6 +833,7 @@ function settingsDialog(sounderSection=false){
  <label>Correction de hauteur d’eau (cm)<input id="settingDailyWaterOffset" type="text" inputmode="decimal" placeholder="Ex. 25" value="${esc(state.dailyWaterOffsetCm??'')}"></label>
  <label><input id="settingDailyWaterEnabled" type="checkbox" ${state.dailyWaterEnabled===true?'checked':''}> Relevé quotidien · bief de Châtillon</label>
  <label>Heure du premier relevé<input id="settingDailyWaterTime" type="time" required value="${esc(state.dailyWaterTime||'18:00')}"></label>
+ <p id="settingDailyWaterStatus" class="muted" role="status"></p>
  <p class="muted">Dénivellement + vase. Correction du relevé partagé uniquement, jamais des alertes du sondeur.</p>
  <h3>Apparence et disposition</h3>
  <label>Modèle de présentation<select class="nautic-select" id="settingLayout"><option value="navigation">Navigation</option><option value="manoeuvres">Manœuvres — caméras agrandies</option><option value="custom">Personnalisé</option></select></label>
@@ -940,6 +941,9 @@ function settingsDialog(sounderSection=false){
  dialog.addEventListener('close',()=>window.nauticPreviewWorkSize?.(Number(state.waterwayIconSize)||120),{once:true});
  get('settingWaterwayIconSize').oninput=e=>{get('settingWorkSizeValue').textContent=e.target.value+'%';window.nauticPreviewWorkSize?.(Number(e.target.value));};
  get('settingShopWatch')?.addEventListener('click',()=>{dialog.close();window.nauticShops?.openWatch?.();});
+ const dailyStatus=get('settingDailyWaterStatus');
+ const refreshDailyStatus=()=>{try{const value=native?.dailyWaterStatus?.();if(value&&dailyStatus)dailyStatus.textContent=window.NauticCatalog?.uiText(value)||value;}catch(_){} };
+ refreshDailyStatus();const dailyStatusTimer=setInterval(refreshDailyStatus,2000);dialog.addEventListener('close',()=>clearInterval(dailyStatusTimer),{once:true});
  get('settingWaterLevel').onclick=()=>nativeCall('openWaterLevel');
  get('settingRemoteTwin').onclick=()=>nativeCall('openRemoteTwin');
  get('settingPlugsButton').onclick=()=>equipmentDialog();

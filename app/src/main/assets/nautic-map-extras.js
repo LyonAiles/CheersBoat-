@@ -4,6 +4,9 @@
  const known=new WeakSet();let down=null,hold=0,repeat=0,suppressUntil=0;
  const stop=()=>{clearTimeout(hold);clearInterval(repeat);down=null;};
  const zoom=d=>window.nauticMapZoomBy?.(d);
+ const rotateWarning=()=>document.getElementById('nauticSceneMaster')?.getAttribute('aria-pressed')==='true'&&window.nauticResources?.overloaded?.()===true;
+ const rotateWarningText=()=>({fr:'Rotation 360° déconseillée : interface surchargée. Continuer ?',en:'360° rotation not recommended: interface overloaded. Continue?',nl:'360°-rotatie afgeraden: interface overbelast. Doorgaan?',it:'Rotazione a 360° sconsigliata: interfaccia sovraccarica. Continuare?',es:'Rotación de 360° desaconsejada: interfaz sobrecargada. ¿Continuar?',de:'360°-Drehung nicht empfohlen: Oberfläche überlastet. Fortfahren?'})[window.NauticCatalog?.language?.()]||'Rotation 360° déconseillée : interface surchargée. Continuer ?';
+ function updateRotationWarning(){const b=document.getElementById('mapRotate360');if(!b)return;const warn=rotateWarning(),title=window.NauticCatalog?.lookup?.(1065)?.translations?.[window.NauticCatalog?.language?.()]?.name||'Rotation 360°';b.classList.toggle('nautic-rotation-warning',warn);b.textContent=warn?'⟳!':'⟳';b.title=warn?rotateWarningText():title;b.setAttribute('aria-label',b.title);}
  window.nauticBindMapZoom=()=>{
   const host=document.getElementById('nauticVectorMap'),vectorVisible=host&&host.style.display!=='none'&&host.querySelector('.maplibregl-ctrl-zoom-in');
   for(const [id,standard,styled,d]of [['mapZoomIn','.leaflet-control-zoom-in','.maplibregl-ctrl-zoom-in',1],['mapZoomOut','.leaflet-control-zoom-out','.maplibregl-ctrl-zoom-out',-1]]){
@@ -17,10 +20,10 @@
   const group=host?.querySelector('.maplibregl-ctrl-zoom-out')?.parentElement;if(group&&!group.querySelector('#aisTakeoff')){const b=document.createElement('button');b.type='button';b.id='aisTakeoff';b.textContent='↟';b.title='Décollage AIS';b.setAttribute('aria-label','Décollage AIS');b.style.cssText='font-size:23px;font-weight:bold;color:inherit';b.onclick=e=>{e.preventDefault();e.stopPropagation();window.nauticAISTakeoff?.();};group.append(b);}
   if(group&&!group.querySelector('#aisLanding80')){const b=document.createElement('button');b.type='button';b.id='aisLanding80';b.textContent='↡';b.title='Atterrissage à 80°';b.setAttribute('aria-label','Atterrissage à 80°');b.style.cssText='font-size:23px;font-weight:bold;color:inherit';b.onclick=e=>{e.preventDefault();e.stopPropagation();window.nauticAISLand80?.();};group.append(b);}
   if(group&&!group.querySelector('#mapFlatten')){const b=document.createElement('button');b.type='button';b.id='mapFlatten';b.textContent='⊟';b.title='Plat / 80°';b.setAttribute('aria-label','Plat / 80°');b.style.cssText='font-size:23px;font-weight:bold;color:inherit';b.onclick=e=>{e.preventDefault();e.stopPropagation();window.nauticFlattenChart?.();};group.append(b);}
-  if(group&&!group.querySelector('#mapRotate360')){const b=document.createElement('button');b.type='button';b.id='mapRotate360';b.textContent='⟳';b.title='Rotation 360°';b.setAttribute('aria-label','Rotation 360°');b.style.cssText='font-size:23px;font-weight:bold;color:inherit';b.onclick=e=>{e.preventDefault();e.stopPropagation();window.nauticRotateChart?.();};group.append(b);}
+  if(group&&!group.querySelector('#mapRotate360')){const b=document.createElement('button');b.type='button';b.id='mapRotate360';b.textContent='⟳';b.title='Rotation 360°';b.setAttribute('aria-label','Rotation 360°');b.style.cssText='font-size:23px;font-weight:bold;color:inherit';b.onclick=e=>{e.preventDefault();e.stopPropagation();if(!rotateWarning()||window.confirm(rotateWarningText()))window.nauticRotateChart?.();};group.append(b);}
   const landing=group?.querySelector('#aisLanding80');if(landing){const title=window.NauticCatalog?.lookup?.(1063)?.translations?.[window.NauticCatalog?.language?.()]?.name||'Atterrissage à 80°';landing.title=title;landing.setAttribute('aria-label',title);}
   const flat=group?.querySelector('#mapFlatten');if(flat){const title=window.NauticCatalog?.lookup?.(1064)?.translations?.[window.NauticCatalog?.language?.()]?.name||'Plat / 80°';flat.title=title;flat.setAttribute('aria-label',title);}
-  const rotate=group?.querySelector('#mapRotate360');if(rotate){const title=window.NauticCatalog?.lookup?.(1065)?.translations?.[window.NauticCatalog?.language?.()]?.name||'Rotation 360°';rotate.title=title;rotate.setAttribute('aria-label',title);}
+  updateRotationWarning();
  };
  for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,stop,true);
  document.addEventListener('visibilitychange',stop);window.nauticBindMapZoom();
@@ -33,6 +36,9 @@
  window.addEventListener('nauticaisready',()=>{window.nauticBindMapZoom();window.nauticUpdateMapScale();});
  window.addEventListener('nauticmapidle',window.nauticUpdateMapScale);window.addEventListener('resize',window.nauticUpdateMapScale);window.addEventListener('nautic-language-change',window.nauticUpdateMapScale);
  window.addEventListener('nautic-chart-mode',window.nauticUpdateMapScale);
+ window.addEventListener('nautic-scene-change',updateRotationWarning);
+ window.addEventListener('nautic-language-change',updateRotationWarning);
+ (window.nauticEvery||setInterval)(updateRotationWarning,1000,true);
  (window.nauticEvery||setInterval)(window.nauticUpdateMapScale,1000,true);
  window.nauticUpdateMapScale();
 })();

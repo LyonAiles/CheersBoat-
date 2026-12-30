@@ -76,13 +76,19 @@ const dailySource=fs.readFileSync('app/src/main/java/fr/nautic/test/DailyWaterSa
 assert.match(dailySource,/dailyWaterTime","18:00"/);
 assert.match(dailySource,/Calendar.HOUR_OF_DAY,Integer.parseInt\(configuredTime.substring\(0,2\)\)/);
 assert.match(dailySource,/Calendar.MINUTE,Integer.parseInt\(configuredTime.substring\(3,5\)\)/);
-assert.match(dailySource,/if\(now<start\|\|now>start\+5000\|\|/); // Never catch up a missed measurement at startup.
-assert.match(dailySource,/day=today;dayStart=start;phase=0/);
-assert.match(dailySource,/phase\*300000L/);
+assert.match(dailySource,/DailyWaterSchedule.inStartWindow\(now,start\)/); // No catch-up hours after scheduled time.
+assert.match(dailySource,/DailyWaterSchedule.alreadyAttempted\(today,configuredTime/);
+assert.match(dailySource,/day=today;dayStart=now;phase=0/);
+assert.match(dailySource,/DailyWaterSchedule.phaseTime\(dayStart,phase\)/);
+assert.match(dailySource,/DailyWaterSchedule.PHASE_GRACE/);
 assert.match(dailySource,/now-windowStart>=30000/);
 assert.match(dailySource,/stationary\(now\)/);
+assert.match(dailySource,/requestLocationUpdates\(LocationManager.GPS_PROVIDER,2000,0,GPS,MAIN.getLooper\(\)\)/);
+assert.match(dailySource,/now>=start-120000L&&now<=start\+DailyWaterSchedule.START_GRACE/);
+assert.match(dailySource,/if\(!needed\|\|!foreground\)/);
+assert.match(dailySource,/report\(stationaryReason\(now\)\)/);
 assert.match(dailySource,/WaterSampleMath.corrected\(windows,offset\)/);
 assert.match(dailySource,/WaterLevelDialog.publishSonar/);
-assert.match(dailySource,/if\(outcome==WaterLevelDialog.PublishResult.CONFIRMED\)notice/);
+assert.match(dailySource,/if\(outcome==WaterLevelDialog.PublishResult.CONFIRMED\)\{[^}]*notice/);
 assert.match(dailySource,/outcome!=WaterLevelDialog.PublishResult.UNCONFIRMED/);
 assert.match(source,/select=date,hauteur,source/);

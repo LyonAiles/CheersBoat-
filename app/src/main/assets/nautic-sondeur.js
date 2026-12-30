@@ -305,10 +305,11 @@
   }
   saveAlerts();
 
+  const isDraftAlert = depth => Number.isFinite(depth) && depth <= settings.draft;
   window.nauticSondeurAlertPoints = () => [
     ...alerts.values(),
     ...recordings.filter(entry => entry.simulated && entry.gps && entry.time >= Date.now() - oneHour)
-  ];
+  ].filter(entry => !entry.missing && isDraftAlert(entry.depth));
 
   const testEmail = get('sondeurTestEmail');
   const testEmailKey = 'nautic-sondeur-test-email';
@@ -474,7 +475,7 @@
     // Explicit demonstration is transient and never enters the navigation log.
     if (quietDemo) return entry;
     if (!missing) {
-      if (depth >= settings.alert) alertRecorded = false;
+      if (!isDraftAlert(depth)) alertRecorded = false;
       else if (!alertRecorded) {
         const gps = simulated&&quietDemo?null:alertPosition(simulated);
         if (gps) {
@@ -1225,6 +1226,7 @@
     input.addEventListener('input', () => {
       if (!input.value || !input.validity.valid) return;
       settings[key] = Number(input.value);
+      if (key === 'draft') alertRecorded = false;
       if (key === 'period') {
         refreshTempo();
         watchForMissingReading();

@@ -464,6 +464,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void requestNetworkDiagnostic(){
    new Thread(()->{String snapshot=NetworkDiagnostic.snapshot(getApplicationContext());if(!isDestroyed())js("nauticNetworkDiagnostic",snapshot);},"cheersboat-network-diagnostic").start();
   }
+  @JavascriptInterface public String dailyWaterStatus(){return DailyWaterSampler.status();}
   @JavascriptInterface public boolean sonarPhoneWifiAvailable(){return SonarPhoneLink.compatibleWifiAvailable(MainActivity.this);}
   @JavascriptInterface public boolean sonarPhoneResponseRecognized(){SonarPhoneLink link=sonarPhone;return link!=null&&link.responseRecognized();}
   @JavascriptInterface public void sonarPhoneConnect(boolean enabled,int beam){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.configure(enabled,beam);});}

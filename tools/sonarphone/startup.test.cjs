@@ -288,7 +288,10 @@ try {
  try{
   const v=prior.window,connections=[];v.HTMLCanvasElement.prototype.getContext=()=>null;v.NauticAndroid={sonarPhoneConnect(...args){connections.push(args);}};
   v.localStorage.setItem('nautic-sondeur-settings',JSON.stringify({alpha:25,max:12,axis:50,width:5,critical:1.5,caution:2.4,draft:1.35,draftUpdated:true,barColor:'auto',scene:'photo',demo:'relief',mapWaves:'fine',wideMarks:false,bottomDetail:false,waterSpace:150,waveThickness:100,sourceMode:'demo'}));
+  v.localStorage.setItem('nautic-sondeur-map-alerts',JSON.stringify([1.2,1.35,1.36,1.49].map((depth,i)=>({depth,time:i+1,gps:{lat:48,lon:2}}))));
   v.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
+  assert.deepEqual(Array.from(v.nauticSondeurAlertPoints(),e=>e.depth),[1.2,1.35],'historical map alerts limited to draft, including equality');
+
   const read=id=>v.document.getElementById(id);
   for(const [id,value] of Object.entries({sondeurAlpha:'64',sondeurMax:'3',sondeurAxis:'88',sondeurWidth:'2',sondeurAlert:'1.5',sondeurCaution:'2.4',sondeurDraft:'1.35',sondeurBarColor:'black',sondeurScene:'none',sondeurDemo:'bars',sondeurWaveBackground:'none',sondeurWaterSpace:'190',sondeurWaveThickness:'185'}))assert.equal(read(id).value,value,id+' imposes the visual profile but preserves nautical choices');
   assert.equal(read('sondeurSourceMode'),null);assert.equal(read('sondeurWideMarks').checked,true);assert.equal(read('sondeurBottomDetail').checked,true);assert.deepEqual(connections,[]);assert.ok(v.document.querySelector('.sondeur-plot').hidden);
