@@ -2,42 +2,40 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
 const code=fs.readFileSync('app/src/main/assets/nautic-welcome.js','utf8');
 function fixture(){
  const dom=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window,calls=[];let timeout,clock=1000,frame,seq=0;const timers=new Map();w.Date.now=()=>clock;w.requestAnimationFrame=fn=>{frame=fn;return 1};w.cancelAnimationFrame=()=>{frame=null};
+ const w=dom.window,calls=[];let timeout,seq=0;const timers=new Map();w.requestAnimationFrame=()=>assert.fail('no welcome animation loop');
  w.setTimeout=(fn,ms)=>{const id=++seq;timers.set(id,{fn,ms});if(ms===15000)timeout=id;return id};w.clearTimeout=id=>timers.delete(id);const fire=id=>{const task=timers.get(id);if(task){timers.delete(id);task.fn();}};
  w.nauticPrepareStartupMap=()=>calls.push('map');w.nauticDashboardResume=()=>calls.push('cameras');
  w.addEventListener('nauticstartupmap',()=>calls.push('visible'));
  w.eval(code);
- return {dom,w,calls,expire:()=>fire(timeout),runDelay:ms=>{for(const [id,t] of [...timers])if(t.ms===ms)fire(id);},tick:ms=>{clock+=ms;frame?.()},preload:()=>w.document.dispatchEvent(new w.Event('DOMContentLoaded')),cls:()=>w.document.documentElement.classList};
+ return {dom,w,calls,expire:()=>fire(timeout),runDelay:ms=>{for(const [id,t] of [...timers])if(t.ms===ms)fire(id);},preload:()=>w.document.dispatchEvent(new w.Event('DOMContentLoaded')),cls:()=>w.document.documentElement.classList};
 }
 let f=fixture();assert.equal(f.w.nauticStartupPending,true);assert.equal(f.w.nauticStartupCameraPending,true);
 assert.match(f.w.document.querySelector('.nautic-welcome-brand').textContent,/⚓ CheersBoat/);assert.ok(f.w.document.querySelector('#nauticWelcomeMap .nautic-welcome-race-mark'));assert.equal(f.w.document.querySelector('#nauticWelcomeMap .nautic-welcome-race-label').textContent,'Carte');
 assert.ok(f.w.document.getElementById('nauticWelcomeRaces'));assert.equal(f.w.document.getElementById('nauticRaceOpen'),null);
 assert.ok(f.cls().contains('nautic-resume-attention'));
 f.preload();assert.equal(f.w.nauticStartupPending,false);assert.deepEqual(f.calls,['map']);assert.ok(f.cls().contains('nautic-startup'));
-assert.equal(f.w.document.getElementById('nauticWelcomeProgress').value,0);
-f.w.nauticStartupChartState('ready');f.tick(7500);assert.equal(f.w.document.getElementById('nauticWelcomeProgress').value,.5);let invites=0;f.w.NauticAndroid={inviteFriend:()=>invites++};f.w.document.getElementById('nauticWelcomeShare').click();assert.equal(invites,1);const share=f.w.document.getElementById('nauticWelcomeShare');assert.equal(share.parentElement.className,'nautic-welcome-brand');assert.equal(share.querySelector('img').getAttribute('src'),'models/voilier_profile.png');assert.match(share.textContent,/Partager l’application/);assert.ok(f.cls().contains('nautic-startup'),'ready map waits for the choice');
+assert.equal(f.w.document.getElementById('nauticWelcomeProgress'),null,'no progress bar during diagnostic test');
+f.w.nauticStartupChartState('ready');let invites=0;f.w.NauticAndroid={inviteFriend:()=>invites++};f.w.document.getElementById('nauticWelcomeShare').click();assert.equal(invites,1);const share=f.w.document.getElementById('nauticWelcomeShare');assert.equal(share.parentElement.className,'nautic-welcome-brand');assert.equal(share.querySelector('img').getAttribute('src'),'models/voilier_profile.png');assert.match(share.textContent,/Partager l’application/);assert.ok(f.cls().contains('nautic-startup'),'ready map waits for the choice');
 f.expire();assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);
-assert.equal(f.w.nauticStartupCameraPending,false);assert.deepEqual(f.calls,['map','cameras','visible']);
+assert.equal(f.w.nauticStartupCameraPending,false);assert.deepEqual(f.calls,['map','visible']);f.runDelay(0);assert.deepEqual(f.calls,['map','visible','cameras']);
 assert.ok(f.cls().contains('nautic-resume-attention'),'loading completion never acknowledges 1045');f.w.nauticAcknowledgeResume();assert.ok(f.cls().contains('nautic-resume-acknowledged'));
-f.w.nauticOpenWelcome();assert.ok(f.w.document.getElementById('nauticStartupIntro'));assert.equal(f.w.nauticStartupChartHidden,true);f.expire();assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);assert.deepEqual(f.calls,['map','cameras','visible','visible']);f.dom.window.close();
+f.w.nauticOpenWelcome();assert.ok(f.w.document.getElementById('nauticStartupIntro'));assert.equal(f.w.nauticStartupChartHidden,true);f.expire();assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);assert.deepEqual(f.calls,['map','visible','cameras','visible']);f.dom.window.close();
 f=fixture();f.preload();f.expire();assert.ok(f.w.document.getElementById('nauticStartupIntro').classList.contains('nautic-welcome-waiting'),'only loading status after 15 seconds if chart is not ready');
 assert.equal(f.w.document.getElementById('nauticStartupLoading').textContent,'Chargement de la carte…');
-f.w.nauticStartupChartState('failed');assert.equal(f.w.document.getElementById('nauticWelcomeProgress').hidden,true);assert.equal(f.w.document.getElementById('nauticStartupLoading').textContent,'Carte indisponible');
-f.w.nauticStartupChartState('loading');f.w.nauticStartupChartState('ready');assert.ok(!f.cls().contains('nautic-startup'));assert.deepEqual(f.calls,['map','cameras','visible']);f.dom.window.close();
-f=fixture();f.w.nauticReleaseStartup();assert.deepEqual(f.calls,['map','cameras']);assert.ok(f.cls().contains('nautic-startup'));assert.ok(f.w.document.getElementById('nauticStartupIntro'),'click cannot reveal incomplete map');f.w.nauticStartupChartState('ready');assert.deepEqual(f.calls,['map','cameras','visible']);f.dom.window.close();
+f.w.nauticStartupChartState('failed');assert.equal(f.w.nauticStartupCameraPending,true,'cameras wait during automatic chart retry');assert.equal(f.w.document.getElementById('nauticStartupLoading').textContent,'Carte indisponible');
+f.w.nauticStartupChartState('loading');f.w.nauticStartupChartState('ready');assert.ok(!f.cls().contains('nautic-startup'));assert.deepEqual(f.calls,['map','visible']);f.runDelay(0);assert.deepEqual(f.calls,['map','visible','cameras']);f.dom.window.close();
+f=fixture();f.w.nauticReleaseStartup();assert.deepEqual(f.calls,['map']);assert.ok(f.cls().contains('nautic-startup'));assert.ok(f.w.document.getElementById('nauticStartupIntro'),'click cannot reveal incomplete map');f.w.nauticStartupChartState('ready');assert.deepEqual(f.calls,['map','visible']);f.runDelay(0);assert.deepEqual(f.calls,['map','visible','cameras']);f.dom.window.close();
 f=fixture();f.preload();f.w.nauticStartupChartState('none');assert.ok(f.cls().contains('nautic-welcome-only'));assert.ok(!f.cls().contains('nautic-startup'));assert.ok(f.w.document.getElementById('nauticStartupIntro'));let returned=0;f.w.nauticWelcomeReturnMap=()=>{returned++;f.w.nauticStartupChartState('loading');};f.expire();assert.equal(returned,1);
 f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);
 f.w.nauticOpenWelcome();f.w.nauticWelcomeRaceChosen();assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);
 f.w.nauticStartupChartState('none');assert.ok(f.w.document.getElementById('nauticStartupIntro'),'no chart restores the welcome');f.w.nauticStartupChartState('loading');f.w.nauticWelcomeRaceChosen();f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);f.dom.window.close();
-// The visual clock releases the ready map even when the timer is delayed.
-f=fixture();f.preload();f.w.nauticStartupChartState('ready');f.tick(15000);assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);f.dom.window.close();
 // A missing map readiness event is bounded; a failed retry offers an explicit action.
 f=fixture();f.preload();let attempts=0;f.w.nauticRetryStartupMap=()=>{attempts++;};f.expire();f.runDelay(30000);
 assert.equal(f.w.document.getElementById('nauticStartupLoading').textContent,'Carte indisponible');
 assert.equal(f.w.document.getElementById('nauticWelcomeRetry').hidden,false);f.w.nauticStartupChartState('failed');f.runDelay(1000);assert.equal(attempts,1);
 f.runDelay(30000);f.runDelay(1000);assert.equal(attempts,1,'no endless automatic retry');assert.equal(f.w.nauticStartupChartHidden,true);
 f.w.document.getElementById('nauticWelcomeRetry').click();assert.equal(attempts,2);f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);f.dom.window.close();
-f=fixture();f.preload();f.w.console.warn=()=>{};f.w.nauticDashboardResume=()=>{throw new Error('test camera startup failure');};f.w.nauticStartupChartState('ready');f.expire();assert.equal(f.w.document.getElementById('nauticStartupIntro'),null,'camera failure cannot strand a ready chart');f.dom.window.close();
+f=fixture();f.preload();f.w.console.warn=()=>{};f.w.nauticDashboardResume=()=>{throw new Error('test camera startup failure');};f.w.nauticStartupChartState('ready');f.expire();f.runDelay(0);assert.equal(f.w.document.getElementById('nauticStartupIntro'),null,'camera failure cannot strand a ready chart');f.dom.window.close();
 const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
 assert.match(css,/nautic-welcome-brand\{position:absolute;top:50%;left:50%/);assert.match(css,/nautic-welcome-race\{[^}]*background:transparent/);
 assert.match(css,/html\.nautic-resume-attention #nauticNavigationResume\{animation:/);

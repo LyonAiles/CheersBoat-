@@ -1165,7 +1165,7 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 #mapWrap .nautic-race-entry-logo[hidden],#mapWrap .nautic-welcome-race-mark[hidden]{display:none!important}
 #mapWrap .nautic-welcome-race-label{overflow-wrap:anywhere;white-space:normal;text-align:center}
 #mapWrap #nauticWelcomeRaces small{font-size:9px;font-weight:400;opacity:.8}
-#mapWrap #nauticStartupIntro.nautic-welcome-waiting > :not(#nauticStartupLoading,#nauticWelcomeProgress,#nauticWelcomeRetry){display:none!important}
+#mapWrap #nauticStartupIntro.nautic-welcome-waiting > :not(#nauticStartupLoading,#nauticWelcomeRetry){display:none!important}
 
 /* Welcome tide clock: independent of the map projection, no navigation arrow. */
 #mapWrap #nauticWelcomeTide{position:absolute;left:4%;right:4%;bottom:3%;pointer-events:none}
@@ -1342,12 +1342,6 @@ html.nautic-startup #nauticCompassSource{visibility:hidden!important}
 #mapWrap #nauticCommunityAlert{position:absolute;top:calc(var(--sondeur-toolbar-height,36px) + 10px);left:8px;right:8px;z-index:850;padding:6px;border:1px solid #60e7d5;background:#0b4149eb;border-radius:6px;text-align:center;color:#fff;font-size:12px;pointer-events:none}
 #mapWrap.nautic-no-chart #nauticCommunityAlert,#nauticCommunityAlert[hidden]{display:none!important}
 
-#mapWrap #nauticWelcomeProgress{position:absolute;bottom:5px;left:-6.8182%;width:113.6364%;height:6px;appearance:none;border:0;border-radius:3px;background:#a4d5e033;overflow:hidden;color:#76d7e5;accent-color:#76d7e5;pointer-events:none}
-#mapWrap #nauticWelcomeProgress[hidden]{display:none!important}
-#mapWrap #nauticWelcomeProgress::-webkit-progress-bar{background:#a4d5e033;border-radius:3px}
-#mapWrap #nauticWelcomeProgress::-webkit-progress-value{background:#76d7e5;border-radius:3px}
-#mapWrap #nauticWelcomeProgress:indeterminate{background:linear-gradient(90deg,transparent 0%,#76d7e5 50%,transparent 100%) 0 0/35% 100% no-repeat,#a4d5e033;animation:nauticWelcomeLoading 1.5s linear infinite}
-@keyframes nauticWelcomeLoading{from{background-position:-55% 0,0 0}to{background-position:155% 0,0 0}}
 
 #mapWrap #nauticWelcomeShare{position:absolute;right:0;bottom:calc(100% + 5px);top:auto;transform:none;z-index:2;width:clamp(64px,21%,90px);display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 2px;border:0;background:transparent;color:#e4faff;cursor:pointer;pointer-events:auto;text-align:center;box-shadow:none;font:500 clamp(10px,2.7vw,13px)/1.15 system-ui;white-space:normal}
 #mapWrap #nauticWelcomeShare img{width:clamp(44px,14vw,74px);height:clamp(38px,8vh,64px);object-fit:contain;filter:drop-shadow(0 2px 3px #001c29)}

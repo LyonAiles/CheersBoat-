@@ -11,9 +11,12 @@
  const watchKey='nautic-shop-watch',defaults={enabled:false,radius:2000,types:['bakery','food']};
  function normalizeWatch(value){return {enabled:value?.enabled===true,radius:Math.min(5000,Math.max(500,Number(value?.radius)||2000)),types:Array.isArray(value?.types)?[...new Set(value.types.filter(t=>Object.hasOwn(categories,t)))]:defaults.types.slice()};}
  let watch=defaults;try{watch=normalizeWatch(JSON.parse(window.NauticAndroid?.readSetting?.(watchKey)||localStorage.getItem(watchKey)||'{}'));}catch(_){}
+ // Keep preferences, but never activate the proximity watch from a saved session.
+ watch={...watch,enabled:false};
+ const startupBlocked=()=>window.nauticStartupChartHidden===true||window.nauticStartupPending===true;
  const watchActive=()=>watch.enabled&&watch.types.length>0;
  const freshFix=()=>{const t=fix?.sourceTime??fix?.t,n=Date.now();return C.valid(fix)&&Number.isFinite(t)&&n-t>=-5000&&n-t<=30000&&Number.isFinite(fix.acc)&&fix.acc>=0&&fix.acc<=100;};
- const watchShown=()=>watchActive()&&foreground&&!document.hidden;
+ const watchShown=()=>watchActive()&&!startupBlocked()&&foreground&&!document.hidden;
  let retryAt=0,searchFailures=0,loadedGroups='',watchSearchOrigin=null,watchTargets=[],watchRoutes=new Map(),routeSequence=0,announced=new Map(),bannerSignature='';
  const banner=document.createElement('aside');banner.className='nautic-shop-alert';banner.hidden=true;banner.setAttribute('role','status');
  banner.style.cssText='position:fixed;left:8px;right:8px;bottom:12px;z-index:11000;display:grid;gap:4px;padding:8px;border:1px solid #86dbe3;border-radius:10px;background:#103746f5;color:#fff;box-shadow:0 3px 12px #0008';
@@ -21,7 +24,7 @@
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:499;overflow:hidden';svg.setAttribute('aria-hidden','true');wrap.append(svg);
  const colours={bakery:'#ffc96c',food:'#79e6a3',pharmacy:'#f3a6a6',restaurant:'#8bdde9',fuel:'#e6abff',atm:'#c4d2ff'};
  const metres=d=>d>=1000?(d/1000).toFixed(1).replace('.',',')+' km':Math.round(d)+' m';
- function syncWatch(){control.dataset.watch=String(watchActive());control.title=watchActive()?'Veille services active · appui long pour régler':'Veille services · appui long pour régler';if(!enabled)control.setAttribute('aria-pressed',String(watchActive()));try{localStorage.setItem(watchKey,JSON.stringify(watch));window.NauticAndroid?.writeSetting?.(watchKey,JSON.stringify(watch));}catch(_){}}
+ function syncWatch(save=true){control.dataset.watch=String(watchActive());control.title=watchActive()?'Veille services active · appui long pour régler':'Veille services · appui long pour régler';if(!enabled)control.setAttribute('aria-pressed',String(watchActive()));if(!save)return;try{localStorage.setItem(watchKey,JSON.stringify(watch));window.NauticAndroid?.writeSetting?.(watchKey,JSON.stringify(watch));}catch(_){}}
  function clearRoutes(){for(const r of watchRoutes.values())r.controller?.abort();watchRoutes.clear();watchTargets=[];bannerSignature='';banner.hidden=true;svg.replaceChildren();}
  function configure(value){const next=normalizeWatch(value),changed=next.radius!==watch.radius||next.types.join(',')!==watch.types.join(',')||next.enabled!==watch.enabled;watch=next;if(changed){watchSearchOrigin=null;clearRoutes();announced.clear();}syncWatch();if(!watchActive()){if(!enabled&&pending){generation++;pending.abort();pending=null;}}else if(changed&&!pending){center=null;loadedGroups='';}if(changed&&watchActive()&&!freshFix())window.NauticAndroid?.objectLocationMessage?.('En attente du GPS');render();checkWatch();search();}
  function openWatch(){window.modal?.('Veille des services',`<label class="settingRow"><input id="shopWatchOn" type="checkbox" ${watch.enabled?'checked':''}> M’avertir à proximité</label><label>Distance à vol d’oiseau (km)<input id="shopWatchRadius" type="number" min="0.5" max="5" step="0.5" value="${watch.radius/1000}"></label>${Object.entries(categories).map(([k,v])=>`<label class="settingRow"><input type="checkbox" data-shop-watch-kind="${k}" ${watch.types.includes(k)?'checked':''}> ${v}</label>`).join('')}<p class="muted">Une recherche à l’arrêt ; actualisation en déplacement. Trajets à pied proposés par Internet (OpenStreetMap / OSRM), accès depuis le bateau à confirmer.</p><button id="shopWatchSave" type="button">Enregistrer</button>`);const save=document.getElementById('shopWatchSave');if(save)save.onclick=()=>{const km=Number(document.getElementById('shopWatchRadius').value);if(!Number.isFinite(km)||km<.5||km>5){document.getElementById('shopWatchRadius').reportValidity?.();return;}const selected=[...document.querySelectorAll('[data-shop-watch-kind]:checked')].map(e=>e.dataset.shopWatchKind);configure({enabled:document.getElementById('shopWatchOn').checked&&selected.length>0,radius:km*1000,types:selected});document.getElementById('dialog')?.close();};}
@@ -93,14 +96,14 @@
  for(const type of ['pointerup','pointercancel','pointerleave'])control.addEventListener(type,()=>clearTimeout(hold));
  control.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(hold);if(!held){held=true;openWatch();}});
  control.onclick=()=>{if(held){held=false;return;}if(!watchActive()&&!watch.types.length){openWatch();return;}configure({...watch,enabled:!watchActive()});};
- syncWatch();
+ syncWatch(false);
  function tryOverview(){
   if(!overviewPending||!shown()||!C.valid(fix))return;
   if(window.nauticFitShopsArea?.(fix,overviewRadius)===true)overviewPending=false;
  }
  const markers=new Map(),esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  // 976 alone controls Nautic's nearby commerce markers; 1040 only filters the base style.
- function shown(){return enabled&&foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart');}
+ function shown(){return enabled&&!startupBlocked()&&foreground&&!document.hidden&&!wrap.classList.contains('nautic-no-chart');}
  let candidateItems=null,candidateTiles=null,candidates=[];
  function render(){
   layer.hidden=!shown();if(!shown()){note.hidden=!(watchShown()&&(!watchTargets.length)&&searchState);note.textContent=searchState;return;}
@@ -157,5 +160,7 @@
  let chartHidden=wrap.classList.contains('nautic-no-chart');
  new MutationObserver(()=>{const hidden=wrap.classList.contains('nautic-no-chart');if(hidden===chartHidden)return;chartHidden=hidden;tryOverview();render();search();}).observe(wrap,{attributes:true,attributeFilter:['class']});
  const tick=()=>{control.hidden=wrap.classList.contains('nautic-no-chart');if(enabled){tryOverview();render();}if(watchActive()){checkWatch();if(!enabled)render();}if(enabled||watchActive())search();};if(window.nauticEvery)window.nauticEvery(tick,250,true);else setInterval(tick,1000);
+ window.addEventListener('nauticwelcomeopen',()=>{if(pending){generation++;pending.abort();pending=null;queriedAt=0;}clearRoutes();render();});
+ window.addEventListener('nauticstartupmap',tick);
  window.addEventListener('pagehide',()=>{foreground=false;pending?.abort();clearRoutes();render();});window.addEventListener('pageshow',()=>{foreground=true;tick();});
 })();

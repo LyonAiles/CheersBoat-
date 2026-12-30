@@ -69,3 +69,22 @@ ctx.options.mapEngine='none';assert.equal(ctx.window.nauticFitShopsArea({lat:48.
  console.log('PASS 976: local map fallback, server cooldown, recovery at rest and one completed search');
  }finally{dom.window.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+;(async()=>{
+ const dom=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',pretendToBeVisual:true,url:'https://nautic.test/'});
+ try{
+ const w=dom.window;let queries=0,routes=0,notices=0,writes=0,tick,clock=1000000;
+ w.Date.now=()=>clock;w.nauticEvery=fn=>tick=fn;
+ w.nauticStartupPending=true;w.nauticStartupChartHidden=true;
+ w.NauticAndroid={readSetting:()=>JSON.stringify({enabled:true,radius:1500,types:['bakery']}),writeSetting:()=>writes++,searchMapShops(id,lat,lon,radius,bakery,food){queries++;assert.equal(radius,1800);assert(bakery&&!food);w.nauticBakeriesResult({request:id,elements:[{type:'node',id:10,lat:48.852,lon,tags:{shop:'bakery',name:'Pain confirmé'}}]});},shopProximityNotice:()=>notices++};
+ w.nauticPreviewWalkRoute=async()=>{routes++;return null;};
+ for(const name of ['nautic-ais-core.js','nautic-bakeries.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
+ const gps=()=>w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.85,lon:2.3,t:clock,acc:5,speed:0}})),flush=()=>new Promise(setImmediate),button=w.document.getElementById('mapShops'),banner=w.document.querySelector('.nautic-shop-alert');
+ assert.equal(w.nauticShops.watchSettings().enabled,false);assert.equal(w.nauticShops.watchSettings().radius,1500);assert.equal(w.nauticShops.watchSettings().types.join(','),'bakery');assert.equal(button.getAttribute('aria-pressed'),'false');
+ gps();tick();await flush();assert.deepEqual([queries,routes,notices,writes],[0,0,0,0]);assert(banner.hidden);
+ w.nauticStartupPending=false;w.nauticStartupChartHidden=false;w.dispatchEvent(new w.Event('nauticstartupmap'));await flush();assert.equal(queries,0,'chart ready must not restore watch');
+ button.click();gps();await flush();assert.equal(queries,1);assert.equal(routes,1);assert.equal(notices,1);assert(!banner.hidden);
+ w.nauticStartupChartHidden=true;w.dispatchEvent(new w.Event('nauticwelcomeopen'));assert(banner.hidden);clock+=40000;gps();tick();await flush();assert.equal(queries,1,'no shops while welcome is open');assert.equal(routes,1);
+ console.log('PASS saved shop watch starts OFF, respects welcome barrier and preserves choices');
+ }finally{dom.window.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
