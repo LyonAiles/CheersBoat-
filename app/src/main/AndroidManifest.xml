@@ -3,6 +3,7 @@
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.WAKE_LOCK"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
  <uses-permission android:name="android.permission.VIBRATE"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -47,6 +48,7 @@
   <activity android:name=".BoatActivity" android:exported="false"/>
   <service android:name=".TrematageService" android:exported="false"/>
   <service android:name=".Camera42Service" android:exported="false"/>
+  <service android:name=".CommunityShareService" android:exported="false" android:foregroundServiceType="location"/>
   <service android:name=".WatchService" android:exported="false" android:foregroundServiceType="location"/>
   <receiver android:name=".WaterDailyReceiver" android:exported="false"/>
   <service android:name=".RemoteTwinService" android:exported="false"/>

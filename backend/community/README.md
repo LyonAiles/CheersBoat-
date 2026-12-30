@@ -15,8 +15,15 @@ Aucune position fictive ni reprise des positions d'autres fournisseurs.
   aucune adresse/numéro de téléphone, aucune activation au démarrage.
 - Diffusion toutes les 15 secondes avec GPS frais (30 s) et précision <=50 m.
   Lecture toutes les 20 secondes. Affichage limité à 120 cibles récentes.
-- Le passage en arrière-plan arrête le partage ; retour au premier plan en
-  réception seule. Suppression sur arrêt ; si le réseau coupe, expiration
+- Android : diffusion par un service de localisation démarré uniquement après
+  consentement, maintenue en arrière-plan avec notification permanente et arrêt
+  depuis la notification ou l'application. Aucun redémarrage automatique.
+  Arrêt à la fermeture de la tâche ou si les notifications sont indisponibles.
+  La version navigateur reste limitée au premier plan.
+- Réception volontaire indépendante ; avertissement CB optionnel à l'apparition
+  d'une autre position dans le rayon sélectionné lorsque l'application est visible.
+  Position GPS propre visible localement sans être comptée parmi les autres bateaux.
+- Suppression sur arrêt ; si le réseau coupe, expiration
   d'affichage à 90 secondes. Une tâche serveur efface les lignes après
   3 minutes, à la minute suivante. Aucun historique de déplacement.
 - Le jeton cryptographique aléatoire de 256 bits n'est pas persisté par le

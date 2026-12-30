@@ -658,6 +658,10 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void timerPerformanceResult(String result){runOnUiThread(()->{
    if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(MainActivity.this).setTitle(NauticLanguage.text(MainActivity.this,"Mesure des effets du timer")).setMessage(result).setPositiveButton(NauticLanguage.text(MainActivity.this,"Fermer"),null).show();
   });}
+  @JavascriptInterface public void communityShareStart(String profile){runOnUiThread(()->{if(!phoneActivityResumed||isFinishing()||isDestroyed()){js("nauticCommunityStartResult","Diffusion indisponible");return;}js("nauticCommunityStartResult",CommunityShareService.start(MainActivity.this,profile));});}
+  @JavascriptInterface public String communityShareState(){return CommunityShareService.snapshot();}
+  @JavascriptInterface public void communityNotificationSettings(){runOnUiThread(()->{try{Intent i=new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName());if(Build.VERSION.SDK_INT>=26)startActivity(i);else startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}});}
+  @JavascriptInterface public void communityShareStop(){runOnUiThread(()->CommunityShareService.stop(MainActivity.this));}
   @JavascriptInterface public void logOperation(int object,String code,String detail){
    if((object==42||object==44||object==46)&&code.matches("ALERT|SKIP|SELECT|WAIT|SEND"))OperationLog.add(MainActivity.this,object,code,detail);
   }

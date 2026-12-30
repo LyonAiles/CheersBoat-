@@ -1332,3 +1332,11 @@ html[lang="es"] #app.nautic-sav-reveal #dashboardPhone:after{content:"Teléfono"
 html[lang="de"] #app.nautic-sav-reveal #dashboardPhone:after{content:"Telefon"}
 
 html.nautic-startup #nauticCompassSource{visibility:hidden!important}
+
+/* The community self marker remains attached to the existing GPS boat, above both map engines. */
+#mapWrap #mapBoat[data-community-own="shared"]::before,#mapWrap #mapBoat[data-community-own="local"]::before{content:"";position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%);border:2px solid #00d7c6;border-radius:50%;box-shadow:0 0 0 1px #073a41;pointer-events:none}
+#mapWrap #mapBoat[data-community-own="local"]::before{border-color:#aab8bf}
+#mapWrap #mapBoat[data-community-own="shared"]::after,#mapWrap #mapBoat[data-community-own="local"]::after{content:"CB";position:absolute;left:50%;top:50%;transform:translate(24px,-50%);padding:2px 4px;border:1px solid #00d7c6;border-radius:4px;background:#073a41;color:white;font:700 11px/1.1 system-ui;pointer-events:none}
+#mapWrap #mapBoat[data-community-own="local"]::after{content:"GPS";border-color:#aab8bf}
+#mapWrap #nauticCommunityAlert{position:absolute;top:calc(var(--sondeur-toolbar-height,36px) + 10px);left:8px;right:8px;z-index:850;padding:6px;border:1px solid #60e7d5;background:#0b4149eb;border-radius:6px;text-align:center;color:#fff;font-size:12px;pointer-events:none}
+#mapWrap.nautic-no-chart #nauticCommunityAlert,#nauticCommunityAlert[hidden]{display:none!important}
