@@ -952,7 +952,9 @@ public class MainActivity extends Activity {
     }else startActivity(launch);
    }catch(Exception e){toast("Ouvre Tapo pour choisir la double vue");}
   });}
-  @JavascriptInterface public void openWaterLevel(){runOnUiThread(()->WaterLevelDialog.open(MainActivity.this));}
+  @JavascriptInterface public void openWaterLevel(){runOnUiThread(()->{
+   Intent i=new Intent(MainActivity.this,BoatActivity.class);i.putExtra("manualWater",true);startActivity(i);
+  });}
   @JavascriptInterface public void openBoat(){runOnUiThread(()->{
    Intent i=new Intent(MainActivity.this,BoatActivity.class);startActivity(i);
   });}

@@ -893,7 +893,7 @@
   function draw() {return window.nauticResources?window.nauticResources.measure('Sonde',drawSonar):drawSonar();}
   function drawSonar() {
     const front=frontMode();
-    plot.style.opacity = front?'0.83':String(1 - settings.alpha / 100);
+    plot.style.opacity = String(1 - settings.alpha / 100);
     plot.classList.toggle('sondeur-front-view',front);frontCaption.hidden=!front;
     if(!front){stopFront();frontMotion=null;}else stopLiveScroll();
     const reliefDemo = settings.demo === 'relief' && !get('sondeurTitle').dataset.live;

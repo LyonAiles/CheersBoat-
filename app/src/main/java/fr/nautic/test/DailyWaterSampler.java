@@ -59,9 +59,9 @@ final class DailyWaterSampler {
   Calendar target=(Calendar)local.clone();target.set(Calendar.HOUR_OF_DAY,Integer.parseInt(configuredTime.substring(0,2)));target.set(Calendar.MINUTE,Integer.parseInt(configuredTime.substring(3,5)));target.set(Calendar.SECOND,0);target.set(Calendar.MILLISECOND,0);long start=target.getTimeInMillis();
   sendPending(now);
   if(dayStart<0){
-   if(now<start||now>start+5000||today.equals(prefs(app).getString("attempted",""))||!stationary(now)||!SonarPhoneLink.compatibleWifiAvailable(app)||!prefs(app).getString("pendingDay","").isEmpty())return;
+   if(now<start||now+630000>=nextMidnight(local)||today.equals(prefs(app).getString("attempted",""))||!stationary(now)||!SonarPhoneLink.compatibleWifiAvailable(app)||!prefs(app).getString("pendingDay","").isEmpty())return;
    offset=settings(app).optDouble("dailyWaterOffsetCm",Double.NaN);scheduledTime=configuredTime;
-   prefs(app).edit().putString("attempted",today).apply();day=today;dayStart=start;phase=0;windows.clear();
+   prefs(app).edit().putString("attempted",today).apply();day=today;dayStart=now;phase=0;windows.clear();
   }
   if(!configuredTime.equals(scheduledTime)||!stationary(now)||!SonarPhoneLink.compatibleWifiAvailable(app)||Double.compare(offset,settings(app).optDouble("dailyWaterOffsetCm",Double.NaN))!=0){abort();return;}
   long next=dayStart+phase*300000L;
@@ -85,6 +85,7 @@ final class DailyWaterSampler {
    }
   }
  }
+ private static long nextMidnight(Calendar local){Calendar next=(Calendar)local.clone();next.add(Calendar.DAY_OF_MONTH,1);next.set(Calendar.HOUR_OF_DAY,0);next.set(Calendar.MINUTE,0);next.set(Calendar.SECOND,0);next.set(Calendar.MILLISECOND,0);return next.getTimeInMillis();}
  private static void collect(String raw,long begin){
   if(windowStart!=begin||dayStart<0)return;
   try{
@@ -104,9 +105,15 @@ final class DailyWaterSampler {
   if(date.isEmpty()||value.isEmpty())return;lastSend=now;sending=true;
   final Context context=app;
   new Thread(()->{
-   boolean sent=false;try{sent=WaterLevelDialog.publishSonar(date,Double.parseDouble(value));}catch(Exception ignored){}
-   final boolean confirmed=sent;
-   MAIN.post(()->{sending=false;if(confirmed){prefs(context).edit().remove("pendingDay").remove("pendingHeight").apply();notice(context,date,Double.parseDouble(value));}});
+   WaterLevelDialog.PublishResult result=WaterLevelDialog.PublishResult.UNCONFIRMED;
+   try{result=WaterLevelDialog.publishSonar(date,Double.parseDouble(value));}catch(Exception ignored){}
+   final WaterLevelDialog.PublishResult outcome=result;
+   MAIN.post(()->{sending=false;
+    if(outcome!=WaterLevelDialog.PublishResult.UNCONFIRMED){
+     prefs(context).edit().remove("pendingDay").remove("pendingHeight").apply();
+     if(outcome==WaterLevelDialog.PublishResult.CONFIRMED)notice(context,date,Double.parseDouble(value));
+    }
+   });
   },"nautic-daily-sonar-upload").start();
  }
  private static void notice(Context context,String date,double value){
@@ -114,6 +121,6 @@ final class DailyWaterSampler {
   if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nautic_water_daily","Hauteur d’eau quotidienne",NotificationManager.IMPORTANCE_DEFAULT));
   PendingIntent open=PendingIntent.getActivity(context,1451,new Intent(context,BoatActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(context,"nautic_water_daily"):new Notification.Builder(context);
-  nm.notify(1451,b.setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Mon bateau · hauteur d’eau").setContentText(String.format(Locale.FRANCE,"Relevé sondeur vérifié : %.3f m · %s",value,date)).setContentIntent(open).setAutoCancel(true).build());
+  try{nm.notify(1451,b.setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Mon bateau · hauteur d’eau").setContentText(String.format(Locale.FRANCE,"Relevé sondeur vérifié : %.3f m · %s",value,date)).setContentIntent(open).setAutoCancel(true).build());}catch(SecurityException ignored){}
  }
 }

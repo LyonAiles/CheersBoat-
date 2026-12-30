@@ -1,9 +1,9 @@
 const path=require('node:path'),root=path.join(__dirname,'../../app/src/main/assets/mon-bateau');
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
-async function scenario(mode,source){
+async function scenario(mode,source,locked=false){
  const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://boat.test/?mode='+mode+'&lat=47&lon=2',runScripts:'outside-only'});
  try{
-  const w=dom.window,errors=[],alphas=[],writes=[];let shared=2.26;w.localStorage.setItem('monbateau_admin_v065','1');w.addEventListener('error',e=>errors.push(e.error));
+  const w=dom.window,errors=[],alphas=[],writes=[];let shared=2.26;Object.defineProperty(w.crypto,'subtle',{value:require('node:crypto').webcrypto.subtle});w.TextEncoder=TextEncoder;if(!locked)w.localStorage.setItem('monbateau_admin_v065','1');w.addEventListener('error',e=>errors.push(e.error));
   const g=new Proxy({globalAlpha:1,measureText:()=>({width:60}),createLinearGradient:()=>({addColorStop(){}}),arc(){alphas.push(this.globalAlpha);}},{get:(t,k)=>k in t?t[k]:(()=>{})});
   w.HTMLCanvasElement.prototype.getContext=()=>g;
   w.fetch=async (url,options={})=>{
@@ -26,9 +26,19 @@ async function scenario(mode,source){
    assert.equal(alphas.includes(.45),source!=='sondeur','only virtual points are attenuated');
   }
   assert.equal($('manualWater').closest('.card').hidden,false);
-  assert.equal(w.document.querySelector('main').firstElementChild.id,'manualWater','input is the first card');
+  assert.equal(w.document.querySelector('main').lastElementChild.tagName,'FOOTER');
+  assert.equal(w.document.querySelector('footer').previousElementSibling.id,'manualWater','password form restored with the consultation card');
+  assert.equal($('waterVisitStats').closest('.card').id,'manualWater');
   assert.notEqual($('manualWater').tagName,'DETAILS','manual entry must never be collapsed behind a summary');
   assert.equal($('manualWater').hidden,false);
+  if(locked){
+   assert.equal($('unlockBox').hidden,false);assert.equal($('editPanel').hidden,true);assert.equal($('waterVisitStats').hidden,true);
+   $('editPassword').value='invalid-test';$('unlockEdit').click();
+   assert.equal($('editPanel').hidden,true);assert.match($('unlockStatus').textContent,/incorrect/);
+   const existing=fs.readFileSync(path.join(root,'js/app.js'),'utf8').match(/editPassword'\)\.value==='([^']+)'/);
+   assert.ok(existing,'existing password retained');$('editPassword').value=existing[1];$('unlockEdit').click();
+   assert.equal($('unlockBox').hidden,true);assert.equal($('waterVisitStats').hidden,false);
+  }
   assert.equal($('editPanel').hidden,false);
   $('manualWater').open=true;$('measureDate').value='2026-12-10';$('measureHeight').value='1,68';$('addMeasure').click();
   for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));
@@ -44,4 +54,4 @@ async function scenario(mode,source){
   assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 }
-(async()=>{for(const mode of ['chatillon','gps','saved'])for(const source of ['test','carried','sondeur','empty'])await scenario(mode,source);console.log('PASS: manual and sonar summaries in the same card, observed values outrank simulated ones, local/shared isolation and empty-sonar fallback');})().catch(e=>{console.error(e);process.exit(1);});
+(async()=>{for(const mode of ['chatillon','gps','saved'])for(const source of ['test','carried','sondeur','empty'])await scenario(mode,source);await scenario('chatillon','sondeur',true);console.log('PASS: manual and sonar summaries in the same card, observed values outrank simulated ones, local/shared isolation and empty-sonar fallback');})().catch(e=>{console.error(e);process.exit(1);});

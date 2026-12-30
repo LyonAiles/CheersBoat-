@@ -62,7 +62,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.equal(get('sondeurDepthValue').textContent,'2,10');
   assert(sounds.every(a=>a.loop===false),'threshold sounds do not loop');
   const plot=w.document.querySelector('.sondeur-plot');
-  get('sondeurToggle').click();assert.ok(plot.classList.contains('sondeur-front-view'),'second click switches to frontal wave used by the demo');
+  const barOpacity=plot.style.opacity;get('sondeurToggle').click();assert.ok(plot.classList.contains('sondeur-front-view'),'second click switches to frontal wave used by the demo');assert.equal(plot.style.opacity,barOpacity,'identical transparency in both display methods');
   assert.deepEqual(connections,[true],'display change does not reconnect the hardware');
   assert(crest.some(([x,y])=>x===210&&Math.abs(y-210)<1e-8),'centre crest reflects the real 2.10 m sample');
   send([{depth:1.8,time:1021}]);await tick();

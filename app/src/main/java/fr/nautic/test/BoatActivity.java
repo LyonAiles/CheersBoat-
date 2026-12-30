@@ -3,8 +3,6 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.webkit.*;
 import android.view.WindowManager;
-import android.widget.Button;
-import android.widget.LinearLayout;
 import java.util.Collections;
 import android.net.Uri;
 import android.Manifest;
@@ -43,16 +41,7 @@ public class BoatActivity extends Activity {
    }
    @Override public void onGeolocationPermissionsHidePrompt(){locationCallback=null;locationOrigin=null;}
   });
-  // Native entry is present above the page even if the WebView, site or
-  // JavaScript fails. Its shared destination is explicit in the dialog.
-  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
-  Button manual=new Button(this);manual.setText(NauticLanguage.text(this,"Saisir un relevé de hauteur d’eau"));
-  manual.setOnClickListener(v->WaterLevelDialog.open(this,()->{
-   if(web!=null&&!isFinishing()&&!isDestroyed())web.reload();
-  }));
-  layout.addView(manual,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
-  layout.addView(web,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,0,1f));
-  setContentView(layout);
+  setContentView(web);
   Uri.Builder address=new Uri.Builder().scheme("https").authority(HOST).path("/");
   try{
    JSONObject settings=new JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}"));
@@ -64,7 +53,8 @@ public class BoatActivity extends Activity {
     if(!Double.isNaN(lat)&&!Double.isNaN(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180){address.appendQueryParameter("lat",Double.toString(lat));address.appendQueryParameter("lon",Double.toString(lon));}
    }
   }catch(Exception ignored){address.appendQueryParameter("mode","chatillon");}
-  address.appendQueryParameter("assetVersion","manual-3");
+  address.appendQueryParameter("assetVersion","manual-4");
+  if(getIntent().getBooleanExtra("manualWater",false))address.fragment("manualWater");
   web.loadUrl(address.build().toString());
  }
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);

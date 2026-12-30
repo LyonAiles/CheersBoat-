@@ -44,7 +44,7 @@ async function scenario(query){
 // must preserve the user's typed observation instead of claiming success.
 (async()=>{
  const html=fs.readFileSync('app/src/main/assets/mon-bateau/index.html','utf8');
- assert.match(html,/<main class="wrap">\s*<section id="manualWater" class="card manualWater"><h3>/);
+ assert.match(html,/<section id="manualWater" class="card editCard">[\s\S]*id="editPassword"[\s\S]*id="editPanel"[\s\S]*id="waterVisitStats"[\s\S]*<footer>/);
  const code=source.slice(source.indexOf('async function publishMeasurement('),source.indexOf("\n$('addMeasure').onclick"));
  const nodes={addMeasure:{disabled:false},manualWaterStatus:{},measureHeight:{value:'1,68'}},requests=[];
  let confirmed=false;
@@ -57,16 +57,21 @@ async function scenario(query){
  confirmed=true;await vm.runInContext("publishMeasurement('2026-12-30',1.68)",c);
  assert.match(nodes.manualWaterStatus.textContent,/vérifié/);assert.equal(nodes.measureHeight.value,'');
  assert.equal(c.official[0].hauteur,1.68);assert(requests.some(([url,options])=>url.includes('date=eq.2026-12-30')&&options.cache==='no-store'));
- console.log('PASS: permanently visible manual entry and server-confirmed shared reading, unconfirmed input retained');
+ console.log('PASS: restored password-gated manual form and server-confirmed shared reading, unconfirmed input retained');
 })().catch(error=>{console.error(error);process.exitCode=1});
 
 const nativeBoat=fs.readFileSync('app/src/main/java/fr/nautic/test/BoatActivity.java','utf8');
 const nativeWater=fs.readFileSync('app/src/main/java/fr/nautic/test/WaterLevelDialog.java','utf8');
-assert.match(nativeBoat,/manual\.setOnClickListener\(v->WaterLevelDialog\.open\(this,/);
-assert.match(nativeBoat,/layout\.addView\(manual[\s\S]*layout\.addView\(web/);
+assert.match(nativeBoat,/setContentView\(web\)/);
+assert.doesNotMatch(nativeBoat,/new Button|WaterLevelDialog\.open/);
+assert.match(nativeBoat,/address\.fragment\("manualWater"\)/);
+const mainActivity=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
+assert.match(mainActivity,/openWaterLevel\(\)[\s\S]*i\.putExtra\("manualWater",true\)/);
+assert.doesNotMatch(mainActivity,/WaterLevelDialog\.open/);
 assert.match(nativeBoat,/LOAD_NO_CACHE/);
-assert.match(nativeWater,/if \(verified\) \{[\s\S]*onSaved\.run\(\)/);
-assert.match(nativeWater,/Bief de Châtillon-sur-Loire/);
+assert.match(nativeWater,/static PublishResult publishSonar/);
+assert.match(nativeWater,/rpc\/completer_hauteur_sondeur/);
+assert.doesNotMatch(nativeWater,/static void open\(/);
 const dailySource=fs.readFileSync('app/src/main/java/fr/nautic/test/DailyWaterSampler.java','utf8');
 assert.match(dailySource,/dailyWaterTime","18:00"/);
 assert.match(dailySource,/Calendar.HOUR_OF_DAY,Integer.parseInt\(configuredTime.substring\(0,2\)\)/);
@@ -76,4 +81,6 @@ assert.match(dailySource,/now-windowStart>=30000/);
 assert.match(dailySource,/stationary\(now\)/);
 assert.match(dailySource,/WaterSampleMath.corrected\(windows,offset\)/);
 assert.match(dailySource,/WaterLevelDialog.publishSonar/);
+assert.match(dailySource,/if\(outcome==WaterLevelDialog.PublishResult.CONFIRMED\)notice/);
+assert.match(dailySource,/outcome!=WaterLevelDialog.PublishResult.UNCONFIRMED/);
 assert.match(source,/select=date,hauteur,source/);
