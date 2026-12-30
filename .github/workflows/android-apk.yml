@@ -126,6 +126,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Vérifier le calcul du nord vrai
+        run: |
+          mkdir -p "$RUNNER_TEMP/compass-check"
+          javac -d "$RUNNER_TEMP/compass-check" app/src/main/java/fr/nautic/test/CompassNorth.java tools/ui/java/CompassNorthCheck.java
+          java -cp "$RUNNER_TEMP/compass-check" fr.nautic.test.CompassNorthCheck
+
       - name: Préparer Gradle
         uses: gradle/actions/setup-gradle@v4
         with:

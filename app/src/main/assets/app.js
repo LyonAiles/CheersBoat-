@@ -158,18 +158,20 @@ window.nauticGpsCompassCourse=course=>{
 function renderCompass(force=false){
  const north=$('compass');if(!north)return;
  const sample=deviceCompassSample;
- const angle=((sample?.heading??compassGpsSample??lastCompassBearing)%360+360)%360;
- const status=sample?.status||(compassGpsSample!==null?'gps':'map');
- const rounded=Math.round(angle)%360,display=status+'/'+rounded+'/'+compassSensorStatus;
+ const mapAngle=((lastCompassBearing%360)+360)%360;
+ const reliable=sample?.status==='ok';
+ const angle=((reliable?sample.heading:compassGpsSample??mapAngle)%360+360)%360;
+ const status=reliable?'ok':(compassGpsSample!==null?'gps':'map');
+ const rounded=Math.round(angle)%360,display=status+'/'+rounded+'/'+mapAngle+'/'+compassSensorStatus+'/'+(sample?.trueNorth===true);
  if(!force&&display===lastCompassDisplay)return;lastCompassDisplay=display;
- if(north.classList.contains('chart-toolbar-button')){const icon=north.querySelector('svg');if(icon)icon.style.transform=`rotate(${-angle}deg)`;}else north.style.transform=`rotate(${-angle}deg)`;
+ if(north.classList.contains('chart-toolbar-button')){const icon=north.querySelector('svg');if(icon)icon.style.transform=`rotate(${-mapAngle}deg)`;}else north.style.transform=`rotate(${-mapAngle}deg)`;
  const dial=$('nauticCompassRose')?.querySelector('.rose-turn');if(dial){dial.setAttribute('transform',`rotate(${-angle} 150 150)`);dial.style.setProperty('--rose-degree-upright',angle+'deg');}
  const tr=fr=>window.NauticUI?.translate?.(fr)||window.NauticCatalog?.uiText?.(fr)||fr;
- const source=status==='gps'?'Cap GPS · déplacement':status==='map'?'Orientation de la carte':status==='low'?'Cap magnétique · précision faible':'Cap magnétique';
- const diagnostic=!sample?({'unavailable':'Capteur magnétique indisponible','unreliable':'Capteur magnétique non fiable','silent':'Capteur magnétique sans réponse','waiting':'Recherche du capteur magnétique'}[compassSensorStatus]):null;
+ const source=status==='gps'?'Cap GPS · déplacement':status==='map'?'Orientation de la carte':sample?.trueNorth===true?'Nord vrai · téléphone':'Cap magnétique';
+ const diagnostic=!reliable?({'low':'Cap magnétique · précision faible','disturbed':'Perturbation magnétique','unavailable':'Capteur magnétique indisponible','unreliable':'Capteur magnétique non fiable','silent':'Capteur magnétique sans réponse','waiting':'Recherche du capteur magnétique'}[compassSensorStatus]):null;
  const readout=tr(source)+' · '+rounded+'°'+(diagnostic?' · '+tr(diagnostic):'');
  const caption=$('nauticCompassSource');if(caption)caption.textContent=readout;
- north.title=readout;north.setAttribute('aria-label',tr('Afficher ou masquer la grande boussole')+' · '+readout);
+ north.title=tr('Orientation de la carte')+' · '+(Math.round(mapAngle)%360)+'°';north.setAttribute('aria-label',tr('Afficher ou masquer la grande boussole')+' · '+north.title);
 }
 renderCompass(true);
 function mapViewAtGps(){
@@ -375,6 +377,8 @@ function onPos(result){
  const c=result.coords,now=Date.now();
  const p={lat:c.latitude,lon:c.longitude,acc:c.accuracy,t:now,sourceTime:Number.isFinite(result.timestamp)?result.timestamp:now,speed:c.speed,head:c.heading};
  latest=p;
+ // Magnetic declination uses the GPS already in use for navigation.
+ try{window.NauticAndroid?.compassLocation?.(p.lat,p.lon,Number.isFinite(c.altitude)?c.altitude:0,p.acc,p.sourceTime);}catch(_){}
  window.dispatchEvent(new CustomEvent("nauticgpsfix",{detail:p}));
  speed=c.speed==null?null:Math.max(0,c.speed*3.6);
  if(speed!==null){

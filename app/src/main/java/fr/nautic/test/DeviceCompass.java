@@ -3,6 +3,7 @@ package fr.nautic.test;
 import android.app.Activity;
 import android.content.Context;
 import android.hardware.Sensor;
+import android.hardware.GeomagneticField;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
@@ -27,13 +28,14 @@ final class DeviceCompass implements SensorEventListener {
   if(!running)return;
   long now=SystemClock.elapsedRealtime();
   if(selected<0)send("unavailable",null,false);
+  else if(disturbed(now))send("disturbed",null,false);
   else if(now-selectedAt>=5000&&(lastGood==0||now-lastGood>5000)){
    // A registered vector sensor is not proof that it actually delivers a
    // reliable absolute heading. Try the alternate sensor, then raw sensors.
    int previous=selected;
    if(hasCandidate(previous+1)){
     if(!select(previous+1))select(previous);
-   }else send(lastEvent==0||now-lastEvent>5000?"silent":"unreliable",null,false);
+   }else send(lastEvent==0||now-lastEvent>5000?"silent":disturbed(now)?"disturbed":"unreliable",null,false);
   }
   handler.postDelayed(this,5000);
  }};
@@ -41,6 +43,24 @@ final class DeviceCompass implements SensorEventListener {
  private boolean running,haveGravity,haveMagnetic,vertical;
  private int magneticAccuracy=SensorManager.SENSOR_STATUS_UNRELIABLE;
  private long lastSent;
+ private GeomagneticField earthField;
+ private double fieldLat,fieldLon,fieldStrengthMicrotesla=Double.NaN;
+ private long fieldUpdated,fieldMeasured;
+ // Uses the existing GPS fix only. Nothing is dispatched over the network.
+ void updateLocation(double lat,double lon,double altitude,double accuracy,long time){
+  long now=System.currentTimeMillis();
+  if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||!Double.isFinite(accuracy)||accuracy<0||accuracy>100||time<now-60000||time>now+5000)return;
+  if(earthField!=null&&now-fieldUpdated<86400000&&Math.abs(lat-fieldLat)<.05&&Math.abs(lon-fieldLon)<.05)return;
+  try{
+   earthField=new GeomagneticField((float)lat,(float)lon,(float)(Double.isFinite(altitude)&&Math.abs(altitude)<10000?altitude:0),now);
+   fieldLat=lat;fieldLon=lon;fieldUpdated=now;
+  }catch(RuntimeException ignored){}
+ }
+ private boolean disturbed(long now){
+  if(!Double.isFinite(fieldStrengthMicrotesla)||now-fieldMeasured>3000)return false;
+  return CompassNorth.disturbed(fieldStrengthMicrotesla,earthField==null?Double.NaN:earthField.getFieldStrength()/1000.0);
+ }
+
  DeviceCompass(Activity activity,Sink sink){
   this.activity=activity;this.sink=sink;
   manager=(SensorManager)activity.getSystemService(Context.SENSOR_SERVICE);
@@ -53,7 +73,7 @@ final class DeviceCompass implements SensorEventListener {
  private boolean select(int from){
   if(manager==null)return false;
   manager.unregisterListener(this);rotation=null;selected=-1;
-  haveGravity=haveMagnetic=vertical=false;lastGood=lastEvent=lastSent=0;selectedAt=SystemClock.elapsedRealtime();
+  haveGravity=haveMagnetic=vertical=false;lastGood=lastEvent=lastSent=fieldMeasured=0;fieldStrengthMicrotesla=Double.NaN;selectedAt=SystemClock.elapsedRealtime();
   for(int i=from;i<candidates.length;i++){
    Sensor candidate=manager.getDefaultSensor(candidates[i]);
    if(candidate!=null&&manager.registerListener(this,candidate,SensorManager.SENSOR_DELAY_UI)){rotation=candidate;selected=i;break;}
@@ -63,6 +83,12 @@ final class DeviceCompass implements SensorEventListener {
    magnetometer=manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
    magneticAccuracy=SensorManager.SENSOR_STATUS_UNRELIABLE;
    if(accelerometer!=null&&magnetometer!=null&&manager.registerListener(this,accelerometer,SensorManager.SENSOR_DELAY_UI)&&manager.registerListener(this,magnetometer,SensorManager.SENSOR_DELAY_UI))selected=candidates.length;
+  }
+  if(rotation!=null){
+   // A good fused heading can still be biased on a steel hull. Sample the
+   // magnetic field independently while using the selected rotation sensor.
+   magnetometer=manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+   if(magnetometer!=null)manager.registerListener(this,magnetometer,SensorManager.SENSOR_DELAY_NORMAL);
   }
   if(selected<0)manager.unregisterListener(this);
   send(selected<0?"unavailable":"waiting",null,false);
@@ -85,7 +111,13 @@ final class DeviceCompass implements SensorEventListener {
  @Override public void onSensorChanged(SensorEvent event){
   if(!running)return;
   int type=event.sensor.getType(),accuracy=event.accuracy;
-  lastEvent=SystemClock.elapsedRealtime();
+  long measured=SystemClock.elapsedRealtime();
+  if(type==Sensor.TYPE_MAGNETIC_FIELD&&event.values.length>=3){
+   fieldStrengthMicrotesla=Math.sqrt((double)event.values[0]*event.values[0]+(double)event.values[1]*event.values[1]+(double)event.values[2]*event.values[2]);
+   fieldMeasured=measured;
+   if(rotation!=null)return;
+  }
+  lastEvent=measured;
   if(rotation!=null){
    if(event.sensor!=rotation||event.values.length<3)return;
    try{SensorManager.getRotationMatrixFromVector(matrix,event.values);}catch(RuntimeException invalid){return;}
@@ -99,7 +131,15 @@ final class DeviceCompass implements SensorEventListener {
   long now=SystemClock.elapsedRealtime();
   if(now-lastSent<200)return;
   lastSent=now;
+  if(disturbed(now)){send("disturbed",null,false);return;}
   if(accuracy<=SensorManager.SENSOR_STATUS_UNRELIABLE){send("unreliable",null,false);return;}
+  if(rotation!=null&&type==Sensor.TYPE_ROTATION_VECTOR&&event.values.length>=5){
+   float uncertainty=event.values[4];
+   if(!Float.isNaN(uncertainty)&&!Float.isInfinite(uncertainty)&&uncertainty>=0){
+    if(uncertainty>Math.toRadians(25)){send("unreliable",null,false);return;}
+    if(uncertainty>Math.toRadians(12))accuracy=SensorManager.SENSOR_STATUS_ACCURACY_LOW;
+   }
+  }
   // Screen top in world east/north axes. If held upright, use the rear
   // camera axis instead: the direction in which the user points the phone.
   int display=activity.getWindowManager().getDefaultDisplay().getRotation();
@@ -112,10 +152,11 @@ final class DeviceCompass implements SensorEventListener {
   if(Math.hypot(east,north)<.15){send("unreliable",null,false);return;}
   double degrees=(Math.toDegrees(Math.atan2(east,north))+360)%360;
   if(!Double.isFinite(degrees)){send("unreliable",null,false);return;}
+  if(earthField!=null)degrees=CompassNorth.trueHeading(degrees,earthField.getDeclination());
   lastGood=now;
   send(accuracy==SensorManager.SENSOR_STATUS_ACCURACY_LOW?"low":"ok",degrees,vertical);
  }
  private void send(String status,Double heading,boolean vertical){
-  try{sink.send(new JSONObject().put("status",status).put("heading",heading==null?JSONObject.NULL:heading).put("vertical",vertical).toString());}catch(Exception ignored){}
+  try{sink.send(new JSONObject().put("status",status).put("heading",heading==null?JSONObject.NULL:heading).put("vertical",vertical).put("trueNorth",earthField!=null).toString());}catch(Exception ignored){}
  }
 }

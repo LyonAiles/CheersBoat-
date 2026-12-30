@@ -19,7 +19,7 @@ Deno.serve(async req=>{
   raw+=decoder.decode();
   let parsed;try{parsed=JSON.parse(raw);}catch{return reply({error:"body"},400);}
   const v=validate(parsed);if(!v)return reply({error:"invalid"},400);
-  if(v.action==="nearby")return reply({boats:await rpc("nearby",{p_lat:v.lat,p_lon:v.lon})});
+  if(v.action==="nearby")return reply({boats:v.radius===undefined?await rpc("nearby",{p_lat:v.lat,p_lon:v.lon}):await rpc("range",{p_lat:v.lat,p_lon:v.lon,p_radius_km:v.radius})});
   const id=await identity(v.token);
   if(v.action==="stop"){const ok=await rpc("stop",{p_id:id});return reply({ok},ok?200:409);}
   const ok=await rpc("write",{p_id:id,p_boat:v.boat});

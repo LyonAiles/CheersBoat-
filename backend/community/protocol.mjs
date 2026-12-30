@@ -7,7 +7,9 @@ export function validate(data,now=Date.now()){
  if(action==='nearby'){
   if(!finite(data.lat,-85,85)||!finite(data.lon,-180,180))return null;
   // A reader's exact position is unnecessary: coarse grid only.
-  return {action,lat:Math.round(data.lat*20)/20,lon:Math.round(data.lon*20)/20};
+  const radius=data.radius;
+  if(radius!==undefined&&!finite(radius,10,10000))return null;
+  return {action,lat:Math.round(data.lat*20)/20,lon:Math.round(data.lon*20)/20,...(radius===undefined?{}:{radius})};
  }
  if(typeof token!=='string'||!(/^[0-9a-f]{64}$/).test(token))return null;
  if(action==='stop')return {action,token};

@@ -432,6 +432,9 @@ public class MainActivity extends Activity {
  }
 
  public class Bridge {
+  @JavascriptInterface public void compassLocation(double lat,double lon,double altitude,double accuracy,long time){
+   runOnUiThread(()->{if(deviceCompass!=null)deviceCompass.updateLocation(lat,lon,altitude,accuracy,time);});
+  }
   @JavascriptInterface public String readScreenInsets(){return dashboardInsetsJson;}
   // Whitelist of bundled models only; no arbitrary file access or new permissions.
   @JavascriptInterface public String readNauticCargoGLB(){return readNauticVesselGLB("cargo_fluvial");}

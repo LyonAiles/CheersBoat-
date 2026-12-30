@@ -9,7 +9,7 @@ Aucune position fictive ni reprise des positions d'autres fournisseurs.
 
 - Dans la liste AIS, « Réseau CheersBoat » ouvre les commandes.
 - Réception volontaire : requête avec un centre GPS arrondi à 0,05° et un
-  rayon de 20 km (centré sur cette grille, décalage possible de quelques km).
+  rayon commun avec AIS : 10–500 km pour les bateaux, points lointains jusqu’à 10 000 km ; point distant AIS repris si choisi. Le serveur inclut une marge de 5 km autour de la grille, puis le client applique le rayon exact. Les anciens clients restent à 20 km.
 - Partage distinct et volontaire après confirmation du nom, des caractéristiques
   facultatives et de la publication de la position exacte. Aucun compte nominatif,
   aucune adresse/numéro de téléphone, aucune activation au démarrage.

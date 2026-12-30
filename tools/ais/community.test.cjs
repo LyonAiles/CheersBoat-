@@ -9,6 +9,11 @@ const core=require('../../app/src/main/assets/nautic-community.js');
  assert.equal(core.payload({...p,acc:51},profile,now),null);
  assert.deepEqual(core.coarse({lat:47.013,lon:2.021}),{lat:47,lon:2});
  assert.deepEqual(validate({action:'nearby',lat:47.013,lon:2.021},now),{action:'nearby',lat:47,lon:2});
+ assert.deepEqual(validate({action:'nearby',lat:47.013,lon:2.021,radius:10000},now),{action:'nearby',lat:47,lon:2,radius:10000});
+ assert.equal(validate({action:'nearby',lat:0,lon:0,radius:10001},now),null);
+ assert.equal(validate({action:'nearby',lat:0,lon:0,radius:9},now),null);
+ const scope=core.scopeOf({radius:30,overview:500});assert.equal(core.visibleRange({lat:47.7,lon:2},p,scope),true);assert.equal(core.visibleRange({lat:55,lon:2},p,scope),false);
+ assert.equal(core.visibleRange({lat:47.7,lon:2},p,core.scopeOf({radius:30,overview:30})),false);
  assert.equal(validate({action:'publish',token:'bad',boat},now),null);
  assert.equal(validate({action:'publish',token,boat:{...boat,lat:99}},now),null);
  assert.equal(validate({action:'publish',token,boat:{...boat,fixTime:now-30001}},now),null);
@@ -35,7 +40,8 @@ const core=require('../../app/src/main/assets/nautic-community.js');
  const panel=new Element('div');
  const document={hidden:false,getElementById:id=>id==='communityPanel'?panel:null,createElement:t=>new Element(t),addEventListener:(n,f)=>docListeners.set(n,f)};
  const find=(text,el=panel)=>el.children.reduce((result,c)=>result||(c.textContent===text?c:find(text,c)),null);
- const window={document,crypto:require('node:crypto').webcrypto,NauticCommunityConfig:{url:'https://mock.invalid',key:'public'},
+ let testScope={radius:30,overview:100};
+ const window={document,nauticCommunityAisScope:()=>testScope,crypto:require('node:crypto').webcrypto,NauticCommunityConfig:{url:'https://mock.invalid',key:'public'},
   addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:n=>listeners.delete(n),dispatchEvent:e=>listeners.get(e.type)?.(e)};
  const store=new Map([['nautic-extensions',JSON.stringify({boatName:'Essai',contactPhone:'not-public'})]]);
  const context={window,document,CustomEvent:class{constructor(type,options={}){this.type=type;this.detail=options.detail;}},modal:()=>panel.replaceChildren(),
@@ -43,8 +49,10 @@ const core=require('../../app/src/main/assets/nautic-community.js');
   fetch:async(_url,options)=>{const data=JSON.parse(options.body);calls.push(data);return{ok:true,json:async()=>data.action==='nearby'?{boats:[]}:{ok:true,id}};}};
  vm.runInNewContext(source,context);const ui=window.NauticCommunity,flush=()=>new Promise(r=>setImmediate(r));
  window.dispatchEvent(new context.CustomEvent('nauticgpsfix',{detail:p}));assert.equal(calls.length,0,'no network on GPS fix before consent');
- ui.open();find('Voir les bateaux').onclick();await flush();assert.equal(calls.length,1);assert.equal(calls[0].action,'nearby');assert.deepEqual(calls[0],{action:'nearby',lat:47,lon:2});
- find('Partager ma position').onclick();assert.equal(calls.length,1,'profile screen does not transmit');
+ ui.open();find('Voir les bateaux').onclick();await flush();assert.equal(calls.length,1);assert.equal(calls[0].action,'nearby');assert.deepEqual(calls[0],{action:'nearby',lat:47,lon:2,radius:100});
+ testScope={radius:50,overview:500,remote:{lat:50,lon:3}};ui.refreshScope();await flush();assert.deepEqual(calls.at(-1),{action:'nearby',lat:50,lon:3,radius:500});
+ const beforeProfile=calls.length;
+ find('Partager ma position').onclick();assert.equal(calls.length,beforeProfile,'profile screen does not transmit');
  find('Confirmer le partage').onclick();await flush();assert(ui.state().sharing);
  const publish=calls.find(c=>c.action==='publish');assert(publish);assert.equal(publish.boat.name,'Essai');assert(!('contactPhone' in publish.boat));
  ui.foreground(false);await flush();assert(!ui.state().sharing);assert(calls.some(c=>c.action==='stop'&&c.token===publish.token));

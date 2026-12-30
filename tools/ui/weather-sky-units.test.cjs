@@ -96,9 +96,9 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
   assert.equal(rose.dataset.degrees,'true');assert.equal(rose.querySelectorAll('.rose-degree').length,12);assert.equal(rose.querySelectorAll('.rose-degree')[11].textContent,'330°');w.nauticSetCompassDegrees(false);assert.equal(rose.dataset.degrees,'true');
   assert.equal(rose.dataset.contrast,'day');w.nauticCompassContrast('dark');assert.equal(rose.dataset.contrast,'night');w.nauticCompassContrast('fiord');assert.equal(rose.dataset.contrast,'night');w.nauticCompassContrast('liberty');assert.equal(rose.dataset.contrast,'day');
   assert.equal(rose.hidden,false);assert.equal(north.getAttribute('aria-pressed'),'true');w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
-  w.nauticDeviceHeading(JSON.stringify({status:'ok',heading:270}));assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)');assert.match(w.$('nauticCompassSource').textContent,/270°/);
+  w.nauticDeviceHeading(JSON.stringify({status:'ok',heading:270}));assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)');assert.match(w.$('nauticCompassSource').textContent,/270°/);assert.equal(north.style.transform,'rotate(-123deg)','chart arrow remains independent of phone heading');
   w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)','map rotation must not override device heading');
-  w.nauticDeviceHeading({status:'low',heading:45});assert.match(w.$('nauticCompassSource').textContent,/précision faible/);
+  w.nauticDeviceHeading({status:'low',heading:45});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');assert.match(w.$('nauticCompassSource').textContent,/précision faible/);
   w.nauticDeviceHeading({status:'unreliable',heading:null});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');assert.match(w.$('nauticCompassSource').textContent,/Orientation de la carte/);
   assert.match(w.$('nauticCompassSource').textContent,/non fiable/);
   w.nauticDeviceHeading({status:'unavailable',heading:null});assert.match(w.$('nauticCompassSource').textContent,/indisponible/);
