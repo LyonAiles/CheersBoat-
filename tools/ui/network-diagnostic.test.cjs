@@ -1,0 +1,13 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const source=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8');
+const box={textContent:''},events={},docEvents={};let requests=0;
+const ctx={get:()=>box,window:{addEventListener:(name,fn)=>events[name]=fn},document:{hidden:false,addEventListener:(name,fn)=>docEvents[name]=fn},nativeCall:name=>{assert.equal(name,'requestNetworkDiagnostic');requests++;return true;},setTimeout:()=>1,clearTimeout(){}};
+vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('let networkDiagnostic=null'),source.indexOf('function networkAddressReport()')),ctx);
+events.nauticstartupmap();assert.equal(requests,1);docEvents.visibilitychange();assert.equal(requests,1,'no concurrent probe');
+ctx.window.nauticNetworkDiagnostic(JSON.stringify({dualWifi:'yes',target:28,wifiCount:1,wifiInternet:false,mobileInternet:true}));
+assert.match(box.textContent,/Double Wi-Fi \(appareil\) : Oui/);assert.match(box.textContent,/Réseaux Wi-Fi observés : 1/);assert.match(box.textContent,/Internet mobile : Oui/);assert.match(box.textContent,/Activation du second Wi-Fi à adapter/);
+ctx.window.nauticNetworkDiagnostic(JSON.stringify({dualWifi:'unknown',target:28,wifiCount:0,wifiInternet:false,mobileInternet:false}));assert.match(box.textContent,/Double Wi-Fi \(appareil\) : Non vérifiable/);assert.doesNotMatch(box.textContent,/Activation du second Wi-Fi/);
+ctx.window.nauticNetworkDiagnostic('{}');assert.match(box.textContent,/Internet mobile : Non vérifiable/);
+const java=fs.readFileSync('app/src/main/java/fr/nautic/test/NetworkDiagnostic.java','utf8');assert.match(java,/sdk>=31/);assert.match(java,/isStaConcurrencyForLocalOnlyConnectionsSupported/);assert.match(java,/NET_CAPABILITY_VALIDATED/);assert.doesNotMatch(java,/bindProcessToNetwork|requestNetwork\(|setWifiEnabled/);
+const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');assert.match(css,/\.nautic-welcome-brand\{[^}]*left:50%[^}]*padding:0/);assert.match(css,/\.nautic-welcome-brand strong\{[^}]*8vw/);
+console.log('PASS: passive dual Wi-Fi capability and validated Internet diagnostics; logo centered');

@@ -1698,6 +1698,7 @@
   const view={center:vector.getCenter(),zoom:vector.getZoom(),bearing:vector.getBearing(),pitch:vector.getPitch(),padding:vector.getPadding?.(),preserveCamera:true};request++;active=false;failed=false;window.nauticWaterOnly?.detach(vector);window.nauticCloseVectorAISPopups?.();vector.remove();vector=null;lastCamera=null;lastRender='';start(view);
  }else if(!vector){failed=false;start();}else if(active){if(!startupGlobe)applyGlobe(vector,chartProjection());syncGlobeOverlays();}if(options.mapProjection!=='globe')globeOverviewPending=false;if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);for(const layer of ['nautic-works','nautic-signs'])if(vector.getLayer(layer))vector.setLayoutProperty(layer,'icon-size',sizes);}lastRender='';renderWorks();paintWalkRoute(true);paintFerryRoutes();}
  window.nauticApplyNavigation=settings;
+ window.nauticRetryVectorStartup=()=>{fallback();settings(options);};
  window.addEventListener('nauticstartupmap',()=>{positionBoat();updateWorks();updateSigns();updatePk();startupGPSFlight();});
  window.nauticApplyMapPitch=()=>{
   if(!vector||chartFlightActive)return;

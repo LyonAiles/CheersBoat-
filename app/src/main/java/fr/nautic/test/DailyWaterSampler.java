@@ -59,9 +59,10 @@ final class DailyWaterSampler {
   Calendar target=(Calendar)local.clone();target.set(Calendar.HOUR_OF_DAY,Integer.parseInt(configuredTime.substring(0,2)));target.set(Calendar.MINUTE,Integer.parseInt(configuredTime.substring(3,5)));target.set(Calendar.SECOND,0);target.set(Calendar.MILLISECOND,0);long start=target.getTimeInMillis();
   sendPending(now);
   if(dayStart<0){
-   if(now<start||now+630000>=nextMidnight(local)||today.equals(prefs(app).getString("attempted",""))||!stationary(now)||!SonarPhoneLink.compatibleWifiAvailable(app)||!prefs(app).getString("pendingDay","").isEmpty())return;
+   // Do not catch up a missed slot when the dashboard is reopened.
+   if(now<start||now>start+5000||today.equals(prefs(app).getString("attempted",""))||!stationary(now)||!SonarPhoneLink.compatibleWifiAvailable(app)||!prefs(app).getString("pendingDay","").isEmpty())return;
    offset=settings(app).optDouble("dailyWaterOffsetCm",Double.NaN);scheduledTime=configuredTime;
-   prefs(app).edit().putString("attempted",today).apply();day=today;dayStart=now;phase=0;windows.clear();
+   prefs(app).edit().putString("attempted",today).apply();day=today;dayStart=start;phase=0;windows.clear();
   }
   if(!configuredTime.equals(scheduledTime)||!stationary(now)||!SonarPhoneLink.compatibleWifiAvailable(app)||Double.compare(offset,settings(app).optDouble("dailyWaterOffsetCm",Double.NaN))!=0){abort();return;}
   long next=dayStart+phase*300000L;
@@ -85,7 +86,6 @@ final class DailyWaterSampler {
    }
   }
  }
- private static long nextMidnight(Calendar local){Calendar next=(Calendar)local.clone();next.add(Calendar.DAY_OF_MONTH,1);next.set(Calendar.HOUR_OF_DAY,0);next.set(Calendar.MINUTE,0);next.set(Calendar.SECOND,0);next.set(Calendar.MILLISECOND,0);return next.getTimeInMillis();}
  private static void collect(String raw,long begin){
   if(windowStart!=begin||dayStart<0)return;
   try{

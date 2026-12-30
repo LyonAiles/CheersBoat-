@@ -2,12 +2,12 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
 const code=fs.readFileSync('app/src/main/assets/nautic-welcome.js','utf8');
 function fixture(){
  const dom=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window,calls=[];let timeout,clock=1000,frame;w.Date.now=()=>clock;w.requestAnimationFrame=fn=>{frame=fn;return 1};w.cancelAnimationFrame=()=>{frame=null};
- w.setTimeout=(fn,ms)=>{assert.equal(ms,15000);timeout=fn;return 1};w.clearTimeout=()=>{};
+ const w=dom.window,calls=[];let timeout,clock=1000,frame,seq=0;const timers=new Map();w.Date.now=()=>clock;w.requestAnimationFrame=fn=>{frame=fn;return 1};w.cancelAnimationFrame=()=>{frame=null};
+ w.setTimeout=(fn,ms)=>{const id=++seq;timers.set(id,{fn,ms});if(ms===15000)timeout=id;return id};w.clearTimeout=id=>timers.delete(id);const fire=id=>{const task=timers.get(id);if(task){timers.delete(id);task.fn();}};
  w.nauticPrepareStartupMap=()=>calls.push('map');w.nauticDashboardResume=()=>calls.push('cameras');
  w.addEventListener('nauticstartupmap',()=>calls.push('visible'));
  w.eval(code);
- return {dom,w,calls,expire:()=>timeout(),tick:ms=>{clock+=ms;frame?.()},preload:()=>w.document.dispatchEvent(new w.Event('DOMContentLoaded')),cls:()=>w.document.documentElement.classList};
+ return {dom,w,calls,expire:()=>fire(timeout),runDelay:ms=>{for(const [id,t] of [...timers])if(t.ms===ms)fire(id);},tick:ms=>{clock+=ms;frame?.()},preload:()=>w.document.dispatchEvent(new w.Event('DOMContentLoaded')),cls:()=>w.document.documentElement.classList};
 }
 let f=fixture();assert.equal(f.w.nauticStartupPending,true);assert.equal(f.w.nauticStartupCameraPending,true);
 assert.match(f.w.document.querySelector('.nautic-welcome-brand').textContent,/⚓ CheersBoat/);assert.ok(f.w.document.querySelector('#nauticWelcomeMap .nautic-welcome-race-mark'));assert.equal(f.w.document.querySelector('#nauticWelcomeMap .nautic-welcome-race-label').textContent,'Carte');
@@ -29,6 +29,15 @@ f=fixture();f.preload();f.w.nauticStartupChartState('none');assert.ok(f.cls().co
 f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);
 f.w.nauticOpenWelcome();f.w.nauticWelcomeRaceChosen();assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);
 f.w.nauticStartupChartState('none');assert.ok(f.w.document.getElementById('nauticStartupIntro'),'no chart restores the welcome');f.w.nauticStartupChartState('loading');f.w.nauticWelcomeRaceChosen();f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);f.dom.window.close();
+// The visual clock releases the ready map even when the timer is delayed.
+f=fixture();f.preload();f.w.nauticStartupChartState('ready');f.tick(15000);assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);f.dom.window.close();
+// A missing map readiness event is bounded; a failed retry offers an explicit action.
+f=fixture();f.preload();let attempts=0;f.w.nauticRetryStartupMap=()=>{attempts++;};f.expire();f.runDelay(30000);
+assert.equal(f.w.document.getElementById('nauticStartupLoading').textContent,'Carte indisponible');
+assert.equal(f.w.document.getElementById('nauticWelcomeRetry').hidden,false);f.w.nauticStartupChartState('failed');f.runDelay(1000);assert.equal(attempts,1);
+f.runDelay(30000);f.runDelay(1000);assert.equal(attempts,1,'no endless automatic retry');assert.equal(f.w.nauticStartupChartHidden,true);
+f.w.document.getElementById('nauticWelcomeRetry').click();assert.equal(attempts,2);f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);f.dom.window.close();
+f=fixture();f.preload();f.w.console.warn=()=>{};f.w.nauticDashboardResume=()=>{throw new Error('test camera startup failure');};f.w.nauticStartupChartState('ready');f.expire();assert.equal(f.w.document.getElementById('nauticStartupIntro'),null,'camera failure cannot strand a ready chart');f.dom.window.close();
 const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
 assert.match(css,/nautic-welcome-brand\{position:absolute;top:50%;left:50%/);assert.match(css,/nautic-welcome-race\{[^}]*background:transparent/);
 assert.match(css,/html\.nautic-resume-attention #nauticNavigationResume\{animation:/);

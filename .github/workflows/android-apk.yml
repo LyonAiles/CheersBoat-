@@ -107,6 +107,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/dialog-language.test.cjs
           node tools/ui/phone-role.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/welcome.test.cjs
+          node tools/ui/network-diagnostic.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/race.test.cjs
           node tools/ui/brand.test.cjs
           node tools/navigation/backoff.test.cjs

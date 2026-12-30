@@ -645,6 +645,15 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_network_pending","translations":{"fr":"Diagnostic réseau en cours…","en":"Checking network…","nl":"Netwerkdiagnose bezig…","it":"Diagnostica rete in corso…","es":"Diagnóstico de red en curso…","de":"Netzwerkdiagnose läuft…"},"source":"nautic-extensions.js"},
+  {"id":"ui_network_unknown","translations":{"fr":"Non vérifiable","en":"Cannot verify","nl":"Niet verifieerbaar","it":"Non verificabile","es":"No verificable","de":"Nicht überprüfbar"},"source":"nautic-extensions.js"},
+  {"id":"ui_network_dual","translations":{"fr":"Double Wi-Fi (appareil)","en":"Dual Wi-Fi (device)","nl":"Dubbele wifi (apparaat)","it":"Doppio Wi-Fi (dispositivo)","es":"Doble Wi-Fi (dispositivo)","de":"Dual-WLAN (Gerät)"},"source":"nautic-extensions.js"},
+  {"id":"ui_network_count","translations":{"fr":"Réseaux Wi-Fi observés","en":"Wi-Fi networks observed","nl":"Waargenomen wifi-netwerken","it":"Reti Wi-Fi rilevate","es":"Redes Wi-Fi detectadas","de":"Erkannte WLAN-Netze"},"source":"nautic-extensions.js"},
+  {"id":"ui_network_wifi_internet","translations":{"fr":"Internet par Wi-Fi","en":"Internet via Wi-Fi","nl":"Internet via wifi","it":"Internet via Wi-Fi","es":"Internet por Wi-Fi","de":"Internet über WLAN"},"source":"nautic-extensions.js"},
+  {"id":"ui_network_mobile_internet","translations":{"fr":"Internet mobile","en":"Mobile internet","nl":"Mobiel internet","it":"Internet mobile","es":"Internet móvil","de":"Mobiles Internet"},"source":"nautic-extensions.js"},
+  {"id":"ui_network_target","translations":{"fr":"Activation du second Wi-Fi à adapter dans CheersBoat.","en":"Second Wi-Fi activation requires a CheersBoat update.","nl":"Tweede wifi vereist een aanpassing van CheersBoat.","it":"L’attivazione del secondo Wi-Fi richiede un aggiornamento di CheersBoat.","es":"La activación del segundo Wi-Fi requiere una actualización de CheersBoat.","de":"Zweites WLAN erfordert eine Anpassung von CheersBoat."},"source":"nautic-extensions.js"},
+  {"id":"ui_network_refresh","translations":{"fr":"Actualiser le diagnostic","en":"Refresh diagnostics","nl":"Diagnose vernieuwen","it":"Aggiorna diagnosi","es":"Actualizar diagnóstico","de":"Diagnose aktualisieren"},"source":"nautic-extensions.js"},
+
   {"id":"ui_compass_true","translations":{"fr":"Nord vrai · téléphone","en":"True north · phone","nl":"Ware noorden · telefoon","it":"Nord geografico · telefono","es":"Norte verdadero · teléfono","de":"Geografisch Nord · Telefon"}},
   {"id":"ui_compass_disturbed","translations":{"fr":"Perturbation magnétique","en":"Magnetic interference","nl":"Magnetische verstoring","it":"Interferenza magnetica","es":"Interferencia magnética","de":"Magnetische Störung"}},
   {"id":"ui_community_1","translations":{"fr":"Position communautaire — non AIS VHF","en":"Community position — not VHF AIS","nl":"Communitypositie — geen VHF-AIS","it":"Posizione della comunità — non AIS VHF","es":"Posición comunitaria — no AIS VHF","de":"Community-Position — kein VHF-AIS"},"source":"nautic-community.js"},

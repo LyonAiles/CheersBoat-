@@ -76,6 +76,8 @@ const dailySource=fs.readFileSync('app/src/main/java/fr/nautic/test/DailyWaterSa
 assert.match(dailySource,/dailyWaterTime","18:00"/);
 assert.match(dailySource,/Calendar.HOUR_OF_DAY,Integer.parseInt\(configuredTime.substring\(0,2\)\)/);
 assert.match(dailySource,/Calendar.MINUTE,Integer.parseInt\(configuredTime.substring\(3,5\)\)/);
+assert.match(dailySource,/if\(now<start\|\|now>start\+5000\|\|/); // Never catch up a missed measurement at startup.
+assert.match(dailySource,/day=today;dayStart=start;phase=0/);
 assert.match(dailySource,/phase\*300000L/);
 assert.match(dailySource,/now-windowStart>=30000/);
 assert.match(dailySource,/stationary\(now\)/);

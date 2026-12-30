@@ -1088,7 +1088,7 @@ html.nautic-resume-acknowledged #app #mapWrap #nauticMapToolbar #nauticNavigatio
 
 /* Startup holds only the chart and visual camera previews. Controls remain reachable. */
 #mapWrap #nauticStartupIntro{position:absolute;inset:0 6%;z-index:500;pointer-events:none;color:#e3f7fd;text-align:center;text-shadow:0 2px 6px #051726}
-#mapWrap .nautic-welcome-brand{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;box-sizing:border-box;padding-right:clamp(72px,24%,104px);display:flex;flex-direction:column;align-items:center;gap:4px}
+#mapWrap .nautic-welcome-brand{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;box-sizing:border-box;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px}
 #mapWrap #nauticStartupIntro strong{font-size:clamp(23px,6vw,42px);line-height:1.1}
 #mapWrap #nauticStartupIntro small{font-size:clamp(10px,2.4vw,16px)}
 /* Only the fully assembled toolbar and welcome actions may precede the chart.
@@ -1165,7 +1165,7 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 #mapWrap .nautic-race-entry-logo[hidden],#mapWrap .nautic-welcome-race-mark[hidden]{display:none!important}
 #mapWrap .nautic-welcome-race-label{overflow-wrap:anywhere;white-space:normal;text-align:center}
 #mapWrap #nauticWelcomeRaces small{font-size:9px;font-weight:400;opacity:.8}
-#mapWrap #nauticStartupIntro.nautic-welcome-waiting > :not(#nauticStartupLoading,#nauticWelcomeProgress){display:none!important}
+#mapWrap #nauticStartupIntro.nautic-welcome-waiting > :not(#nauticStartupLoading,#nauticWelcomeProgress,#nauticWelcomeRetry){display:none!important}
 
 /* Welcome tide clock: independent of the map projection, no navigation arrow. */
 #mapWrap #nauticWelcomeTide{position:absolute;left:4%;right:4%;bottom:3%;pointer-events:none}
@@ -1349,8 +1349,11 @@ html.nautic-startup #nauticCompassSource{visibility:hidden!important}
 #mapWrap #nauticWelcomeProgress:indeterminate{background:linear-gradient(90deg,transparent 0%,#76d7e5 50%,transparent 100%) 0 0/35% 100% no-repeat,#a4d5e033;animation:nauticWelcomeLoading 1.5s linear infinite}
 @keyframes nauticWelcomeLoading{from{background-position:-55% 0,0 0}to{background-position:155% 0,0 0}}
 
-#mapWrap #nauticWelcomeShare{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;width:clamp(72px,24%,104px);display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 2px;border:0;background:transparent;color:#e4faff;cursor:pointer;pointer-events:auto;text-align:center;box-shadow:none;font:500 clamp(10px,2.7vw,13px)/1.15 system-ui;white-space:normal}
+#mapWrap #nauticWelcomeShare{position:absolute;right:0;bottom:calc(100% + 5px);top:auto;transform:none;z-index:2;width:clamp(64px,21%,90px);display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 2px;border:0;background:transparent;color:#e4faff;cursor:pointer;pointer-events:auto;text-align:center;box-shadow:none;font:500 clamp(10px,2.7vw,13px)/1.15 system-ui;white-space:normal}
 #mapWrap #nauticWelcomeShare img{width:clamp(44px,14vw,74px);height:clamp(38px,8vh,64px);object-fit:contain;filter:drop-shadow(0 2px 3px #001c29)}
 #mapWrap #nauticWelcomeShare:focus-visible{outline:2px solid #9cdaeb;outline-offset:3px;border-radius:5px}
-#mapWrap .nautic-welcome-brand strong{white-space:nowrap;font-size:clamp(20px,5.8vw,40px)}
+#mapWrap .nautic-welcome-brand strong{white-space:nowrap;font-size:clamp(28px,8vw,54px)}
 #mapWrap .nautic-welcome-brand small{max-width:100%;white-space:normal}
+
+#mapWrap #nauticWelcomeRetry{position:absolute;top:calc(50% + 24px);left:50%;transform:translateX(-50%);pointer-events:auto;padding:8px 18px;font-size:14px;color:#e3f7fd;background:#16475c;border:1px solid #6da0b5;border-radius:8px}
+#mapWrap #nauticWelcomeRetry[hidden]{display:none!important}

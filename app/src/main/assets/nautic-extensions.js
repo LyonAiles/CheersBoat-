@@ -111,6 +111,27 @@ function scanEquipment(box,camera=0){
  const opened=camera?nativeCall('discoverForCamera',camera):nativeCall('scanLocalDevices');
  if(!opened)box.textContent='Recherche disponible dans l’application Android.';
 }
+let networkDiagnostic=null,networkDiagnosticPending=false,networkDiagnosticTimer=0;
+function networkDiagnosticReport(){
+ const d=networkDiagnostic,translate=value=>window.NauticCatalog?.uiText(value)||value;
+ if(!d)return translate('Diagnostic réseau en cours…');
+ const status=value=>translate(value===true?'Oui':value===false?'Non':'Non vérifiable');
+ const lines=[translate('Double Wi-Fi (appareil)')+' : '+status(d.dualWifi==='yes'?true:d.dualWifi==='no'?false:null),
+  translate('Réseaux Wi-Fi observés')+' : '+(Number.isInteger(d.wifiCount)?d.wifiCount:'—'),
+  translate('Internet par Wi-Fi')+' : '+status(d.wifiInternet),translate('Internet mobile')+' : '+status(d.mobileInternet)];
+ if(d.dualWifi==='yes'&&Number(d.target)<31)lines.push(translate('Activation du second Wi-Fi à adapter dans CheersBoat.'));
+ return lines.join('\n');
+}
+function showNetworkDiagnostic(){const box=get('settingNetworkDiagnostic');if(box)box.textContent=networkDiagnosticReport();}
+function requestNetworkDiagnostic(){
+ if(networkDiagnosticPending)return;networkDiagnosticPending=true;
+ if(!nativeCall('requestNetworkDiagnostic')){networkDiagnosticPending=false;networkDiagnostic={};showNetworkDiagnostic();return;}
+ clearTimeout(networkDiagnosticTimer);networkDiagnosticTimer=setTimeout(()=>{if(networkDiagnosticPending){networkDiagnosticPending=false;if(!networkDiagnostic)networkDiagnostic={};showNetworkDiagnostic();}},5000);
+}
+window.nauticNetworkDiagnostic=raw=>{clearTimeout(networkDiagnosticTimer);try{networkDiagnostic=JSON.parse(raw);}catch(e){networkDiagnostic={};}networkDiagnosticPending=false;showNetworkDiagnostic();};
+window.addEventListener('nauticstartupmap',requestNetworkDiagnostic,{once:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestNetworkDiagnostic();});
+window.addEventListener('nautic-language-change',showNetworkDiagnostic);
 function networkAddressReport(){
  let rows=[],states={};
  try{rows=JSON.parse(readSetting('nautic-network-last')||'[]').map(ip=>({ip}))}catch(e){}
@@ -233,6 +254,13 @@ window.nauticPrepareRaceChart=()=>{
 window.nauticRestoreRaceChart=()=>{
  if(racePreviousEngine===null)return;
  state.mapEngine=racePreviousEngine;racePreviousEngine=null;window.nauticApplyNavigation?.(state);
+};
+// Retry the selected chart without changing saved preferences.
+window.nauticRetryStartupMap=()=>{
+ const engine=navigationMapEngine(state.mapEngine);
+ if(engine==='vector')window.nauticRetryVectorStartup?.();
+ else if(engine==='legacy')setLayer(layerDefs[state.map]?state.map:'osm');
+ else window.nauticWelcomeReturnMap?.();
 };
 // Explicit navigation restart: restore the chart without overwriting its appearance or route.
 window.nauticResumeNavigation=()=>{
@@ -855,7 +883,7 @@ function settingsDialog(sounderSection=false){
  <h3>Urgences</h3><p class="${state.testMode?'testBadge':'muted'}">${state.testMode?'Mode TEST actif':'Mode RÉEL actif'}</p>
  <button id="toggleEmergency">Basculer TEST / RÉEL (code)</button>
  <p class="muted">Mode TEST : seuls les appels et SMS depuis SOS (31) utilisent le numéro de test. Le téléphone (35) utilise les vrais numéros.</p>
- <h3>Analyse du réseau local</h3><button type="button" id="settingPlugsButton">🔌 Prises</button><button type="button" id="settingDiscoverDevices">🔎 Analyser le réseau Wi-Fi</button><div id="settingNetworkReport">${networkAddressReport()}</div><div id="settingDiscoverResults" class="muted">Aucune adresse ne sera remplacée sans validation.</div><h3>Prises intelligentes — libellés et adresses</h3>
+ <h3>Analyse du réseau local</h3><div id="settingNetworkDiagnostic" class="emPanel" role="status" style="white-space:pre-line">${esc(networkDiagnosticReport())}</div><button type="button" id="settingRefreshNetwork">${window.NauticCatalog?.uiText("Actualiser le diagnostic")||"Actualiser le diagnostic"}</button><button type="button" id="settingPlugsButton">🔌 Prises</button><button type="button" id="settingDiscoverDevices">🔎 Analyser le réseau Wi-Fi</button><div id="settingNetworkReport">${networkAddressReport()}</div><div id="settingDiscoverResults" class="muted">Aucune adresse ne sera remplacée sans validation.</div><h3>Prises intelligentes — libellés et adresses</h3>
  ${state.smartPlugs.map((p,i)=>`<section class="emPanel"><h3>Prise ${i+1}</h3>${field('Libellé','settingPlug'+i+'Label',p.label)}${field('Adresse IP locale','settingPlug'+i+'Ip',p.ip)}</section>`).join('')}
  <p class="muted">Ces paramètres préparent la connexion locale Tuya. Les interrupteurs ne seront activés qu'après validation du protocole de commande.</p>
  <h3>Caméras — réglages indépendants</h3><label class="settingRow"><input type="checkbox" id="settingCameraSimulation42" ${state.cameraSimulation42===false?'':'checked'}><span>Simulation : utiliser la caméra 42 si la 41 ou la 43 est sans adresse</span></label>
@@ -917,6 +945,7 @@ function settingsDialog(sounderSection=false){
  get('settingPlugsButton').onclick=()=>equipmentDialog();
  get('settingDiscoverDevices').onclick=()=>scanEquipment(get('settingDiscoverResults'));
  get('settingNetworkReport').innerHTML=networkAddressReport();
+ get('settingRefreshNetwork').onclick=requestNetworkDiagnostic;showNetworkDiagnostic();requestNetworkDiagnostic();
  const sections=[...content.querySelectorAll('details')];
  const toggleSections=document.createElement('button');
  toggleSections.id='settingsToggleSections';

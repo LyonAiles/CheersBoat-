@@ -461,6 +461,9 @@ public class MainActivity extends Activity {
 
   @JavascriptInterface public void sonarPhoneReady(){runOnUiThread(()->{if(sonarPhone==null)sonarPhone=WatchService.takeSonar();if(sonarPhone==null)sonarPhone=new SonarPhoneLink(MainActivity.this,null);sonarPhone.listener(value->{if(!isDestroyed())js("nauticSonarPhoneEvent",value);});sonarPhone.snapshot();if(phoneActivityResumed)DailyWaterSampler.foreground(MainActivity.this,sonarPhone);});}
   @JavascriptInterface public void sonarPhoneOptions(String options){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.options(options);});}
+  @JavascriptInterface public void requestNetworkDiagnostic(){
+   new Thread(()->{String snapshot=NetworkDiagnostic.snapshot(getApplicationContext());if(!isDestroyed())js("nauticNetworkDiagnostic",snapshot);},"cheersboat-network-diagnostic").start();
+  }
   @JavascriptInterface public boolean sonarPhoneWifiAvailable(){return SonarPhoneLink.compatibleWifiAvailable(MainActivity.this);}
   @JavascriptInterface public boolean sonarPhoneResponseRecognized(){SonarPhoneLink link=sonarPhone;return link!=null&&link.responseRecognized();}
   @JavascriptInterface public void sonarPhoneConnect(boolean enabled,int beam){runOnUiThread(()->{if(sonarPhone!=null)sonarPhone.configure(enabled,beam);});}
