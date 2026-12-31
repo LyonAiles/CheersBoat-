@@ -292,8 +292,8 @@ window.nauticResumeNavigation=()=>{
  if(!terrestrial)setChartPitch(MAX_VECTOR_PITCH);
  resumeNavigationAtGps(true);
  if(current==='none'||window.nauticVectorStatus?.().failed||current==='legacy'&&!chosenLayer){if(state.mapEngine==='legacy'&&!layerDefs[state.map])state.map='osm';window.nauticApplyNavigation?.(state);}
- // Recover the two navigation-essential display gates, not the detailed safety settings.
- for(const key of ['works','alerts'])if(window.NauticChartLayers?.enabled(key)===false)window.NauticChartLayers.set(key,true);
+ // Re-enable waterways without touching detailed safety settings.
+ if(window.NauticChartLayers?.enabled('works')===false)window.NauticChartLayers.set('works',true);
 };
 function mapTransparency(value){
  const percent=Number.isFinite(value)?Math.min(80,Math.max(0,value)):50;
@@ -888,7 +888,7 @@ function settingsDialog(sounderSection=false){
  <p class="muted">MapLibre utilise le fond vectoriel OpenFreeMap. Si le chargement ou WebGL échoue, aucun autre fond n’est imposé. Les réglages classiques sont conservés.</p>
  <label class="settingRow"><input type="checkbox" id="settingWaterwayWorks" ${state.waterwayWorks===false?'':'checked'}><span>Afficher les ouvrages fluviaux OpenStreetMap</span></label>
  <label>Taille des pictogrammes : <output id="settingWorkSizeValue">${Number(state.waterwayIconSize)||120}%</output><input type="range" id="settingWaterwayIconSize" min="50" max="200" step="5" value="${Number(state.waterwayIconSize)||120}"></label>
- <p>Ouvrages à positionner :</p>${[['lock','Écluses'],['port','Ports et marinas'],['halt','Haltes et amarrages'],['bridge','Ponts'],['dam','Barrages'],['weir','Seuils'],['tunnel','Tunnels'],['slipway','Cales de mise à l’eau'],['notice','Panneaux de navigation'],['sondeurAlert','Points d’alerte du sondeur']].map(([type,label])=>`<label class="settingRow"><input type="checkbox" data-waterway-type="${type}" ${state.waterwayTypes?.[type]===false?'':'checked'}><span>${label}</span></label>`).join('')}
+ <p>Ouvrages à positionner :</p>${[['lock','Écluses'],['port','Ports et marinas'],['halt','Haltes et amarrages'],['bridge','Ponts'],['dam','Barrages'],['weir','Seuils'],['tunnel','Tunnels'],['slipway','Cales de mise à l’eau'],['notice','Panneaux de navigation']].map(([type,label])=>`<label class="settingRow"><input type="checkbox" data-waterway-type="${type}" ${state.waterwayTypes?.[type]===false?'':'checked'}><span>${label}</span></label>`).join('')}
  <label>Rayon d’affichage autour du bateau (km, de 1 à 100)<input id="settingWaterwayRadius" type="number" min="1" max="100" step="1" value="${Math.max(1,Math.min(100,(Number(state.waterwayRadius)||5000)/1000))}"></label>
  <p class="muted">Sélection autour du bateau, dans toutes les directions. Au-delà de 10 km, les points lointains utilisent des données allégées et des distances à vol d’oiseau. Actualisation après progression ; cache local. Les distances par le réseau ne désignent pas un itinéraire choisi : bifurcations à confirmer. Sans raccordement, distance à vol d’oiseau explicitement indiquée.</p>
  <h3>Bateau</h3>${field('Nom du bateau','settingBoat',state.boatName)}${field('Téléphone de rappel (inclus dans les SMS)','settingContactPhone',state.contactPhone||testNumber,'tel')}

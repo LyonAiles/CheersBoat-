@@ -44,16 +44,16 @@ try {
  let resumes=0;w.nauticResumeNavigation=()=>resumes++;const resume=get('nauticNavigationResume');assert.ok(resume);resume.click();assert.equal(resumes,1);assert.deepEqual(calls,['ready'],'resume button must not start sonar');
  const lower=get('nauticMapLowerToolbar');
  assert.equal(lower.previousElementSibling,get('mapWrap'),'lower row is outside the actual chart');
- assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,0);assert.equal(lower.children[5].id,'mapQuickOtherPOI');assert.equal(lower.children[5].getAttribute('aria-pressed'),'false');
+ assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,1);assert.equal(lower.children[1].style.visibility,'hidden');assert.equal(get('mapQuickSounderAlerts'),null);assert.equal(lower.children[5].id,'mapQuickOtherPOI');assert.equal(lower.children[5].getAttribute('aria-pressed'),'false');
  const buttons=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops','mapQuickTransports'].map(get);const other=get('mapQuickOtherPOI');
- assert.ok(buttons.every(b=>b.querySelector('svg')&&b.getAttribute('aria-pressed')==='true'));
+ assert.ok(buttons.filter(Boolean).every(b=>b.querySelector('svg')&&b.getAttribute('aria-pressed')==='true'));
  const layerChanges=[];w.addEventListener('nautic-chart-layers',e=>layerChanges.push(e.detail));
  buttons[0].click();assert.equal(buttons[0].getAttribute('aria-pressed'),'false');assert.ok(get('mapWrap').classList.contains('nautic-hide-works'));
- buttons[1].click();assert.equal(w.NauticChartLayers.enabled('alerts'),false);assert.equal(w.NauticChartLayers.enabled('works'),false);
+ w.NauticChartLayers.set('alerts',true);assert.equal(w.NauticChartLayers.enabled('alerts'),false);assert.equal(w.NauticChartLayers.enabled('works'),false);
  assert.deepEqual(calls,['ready'],'switches never start or stop sonar');
  buttons[0].click();assert.equal(w.NauticChartLayers.enabled('works'),true);
- assert.equal(w.NauticChartLayers.enabled('alerts'),false);buttons[1].click();
- assert.deepEqual(layerChanges,['works','alerts','works','alerts']);
+ assert.equal(w.NauticChartLayers.enabled('alerts'),false);
+ assert.deepEqual(layerChanges,['works','works']);
  // The last two controls change pitch by 5°; they are commands, not toggles.
  const pitches=[];w.nauticAdjustMapPitch=n=>pitches.push(n);
  assert.equal(lower.children[6].id,'mapQuickPitchUp');assert.equal(lower.children[7].id,'mapQuickPitchDown');
@@ -206,7 +206,7 @@ try {
  get('sondeurOptions').click();assert.ok(!get('sondeurSettings').hidden);
  const reserved=get('sondeurReservedSettings');
  assert.ok(general.contains(reserved)&&reserved.hidden&&reserved.hasAttribute('inert'),'owner settings are parked and inaccessible');
- assert.ok(reserved.contains(get('sondeurMax'))&&reserved.contains(get('sonarPhoneControls'))&&reserved.contains(get('sondeurReplay'))&&reserved.contains(get('sondeurTempoStatus'))&&reserved.contains(get('sondeurTestEmail')),'reserved controls stay together');
+ assert.ok(reserved.contains(get('sondeurMax'))&&reserved.contains(get('sonarPhoneControls'))&&reserved.contains(get('sondeurReplay'))&&reserved.contains(get('sondeurTempoStatus')),'reserved controls stay together');
  assert.deepEqual([...get('sondeurSettings').querySelectorAll('h3')].filter(el=>!el.closest('[hidden]')).map(el=>el.textContent),['Liaison SonarPhone SP200A','Profondeur et seuils']);
  for(const id of ['sondeurAlert','sondeurCaution','sondeurDraft','sonarPhoneStatus'])assert.ok(!reserved.contains(get(id)),id+' stays public');
  assert.ok(get('sonarPhoneConnect').disabled&&get('sondeurDemoStart').disabled);
@@ -253,7 +253,7 @@ try {
  assert.equal(w.nauticSondeur.addReading(1),false,'disabled sonar cannot trigger readings or alarms');
  w.nauticSondeurSetEnabled(true);assert.equal(get('nauticSondeur').hidden,false);
  const caution=get('sondeurCaution');caution.value='3';caution.dispatchEvent(new w.Event('input'));const alert=get('sondeurAlert');alert.value='2.5';alert.dispatchEvent(new w.Event('input'));
- const soundsBeforeDemo=sonarSounds.length,alertsBeforeDemo=JSON.stringify(w.nauticSondeurAlertPoints());
+ const soundsBeforeDemo=sonarSounds.length,alertsBeforeDemo=w.localStorage.getItem('nautic-sondeur-map-alerts');
  // Capture the discovery timeout: recognised sensor must cancel it; an unanswered initial
  // discovery never launches a demonstration.
  const realSet=w.setTimeout.bind(w),realClear=w.clearTimeout.bind(w);let probe=null;
@@ -269,7 +269,7 @@ try {
  assert.ok(probe,'search survives returning from background');w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WAIT',beam:8}));assert.equal(probe,null,'recognised sensor cancels demo permanently');
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LOST',beam:8}));assert.notEqual(get('sondeurTitle').textContent,'DÉMO · FICTIF');
  w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
- mainSonde.click();assert.ok(probe);const expired=probe;probe=null;expired();assert.equal(get('sondeurDepth').dataset.demo,'false');assert.equal(w.nauticSondeurRunning(),true);assert.match(get('sondeurConnectionNotice').textContent,/non détecté/);get('sondeurDemoExplicit').click();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');mainSonde.click();assert.equal(get('sondeurTitle').textContent,'Sonde');
+ mainSonde.click();assert.ok(probe);const expired=probe;probe=null;expired();assert.equal(get('sondeurDepth').dataset.demo,'false');assert.equal(w.nauticSondeurRunning(),true);assert.match(get('sondeurConnectionNotice').textContent,/non détecté/);get('sondeurDemoExplicit').click();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(w.localStorage.getItem('nautic-sondeur-map-alerts'),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');mainSonde.click();assert.equal(get('sondeurTitle').textContent,'Sonde');
  // No compatible Wi-Fi must never start demo; the user may request it explicitly.
  w.NauticAndroid.sonarPhoneWifiAvailable=()=>false;
  w.nauticQuietMode=true;w.nauticMapInteracting=true;
@@ -284,7 +284,7 @@ try {
  assert.equal(get('sondeurDepthValue').textContent,'2,30','first fictitious sample is displayed immediately');
  assert.ok(demoTick);demoTick();assert.notEqual(get('sondeurDepthValue').textContent,'2,30','demo continues despite quiet/map-interaction flags');
  w.setInterval=originalInterval;
- assert.equal(w.nauticSondeurRunning(),false);assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo);
+ assert.equal(w.nauticSondeurRunning(),false);assert.equal(w.localStorage.getItem('nautic-sondeur-map-alerts'),alertsBeforeDemo);
  mainSonde.click();w.nauticQuietMode=false;w.nauticMapInteracting=false;
  // Network disappears during initial discovery, but loss after recognition is never a demo.
  w.NauticAndroid.sonarPhoneWifiAvailable=()=>true;
@@ -320,6 +320,9 @@ try {
  assert.equal(calls.at(-1).enabled,true);
  w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');
+ assert.equal(w.localStorage.getItem('nautic-sondeur-map-alerts'),null,'real and fictitious readings never regenerate map alert archive');
+ w.dispatchEvent(new w.Event('pagehide'));
+ assert.ok(JSON.parse(w.localStorage.getItem('nautic-sondeur-recordings')).every(entry=>!Object.hasOwn(entry,'gps')),'live replay no longer stores alert coordinates');
  // Existing device settings and saved source survive a new startup, but
  // changing default graphics never starts the real or fictitious sounder.
  const prior=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',url:'https://nautic.test/'});
@@ -327,8 +330,15 @@ try {
   const v=prior.window,connections=[];v.HTMLCanvasElement.prototype.getContext=()=>null;v.NauticAndroid={sonarPhoneConnect(...args){connections.push(args);}};
   v.localStorage.setItem('nautic-sondeur-settings',JSON.stringify({alpha:25,max:12,axis:50,width:5,critical:1.5,caution:2.4,draft:1.35,draftUpdated:true,barColor:'auto',scene:'photo',demo:'relief',mapWaves:'fine',wideMarks:false,bottomDetail:false,waterSpace:150,waveThickness:100,sourceMode:'demo'}));
   v.localStorage.setItem('nautic-sondeur-map-alerts',JSON.stringify([1.2,1.35,1.36,1.49].map((depth,i)=>({depth,time:i+1,gps:{lat:48,lon:2}}))));
+  const readings=[{time:Date.now(),depth:1.2,gps:{lat:48,lon:2},simulated:false},{time:Date.now()+1,depth:2.6,simulated:false},{time:Date.now()+2,depth:1.1,gps:{lat:48,lon:3},simulated:true}];
+  v.localStorage.setItem('nautic-sondeur-recordings',JSON.stringify(readings));
   v.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
-  assert.deepEqual(Array.from(v.nauticSondeurAlertPoints(),e=>e.depth),[1.2,1.35],'historical map alerts limited to draft, including equality');
+  assert.equal(v.localStorage.getItem('nautic-sondeur-map-alerts'),null,'historical map alert archive purged');
+  assert.equal(v.nauticSondeurAlertPoints,undefined,'no alert data API');
+  const clean=JSON.parse(v.localStorage.getItem('nautic-sondeur-recordings'));
+  assert.deepEqual(clean,readings.map(({gps,...r})=>r),'only alert positions removed from replay; raw depths remain');
+  assert.equal(v.document.getElementById('sondeurReplayGps'),null);
+  assert.equal(v.document.getElementById('sondeurTestEmail'),null);
 
   const read=id=>v.document.getElementById(id);
   for(const [id,value] of Object.entries({sondeurAlpha:'64',sondeurMax:'3',sondeurAxis:'88',sondeurWidth:'2',sondeurAlert:'1.5',sondeurCaution:'2.4',sondeurDraft:'1.35',sondeurBarColor:'black',sondeurScene:'none',sondeurDemo:'bars',sondeurWaveBackground:'none',sondeurWaterSpace:'190',sondeurWaveThickness:'185'}))assert.equal(read(id).value,value,id+' imposes the visual profile but preserves nautical choices');

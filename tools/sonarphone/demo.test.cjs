@@ -24,6 +24,8 @@ const dom=new JSDOM('<div id="app"><div id="mapWrap"></div></div>',{url:'https:/
  w.NauticCatalog.setLanguage('fr');await wait();
  assert.equal(get('sondeurReplayTime').textContent,'12:31:45 · sans écho');
  delete w.NauticAndroid.sonarPhoneConnect;get('sondeurToggle').click();
+ assert.equal(get('sondeurTitle').textContent,'Sonde','offline opening does not launch a demo');
+ get('sondeurDemoExplicit').click();
  assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');
  assert.equal(d.querySelector('.sondeur-plot').hidden,false);assert.ok(d.querySelector('.sondeur-plot').classList.contains('sondeur-front-view'));
  assert.equal(w.nauticSondeurRunning(),false);
@@ -41,5 +43,5 @@ const dom=new JSDOM('<div id="app"><div id="mapWrap"></div></div>',{url:'https:/
  get('sondeurReplay').click();assert.equal(get('sondeurReplayTime').textContent,'Aucun relevé','simulation does not pollute recordings');
  assert.ok(calls.every(v=>v===false),'demo never opens the physical link');
  assert.deepEqual(errors,[]);
- console.log('PASS: automatic offline demo, fixed view, no physical readings/logging, replay in French/English/Dutch');
+ console.log('PASS: explicitly requested offline demo, fixed view, no physical readings/logging, replay in French/English/Dutch');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>dom.window.close());

@@ -68,14 +68,11 @@
       <label hidden>Pas de temps graphique <select id="sondeurTempoMode"><option value="auto">Selon la réception</option><option value="manual">Fixé</option></select></label>
       <label hidden>Pas temporel <input id="sondeurPeriod" type="number" min="0.1" max="60" step="0.01"> s</label>
       <output id="sondeurTempoStatus"></output>
-      <h3>Alertes sur la carte</h3>
-      <label class="sondeur-wide-setting">Courriel de test <input id="sondeurTestEmail" type="email" placeholder="Ton adresse"></label>
     </div>
     <div class="sondeur-replay" hidden>
       <button type="button" id="sondeurBack" aria-label="Retour rapide vers les alertes">⏪</button>
       <button type="button" id="sondeurReplayPlay" aria-label="Lire les relevés">▶</button>
       <time id="sondeurReplayTime" data-i18n></time>
-      <button type="button" id="sondeurReplayGps" aria-label="Centrer la carte sur l’alerte" hidden>⌖</button>
       <button type="button" id="sondeurReplayClose">Quitter</button>
     </div>
     <div class="sondeur-plot" hidden>
@@ -249,12 +246,20 @@
   const oneHour = 3600000;
   let recordings = [];
   try {
-    recordings = JSON.parse(localStorage.getItem(recordingsKey)) || [];
-    recordings = recordings.filter(entry => Number.isFinite(entry?.time) && (Number.isFinite(entry.depth) || (entry.missing && entry.depth === null)) && entry.time >= Date.now() - oneHour);
+    const stored = JSON.parse(localStorage.getItem(recordingsKey)) || [];
+    recordings = stored.filter(entry => Number.isFinite(entry?.time) && (Number.isFinite(entry.depth) || (entry.missing && entry.depth === null)) && entry.time >= Date.now() - oneHour);
+    // Migrate old geolocated alerts out of replay data, preserving measured depth.
+    if (stored.some(entry => entry && Object.hasOwn(entry,'gps'))) {
+      for (const entry of recordings) delete entry.gps;
+      localStorage.setItem(recordingsKey,JSON.stringify(recordings));
+    }
   } catch (_) { recordings = []; }
   let lastSave = 0, saveTask = null, saveIdle = false;
-  let alertRecorded = false;
-  let simulatedAlertCount = 0, quietDemo=false;
+  // Cartographic sounding alerts are suspended: purge the dedicated archive
+  // without reading it or touching daily measurements or route history.
+  try { localStorage.removeItem('nautic-sondeur-map-alerts'); } catch (_) {}
+  try { localStorage.removeItem('nautic-sondeur-test-email'); } catch (_) {}
+  let quietDemo=false;
   let initialProbe=null,dualWifiWaiting=false,connectionNotice='';
   const dualButton=get('sonarDualWifi');
   dualButton.hidden=typeof window.NauticAndroid?.openSonarDualWifi!=='function';
@@ -301,167 +306,6 @@
     connectSonar(true);
   }
 
-  function alertPosition(simulated) {
-    const fix = typeof latest === 'undefined' ? null : latest;
-    if (!Number.isFinite(fix?.lat) || !Number.isFinite(fix.lon)) return null;
-    if (!simulated) {
-      return {lat: fix.lat, lon: fix.lon};
-    }
-    const index = simulatedAlertCount++;
-    const distance = [150, 500, 1500, 3500][index % 4];
-    const angle = index * 1.4;
-    return {
-      lat: Math.max(-90, Math.min(90, fix.lat + Math.cos(angle) * distance / 111320)),
-      lon: ((fix.lon + Math.sin(angle) * distance / (111320 * Math.max(0.01, Math.cos(fix.lat * Math.PI / 180))) + 540) % 360) - 180
-    };
-  }
-
-  const alertsKey = 'nautic-sondeur-map-alerts';
-  let savedAlerts = [];
-  try {
-    const saved = JSON.parse(localStorage.getItem(alertsKey));
-    if (Array.isArray(saved)) savedAlerts = saved.filter(entry => entry?.gps && !entry.simulated);
-  } catch (_) {}
-  const alerts = new Map(savedAlerts.map(entry => [entry.time, entry]));
-  for (const entry of recordings) {
-    if (entry.gps && !entry.simulated) alerts.set(entry.time, entry);
-  }
-
-  function saveAlerts() {
-    try { localStorage.setItem(alertsKey, JSON.stringify([...alerts.values()])); } catch (_) {}
-  }
-  saveAlerts();
-
-  const isDraftAlert = depth => Number.isFinite(depth) && depth <= settings.draft;
-  window.nauticSondeurAlertPoints = () => [
-    ...alerts.values(),
-    ...recordings.filter(entry => entry.simulated && entry.gps && entry.time >= Date.now() - oneHour)
-  ].filter(entry => !entry.missing && isDraftAlert(entry.depth));
-
-  const testEmail = get('sondeurTestEmail');
-  const testEmailKey = 'nautic-sondeur-test-email';
-  try { testEmail.value = localStorage.getItem(testEmailKey) || ''; } catch (_) {}
-  testEmail.addEventListener('input', () => {
-    if (testEmail.validity.valid) {
-      try { localStorage.setItem(testEmailKey, testEmail.value); } catch (_) {}
-    }
-  });
-
-  window.nauticShowSondeurAlerts = () => {
-    modal('Alertes du sondeur', '<button type="button" id="sondeurResetAlerts">Remettre les points à zéro</button><div id="sondeurSavedAlerts"></div><button type="button" id="sondeurAlertBack">Retour au journal</button>');
-    document.getElementById('sondeurAlertBack').onclick=()=>window.nauticOpenLogbook?.();
-    const reset = document.getElementById('sondeurResetAlerts');
-    reset.onclick = () => {
-      if (!window.confirm((window.NauticUI?.translate||String)('Supprimer tous les points d’alerte enregistrés sur la carte ?'))) return;
-      alerts.clear();
-      for (const entry of recordings) if(!entry.simulated) delete entry.gps;
-      for (const entry of replay?.entries || []) if(!entry.simulated) delete entry.gps;
-      get('sondeurReplayGps').hidden = true;
-      saveAlerts();
-      persistRecordings();
-      list.textContent = 'Aucune alerte localisée.';
-      reset.disabled = true;
-    };
-    const list = document.getElementById('sondeurSavedAlerts');
-    const entries = window.nauticSondeurAlertPoints().filter(entry=>!entry.simulated).sort((a, b) => b.time - a.time);
-    reset.disabled = !entries.length;
-    if (!entries.length) list.textContent = 'Aucune alerte localisée.';
-    for (const entry of entries) {
-      const row = document.createElement('p');
-      const focus = document.createElement('button');
-      focus.type = 'button';
-      const date = new Date(entry.time).toLocaleString('fr-FR');
-      const depth = format.format(entry.depth) + ' m';
-      focus.textContent = (entry.simulated ? '◇ ' : '! ') + date + ' · ' + depth;
-      const revealMap = () => {
-        document.getElementById('dialog').close();
-        get('sondeurSettings').hidden = true;
-        get('sondeurOptions').setAttribute('aria-expanded', 'false');
-        endReplay();
-        manualPlot = false;
-        autoSuppressed = true;
-        refreshView();
-      };
-      focus.onclick = () => { revealMap(); window.nauticFocusSondeurAlert?.(entry.gps); };
-      row.append(focus);
-      const recipient = entry.simulated ? (testEmail.validity.valid ? testEmail.value.trim() : '') : 'uti.valdeloireseine@vnf.fr';
-      if (recipient) {
-        const mail = document.createElement('a');
-        mail.textContent = entry.simulated ? 'Préparer le courriel de test' : 'Préparer le courriel VNF';
-        const subject = (entry.simulated ? '[TEST] ' : '') + 'Signalement à vérifier — haut-fond ou anomalie de profondeur';
-        const coordinates = entry.gps.lat.toFixed(6) + ',' + entry.gps.lon.toFixed(6);
-        const mapLink = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(coordinates);
-        const attachMap = Boolean(window.NauticAndroid?.composeSondeurMail);
-        if (attachMap) mail.textContent += ' avec carte (5 km)';
-        mail.href = 'mailto:' + recipient;
-        let preparing = false;
-        mail.onclick = async event => {
-          event.preventDefault();
-          if (preparing) return;
-          preparing = true;
-          let commune = '[à préciser]';
-          let boat = {};
-          try {
-            const key = 'nautic-extensions';
-            boat = JSON.parse(window.NauticAndroid?.readSetting?.(key) || localStorage.getItem(key) || '{}') || {};
-          } catch (_) {}
-          if (!entry.simulated) {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 3000);
-            try {
-              const {lat, lon} = entry.gps;
-              const response = await fetch('https://geo.api.gouv.fr/communes?lat=' + lat + '&lon=' + lon + '&fields=nom', {signal: controller.signal});
-              if (response.ok) {
-                const communes = await response.json();
-                if (communes.length === 1 && communes[0].nom) commune = communes[0].nom;
-              }
-            } catch (_) {
-              // Keep the editable commune field if the lookup is unavailable.
-            } finally {
-              clearTimeout(timeout);
-            }
-          }
-          const body = [
-            'Bonjour,', '',
-            ...(entry.simulated ? ['Simulation CheersBoat — position et profondeur fictives.', ''] : []),
-            'Je vous signale une faible profondeur relevée au sondeur, susceptible d’indiquer un haut-fond ou une anomalie.',
-            'Voie d’eau : [à préciser]',
-            'Commune : ' + commune,
-            'PK : [à confirmer]',
-            'Date et heure locales : ' + date,
-            'Position GPS du bateau au relevé : ' + coordinates,
-            mapLink,
-            'Profondeur affichée par le sondeur : ' + depth, '',
-            'Pouvez-vous vérifier ce point et m’indiquer la suite donnée ?', '', 'Cordialement,',
-            'Bateau : ' + (boat.boatName?.trim() || '[à préciser]'),
-            'Téléphone : ' + (boat.contactPhone?.trim() || '[à préciser]')
-          ].join('\r\n');
-          const mailto = 'mailto:' + recipient + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-          let restoreMap;
-          try {
-            if (!attachMap) {
-              window.location.href = mailto;
-              return;
-            }
-            revealMap();
-            restoreMap = await window.nauticCaptureSondeurMap(entry.gps);
-            const bounds = map.getBoundingClientRect();
-            window.nauticSondeurCaptureDone = restoreMap;
-            window.NauticAndroid.composeSondeurMail(recipient, subject, body, bounds.left, bounds.top, bounds.width, bounds.height, window.devicePixelRatio);
-          } catch (_) {
-            restoreMap?.();
-            window.location.href = mailto;
-          } finally {
-            preparing = false;
-          }
-        };
-        row.append(' ', mail);
-      } else {
-        row.append(' · Renseigne le courriel de test dans les paramètres du sondeur.');
-      }
-      list.append(row);
-    }
-  };
   let replay = null;
   let replayTimer = null;
   const replayBar = panel.querySelector('.sondeur-replay');
@@ -501,30 +345,15 @@
     if (asperity) entry.asperity = asperity;
     // Explicit demonstration is transient and never enters the navigation log.
     if (quietDemo||dailyPlot&&!sonarRequested) return entry;
-    if (!missing) {
-      if (!isDraftAlert(depth)) alertRecorded = false;
-      else if (!alertRecorded) {
-        const gps = simulated&&quietDemo?null:alertPosition(simulated);
-        if (gps) {
-          entry.gps = gps;
-          if (!simulated) {
-            alerts.set(entry.time, entry);
-            saveAlerts();
-          }
-          alertRecorded = true;
-        }
-      }
-    }
     if (!simulated) window.NauticSounderArchive?.record({...entry,caution:settings.caution,alert:settings.alert},window.nauticSounderRouteContext);
     recordings.push(entry);
-    if (entry.gps || time - lastSave >= 5000) scheduleRecordingsSave();
+    if (time - lastSave >= 5000) scheduleRecordingsSave();
     return entry;
   }
 
   function renderReplay() {
     const entry = replay.entries[replay.index];
     history.splice(0, history.length, ...replay.entries.slice(Math.max(0, replay.index - historyLimit + 1), replay.index + 1));
-    get('sondeurReplayGps').hidden = !entry.gps;
     get('sondeurReplayTime').textContent = new Date(entry.time).toLocaleTimeString('fr-FR') + (entry.simulated ? ' · ◇' : '') + (entry.missing ? ' · sans écho' : '');
     refreshView();
   }
@@ -597,15 +426,6 @@
     replayBar.hidden = false;
     manualPlot = true;
     renderReplay();
-  };
-  get('sondeurReplayGps').onclick = () => {
-    const gps = replay?.entries[replay.index]?.gps;
-    if (!gps) return;
-    endReplay();
-    manualPlot = false;
-    autoSuppressed = true;
-    refreshView();
-    window.nauticFocusSondeurAlert?.(gps);
   };
   get('sondeurBack').onclick = () => replayInDirection(-1);
   get('sondeurReplayPlay').onclick = () => {
@@ -1235,7 +1055,6 @@
     lastArrival = null;
     intervals.length = 0;
     refreshTempo();
-    alertRecorded = false;
     delete get('sondeurTitle').dataset.live;
     manualPlot = settings.demo === 'relief' || !settings.auto;
     autoSuppressed = false;
@@ -1253,7 +1072,6 @@
     input.addEventListener('input', () => {
       if (!input.value || !input.validity.valid) return;
       settings[key] = Number(input.value);
-      if (key === 'draft') alertRecorded = false;
       if (key === 'period') {
         refreshTempo();
         watchForMissingReading();
@@ -1448,7 +1266,6 @@
         history.length = 0;
         lastDisplayedDepth = null;
         next = 0;
-        alertRecorded = false;
         get('sondeurTitle').dataset.live = '1';
       }
       const now = performance.now();

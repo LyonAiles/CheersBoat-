@@ -2250,7 +2250,7 @@
   bindWorkRefresh(p);
   const call=$('waterwayCall');if(call)call.onclick=()=>{if(window.NauticAndroid?.call)window.NauticAndroid.call(safePhone);else location.href='tel:'+encodeURIComponent(safePhone);};
  }
- function showList(list=lastList){modal(selectedWorkPoint?'Ouvrages autour du point choisi':'Ouvrages autour du bateau', (options.waterwayTypes?.sondeurAlert === false ? '' : '<button type="button" id="waterwaySondeurAlerts">Points d’alerte du sondeur</button>')+`<p class="muted">Périmètre : ${(Number(options.waterwayRadius)||5000)/1000} km. Réseau d’eau calculé quand raccordé ; bifurcations à confirmer. Source : © contributeurs OpenStreetMap, cache ${cache?new Date(cache.time).toLocaleString('fr-FR'):'absent'}.</p>`+(list.length?list.slice(0,200).map(p=>`<button type="button" data-work="${esc(p.id)}" style="display:block;width:100%;margin:6px 0;text-align:left">${info(p)}</button>`).join(''):'<p>Aucun ouvrage disponible dans ce périmètre.</p>'));const alertsButton=$('waterwaySondeurAlerts');if(alertsButton)alertsButton.onclick=()=>{$('dialog').close();window.nauticShowSondeurAlerts?.();};$('dialogContent').querySelectorAll('[data-work]').forEach(b=>b.onclick=()=>showItem(b.dataset.work));}status.onclick=()=>showList();
+ function showList(list=lastList){modal(selectedWorkPoint?'Ouvrages autour du point choisi':'Ouvrages autour du bateau', `<p class="muted">Périmètre : ${(Number(options.waterwayRadius)||5000)/1000} km. Réseau d’eau calculé quand raccordé ; bifurcations à confirmer. Source : © contributeurs OpenStreetMap, cache ${cache?new Date(cache.time).toLocaleString('fr-FR'):'absent'}.</p>`+(list.length?list.slice(0,200).map(p=>`<button type="button" data-work="${esc(p.id)}" style="display:block;width:100%;margin:6px 0;text-align:left">${info(p)}</button>`).join(''):'<p>Aucun ouvrage disponible dans ce périmètre.</p>'));$('dialogContent').querySelectorAll('[data-work]').forEach(b=>b.onclick=()=>showItem(b.dataset.work));}status.onclick=()=>showList();
  try{cache=JSON.parse(localStorage.getItem('nautic-waterways-cache')||'null');if(cache&&Array.isArray(cache.elements)){try{workRegions=JSON.parse(localStorage.getItem('nautic-work-regions')||'[]').filter(row=>row?.center&&Array.isArray(row.elements)).slice(0,6);}catch(_){workRegions=[];}if(!workRegions.length)workRegions=[cache];data=W.parse(workRegions.flatMap(row=>row.elements));}else cache=null;}catch(_){cache=null;}
  try{if(workRegions.length)native?.importNavigationMemory?.(JSON.stringify(workRegions));}catch(_){}
  if(routeState&&(!routeState.trip?.closedEdges||routeState.trip.restrictionVersion!==3)){
@@ -2484,102 +2484,9 @@
   else return false;
   return true;
  };
- window.nauticFocusSondeurAlert = ({lat, lon}) => {
-  window.nauticLeaveRaceForTravel?.();
-  window.nauticMapFreePan = true;
-  if (active && vector) vector.easeTo({center:[lon, lat], padding:{top:0,bottom:0,left:0,right:0}});
-  else if (map) {
-   rotateMap();
-   const viewportCenter = map.project([lat, lon]).add(L.point(0, wrap.clientHeight / 6));
-   map.panTo(map.unproject(viewportCenter));
-  }
-  positionBoat();
- };
- window.nauticCaptureSondeurMap = async ({lat, lon}) => {
-  if (!(active && vector) && !map) throw Error('Carte indisponible');
-  window.nauticMapFreePan = true;
-  const radius = 5000;
-  const latDelta = radius / 110574;
-  const lonDelta = radius / (111320 * Math.cos(lat * Math.PI / 180));
-  const south = Math.max(-85, lat - latDelta), north = Math.min(85, lat + latDelta);
-  if (active && vector) {
-   const camera = vector.cameraForBounds([[lon-lonDelta,south],[lon+lonDelta,north]], {
-    padding:{top:32,bottom:32,left:32,right:32}, bearing:0
-   });
-   vector.jumpTo({center:[lon,lat], zoom:camera.zoom, pitch:0, bearing:0, padding:{top:0,bottom:0,left:0,right:0}});
-  } else {
-   rotateMap();
-   const width = Math.max(1, wrap.clientWidth - 64), height = Math.max(1, wrap.clientHeight - 64);
-   const northwest = map.project([north, lon-lonDelta], 0);
-   const southeast = map.project([south, lon+lonDelta], 0);
-   const zoom = Math.min(map.getMaxZoom(), Math.floor(Math.log2(Math.min(width/(southeast.x-northwest.x),height/(southeast.y-northwest.y)))));
-   const center = map.project([lat, lon], zoom).add(L.point(0, wrap.clientHeight / 6));
-   map.setView(map.unproject(center, zoom), zoom, {animate:false});
-  }
-  const pin = document.createElement('span');
-  pin.className = 'sondeur-map-alert';
-  pin.textContent = '!';
-  pin.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:950;display:grid;place-items:center;pointer-events:none';
-  const captureEngine = active ? vector : null;
-  const workLayer = 'nautic-works';
-  const originalIconSize = captureEngine?.getLayer(workLayer)
-   ? captureEngine.getLayoutProperty(workLayer, 'icon-size') : null;
-  if (originalIconSize != null) captureEngine.setLayoutProperty(workLayer, 'icon-size', ['*', 0.65, originalIconSize]);
-  wrap.classList.add('sondeur-mail-map');
-  wrap.append(pin);
-  await new Promise(resolve => {
-   if (!(active && vector)) { setTimeout(resolve, 1600); return; }
-   const engine = vector;
-   const timeout = setTimeout(() => { engine.off('idle', ready); resolve(); }, 2500);
-   function ready() { clearTimeout(timeout); resolve(); }
-   engine.once('idle', ready);
-   engine.triggerRepaint();
-  });
-  return () => {
-   pin.remove();
-   wrap.classList.remove('sondeur-mail-map');
-   if (originalIconSize != null && vector === captureEngine && vector.getLayer(workLayer)) {
-    vector.setLayoutProperty(workLayer, 'icon-size', originalIconSize);
-   }
-  };
- };
- let alertEngine = null;
- let alertMarkers = new Map();
- function syncSondeurAlerts() {
-  const engine = active && vector ? vector : map;
-  if (engine !== alertEngine) {
-   for (const marker of alertMarkers.values()) marker.remove();
-   alertMarkers.clear();
-   alertEngine = engine;
-  }
-  if (!engine) return;
-  const entries = navigationMapEngine(options.mapEngine)==='none'||window.nauticSondeurEnabled===false||window.nauticSondeurRunning?.()!==true||options.waterwayTypes?.sondeurAlert === false||window.NauticChartLayers?.enabled('alerts')===false ? [] : (window.nauticSondeurAlertPoints?.() || []).filter(entry=>!entry.simulated);
-  const keys = new Set(entries.map(entry => entry.time));
-  for (const [key, marker] of alertMarkers) {
-   if (!keys.has(key)) { marker.remove(); alertMarkers.delete(key); }
-  }
-  for (const entry of entries) {
-   if (alertMarkers.has(entry.time)) continue;
-   const {lat, lon} = entry.gps;
-   if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-   const pin = document.createElement('button');
-   pin.type = 'button';
-   pin.className = 'sondeur-map-alert' + (entry.simulated ? ' simulated' : '');
-   pin.textContent = '!';
-   pin.title = (entry.simulated ? 'Alerte fictive' : 'Alerte de profondeur') + ' · ' + new Date(entry.time).toLocaleTimeString('fr-FR') + ' · ' + entry.depth.toLocaleString('fr-FR') + ' m';
-   pin.setAttribute('aria-label', pin.title);
-   pin.onclick = event => { event.stopPropagation(); window.nauticFocusSondeurAlert(entry.gps); };
-   const marker = active && vector
-    ? new maplibregl.Marker({element:pin}).setLngLat([lon, lat]).addTo(vector)
-    : L.marker([lat, lon], {icon:L.divIcon({className:'sondeur-alert-icon',html:pin,iconSize:[24,24]})}).addTo(map);
-   alertMarkers.set(entry.time, marker);
-  }
- }
- window.nauticEvery(syncSondeurAlerts, 1000, true,true);
  window.addEventListener('nautic-chart-layers',event=>{
   const key=event.detail;
   if(key==='all'||key==='works'){signButton.hidden=!signsEnabled()||!signs.length;lastRender='';renderWorks();updateWorks();if(signsEnabled())updateSigns();}
-  if(key==='all'||key==='alerts')syncSondeurAlerts();
   if((key==='all'||key==='works'||key==='names'||key==='shops'||key==='transports'||key==='other')&&active&&vector)window.NauticChartLayers?.apply(vector);
  });
 

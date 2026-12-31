@@ -69,8 +69,8 @@
 
  const tr=fr=>root.NauticCatalog?.uiText(fr)??fr;
  // The quick switches are display gates, not changes to the detailed navigation
- // preferences. In particular, hiding a sounder alert never stops the sounder.
- const layersKey='nautic-map-quick-layers',layerKeys=['works','alerts','names','shops','transports','other'];
+ // preferences. The former cartographic sounder-alert slot is reserved.
+ const layersKey='nautic-map-quick-layers',layerKeys=['works','names','shops','transports','other'];
  let saved={};try{saved=JSON.parse(root.NauticAndroid?.readSetting?.(layersKey)||root.localStorage.getItem(layersKey)||'{}')||{};}catch(_){}
  // A new miscellaneous POI group must start hidden, including upgrades from 0.4.468.
  const enabled=Object.fromEntries(layerKeys.map(key=>[key,key==='other'?saved[key]===true:saved[key]!==false]));
@@ -143,7 +143,7 @@
  const colors=['#255b81','#a15149','#74623c','#247768','#714c77','#426b3e','#49657f','#665c80'];
  const quick=[
   ['works','mapQuickWorks','Ouvrages et panneaux fluviaux',glyph('<path d="M3 8h26M5 8v14m22-14v14M5 12l11 8 11-8M3 26q4-3 8 0t8 0t10 0"/><path d="M16 3v6"/>')],
-  ['alerts','mapQuickSounderAlerts','Points d’alerte du sondeur',glyph('<path d="M4 5h24M16 5v4M7 25l9-15 9 15zM16 16v4"/><circle cx="16" cy="23" r=".7"/>')],
+  null, // Slot 2: reserved; no alert glyph or action.
   ['names','mapQuickNames','Noms et lieux',glyph('<path d="M14 4h16v13H19l-5 5v-5M18 8h8M18 12h5M10 6a6 6 0 0 0-7 6c0 5 7 11 7 11s7-6 7-11"/><circle cx="10" cy="12" r="2"/>')],
   ['shops','mapQuickShops','Commerces',glyph('<path d="M2 5h5l4 15h15l4-11H8M10 24h17"/><circle cx="13" cy="27" r="2"/><circle cx="25" cy="27" r="2"/>')],
   ['transports','mapQuickTransports','Trains et transports',glyph('<rect x="7" y="3" width="18" height="22" rx="4"/><path d="M7 16h18M16 3v13M10 25l-4 5m16-5 4 5M10 29h12"/><circle cx="11" cy="21" r="1"/><circle cx="21" cy="21" r="1"/>')],
@@ -154,7 +154,7 @@
  function syncQuick(){
   for(const entry of quick){if(!entry||!entry[0])continue;const [key,id]=entry;const b=doc.getElementById(id);if(b){b.setAttribute('aria-pressed',String(enabled[key]));b.disabled=['names','shops','transports','other'].includes(key)&&['classic','none'].includes(wrap.dataset.nauticQuickChart);}wrap.classList.toggle('nautic-hide-'+key,!enabled[key]);}
  }
- root.NauticChartLayers={enabled:key=>enabled[key]!==false,apply,set(key,value){
+ root.NauticChartLayers={enabled:key=>key!=='alerts'&&enabled[key]!==false,apply,set(key,value){
   if(!layerKeys.includes(key))return;
   enabled[key]=value===true;
   try{root.localStorage.setItem(layersKey,JSON.stringify(enabled));root.NauticAndroid?.writeSetting?.(layersKey,JSON.stringify(enabled));}catch(_){}
@@ -163,7 +163,7 @@
  for(const [i,color] of colors.entries()){
   const entry=quick[i],b=entry?create(entry[1],()=>entry[4]?root.nauticAdjustMapPitch?.(entry[4]):root.NauticChartLayers.set(entry[0],!enabled[entry[0]])):reserve();
   b.style.setProperty('--lower-slot-color',color);
-  if(entry)b.innerHTML=entry[3];else b.textContent='+';
+  if(entry)b.innerHTML=entry[3];else {b.style.visibility='hidden';b.setAttribute('aria-hidden','true');}
   lower.append(b);
  }
  wrap.after(lower);

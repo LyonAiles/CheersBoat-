@@ -932,23 +932,25 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 
 /* Full chart compass: only the ring and ticks are drawn, leaving the map touchable. */
 #mapWrap #nauticCompassRose{position:absolute;inset:calc(var(--sondeur-toolbar-height,36px) + 10px) 9px calc(var(--nautic-readout-height,0px) + 22px);display:grid;place-items:center;z-index:4;pointer-events:none;overflow:hidden}
-#mapWrap #nauticCompassSource{white-space:normal;width:fit-content;max-width:100%;text-align:left;overflow-wrap:anywhere;font-size:10px;font-weight:600;text-shadow:0 1px 3px #001c30;color:#eaf8ff;background:#0b3145bb;border-radius:4px;padding:2px 6px}
-#mapWrap #nauticCompassSource{cursor:pointer;pointer-events:auto;min-height:26px;border:1px solid #6f9caa88;touch-action:manipulation}
+#mapWrap #nauticCompassSource{white-space:normal;width:fit-content;max-width:100%;text-align:left;overflow-wrap:anywhere;font-size:10px;font-weight:500;text-shadow:0 1px 3px #001c30;color:#eaf8ff;background:#0b31454d;border-radius:4px;padding:1px 4px}
+#mapWrap #nauticCompassSource{cursor:pointer;pointer-events:auto;min-height:20px;border:1px solid #6f9caa44;touch-action:manipulation}
 #mapWrap #nauticCompassRose[data-quality="missing"] svg{visibility:hidden}
-#mapWrap #nauticCompassSource[data-quality="low"],#nauticCompassCalibrationStatus[data-quality="low"]{color:#ffe49b;background:#463915ed;border-color:#ffc65c}
-#mapWrap #nauticCompassSource:is([data-quality="disturbed"],[data-quality="unreliable"]),#nauticCompassCalibrationStatus:is([data-quality="disturbed"],[data-quality="unreliable"]){color:#ffe3df;background:#632c2ded;border-color:#ff8f88}
+#mapWrap #nauticCompassSource[data-quality="low"]{color:#ffe49b;background:#46391559;border-color:#ffc65c66}
+#nauticCompassCalibrationStatus[data-quality="low"]{color:#ffe49b;background:#463915ed;border-color:#ffc65c}
+#mapWrap #nauticCompassSource:is([data-quality="disturbed"],[data-quality="unreliable"]){color:#ffe3df;background:#632c2d59;border-color:#ff8f8888}
+#nauticCompassCalibrationStatus:is([data-quality="disturbed"],[data-quality="unreliable"]){color:#ffe3df;background:#632c2ded;border-color:#ff8f88}
 #mapWrap #nauticCompassRose[data-quality="low"] .rose-turn{stroke:#ffe49b}
 #mapWrap #nauticCompassRose:is([data-quality="disturbed"],[data-quality="unreliable"]) .rose-turn{stroke:#ff8f88}
 #nauticCompassCalibration{padding:4px 2px;line-height:1.45}
 #nauticCompassCalibration .compass-calibration-eight{text-align:center;font-size:clamp(72px,24vw,128px);line-height:1;color:#a6e9f4}
 #nauticCompassCalibrationStatus{display:block;padding:9px 10px;border:1px solid #6594a5;border-radius:6px;color:#e0f6ff;background:#183c4d}
 #nauticCompassCalibrationStatus[data-quality="ok"]{color:#c8f7da;background:#17452e;border-color:#69c78d}
-#mapWrap #nauticCompassRose svg{opacity:.38;width:100%;height:100%;max-width:100%;max-height:100%;pointer-events:none;filter:drop-shadow(0 1px 1px #082a42)}
+#mapWrap #nauticCompassRose svg{opacity:.32;width:100%;height:100%;max-width:100%;max-height:100%;pointer-events:none;filter:drop-shadow(0 1px 1px #082a42)}
 /* Light map palettes: a subtle dark rim keeps the dial readable over pale buildings. */
 #mapWrap #nauticCompassRose .rose-degrees{display:none}
 #mapWrap #nauticCompassRose[data-degrees="true"] .rose-degrees{display:block}
 #mapWrap #nauticCompassRose .rose-degree{transform-box:fill-box;transform-origin:center;transform:rotate(var(--rose-degree-upright,0deg))}
-#mapWrap #nauticCompassRose[data-contrast="day"] svg{opacity:.76;filter:drop-shadow(0 0 1px #071e2b) drop-shadow(0 1px 1.1px #071e2be6)}
+#mapWrap #nauticCompassRose[data-contrast="day"] svg{opacity:.65;filter:drop-shadow(0 0 1px #071e2b) drop-shadow(0 1px 1.1px #071e2be6)}
 #mapWrap #nauticCompassRose[data-contrast="day"] .rose-turn text{stroke:#153044;stroke-width:1.6;paint-order:stroke fill;stroke-linejoin:round}
 #mapWrap #nauticCompassSource[hidden],#mapWrap.nautic-no-chart #nauticCompassSource,#mapWrap #nauticCompassRose[hidden],#mapWrap.nautic-no-chart #nauticCompassRose{display:none!important}
 #mapWrap #compass[role="button"]{cursor:pointer;touch-action:manipulation}
