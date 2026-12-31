@@ -43,7 +43,6 @@ final class WaterLevelDialog {
   }
  }
 
- static void refreshDaily() throws Exception {request("/rpc/actualiser_niveau_bateau",new JSONObject());}
  // The server decides in one transaction. Only the exact visible automatic
  // reading counts as a success; a nonzero manual observation is never replaced.
  enum PublishResult { CONFIRMED, ALREADY_FILLED, UNCONFIRMED }

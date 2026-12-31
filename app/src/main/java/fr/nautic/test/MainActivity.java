@@ -508,6 +508,7 @@ public class MainActivity extends Activity {
    new Thread(()->{String snapshot=NetworkDiagnostic.snapshot(getApplicationContext());if(!isDestroyed())js("nauticNetworkDiagnostic",snapshot);},"cheersboat-network-diagnostic").start();
   }
   @JavascriptInterface public String dailyWaterStatus(){return DailyWaterSampler.status();}
+  @JavascriptInterface public boolean dailyWaterActive(){return DailyWaterSampler.active();}
   @JavascriptInterface public boolean sonarDualWifiShouldOffer(){return DualWifiSonar.shouldOffer(MainActivity.this);}
   @JavascriptInterface public boolean sonarDualWifiSupported(){return DualWifiSonar.supported(MainActivity.this);}
   @JavascriptInterface public String sonarDualWifiStatus(){return DualWifiSonar.status();}
@@ -1051,7 +1052,7 @@ public class MainActivity extends Activity {
   });}
  }
  @Override protected void onResume(){
-  super.onResume();phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();DailyWaterSampler.foreground(this,sonarPhone);WatchService.foreground(this);WaterDailyReceiver.schedule(this,false);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
+  super.onResume();phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();DailyWaterSampler.foreground(this,sonarPhone);WatchService.foreground(this);WaterDailyReceiver.cancelLegacy(this);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");refreshDashboardPhone();
   updates.resume();

@@ -9,21 +9,18 @@ const $=id=>document.getElementById(id);
 const locationQuery=new URLSearchParams(location.search);
 const locationMode=['chatillon','gps','saved'].includes(locationQuery.get('mode'))?locationQuery.get('mode'):'chatillon';
 const isChatillon=locationMode==='chatillon';
-let locationReady=isChatillon,forecastGeneration=0,dailyWater=[],boatManual=[];
+let locationReady=isChatillon,forecastGeneration=0,boatManual=[];
 try{boatManual=JSON.parse(localStorage.getItem("monbateau_manual_boat_v1")||"[]");if(!Array.isArray(boatManual))boatManual=[];}catch{}
 try{local=JSON.parse(localStorage.getItem('monbateau_local_releves_v06')||'[]')}catch{}
 const saveLocal=()=>localStorage.setItem('monbateau_local_releves_v06',JSON.stringify(local));
 const fmt=v=>Number(v).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:3});
 const stamp=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'});
 $('measureDate').value=stamp();
-const virtualSource=source=>!['sondeur','sonar','sensor','real','measured','mesure'].includes(String(source||'').toLowerCase());
 const allMeasurements=()=>{
- // Daily summaries remain available, but a manual observation always takes
- // precedence on the same day. Test/carried values never overwrite observations.
+ // Only positive, explicitly observed shared values or password-entered manual records.
  const m=new Map();
- for(const x of dailyWater)m.set(x.date,{date:x.date,height:Number(x.average),minimum:Number(x.minimum),maximum:Number(x.maximum),virtual:virtualSource(x.source),source:x.source,finalized:x.finalized});
  if(isChatillon){
-  for(const x of official)if(Number(x.hauteur)>0)m.set(x.date,{date:x.date,height:Number(x.hauteur),local:false,source:x.source==='sondeur'?'sondeur':'manual'});
+  for(const x of official)if(['sondeur','manual'].includes(x.source)&&Number(x.hauteur)>0)m.set(x.date,{date:x.date,height:Number(x.hauteur),local:false,source:x.source});
   for(const x of local)if(Number(x.height)>0)m.set(x.date,{...x,local:true,source:'manual'});
  }else for(const x of boatManual)if(Number(x.height)>0)m.set(x.date,{...x,local:true,source:'manual'});
  return [...m.values()].filter(x=>Number.isFinite(x.height)&&x.height>0).sort((a,b)=>a.date.localeCompare(b.date));
@@ -33,26 +30,16 @@ async function fetchLevels(){
  if(levelsPending)return;levelsPending=true;const revision=manualRevision;
  try{
   const headers={apikey:KEY,'Content-Type':'application/json'};
-  const [historyResult,summaryResult]=await Promise.allSettled([
-   isChatillon?fetch(API+'?select=date,hauteur,source&order=date.asc',{headers,cache:'no-store'}):Promise.resolve({ok:true,json:async()=>[]}),
-   fetch(RPC_API+'actualiser_niveau_bateau',{method:'POST',headers,body:'{}'})
-  ]);
-  const history=historyResult.value,summary=summaryResult.value;
-  if(history?.ok){const d=await history.json();if(Array.isArray(d)&&revision===manualRevision)official=d;}
-  if(summary?.ok){const d=await summary.json();if(Array.isArray(d))dailyWater=d;}
-  else throw Error('Synthèse indisponible');
-  if(isChatillon&&!history?.ok)throw Error('Relevés manuels indisponibles');
-  const last=dailyWater.at(-1),automatic=official.filter(x=>x.source==='sondeur').sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
+  if(isChatillon){
+   const history=await fetch(API+'?select=date,hauteur,source&order=date.asc',{headers,cache:'no-store'});
+   if(!history.ok)throw Error('Relevés indisponibles');
+   const d=await history.json();if(Array.isArray(d)&&revision===manualRevision)official=d;
+  }
+  const automatic=isChatillon?official.filter(x=>x.source==='sondeur'&&Number(x.hauteur)>0).sort((a,b)=>a.date.localeCompare(b.date)).at(-1):null;
   const note=$('dailyWaterStatus');
-  if(automatic&&(!last||automatic.date>=last.date)){
-   note.textContent='Sondeur · relevé automatique vérifié · '+automatic.date.split('-').reverse().join('/')+' · '+fmt(automatic.hauteur)+' m.';
-  }else if(last){
-   note.textContent=(last.source==='test'?'TEST · valeur simulée':last.source==='carried'?'Complément virtuel · dernière donnée valide':virtualSource(last.source)?'Synthèse · source non confirmée':'Sondeur · mesure réelle')+
-    ' · minimum '+fmt(last.minimum)+' m · maximum '+fmt(last.maximum)+' m · moyenne '+fmt(last.average)+' m'+
-    (last.finalized?' · bilan de 20 h':' · bilan provisoire du jour')+'.';
-  }else note.textContent='En attente des synthèses de la sonde.';
+  note.textContent=automatic?'Sondeur · dernier relevé vérifié · '+automatic.date.split('-').reverse().join('/')+' · '+fmt(automatic.hauteur)+' m.':isChatillon?'En attente d’un relevé réel du sondeur.':'Relevés manuels uniquement pour cette position.';
   $('dbStatus').textContent=allMeasurements().length+' relevé(s) affiché(s).'+(!isChatillon&&boatManual.length?' · '+boatManual.length+' relevé(s) manuel(s) sur cet appareil.':'');
- }catch(e){$('dbStatus').textContent='Synthèse momentanément indisponible ; derniers relevés conservés.';}
+ }catch(e){$('dbStatus').textContent='Relevés momentanément indisponibles ; derniers relevés conservés.';}
  finally{levelsPending=false;$('water').closest('.waterCard').hidden=false;drawWater();updateToday();}
 }
 
@@ -86,7 +73,7 @@ function updateToday(){
   $('todayNote').textContent=locationReady?'Prévisions pour '+position.lat.toFixed(5)+', '+position.lon.toFixed(5)+'. Aucun niveau du canal de Châtillon n’est attribué à cette position.':'Position en attente.';
   return;
  }
- let m=allMeasurements().filter(p=>!p.virtual),last=m.at(-1);if(!last){$('todayLevel').textContent='—';$('todayNote').textContent='Aucun relevé réel disponible';return;}let first=m[0],week=nearestBefore(m,nextDay(last.date,-7)),total=first?last.height-first.height:NaN,d7=week?last.height-week.height:NaN,decline=averageDecline(m),threshold=[1.4,1.2,1].find(t=>last.height>t),days=threshold&&decline>0?Math.ceil((last.height-threshold)/decline):null,wind=Number(weather?.daily?.wind_gusts_10m_max?.[0]),min=Number(weather?.daily?.temperature_2m_min?.[0]),sunrise=weather?.daily?.sunrise?.[0]?.slice(11,16),sunset=weather?.daily?.sunset?.[0]?.slice(11,16),severity=last.height<=1||wind>=65?2:last.height<=1.2||wind>=50?1:0,colors=['#42a56b','#e0a33a','#cf5f58'],titles=['Situation calme','Vigilance conseillée','Situation critique'];$('todayCard').style.borderLeftColor=colors[severity];$('statusBuoy').style.background=colors[severity];$('todayTitle').textContent=titles[severity];$('todayLevel').textContent=fmt(last.height)+' m'+(last.date===stamp()?'':' · dernier relevé');$('todayDay').textContent=signedCm(total);$('todayWeek').textContent=signedCm(d7);$('todayThreshold').textContent=threshold?(days?`${threshold.toFixed(2).replace('.',',')} m · ${days} j`:`${threshold.toFixed(2).replace('.',',')} m`):'Sous 1,00 m';$('todayWind').textContent=Number.isFinite(wind)?`${Math.round(wind)} km/h ${windName(weather.daily.wind_direction_10m_dominant?.[0])}`:'—';$('todaySun').textContent=sunrise&&sunset?`${sunrise} · ${sunset}`:'—';$('todayNote').textContent=`Dernier relevé : ${last.date.split('-').reverse().join('/')} · évolution totale depuis le ${first.date.split('-').reverse().join('/')} : ${signedCm(total)}${Number.isFinite(min)&&min<=0?' · risque de gel':''}.`}
+ let m=allMeasurements(),last=m.at(-1);if(!last){$('todayLevel').textContent='—';$('todayNote').textContent='Aucun relevé réel disponible';return;}let first=m[0],week=nearestBefore(m,nextDay(last.date,-7)),total=first?last.height-first.height:NaN,d7=week?last.height-week.height:NaN,decline=averageDecline(m),threshold=[1.4,1.2,1].find(t=>last.height>t),days=threshold&&decline>0?Math.ceil((last.height-threshold)/decline):null,wind=Number(weather?.daily?.wind_gusts_10m_max?.[0]),min=Number(weather?.daily?.temperature_2m_min?.[0]),sunrise=weather?.daily?.sunrise?.[0]?.slice(11,16),sunset=weather?.daily?.sunset?.[0]?.slice(11,16),severity=last.height<=1||wind>=65?2:last.height<=1.2||wind>=50?1:0,colors=['#42a56b','#e0a33a','#cf5f58'],titles=['Situation calme','Vigilance conseillée','Situation critique'];$('todayCard').style.borderLeftColor=colors[severity];$('statusBuoy').style.background=colors[severity];$('todayTitle').textContent=titles[severity];$('todayLevel').textContent=fmt(last.height)+' m'+(last.date===stamp()?'':' · dernier relevé');$('todayDay').textContent=signedCm(total);$('todayWeek').textContent=signedCm(d7);$('todayThreshold').textContent=threshold?(days?`${threshold.toFixed(2).replace('.',',')} m · ${days} j`:`${threshold.toFixed(2).replace('.',',')} m`):'Sous 1,00 m';$('todayWind').textContent=Number.isFinite(wind)?`${Math.round(wind)} km/h ${windName(weather.daily.wind_direction_10m_dominant?.[0])}`:'—';$('todaySun').textContent=sunrise&&sunset?`${sunrise} · ${sunset}`:'—';$('todayNote').textContent=`Dernier relevé : ${last.date.split('-').reverse().join('/')} · évolution totale depuis le ${first.date.split('-').reverse().join('/')} : ${signedCm(total)}${Number.isFinite(min)&&min<=0?' · risque de gel':''}.`}
 async function riverTrend(code,id){try{let u=`https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr?code_entite=${code}&grandeur_hydro=H&size=300&sort=desc`,r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);let rows=(await r.json()).data||[];if(!rows.length)throw Error('Aucune mesure');let latest=Number(rows[0].resultat_obs)/1000,older=rows.at(-1)?Number(rows.at(-1).resultat_obs)/1000:null,delta=Number.isFinite(older)?latest-older:null;$(id).textContent=`${signedCm(delta)} · cote ${latest.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:3})} m`;return rows[0].date_obs}catch(e){$(id).textContent='Mesure indisponible';return null}}
 async function fetchRivers(){
  if(!locationReady)return;
@@ -104,14 +91,15 @@ async function fetchRivers(){
   return;
  }
  let dates=await Promise.all([riverTrend('K418001010','loireGien'),riverTrend('K193001010','loireNevers'),riverTrend('K365081001','allierCuffy')]),d=dates.find(Boolean);$('loireTrend').textContent=d?`Dernières observations : ${new Date(d).toLocaleString('fr-FR')} · évolution sur environ 24 h. Cotes relatives, distinctes du niveau du canal.`:'Consulte les stations officielles Vigicrues.'}
-function drawWater(){let m=allMeasurements(),shown=m,displayed=m.at(-1),last=m.filter(p=>!p.virtual).at(-1),daily=weather?.daily,decline=averageDecline(m),projected=[],baseline=[];if(last){let rainByDay=new Map((daily?.time||[]).map((day,i)=>[day,Number(daily.precipitation_sum?.[i])])),v=last.height,ref=v;for(let n=1;n<=(decline===0?15:180)&&v>.8;n++){let day=nextDay(last.date,n),rain=rainByDay.get(day);v-=decline;ref-=decline;if(decline>0&&Number.isFinite(rain))v+=rain/1000;projected.push({date:day,height:v});baseline.push({date:day,height:ref})}}let dates=[...new Set([...shown.map(x=>x.date),...projected.map(x=>x.date)])].sort();if(!dates.length){$('waterHint').textContent='Aucun relevé disponible.';return}let scroller=$('waterScroll'),canvasEl=$('water');canvasEl.style.width=(waterFitted?scroller.clientWidth:Math.max(scroller.clientWidth,dates.length*18))+'px';let {g,w,h}=canvas('water');
+function drawWater(){let m=allMeasurements(),shown=m,displayed=m.at(-1),last=displayed,daily=weather?.daily,decline=averageDecline(m),projected=[],baseline=[];if(last){let rainByDay=new Map((daily?.time||[]).map((day,i)=>[day,Number(daily.precipitation_sum?.[i])])),v=last.height,ref=v;for(let n=1;n<=(decline===0?15:180)&&v>.8;n++){let day=nextDay(last.date,n),rain=rainByDay.get(day);v-=decline;ref-=decline;if(decline>0&&Number.isFinite(rain))v+=rain/1000;projected.push({date:day,height:v});baseline.push({date:day,height:ref})}}let dates=[...new Set([...shown.map(x=>x.date),...projected.map(x=>x.date)])].sort();if(dates.length&&Date.parse(dates.at(-1))-Date.parse(dates[0])<3651*86400000){const end=dates.at(-1),start=dates[0];dates=[];for(let d=start;d<=end;d=nextDay(d))dates.push(d);}if(!dates.length){$('waterHint').textContent='Aucun relevé disponible.';return}let scroller=$('waterScroll'),canvasEl=$('water');canvasEl.style.width=(waterFitted?scroller.clientWidth:Math.max(scroller.clientWidth,dates.length*18))+'px';let {g,w,h}=canvas('water');
 let vals=[...shown,...projected,...baseline].map(x=>x.height),lo=Math.min(.5,...vals)-.06,hi=Math.max(2.2,...vals)+.09,L=39,R=10,T=20,B=37,W=w-L-R,H=h-T-B;let x=day=>L+(dates.indexOf(day)+.5)*W/dates.length,y=v=>T+(hi-v)/(hi-lo)*H;let sea=g.createLinearGradient(L,0,w-R,0);sea.addColorStop(0,'rgba(20,105,160,.27)');sea.addColorStop(1,'rgba(82,177,218,.08)');g.fillStyle=sea;g.fillRect(L,T+H*.52,W,H*.48);g.font='10px system-ui';for(let v=Math.ceil(lo*5)/5;v<=hi+.001;v+=.2){let yy=y(v);g.strokeStyle='#dbe9f1';g.beginPath();g.moveTo(L,yy);g.lineTo(w-R,yy);g.stroke();g.fillStyle='#385b70';g.fillText(v.toFixed(1),3,yy+4)}for(let [t,col] of [[1.4,'#d8a24b'],[1.2,'#d77f43'],[1,'#c56a61']]){if(t<lo||t>hi)continue;let crossing=projected.find(p=>p.height<=t),date=crossing?crossing.date.slice(8)+'/'+crossing.date.slice(5,7):'—';g.strokeStyle=col;g.setLineDash([4,4]);g.beginPath();g.moveTo(L,y(t));g.lineTo(w-R,y(t));g.stroke();g.setLineDash([]);g.fillStyle=col;g.font='700 10px system-ui';g.fillText(`${t.toFixed(2).replace('.',',')} m · ${date}`,L+4,y(t)-4)}dateTicks(g,dates,i=>L+(i+.5)*W/dates.length,h-10,11,!waterFitted);
 function line(points,color,opts={}){if(!points.length)return;g.beginPath();points.forEach((p,i)=>i?g.lineTo(x(p.date),y(p.height)):g.moveTo(x(p.date),y(p.height)));if(opts.fill){g.lineTo(x(points.at(-1).date),y(lo));g.lineTo(x(points[0].date),y(lo));g.closePath();g.fillStyle=opts.fill;g.fill();g.beginPath();points.forEach((p,i)=>i?g.lineTo(x(p.date),y(p.height)):g.moveTo(x(p.date),y(p.height)))}g.strokeStyle=color;g.lineWidth=opts.width||2.4;g.setLineDash(opts.dash?[6,5]:[]);g.stroke();g.setLineDash([]);if(opts.dots)for(let p of points){g.beginPath();g.arc(x(p.date),y(p.height),p.local?3.8:2.7,0,Math.PI*2);g.fillStyle=p.local?'#ec9e42':color;g.fill()}}
-for(let i=0;i<shown.length;i++){const p=shown[i];g.globalAlpha=p.virtual?.45:1;if(i)line([shown[i-1],p],'#687789');if(Number.isFinite(p.minimum)&&Number.isFinite(p.maximum)){g.strokeStyle='#687789';g.beginPath();g.moveTo(x(p.date),y(p.minimum));g.lineTo(x(p.date),y(p.maximum));g.stroke();}g.beginPath();g.arc(x(p.date),y(p.height),p.virtual?4:2.7,0,Math.PI*2);g.fillStyle='#687789';g.fill();g.globalAlpha=1;}if(projected.length){line([last,...projected],'#167ac3',{fill:'#268bd02b',width:2.8});line([last,...baseline],'#9ca6b0',{dash:true,width:1.8});g.setLineDash([3,5]);g.strokeStyle='#9baebb';g.beginPath();g.moveTo(x(last.date),T);g.lineTo(x(last.date),h-B);g.stroke();g.setLineDash([])}let today=stamp(),todayPoint=shown.find(p=>p.date===today)||projected.find(p=>p.date===today);if(todayPoint&&dates.includes(today)){let tx=x(today);g.strokeStyle='#163f58';g.lineWidth=1.4;g.setLineDash([2,3]);g.beginPath();g.moveTo(tx,T);g.lineTo(tx,h-B);g.stroke();g.setLineDash([]);let label=`Aujourd'hui ${today.slice(8)}/${today.slice(5,7)} · ${fmt(todayPoint.height)} m${todayPoint.virtual?' (estimé)':shown.includes(todayPoint)?'':' (prévu)'}`,tw=g.measureText(label).width+12,lx=Math.min(w-R-tw,Math.max(L,tx-tw/2));g.fillStyle='#163f58';g.font='700 10px system-ui';g.fillText(label,lx+6,T-6)}$('waterHint').textContent=displayed?`${displayed.virtual?'Dernière estimation':'Dernier relevé'} : ${displayed.date.split('-').reverse().join('/')} · ${fmt(displayed.height)} m · ${displayed.source==='manual'?'manuel · ':displayed.virtual?'estimé · ':'sondeur · '}${!last?'aucun relevé réel':decline>0?'baisse récente : '+(decline*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' cm/jour':'tendance stable ou en hausse : projection stable' }.`:'Aucun relevé.';if(displayed&&!scroller.dataset.positioned&&!waterFitted){scroller.scrollLeft=Math.max(0,x(displayed.date)-scroller.clientWidth*.18);scroller.dataset.positioned='1'}}
-function parseHeight(s){const text=String(s).trim().replace(',','.');if(!/^\d+(?:\.\d+)?$/.test(text))return null;const n=Number(text);return Number.isFinite(n)&&n>=0&&n<=5?n:null;}
+for(let i=0;i<shown.length;i++){const p=shown[i];if(i&&nextDay(shown[i-1].date)===p.date)line([shown[i-1],p],'#687789');if(Number.isFinite(p.minimum)&&Number.isFinite(p.maximum)){g.strokeStyle='#687789';g.beginPath();g.moveTo(x(p.date),y(p.minimum));g.lineTo(x(p.date),y(p.maximum));g.stroke();}g.beginPath();g.arc(x(p.date),y(p.height),2.7,0,Math.PI*2);g.fillStyle='#687789';g.fill();g.globalAlpha=1;}if(projected.length){line([last,...projected],'#167ac3',{fill:'#268bd02b',width:2.8});line([last,...baseline],'#9ca6b0',{dash:true,width:1.8});g.setLineDash([3,5]);g.strokeStyle='#9baebb';g.beginPath();g.moveTo(x(last.date),T);g.lineTo(x(last.date),h-B);g.stroke();g.setLineDash([])}let today=stamp(),todayPoint=shown.find(p=>p.date===today);if(dates.includes(today)){let tx=x(today);g.strokeStyle='#163f58';g.lineWidth=1.4;g.setLineDash([2,3]);g.beginPath();g.moveTo(tx,T);g.lineTo(tx,h-B);g.stroke();g.setLineDash([]);let label=`Aujourd'hui ${today.slice(8)}/${today.slice(5,7)} · ${todayPoint?fmt(todayPoint.height)+' m':'aucun relevé'}`,tw=g.measureText(label).width+12,lx=Math.min(w-R-tw,Math.max(L,tx-tw/2));g.fillStyle='#163f58';g.font='700 10px system-ui';g.fillText(label,lx+6,T-6)}$('waterHint').textContent=displayed?`Dernier relevé : ${displayed.date.split('-').reverse().join('/')} · ${fmt(displayed.height)} m · ${displayed.source==='manual'?'manuel · ':'sondeur · '}${!last?'aucun relevé réel':decline>0?'baisse récente : '+(decline*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' cm/jour':'tendance stable ou en hausse : projection stable' }.`:'Aucun relevé.';if(displayed&&!scroller.dataset.positioned&&!waterFitted){scroller.scrollLeft=Math.max(0,x(displayed.date)-scroller.clientWidth*.18);scroller.dataset.positioned='1'}}
+function parseHeight(s){const text=String(s).trim().replace(',','.');if(!/^\d+(?:\.\d+)?$/.test(text))return null;const n=Number(text);return Number.isFinite(n)&&n>0&&n<=5?n:null;}
 async function publishMeasurement(date,height){
  const button=$('addMeasure'),status=$('manualWaterStatus');if(button.disabled)return;button.disabled=true;button.textContent='Enregistrement…';status.textContent='';
  try{
+  if(localStorage.getItem('monbateau_admin_v065')!=='1')throw Error('Accès non déverrouillé');
   if(!isChatillon){
    // Weather may follow GPS or a saved point; the shared Châtillon bief
    // must never receive a measurement from another location.
@@ -119,7 +107,6 @@ async function publishMeasurement(date,height){
    localStorage.setItem('monbateau_manual_boat_v1',JSON.stringify(next));boatManual=next;
    $('measureHeight').value='';status.textContent='Relevé manuel enregistré sur cet appareil.';drawWater();updateToday();return;
   }
-  if(localStorage.getItem('monbateau_admin_v065')!=='1')throw Error('Accès non déverrouillé');
   const r=await fetch(WRITE_API,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({date,hauteur:height})});
   if(!r.ok)throw Error('HTTP '+r.status);
   // A successful HTTP POST is not enough: read the actual shared measurement.
@@ -132,18 +119,18 @@ async function publishMeasurement(date,height){
   if(!confirmed){status.textContent='Relevé transmis, mais vérification indisponible. La saisie est conservée.';return;}
   manualRevision++;
   local=local.filter(x=>x.date!==date);try{saveLocal();}catch(_){}
-  official=official.filter(x=>x.date!==date).concat({date,hauteur:height});
+  official=official.filter(x=>x.date!==date).concat({date,hauteur:height,source:'manual'});
   $('measureHeight').value='';status.textContent='Relevé manuel transmis et vérifié.';drawWater();updateToday();
  }catch(e){status.textContent="Le relevé n’a pas pu être enregistré. Vérifie la connexion ou l’espace de stockage, puis réessaie.";}
  finally{button.disabled=false;button.textContent='Enregistrer';}
 }
-$('addMeasure').onclick=()=>{const d=$('measureDate').value,v=parseHeight($('measureHeight').value);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||v===null){$('manualWaterStatus').textContent='Saisis une date et une hauteur valide entre 0 et 5 m.';return;}publishMeasurement(d,v);};
+$('addMeasure').onclick=()=>{const d=$('measureDate').value,v=parseHeight($('measureHeight').value);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||v===null){$('manualWaterStatus').textContent='Saisis une date et une hauteur valide supérieure à 0 et au maximum de 5 m.';return;}publishMeasurement(d,v);};
 $('measureHeight').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addMeasure').click();}});
 async function visitorHash(){let id=localStorage.getItem('monbateau_visiteur_v065');if(!id){id=crypto.randomUUID();localStorage.setItem('monbateau_visiteur_v065',id)}let bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id));return [...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 async function trackVisit(){if(localStorage.getItem('monbateau_admin_v065')==='1')return;try{let hash=await visitorHash();await fetch(VISIT_API+'?on_conflict=jour,visiteur_hash',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({jour:stamp(),visiteur_hash:hash})})}catch(e){console.warn('Comptage indisponible',e)}}
 function drawVisits(rows){let days=[];for(let n=29;n>=0;n--)days.push(nextDay(stamp(),-n));let values=days.map(d=>Number(rows.find(r=>r.jour===d)?.consultations||0)),{g,w,h}=canvas('visits'),L=28,R=8,T=13,B=30,W=w-L-R,H=h-T-B,max=Math.max(1,...values),dx=W/days.length;g.font='10px system-ui';for(let k=0;k<=2;k++){let v=Math.round(max*k/2),yy=T+H-v/max*H;g.strokeStyle='#e0eaf0';g.beginPath();g.moveTo(L,yy);g.lineTo(w-R,yy);g.stroke();g.fillStyle='#607786';g.fillText(String(v),3,yy+3)}values.forEach((v,i)=>{let bh=v/max*H;g.fillStyle='#2383ad';g.fillRect(L+i*dx+1,T+H-bh,Math.max(1,dx-2),bh)});g.fillStyle='#587082';g.textAlign='center';for(let i=0;i<days.length;i+=5)g.fillText(days[i].slice(8),L+(i+.5)*dx,h-10);g.textAlign='left'}
 async function loadVisitStats(){try{let headers={apikey:KEY,'Content-Type':'application/json'},[series,total]=await Promise.all([fetch(RPC_API+'statistiques_consultations',{method:'POST',headers,body:'{}'}),fetch(RPC_API+'nombre_consultations',{method:'POST',headers,body:'{}'})]);if(!series.ok||!total.ok)throw Error('statistiques indisponibles');let rows=await series.json(),count=await total.json();$('visitTotal').textContent=Number(count).toLocaleString('fr-FR');drawVisits(rows);$('visitStatus').textContent='Consultations quotidiennes des 30 derniers jours. Ce navigateur est désormais exclu.'}catch(e){$('visitStatus').textContent='Les consultations sont momentanément indisponibles.'}}
-function unlockEdit(){if($('editPassword').value==='xxx'){localStorage.setItem('monbateau_admin_v065','1');$('unlockBox').hidden=true;$('editPanel').hidden=false;$('waterVisitStats').hidden=false;$('measureHeight').focus();loadVisitStats()}else{$('unlockStatus').textContent='Mot de passe incorrect.';$('editPassword').select()}}
+function unlockEdit(){if($('editPassword').value==='xxx'){localStorage.setItem('monbateau_admin_v065','1');$('unlockBox').hidden=true;$('editPanel').hidden=false;$('waterVisitStats').hidden=!isChatillon;$('measureHeight').focus();if(isChatillon)loadVisitStats()}else{$('unlockStatus').textContent='Mot de passe incorrect.';$('editPassword').select()}}
 $('unlockEdit').onclick=unlockEdit;$('editPassword').addEventListener('keydown',e=>{if(e.key==='Enter')unlockEdit()});
 $('waterPast').onclick=()=>$('waterScroll').scrollTo({left:0,behavior:'smooth'});$('waterFuture').onclick=()=>{let s=$('waterScroll');s.scrollTo({left:s.scrollWidth-s.clientWidth,behavior:'smooth'})};$('waterFit').onclick=()=>{waterFitted=!waterFitted;$('waterFit').textContent=waterFitted?'Agrandir':'Ajuster';$('waterPast').hidden=waterFitted;$('waterFuture').hidden=waterFitted;delete $('waterScroll').dataset.positioned;drawWater()};
 $('refresh').onclick=()=>{if(locationMode==='gps')resolveLocation();else{refresh();fetchLevels();fetchRivers()}};
@@ -151,8 +138,7 @@ window.setInterval?.(()=>{if(!document.hidden)fetchLevels();},60000);
 document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)fetchLevels();});
 // Initialize manual controls before weather, GPS or sonar can fail.
 $('measureScope').textContent=isChatillon?'Relevé partagé du bief de Châtillon-sur-Loire.':'Relevé du bateau enregistré sur cet appareil, sans modifier les données du bief de Châtillon.';
-if(!isChatillon){$('unlockBox').hidden=true;$('editPanel').hidden=false;$('waterVisitStats').hidden=true;}
-else {let unlocked=false;try{unlocked=localStorage.getItem('monbateau_admin_v065')==='1';}catch(_){}if(unlocked){$('unlockBox').hidden=true;$('editPanel').hidden=false;$('waterVisitStats').hidden=false;loadVisitStats();}}
+{let unlocked=false;try{unlocked=localStorage.getItem('monbateau_admin_v065')==='1';}catch(_){}if(unlocked){$('unlockBox').hidden=true;$('editPanel').hidden=false;$('waterVisitStats').hidden=!isChatillon;if(isChatillon)loadVisitStats();}}
 let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{render();if(isChatillon&&!$('editPanel').hidden)loadVisitStats()},150)});trackVisit();resolveLocation();fetchLevels();
 
 function validPosition(lat,lon){return lat!==null&&lon!==null&&lat!==''&&lon!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lon))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lon))<=180;}
@@ -165,7 +151,7 @@ function showPosition(lat,lon){
 function resolveLocation(){
  document.querySelectorAll('[data-chatillon]').forEach(e=>e.hidden=!isChatillon);
  document.querySelector('h1 span').textContent=isChatillon?'· météo & bief':'· météo & alentours';
- $('boatVersion').textContent='TABLEAU DE BORD · VERSION 0.8.2'+(isChatillon?' · PK 191,8':'');
+ $('boatVersion').textContent='TABLEAU DE BORD · VERSION 0.8.3'+(isChatillon?' · PK 191,8':'');
  if(!isChatillon){
   $('riverTitle').textContent='📏 Cours d’eau proches de la position';
   $('todayEyebrow').textContent='MÉTÉO À LA POSITION CHOISIE';

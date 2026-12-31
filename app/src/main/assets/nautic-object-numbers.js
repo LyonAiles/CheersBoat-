@@ -645,6 +645,7 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_daily_water_active","translations":{"fr":"Relevé quotidien en cours","en":"Daily reading in progress","nl":"Dagelijkse meting bezig","it":"Misurazione quotidiana in corso","es":"Medición diaria en curso","de":"Tägliche Messung läuft"},"source":"DailyWaterSampler"},
   {"id":"ui_daily_water_waiting","translations":{"fr":"En attente du relevé","en":"Waiting for reading","nl":"Wachten op meting","it":"In attesa della misurazione","es":"En espera de la lectura","de":"Warten auf Messung"},"source":"DailyWaterSampler.java"},
   {"id":"ui_daily_water_disabled","translations":{"fr":"Relevé automatique désactivé","en":"Automatic reading disabled","nl":"Automatische meting uitgeschakeld","it":"Misurazione automatica disattivata","es":"Lectura automática desactivada","de":"Automatische Messung deaktiviert"},"source":"DailyWaterSampler.java"},
   {"id":"ui_daily_water_offset","translations":{"fr":"Correction de hauteur manquante","en":"Missing depth correction","nl":"Dieptecorrectie ontbreekt","it":"Correzione della profondità mancante","es":"Falta la corrección de profundidad","de":"Tiefenkorrektur fehlt"},"source":"DailyWaterSampler.java"},

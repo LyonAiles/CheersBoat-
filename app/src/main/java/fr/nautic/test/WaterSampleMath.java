@@ -3,7 +3,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Robust daily estimate; never used for navigation/sonar safety alarms. */
+/** Robust processing of physical sonar observations; never used for navigation/sonar safety alarms. */
 final class WaterSampleMath {
  static double median(List<Double> values){
   if(values.isEmpty())return Double.NaN;

@@ -3,11 +3,11 @@ const {JSDOM}=require('jsdom');
 // A real DOM catches queries accidentally scoped to the wrong subtree.
 const dom=new JSDOM('<!doctype html><html><body><div id="weatherCard"></div><div id="mapWrap"><button id="compass"></button><button id="nauticDestination"></button><button id="mapLayers"></button><button id="mapShops"></button><button id="aisTrafficStatus"></button><div id="mapGps"></div><button id="nauticTidalStatus"></button></div></body></html>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
 try {
- const w=dom.window,calls=[],sonarSounds=[];
+ const w=dom.window,calls=[],sonarSounds=[];let dailyActive=false;
  w.HTMLCanvasElement.prototype.getContext=()=>null;
  w.HTMLMediaElement.prototype.play=function(){sonarSounds.push(this.src);return Promise.resolve();};w.HTMLMediaElement.prototype.pause=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
- w.NauticAndroid={sonarPhoneReady(){calls.push('ready');},sonarPhoneConnect(enabled,beam){calls.push({enabled,beam});},sonarPhoneOptions(value){calls.push(JSON.parse(value));}};
+ w.NauticAndroid={dailyWaterActive(){return dailyActive;},sonarPhoneReady(){calls.push('ready');},sonarPhoneConnect(enabled,beam){calls.push({enabled,beam});},sonarPhoneOptions(value){calls.push(JSON.parse(value));}};
  const errors=[];w.addEventListener('error',event=>errors.push(event.error));
  w.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
  assert.deepEqual(calls,['ready'],'complete initialization reaches native bootstrap');
@@ -17,6 +17,16 @@ try {
  w.eval(fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8'));
  assert.equal(get('nauticMapToolbar').querySelectorAll('.chart-toolbar-slot').length,8);
  assert.equal(get('nauticMapToolbar').querySelectorAll('button:disabled').length,0);
+ assert.equal(get('dailySonarProgress').hidden,true);
+ dailyActive=true;w.document.dispatchEvent(new w.Event('visibilitychange'));
+ assert.equal(get('dailySonarProgress').hidden,false);
+ assert.equal(get('dailySonarProgress').textContent,'Relevé quotidien en cours');
+ assert.equal(get('dailySonarProgress').parentElement,get('sondeurToggle').parentElement);
+ assert(get('sondeurToggle').classList.contains('daily-sonar-active'));
+ dailyActive=false;w.document.dispatchEvent(new w.Event('visibilitychange'));
+ assert.equal(get('dailySonarProgress').hidden,true);assert(!get('sondeurToggle').classList.contains('daily-sonar-active'));
+ assert.deepEqual(calls,['ready'],'scheduled indicator never starts manual sonar or demo');
+
  let resumes=0;w.nauticResumeNavigation=()=>resumes++;const resume=get('nauticNavigationResume');assert.ok(resume);resume.click();assert.equal(resumes,1);assert.deepEqual(calls,['ready'],'resume button must not start sonar');
  const lower=get('nauticMapLowerToolbar');
  assert.equal(lower.previousElementSibling,get('mapWrap'),'lower row is outside the actual chart');

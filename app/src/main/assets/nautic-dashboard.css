@@ -1363,3 +1363,11 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 
 #sondeurWifiHelp{display:block;margin:8px auto 0;pointer-events:auto;font:inherit;padding:6px 12px}
 #sondeurWifiHelp[hidden]{display:none}
+
+/* Scheduled native acquisition: stays visible even when the sonar graph is closed. */
+#app #mapWrap #nauticMapToolbar .chart-toolbar-slot:has(> #sondeurToggle){position:relative}
+#app #mapWrap #nauticMapToolbar #sondeurToggle.daily-sonar-active{background:#a4192c!important;border-color:#ffc1bf!important;animation:daily-sonar-pulse 1s step-end infinite}
+@keyframes daily-sonar-pulse{50%{filter:brightness(.5)}}
+#dailySonarProgress{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);z-index:5;width:max-content;max-width:126px;padding:3px 5px;border-radius:4px;background:#741925;color:#fff4f4;font:600 10px/1.2 system-ui;text-align:center;pointer-events:none}
+#dailySonarProgress[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){#app #mapWrap #nauticMapToolbar #sondeurToggle.daily-sonar-active{animation:none}}

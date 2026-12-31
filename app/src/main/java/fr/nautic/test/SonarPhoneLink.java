@@ -20,7 +20,7 @@ final class SonarPhoneLink {
  void listener(Listener l){listener=l;}
  void backgroundListener(Listener l){backgroundListener=l;}
  private void deliver(String value){Listener daily=dailyListener;if(daily!=null)daily.event(value);Listener l=backgroundListener!=null?backgroundListener:listener;if(l!=null&&(daily==null||prefs().getBoolean("enabled",false)))l.event(value);}
- synchronized void dailyStart(Listener observer){dailyListener=observer;start();}
+ synchronized void dailyStart(Listener observer){dailyListener=observer;try{observer.event(payload(null,worker==null?"SEARCH":lastState).toString());}catch(Exception ignored){}start();}
  synchronized void dailyStop(){dailyListener=null;if(!prefs().getBoolean("enabled",false))stop();}
  private volatile SonarFrameBatch directDelivery;
  private volatile DatagramSocket socket;private volatile Thread worker;

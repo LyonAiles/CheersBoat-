@@ -107,3 +107,13 @@ assert.match(sonarLink,/put\("source","sonarphone"\)/);
 assert.match(sonarLink,/if\(dailyListener!=null&&\(!enabled\|\|requestedBeam[^}]+start\(\);[^}]+return;\s*\}\s*stop\(\)/,'display-only off keeps the daily receiver running');
 assert.match(sonarLink,/return fallback!=null\?fallback:routed;/,'a routed hotspot is allowed after a direct network');
 console.log('PASS native daily source isolation, independent acquisition and hotspot routing guards');
+
+assert.doesNotMatch(source,/actualiser_niveau_bateau/);
+assert.match(dailySource,/notice\(app,dueDay,Double.NaN,"Échec du relevé : "\+reason\)/);
+assert.match(dailySource,/DailyWaterFailure.sensor\(sensorState\)/);
+assert.match(dailySource,/DailyWaterFailure.transmission\(failure\)/);
+assert.match(dailySource,/if\(!DailyWaterSchedule.inStartWindow\(now,start\)\)\{[\s\S]*?fail\(reason\)/);
+assert.match(mainActivity,/dailyWaterActive\(\)/);
+const toolbar=fs.readFileSync('app/src/main/assets/nautic-map-toolbar.js','utf8');
+assert.match(toolbar,/dailyWaterActive/);assert.match(toolbar,/Relevé quotidien en cours/);
+assert.match(fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8'),/daily-sonar-pulse/);

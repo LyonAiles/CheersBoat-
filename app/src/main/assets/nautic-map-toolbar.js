@@ -39,6 +39,22 @@
   labels.push({button,label,name,id});
  }
  wrap.insertBefore(bar,wrap.firstChild);wrap.classList.add('nautic-chart-toolbar');
+ // Native scheduled measurement stays independent of the display/demo switch.
+ const dailyLabel=doc.createElement('small');dailyLabel.id='dailySonarProgress';dailyLabel.hidden=true;
+ dailyLabel.setAttribute('role','status');dailyLabel.setAttribute('aria-live','polite');
+ sonar.parentElement?.append(dailyLabel);sonar.setAttribute('aria-describedby',dailyLabel.id);
+ const updateDaily=()=>{
+  let active=false;
+  try{active=root.NauticAndroid?.dailyWaterActive?.()===true;}catch(_){}
+  if(active!==!dailyLabel.hidden){
+   sonar.classList.toggle('daily-sonar-active',active);dailyLabel.hidden=!active;
+   dailyLabel.textContent=active?(root.NauticCatalog?.uiText('Relevé quotidien en cours')||'Relevé quotidien en cours'):'';
+  }
+ };
+ if(typeof root.NauticAndroid?.dailyWaterActive==='function'){
+  updateDaily();root.setInterval(updateDaily,1000);doc.addEventListener('visibilitychange',updateDaily);
+ }
+
  const tr=fr=>root.NauticCatalog?.uiText(fr)??fr;
  // The quick switches are display gates, not changes to the detailed navigation
  // preferences. In particular, hiding a sounder alert never stops the sounder.
