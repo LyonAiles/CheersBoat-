@@ -835,6 +835,7 @@ applyAppearance();
 
 function settingsDialog(sounderSection=false){
  openModal(tr('Paramètres','Settings'),`<p class="muted">Fenêtre redimensionnable selon l’appareil.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option><option value="it">Italiano</option><option value="es">Español</option><option value="de">Deutsch</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide CheersBoat")}</button></div><h3>Diagnostic des ressources</h3>
+ <button type="button" id="settingStartupDiagnostic">${window.NauticCatalog?.uiText("Diagnostic de démarrage")||"Diagnostic de démarrage"}</button>
  <label>Fréquence de mesure<select class="nautic-select" id="settingResourceSample"><option value="0">Désactivée</option><option value="30">30 secondes</option><option value="60">1 minute</option><option value="300">5 minutes</option></select></label>
  <label>Période du graphique<select class="nautic-select" id="settingResourceHours"><option value="1">1 heure</option><option value="24">24 heures</option><option value="168">7 jours</option></select></label>
  <label>Diagnostic à l’accueil<select class="nautic-select" id="settingResourceCadence"><option value="always">À chaque ouverture</option><option value="daily">Une fois par jour</option><option value="weekly">Une fois par semaine</option><option value="never">Jamais</option></select></label>
@@ -1041,6 +1042,7 @@ function settingsDialog(sounderSection=false){
  const a=state.appearance;
  for(const [id,value] of [['settingLayout',a.layout],['settingTheme',a.theme],['settingBackground',a.background],['settingButtons',a.buttons]])get(id).value=value;
  const locale=window.NauticCatalog;
+ get('settingStartupDiagnostic').onclick=()=>{dialog.close();window.NauticStartupDiagnostics?.show?.();};
  get('settingResourceSample').value=String([0,30,60,300].includes(Number(state.resourceSampleSeconds??60))?Number(state.resourceSampleSeconds??60):60);
  get('settingResourceHours').value=String([1,24,168].includes(Number(state.resourceReportHours))?Number(state.resourceReportHours):24);
  get('settingResourceCadence').value=['always','daily','weekly','never'].includes(state.resourceReportCadence)?state.resourceReportCadence:'always';

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const base='app/src/main/assets/';
 const {style}=require('../../app/src/main/assets/nautic-offline-map.js');
-const {recorder}=require('../../app/src/main/assets/nautic-startup-diagnostics.js');
+const {recorder,phaseRecorder,summarizeBlocks}=require('../../app/src/main/assets/nautic-startup-diagnostics.js');
 const sandbox={window:{}};vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(base+'offline-world/data.js','utf8'),sandbox);
 vm.runInContext(fs.readFileSync(base+'offline-world/glyphs.js','utf8'),sandbox);
@@ -19,6 +19,11 @@ for(const [range,glyph] of Object.entries(sandbox.window.CheersBoatWorldGlyphs))
 let now=0;const r=recorder(()=>now,{local:true});r.begin('ui',0);now=500;r.begin('chart');now=800;r.begin('ais');now=1200;r.end('ui');now=5800;r.end('ais');r.work('AIS',0.3);r.work('AIS',0.3);now=23500;r.end('chart');now=24000;r.visible();
 const snap=r.snapshot();assert.equal(snap.duration,24000);assert.deepEqual(snap.rows.map(({id,ms})=>[id,ms]),[['ui',1200],['chart',23000],['ais',5000]]);assert.equal(snap.work.AIS,1);assert.equal(snap.config.local,true);now=30000;r.end('ais','failed');assert.equal(r.snapshot().rows.find(x=>x.id==='ais').ms,5000);
 assert.ok(snap.rows.reduce((a,x)=>a+x.ms,0)>snap.duration,'parallel spans need not sum to elapsed time');
+let clock=10;const phases=phaseRecorder(()=>clock);assert.equal(phases.snapshot(),null);phases.start();clock=25;phases.mark('lecture');clock=90;phases.mark('calcul');assert.deepEqual(phases.snapshot(),{ms:80,phases:[{label:'lecture',ms:15},{label:'calcul',ms:65}]});
+const entries=[{startTime:100,duration:50},{startTime:500,duration:23500},{startTime:25000,duration:80}];
+const blocks=summarizeBlocks(entries,7500,[{at:0,state:'visible'},{at:1000,state:'hidden'}]);
+assert.equal(blocks.count,3);assert.equal(blocks.before,1);assert.equal(blocks.crossing,1);assert.equal(blocks.after,1);assert.equal(blocks.max,23500);assert.deepEqual(blocks.longest,{startMs:500,endMs:24000,phase:'crossing',state:'changeant'});assert.equal(summarizeBlocks(entries,null).unknown,3);
+
 const vector=fs.readFileSync(base+'nautic-vector.js','utf8');
 assert.match(vector,/forceLocal\|\|diagnostic\?\.isolated\('local'\)\|\|navigator\.onLine===false/);
 assert.match(vector,/switchTo\(where,true\)/);
@@ -29,15 +34,23 @@ console.log('PASS local real world geometry, glyphs, styles, no remote URL, para
 const {JSDOM}=require('jsdom');
 const dom=new JSDOM('<body></body>',{url:'https://test.cheersboat.invalid',runScripts:'outside-only'});
 const w=dom.window;
-w.NauticAndroid={startupActivityElapsed:()=>1200,startupChartCacheStats:()=>'{"requests":4,"cache":3,"network":2,"errors":0,"headerMs":90}'};
+let copied='';
+w.NauticAndroid={copyStartupDiagnostic:text=>{copied=text;return true;},startupActivityElapsed:()=>1200,startupChartCacheStats:()=>'{"requests":4,"cache":3,"network":2,"errors":0,"headerMs":90}'};
 w.eval(fs.readFileSync(base+'nautic-startup-diagnostics.js','utf8'));
-const d=w.NauticStartupDiagnostics;d.begin('chart');d.stage('ais','gps');d.stage('ais','connecting');d.stage('ais','active');d.end('chart');
+const d=w.NauticStartupDiagnostics;d.vectorStart();d.vectorMark('Décodage des voies EuRIS');d.scriptDone('nautic-vector.js');d.begin('chart');d.stage('ais','gps');d.stage('ais','connecting');d.stage('ais','active');d.end('chart');
 assert.equal(w.document.getElementById('cheersboatStartupDiagnostic'),null);
 w.dispatchEvent(new w.Event('nauticstartupmap'));
 const panel=w.document.getElementById('cheersboatStartupDiagnostic');
-assert.ok(panel.open);assert.match(panel.textContent,/Ouverture réelle/);assert.match(panel.textContent,/AIS · connexion au flux/);assert.match(panel.textContent,/4 requêtes/);
+assert.equal(panel.hidden,false);assert.match(panel.textContent,/Ouverture réelle/);assert.match(panel.textContent,/AIS · connexion au flux/);assert.match(panel.textContent,/4 requêtes/);assert.match(panel.textContent,/Carte · détail du script/);assert.match(panel.textContent,/Décodage des voies EuRIS : \d+ ms/);assert.match(panel.textContent,/nautic-vector.js : \d+ ms/);
 const checks=panel.querySelectorAll('input');assert.equal(checks.length,4);checks[0].checked=true;checks[0].dispatchEvent(new w.Event('change'));assert.equal(d.isolated('local'),false,'test isolation applies next launch only');assert.equal(JSON.parse(w.localStorage.getItem('cheersboat-startup-isolation-v1')).local,true);
-w.dispatchEvent(new w.Event('pagehide'));
-const history=JSON.parse(w.localStorage.getItem('cheersboat-startup-reports-v1'));assert.equal(history.length,1);assert.equal(history[0].config.local,false);assert.equal(history[0].cache.requests,4);assert.ok(history[0].duration>=0);
+assert.equal(panel.querySelector('[data-section="vector"]').open,false);
+panel.querySelector('#cheersboatCopyDiagnostic').click();
+assert.match(copied,/Décodage des voies EuRIS : \d+ ms/,'copy includes closed nested sections');assert.match(copied,/nautic-vector.js : \d+ ms/);assert.match(copied,/Isoler au prochain démarrage : Fond mondial local/);assert.match(copied,/Configuration mesurée : normal/);assert.match(panel.textContent,/Rapport copié/);
+panel.querySelector('#cheersboatCloseDiagnostic').click();assert.equal(panel.hidden,true);
+w.dispatchEvent(new w.Event('nauticstartupmap'));assert.equal(panel.hidden,true,'automatic refresh must not reopen a closed report');
+w.dispatchEvent(new w.Event('pagehide'));assert.equal(panel.hidden,true);d.show();assert.equal(panel.hidden,false);assert.equal(checks[0].checked,true,'reopening must preserve the next-launch setting');
+panel.querySelector('[data-section="vector"]').open=true;panel.querySelector('#cheersboatCopyDiagnostic').click();assert.equal(panel.querySelector('[data-section="vector"]').open,true,'copy must preserve open sections');assert.match(copied,/Historique \(1\)/);
+
+const history=JSON.parse(w.localStorage.getItem('cheersboat-startup-reports-v1'));assert.equal(history.length,1);assert.equal(history[0].config.local,false);assert.equal(history[0].cache.requests,4);assert.equal(history[0].vector.phases[0].label,'Décodage des voies EuRIS');assert.ok(history[0].vector.remainingMs>=0);assert.ok(history[0].duration>=0);
 dom.window.close();
 console.log('PASS report appears after chart visibility, preserves timing configuration, cache metrics and local history');

@@ -494,6 +494,16 @@ public class MainActivity extends Activity {
  public class Bridge {
   @JavascriptInterface public long startupActivityElapsed(){return Math.max(0,android.os.SystemClock.elapsedRealtime()-startupActivityAt);}
   @JavascriptInterface public String startupChartCacheStats(){return chartResourceCache==null?"{}":chartResourceCache.stats();}
+  // Called only by the explicit Copy all button in the startup report.
+  @JavascriptInterface public boolean copyStartupDiagnostic(String text){
+   if(text==null||text.isEmpty()||text.length()>200000)return false;
+   try{
+    android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+    if(clipboard==null)return false;
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic CheersBoat",text));
+    return true;
+   }catch(Exception e){return false;}
+  }
   @JavascriptInterface public void compassLocation(double lat,double lon,double altitude,double accuracy,long time){
    runOnUiThread(()->{if(deviceCompass!=null)deviceCompass.updateLocation(lat,lon,altitude,accuracy,time);});
   }

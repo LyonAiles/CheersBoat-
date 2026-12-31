@@ -1,10 +1,11 @@
 /* Explicit chart selection; failures leave the background clear. */
 (()=>{
+ const diagnostic=window.NauticStartupDiagnostics;
+ diagnostic?.vectorStart?.();
  const $=id=>document.getElementById(id),native=window.NauticAndroid,W=window.NauticWaterways,I=window.NauticWorkIcons;
  const read=()=>{try{return JSON.parse(native?.readSetting('nautic-extensions')||localStorage.getItem('nautic-extensions')||'{}');}catch(_){return {};}};
  const palette=value=>['liberty','bright','positron','dark','fiord'].includes(value)?value:'liberty';
  let vectorPalette=null,vectorSatellite=false,vectorRaster=null,vectorLocal=false;
- const diagnostic=window.NauticStartupDiagnostics;
  let options={...read(),mapPalette:window.nauticActivePalette?.()||'liberty'},vector=null,loading=null,failed=false,active=false,request=0,cache=null,data=null,lastQuery=0,busy=false,lastList=[],lastRender='',lastCamera=null,lastWorksCompute=0;
  let selectedMapPoint=null,selectedWorkPoint=null,localTileEntries=new Map(),workRegions=[],workMoveTimer=null;
  // Hide the current overlay before either map camera starts moving, including
@@ -506,6 +507,7 @@
   finally{refreshWorks.disabled=false;refreshWorks.textContent='↻';}
  };
 
+ diagnostic?.vectorMark?.('Interface carte et préparation');
  const tripKey='nautic-last-trip-v1', networkKey='nautic-trip-network-v1';
  const calc=window.NauticTrip, notices=window.NauticNotices;
  const archiveKey='nautic-saved-trips-v1';
@@ -537,6 +539,7 @@
   }
  }catch(_){}
  const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
+ diagnostic?.vectorMark?.('Lecture des archives et avis VNF');
  let routeState=restoreTrip(), selection=null, tripRequest=null, lastSave=0,pendingCityDeparture=null;
  const formatKm=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
  const formatPk=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:3});
@@ -564,10 +567,12 @@
   lastSave=Date.now();
  }
 
+ diagnostic?.vectorMark?.('Restauration du trajet');
  const arrivalLimit=5000;
  const fairways=window.NauticEuris?.network(window.NauticEurisRows||[])||[];
  delete window.NauticEurisRows;
  const euris=window.NauticEuris;
+ diagnostic?.vectorMark?.('Décodage des voies EuRIS');
  const fairwayCatalog=euris?.catalog(fairways);
  let impactSnapshot=window.NauticEurisSeed||{},impacts=[],impactPending=false,checkedScopes='',impactCheckedAt=0,eurisStatus='';
  const accessible=window.NauticAccessible;
@@ -657,6 +662,7 @@
    $('dialog').close();updateAccessible();renderTrip();
   };
  }
+ diagnostic?.vectorMark?.('Index EuRIS et gabarits');
  const impactCacheKey='nautic-euris-route-impacts';
  const impactMetaKey=impactCacheKey+'-verification';
  let impactVerifiedAt=0,impactFromMemory=false;
@@ -671,7 +677,9 @@
    }
   }
  }catch(_){}
+ diagnostic?.vectorMark?.('Lecture des avis EuRIS mémorisés');
  if(euris)impacts=euris.compile(impactSnapshot,fairwayCatalog,calc);
+ diagnostic?.vectorMark?.('Calcul des avis EuRIS');
  function routeImpacts(trip){
   return euris?.matching(trip,impacts,fairwayCatalog,calc)||[];
  }
@@ -1362,8 +1370,10 @@
  };
  window.addEventListener('pagehide',()=>{if(routeState)saveTrip()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&routeState)saveTrip()});
+ diagnostic?.vectorMark?.('Préparation des fonctions trajet');
  renderTrip();
  updateAccessible();
+ diagnostic?.vectorMark?.('Rendu du trajet et gabarits');
  function routeData(){return {type:'FeatureCollection',features:points.length>1?[{type:'Feature',geometry:{type:'LineString',coordinates:points.map(p=>[p.lon,p.lat])},properties:{}}]:[]};}
  const pendingSignIcons=new WeakMap();
  function signIconCode(item){
@@ -1982,6 +1992,7 @@
   })();
   return worksTask;
  }
+ diagnostic?.vectorMark?.('Préparation des couches, AIS et ouvrages');
  const signCacheKey='nautic-sign-cache-v2';
  let signCache=[],signs=[],signRequest=null,signStatus='idle',signError='',signCoverage={complete:0,total:0};
  // RPP de l’Erdre, article 21 : un panneau à messages variables à chaque entrée.
@@ -2006,10 +2017,12 @@
   },false);
  }
 
+ diagnostic?.vectorMark?.('Décodage des panneaux locaux');
  try{
   const cached=JSON.parse(localStorage.getItem(signCacheKey)||'null');
   if(Array.isArray(cached))signCache=cached.filter(entry=>entry?.bounds&&Array.isArray(entry.items));
  }catch(_){}
+ diagnostic?.vectorMark?.('Lecture du cache des panneaux');
  // The old viewport cache is retained as a fallback; new sign cells are permanent.
  const signMemory=new Map(),signRefresh=new Set(),signRetry=new Map();
  let nextSignLookupAt=0;
@@ -2511,5 +2524,7 @@
   const c=vector.getCenter();return {lat:c.lat,lon:((c.lng+180)%360+360)%360-180,manual:window.nauticMapFreePan===true,moving:vector.isMoving()||window.nauticMapInteracting};
  };
  window.nauticVectorStatus=()=>({active,failed,engine:navigationMapEngine(options.mapEngine)});
+ diagnostic?.vectorMark?.('Préparation finale et interactions');
  settings(options);
+ diagnostic?.vectorMark?.('Application des réglages');
 })();
