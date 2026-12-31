@@ -1104,6 +1104,15 @@
   fitPoints([{lat:origin.lat-dy,lon:origin.lon-dx},{lat:origin.lat+dy,lon:origin.lon+dx}]);
   return true;
  };
+ window.nauticFitShopRoutes=(origin,targets,routes)=>{
+  if(!validPoint(origin)||(!active||!vector)&&!map)return false;
+  const points=[origin,...targets,...routes.flatMap(route=>[route.segments[0].a,...route.segments.map(seg=>seg.b)])].filter(validPoint);
+  if(points.length<2)return false;
+  const project=window.nauticMapPOIProject,width=wrap.clientWidth,height=wrap.clientHeight;
+  const allVisible=width>0&&height>0&&typeof project==='function'&&points.every(p=>{const q=project(p);return q&&q.x>=45&&q.x<=width-45&&q.y>=45&&q.y<=height-45;});
+  if(!allVisible){window.nauticShopsAreaView?.(true);fitPoints(points);}
+  return true;
+ };
  // Cover the actual visible corners, including the long diagonal in portrait.
  window.nauticShopViewportRadius=origin=>{
   if(!validPoint(origin)||!wrap.clientWidth||!wrap.clientHeight)return null;
