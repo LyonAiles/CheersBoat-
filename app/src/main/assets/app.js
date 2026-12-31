@@ -437,7 +437,7 @@ function onPos(result){
  prev=p;
  if(now-weatherAt>600000)loadWeather();
 }
-function startGps(){if(watchId!==null)return;if(!navigator.geolocation){$('connection').textContent='GPS non pris en charge';return}$('connection').textContent='Recherche GPS…';watchId=navigator.geolocation.watchPosition(onPos,e=>{$('connection').textContent='GPS : '+e.message}, {enableHighAccuracy:true,maximumAge:1000,timeout:20000})}
+function startGps(){if(watchId!==null)return;if(!navigator.geolocation){$('connection').textContent='GPS non pris en charge';window.nauticStartupStage?.('gps','failed');return}$('connection').textContent='Recherche GPS…';window.nauticStartupStage?.('gps','search');watchId=navigator.geolocation.watchPosition(onPos,e=>{$('connection').textContent='GPS : '+e.message;window.nauticStartupStage?.('gps','failed')}, {enableHighAccuracy:true,maximumAge:1000,timeout:20000})}
 const displayUnits=()=>window.NauticUnits;
 function renderSpeedUnits(){
  const u=displayUnits(),v=u?.value(speed,'km/h')??speed;
@@ -463,19 +463,19 @@ window.nauticWeatherSkyReading=weatherSkyReading;
 async function loadWeather(){
  if(window.nauticFlightPriority)return;
  if(window.nauticDataUpdating)return;
- if(!latest||windBusy)return;windBusy=true;
+ if(!latest||windBusy)return;windBusy=true;window.nauticStartupStage?.('weather','loading');
  try{
   const requestedLocation={lat:latest.lat,lon:latest.lon};
   const u=`https://api.open-meteo.com/v1/forecast?latitude=${requestedLocation.lat}&longitude=${requestedLocation.lon}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,weather_code,is_day&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation,weather_code&forecast_hours=12&timeformat=unixtime&timezone=auto&wind_speed_unit=kmh`;
   const r=await fetch(u);if(!r.ok)throw Error('Réseau');
-  const data=await r.json();weather=data.current;weatherForecast=data.hourly;weatherLocation=requestedLocation;weatherAt=Date.now();
+  const data=await r.json();weather=data.current;weatherForecast=data.hourly;weatherLocation=requestedLocation;weatherAt=Date.now();window.nauticStartupStage?.('weather','ready');
   window.dispatchEvent(new CustomEvent('nautic-weather-updated',{detail:weatherSkyReading()}));
   renderWeatherUnits();
   weatherReadout('windDirection',Number.isFinite(weather.wind_direction_10m)?['N','NE','E','SE','S','SO','O','NO'][Math.round(((weather.wind_direction_10m%360+360)%360)/45)%8]:'—');
 
   const angle=(weather.wind_direction_10m+180-(heading??0))%360;$('windArrow').style.transform=`rotate(${angle}deg)`;
   updateWindCountdown();
- }catch(e){weatherReadout('weatherTime','Météo indisponible · toucher pour réessayer');const box=$('localWeatherForecast');if(box&&!weatherForecast)box.textContent=weatherUiText('Météo indisponible. Vérifie la connexion, puis rouvre le panneau.')}
+ }catch(e){window.nauticStartupStage?.('weather','failed');weatherReadout('weatherTime','Météo indisponible · toucher pour réessayer');const box=$('localWeatherForecast');if(box&&!weatherForecast)box.textContent=weatherUiText('Météo indisponible. Vérifie la connexion, puis rouvre le panneau.')}
  finally{windBusy=false}
 }
 // A wind arrow is a data overlay, not a control or a default compass direction.

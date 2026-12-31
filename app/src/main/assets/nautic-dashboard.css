@@ -1100,8 +1100,14 @@ html.nautic-startup #app #mapWrap.nautic-no-chart #nauticMapToolbar :is(#compass
 html.nautic-welcome-only #mapWrap :is(#map,#nauticVectorMap,#mapFallback,#aisTakeoff,#nauticMapScale,.mapFoot,#nauticMapReadouts){visibility:hidden!important}
 html.nautic-welcome-only #mapWrap :is(#map,#nauticVectorMap) *{visibility:hidden!important}
 
-#mapWrap #nauticStartupIntro #nauticStartupLoading{position:absolute;top:50%;left:0;right:0;transform:translateY(-50%);display:block;color:#e3f7fd;text-align:center;font-size:clamp(10px,2.4vw,16px)}
-#mapWrap #nauticStartupIntro:not(.nautic-welcome-waiting) #nauticStartupLoading{top:29%}
+#mapWrap #nauticWelcomeLower{position:absolute;left:0;right:0;top:calc(50% + clamp(31px,5vw,47px));bottom:3%;display:flex;flex-direction:column;align-items:stretch;gap:3px;overflow:auto;overscroll-behavior:contain;pointer-events:auto}
+#mapWrap #nauticStartupIntro #nauticStartupLoading{display:block;color:#e3f7fd;text-align:center;font:600 clamp(11px,2.5vw,16px)/1.2 system-ui}
+#mapWrap #nauticStartupStages{display:flex;flex-direction:column;gap:1px;color:#c5dfe8;font:500 clamp(9px,2.25vw,13px)/1.2 system-ui;pointer-events:none}
+#mapWrap .startup-stage-row{display:flex;justify-content:center;flex-wrap:wrap;gap:1px 9px}
+#mapWrap #nauticStartupStages [data-state=ready],#mapWrap #nauticStartupStages [data-state=active],#mapWrap #nauticStartupLoading[data-state=ready]{color:#8be2bb}
+#mapWrap #nauticStartupStages :is([data-state=failed],[data-state=refused]),#mapWrap #nauticStartupLoading[data-state=failed]{color:#ffb5a2}
+#mapWrap #nauticStartupIntro.nautic-welcome-waiting #nauticWelcomeLower{top:20%;bottom:20%;justify-content:center;align-items:center}
+
 #mapWrap #nauticStartupIntro #nauticStartupLoading[hidden]{display:none!important}
 html.nautic-resume-attention #nauticNavigationResume{animation:nautic-startup-pulse 1.4s ease-in-out infinite}
 @keyframes nautic-startup-pulse{0%,100%{opacity:1;box-shadow:0 0 0 2px #ff725e}50%{opacity:.42;box-shadow:0 0 0 3px #ff725e,0 0 12px #fb6348}}
@@ -1154,7 +1160,8 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 #app #mapWrap #mapRaceRecenter{position:absolute;box-sizing:border-box;z-index:751;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;right:auto;bottom:auto;border:1px solid #6da0b5;border-radius:10px;color:#e1f6ff;font-size:19px;line-height:1}
 #app #mapWrap #mapRaceRecenter[hidden]{display:none!important}
 
-#mapWrap .nautic-welcome-gallery{position:absolute;left:0;right:0;top:calc(50% + 45px);bottom:3%;overflow:auto;overscroll-behavior:contain;pointer-events:auto}
+#mapWrap .nautic-welcome-gallery{flex:none;min-width:0;overflow:auto;overscroll-behavior:contain;pointer-events:auto}
+#mapWrap .nautic-welcome-gallery[hidden]{display:none!important}
 #mapWrap .nautic-welcome-choices{display:flex;align-items:flex-start;gap:12px;width:max-content;max-width:none;min-width:100%;justify-content:center;padding:3px 4px;box-sizing:border-box}
 #mapWrap #nauticWelcomeRaces{display:contents}
 #mapWrap #nauticStartupIntro .nautic-welcome-race{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;width:clamp(76px,20vw,108px);min-height:44px;margin:0;padding:0 2px 3px;border:0;border-radius:0;background:transparent;box-shadow:none;color:#e3f7fd;font:500 clamp(10px,2.6vw,12px)/1.2 sans-serif;text-shadow:0 1px 3px #051726;pointer-events:auto;appearance:none}
@@ -1165,7 +1172,7 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 #mapWrap .nautic-race-entry-logo[hidden],#mapWrap .nautic-welcome-race-mark[hidden]{display:none!important}
 #mapWrap .nautic-welcome-race-label{overflow-wrap:anywhere;white-space:normal;text-align:center}
 #mapWrap #nauticWelcomeRaces small{font-size:9px;font-weight:400;opacity:.8}
-#mapWrap #nauticStartupIntro.nautic-welcome-waiting > :not(#nauticStartupLoading,#nauticWelcomeRetry){display:none!important}
+#mapWrap #nauticStartupIntro.nautic-welcome-waiting > :not(#nauticWelcomeLower){display:none!important}
 
 /* Welcome tide clock: independent of the map projection, no navigation arrow. */
 #mapWrap #nauticWelcomeTide{position:absolute;left:4%;right:4%;bottom:3%;pointer-events:none}
@@ -1173,7 +1180,7 @@ html.nautic-startup #mapWrap :is(#mapBoat,#windWidget,#nauticCompassRose,#nautic
 #mapWrap .nautic-welcome-tide-track{position:relative;height:clamp(18px,4vh,24px);overflow:hidden;border:1px solid #6da0b5;border-radius:20px;background:#368ed0a8;box-shadow:inset 0 1px 5px #0a263999}
 #mapWrap .nautic-welcome-tide-bubble{position:absolute;inset-block:0;width:71.111%;border-radius:100px;pointer-events:none}
 #mapWrap .nautic-welcome-tide-label{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-shadow:0 1px 3px #07293c;font:600 11px/1 sans-serif}
-#mapWrap #nauticStartupIntro:has(#nauticWelcomeTide:not([hidden])) .nautic-welcome-gallery{bottom:calc(3% + 32px)}
+#mapWrap #nauticStartupIntro:has(#nauticWelcomeTide:not([hidden])) #nauticWelcomeLower{bottom:calc(3% + 32px)}
 
 /* Keep the outgoing globe frame visible until the incoming palette is ready. */
 #nauticVectorMap.nautic-palette-dissolve .maplibregl-canvas{visibility:hidden!important}
@@ -1349,7 +1356,7 @@ html.nautic-startup #nauticCompassSource{visibility:hidden!important}
 #mapWrap .nautic-welcome-brand strong{white-space:nowrap;font-size:clamp(28px,8vw,54px)}
 #mapWrap .nautic-welcome-brand small{max-width:100%;white-space:normal}
 
-#mapWrap #nauticWelcomeRetry{position:absolute;top:calc(50% + 24px);left:50%;transform:translateX(-50%);pointer-events:auto;padding:8px 18px;font-size:14px;color:#e3f7fd;background:#16475c;border:1px solid #6da0b5;border-radius:8px}
+#mapWrap #nauticWelcomeRetry{align-self:center;pointer-events:auto;padding:8px 18px;font-size:14px;color:#e3f7fd;background:#16475c;border:1px solid #6da0b5;border-radius:8px}
 #mapWrap #nauticWelcomeRetry[hidden]{display:none!important}
 
 #mapRotate360.nautic-rotation-warning{color:#ffdc91!important;background:#793e38!important;box-shadow:inset 0 0 0 2px #ffae72;}
@@ -1371,3 +1378,16 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 #dailySonarProgress{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);z-index:5;width:max-content;max-width:126px;padding:3px 5px;border-radius:4px;background:#741925;color:#fff4f4;font:600 10px/1.2 system-ui;text-align:center;pointer-events:none}
 #dailySonarProgress[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){#app #mapWrap #nauticMapToolbar #sondeurToggle.daily-sonar-active{animation:none}}
+
+/* One static, compact diagnostic above the welcome logo (share action stays at right). */
+#mapWrap #nauticWelcomeResources{position:absolute;left:0;right:clamp(72px,25%,104px);bottom:calc(100% + 6px);display:flex;flex-direction:column;gap:2px;box-sizing:border-box;padding:4px 6px;border:1px solid #6b9aab70;border-radius:7px;background:#082a3bd9;color:#e3f7fd;text-align:left;text-shadow:none;font:10px/1.2 system-ui;overflow:hidden}
+#mapWrap #nauticWelcomeResources[hidden],#mapWrap #nauticWelcomeResources [hidden]{display:none!important}
+#mapWrap #nauticWelcomeResources .resource-title{font-weight:650;font-size:clamp(10px,2.4vw,14px)}
+#mapWrap #nauticWelcomeResources .resource-values{font-size:clamp(10px,2.3vw,13px);display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px}
+#mapWrap #nauticWelcomeResources .resource-cpu{color:#71e6e9}
+#mapWrap #nauticWelcomeResources .resource-ram{color:#f3c776}
+#mapWrap #nauticWelcomeResources canvas{display:block;width:100%;height:clamp(28px,6.6vh,52px)}
+#mapWrap #nauticWelcomeResources .resource-note{color:#b4d6e0}
+@media (max-height:500px){#mapWrap #nauticWelcomeResources{gap:1px;padding:2px 4px;font-size:9px}#mapWrap #nauticWelcomeResources canvas{height:25px}#mapWrap #nauticWelcomeResources .resource-title,#mapWrap #nauticWelcomeResources .resource-values{font-size:10px}}
+
+@media (max-height:500px){#mapWrap #nauticWelcomeLower{gap:2px;top:calc(50% + 30px)}#mapWrap #nauticStartupStages{font-size:9px}#mapWrap .nautic-welcome-choices{padding-top:1px}}

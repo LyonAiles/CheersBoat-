@@ -235,7 +235,7 @@ public class MainActivity extends Activity {
  private NotesPad notesPad;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
- @Override protected void onPause(){updates.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);DailyWaterSampler.paused();js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
+ @Override protected void onPause(){updates.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);DailyWaterSampler.paused();ResourceMonitor.foreground(this,false);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -832,9 +832,11 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public boolean writeSetting(String key,String value){
    boolean saved=getSharedPreferences("nautic_settings",MODE_PRIVATE).edit().putString(key,value).commit();
-   if(saved&&"nautic-extensions".equals(key))DailyWaterSampler.settingsChanged();
+   if(saved&&"nautic-extensions".equals(key)){DailyWaterSampler.settingsChanged();ResourceMonitor.settingsChanged();}
    return saved;
   }
+  @JavascriptInterface public void requestResourceReport(int request){ResourceMonitor.report(MainActivity.this,request,value->runOnUiThread(()->{if(!isDestroyed()&&web!=null)js("nauticResourceReport",value);}));}
+  @JavascriptInterface public void resourceReportShown(){ResourceMonitor.shown(MainActivity.this);}
   @JavascriptInterface public String versionName(){
    try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
    catch(Exception e){return "?";}
@@ -1052,7 +1054,7 @@ public class MainActivity extends Activity {
   });}
  }
  @Override protected void onResume(){
-  super.onResume();phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();DailyWaterSampler.foreground(this,sonarPhone);WatchService.foreground(this);WaterDailyReceiver.cancelLegacy(this);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
+  super.onResume();ResourceMonitor.foreground(this,true);phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();DailyWaterSampler.foreground(this,sonarPhone);WatchService.foreground(this);WaterDailyReceiver.cancelLegacy(this);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");refreshDashboardPhone();
   updates.resume();

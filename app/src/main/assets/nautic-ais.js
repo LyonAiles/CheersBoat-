@@ -203,7 +203,17 @@
  window.addEventListener('resize',positionStatus);window.addEventListener('nautic-language-change',()=>{report();draw();});
  function distanceLabel(id=null){const candidates=id?[rows.get(id)].filter(Boolean):[...rows.values()].filter(r=>Date.now()-r.time<=300000&&C.valid(fix)&&C.distance(r,fix)<=10000);const distances=candidates.map(r=>M.measure(r,minimumMove)).filter(m=>m.moving).map(m=>m.distance);return distances.length?'Entre relevés ≈ '+Math.round(distances.reduce((a,b)=>a+b,0)/distances.length)+' m':'Entre relevés : en attente de déplacement ≥ '+minimumMove+' m';}
  function intervalLabel(){const seconds=cadence.mean();return seconds===null?'Rafraîch. moy. : en mesure':'Rafraîch. moy. ≈ '+(seconds<60?Math.max(1,Math.round(seconds))+' s':(seconds/60).toLocaleString('fr-FR',{maximumFractionDigits:1})+' min');}
- function report(){const entries=journalEntries(),now=Date.now(),active=phase.startsWith('Flux actif'),race=raceActive();const communityStatus=window.NauticCommunity?.status()||'';status.hidden=(!enabled&&!race&&!communityStatus)||!foreground||document.hidden||(!race&&!C.valid(fix)&&!remoteCenter&&!communityStatus)||wrap.classList.contains('nautic-no-chart');
+ function startupStatus(){
+  if(!enabled)return 'off';
+  if(!foreground||document.hidden)return 'paused';
+  if(!C.valid(fix))return 'gps';
+  if(phase.startsWith('Flux actif')&&stream)return 'active';
+  if(phase==='Flux refusé')return 'refused';
+  if(phase.startsWith('Connexion interrompue'))return 'failed';
+  if(phase==='Connexion…'||phase==='Arrêté')return 'connecting';
+  return 'failed';
+ }
+ function report(){window.nauticStartupStage?.('ais',startupStatus());const entries=journalEntries(),now=Date.now(),active=phase.startsWith('Flux actif'),race=raceActive();const communityStatus=window.NauticCommunity?.status()||'';status.hidden=(!enabled&&!race&&!communityStatus)||!foreground||document.hidden||(!race&&!C.valid(fix)&&!remoteCenter&&!communityStatus)||wrap.classList.contains('nautic-no-chart');
   const moved=entries.filter(confirmedMove),recent=moved.filter(entry=>now-entry.time<=300000).length,older=moved.length-recent,mean=intervalLabel().replace('Rafraîch. moy. : ','').replace('Rafraîch. moy. ≈ ','≈ ');
   const compact=race?window.NauticRace.title+' · '+raceRows().filter(r=>r.raceVisible&&vesselVisible(r)).length+'/'+window.NauticRace.fleet.length+' · '+uiCaption(window.NauticRace.phase()):remoteCenter?'AIS distant · '+radiusKm+' km · '+remoteEntries().filter(vesselVisible).length+' pos. · '+remotePhase:'AIS · '+(radiusKm>10?radiusKm+' km · ':'')+(active?visibleVessels.size+' pos. · '+recent+' mouv.'+(declaredCount?' · '+declaredCount+' décl.':'')+(older?' · '+older+' anc.':'')+' · '+mean:phase);
   const combined=communityStatus?(communityStatus+(enabled||race?' · '+compact:'')):compact;if(window.NauticUI?.setReadout)window.NauticUI.setReadout(statusLabel,combined);else if(statusLabel.nodeValue!==combined)statusLabel.nodeValue=combined;
