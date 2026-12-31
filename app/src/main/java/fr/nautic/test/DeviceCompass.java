@@ -23,15 +23,15 @@ final class DeviceCompass implements SensorEventListener {
  private final Handler handler=new Handler(Looper.getMainLooper());
  private final int[] candidates={Sensor.TYPE_ROTATION_VECTOR,Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR};
  private int selected=-1;
- private long lastGood,lastEvent,selectedAt;
+ private long lastHeading,lastEvent,selectedAt;
  private final Runnable watchdog=new Runnable(){@Override public void run(){
   if(!running)return;
   long now=SystemClock.elapsedRealtime();
   if(selected<0)send("unavailable",null,false);
-  else if(disturbed(now))send("disturbed",null,false);
-  else if(now-selectedAt>=5000&&(lastGood==0||now-lastGood>5000)){
+  else if(now-selectedAt>=5000&&(lastHeading==0||now-lastHeading>5000)){
    // A registered vector sensor is not proof that it actually delivers a
-   // reliable absolute heading. Try the alternate sensor, then raw sensors.
+   // calculable absolute heading. Try the alternate sensor, then raw sensors.
+   // Poor accuracy is not a silent sensor: keep receiving it for calibration.
    int previous=selected;
    if(hasCandidate(previous+1)){
     if(!select(previous+1))select(previous);
@@ -73,7 +73,7 @@ final class DeviceCompass implements SensorEventListener {
  private boolean select(int from){
   if(manager==null)return false;
   manager.unregisterListener(this);rotation=null;selected=-1;
-  haveGravity=haveMagnetic=vertical=false;lastGood=lastEvent=lastSent=fieldMeasured=0;fieldStrengthMicrotesla=Double.NaN;selectedAt=SystemClock.elapsedRealtime();
+  haveGravity=haveMagnetic=vertical=false;lastHeading=lastEvent=lastSent=fieldMeasured=0;fieldStrengthMicrotesla=Double.NaN;selectedAt=SystemClock.elapsedRealtime();
   for(int i=from;i<candidates.length;i++){
    Sensor candidate=manager.getDefaultSensor(candidates[i]);
    if(candidate!=null&&manager.registerListener(this,candidate,SensorManager.SENSOR_DELAY_UI)){rotation=candidate;selected=i;break;}
@@ -131,15 +131,10 @@ final class DeviceCompass implements SensorEventListener {
   long now=SystemClock.elapsedRealtime();
   if(now-lastSent<200)return;
   lastSent=now;
-  if(disturbed(now)){send("disturbed",null,false);return;}
-  if(accuracy<=SensorManager.SENSOR_STATUS_UNRELIABLE){send("unreliable",null,false);return;}
-  if(rotation!=null&&type==Sensor.TYPE_ROTATION_VECTOR&&event.values.length>=5){
-   float uncertainty=event.values[4];
-   if(!Float.isNaN(uncertainty)&&!Float.isInfinite(uncertainty)&&uncertainty>=0){
-    if(uncertainty>Math.toRadians(25)){send("unreliable",null,false);return;}
-    if(uncertainty>Math.toRadians(12))accuracy=SensorManager.SENSOR_STATUS_ACCURACY_LOW;
-   }
-  }
+  // Report the available sensor reading even when its accuracy is poor.
+  // Its quality is carried separately; it never becomes a navigation heading.
+  double uncertainty=rotation!=null&&type==Sensor.TYPE_ROTATION_VECTOR&&event.values.length>=5?event.values[4]:Double.NaN;
+  String quality=CompassNorth.quality(disturbed(now),accuracy,uncertainty);
   // Screen top in world east/north axes. If held upright, use the rear
   // camera axis instead: the direction in which the user points the phone.
   int display=activity.getWindowManager().getDefaultDisplay().getRotation();
@@ -153,8 +148,8 @@ final class DeviceCompass implements SensorEventListener {
   double degrees=(Math.toDegrees(Math.atan2(east,north))+360)%360;
   if(!Double.isFinite(degrees)){send("unreliable",null,false);return;}
   if(earthField!=null)degrees=CompassNorth.trueHeading(degrees,earthField.getDeclination());
-  lastGood=now;
-  send(accuracy==SensorManager.SENSOR_STATUS_ACCURACY_LOW?"low":"ok",degrees,vertical);
+  lastHeading=now;
+  send(quality,degrees,vertical);
  }
  private void send(String status,Double heading,boolean vertical){
   try{sink.send(new JSONObject().put("status",status).put("heading",heading==null?JSONObject.NULL:heading).put("vertical",vertical).put("trueNorth",earthField!=null).toString());}catch(Exception ignored){}

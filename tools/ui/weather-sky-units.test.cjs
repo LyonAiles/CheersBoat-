@@ -95,17 +95,22 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
   const box=w.$('localWeatherForecast'),north=w.$('compass'),rose=w.$('nauticCompassRose');
   assert.equal(rose.dataset.degrees,'true');assert.equal(rose.querySelectorAll('.rose-degree').length,12);assert.equal(rose.querySelectorAll('.rose-degree')[11].textContent,'330°');w.nauticSetCompassDegrees(false);assert.equal(rose.dataset.degrees,'true');
   assert.equal(rose.dataset.contrast,'day');w.nauticCompassContrast('dark');assert.equal(rose.dataset.contrast,'night');w.nauticCompassContrast('fiord');assert.equal(rose.dataset.contrast,'night');w.nauticCompassContrast('liberty');assert.equal(rose.dataset.contrast,'day');
-  assert.equal(rose.hidden,false);assert.equal(north.getAttribute('aria-pressed'),'true');w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
-  w.nauticDeviceHeading(JSON.stringify({status:'ok',heading:270}));assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)');assert.match(w.$('nauticCompassSource').textContent,/270°/);assert.equal(north.style.transform,'rotate(-123deg)','chart arrow remains independent of phone heading');
-  w.nauticNorthBearing(123);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-270 150 150)','map rotation must not override device heading');
-  w.nauticDeviceHeading({status:'low',heading:45});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');assert.match(w.$('nauticCompassSource').textContent,/précision faible/);
-  w.nauticDeviceHeading({status:'unreliable',heading:null});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');assert.match(w.$('nauticCompassSource').textContent,/Orientation de la carte/);
-  assert.match(w.$('nauticCompassSource').textContent,/non fiable/);
-  w.nauticDeviceHeading({status:'unavailable',heading:null});assert.match(w.$('nauticCompassSource').textContent,/indisponible/);
-  w.nauticGpsCompassCourse(90);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-90 150 150)');assert.match(w.$('nauticCompassSource').textContent,/Cap GPS/);
-  w.nauticDeviceHeading({status:'ok',heading:25});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-25 150 150)');
-  w.nauticDeviceHeading({status:'silent',heading:null});assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-90 150 150)');
-  w.nauticGpsCompassCourse(null);assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
+  assert.equal(rose.hidden,false);assert.equal(north.getAttribute('aria-pressed'),'true');w.nauticNorthBearing(123);const dial=rose.querySelector('.rose-turn'),readout=w.$('nauticCompassSource');assert.equal(dial.getAttribute('transform'),null,'no synthetic north without sensor');assert.equal(rose.dataset.quality,'missing');assert.equal(north.style.transform,'rotate(-123deg)');
+  w.nauticDeviceHeading(JSON.stringify({status:'ok',heading:270}));assert.equal(dial.getAttribute('transform'),'rotate(-270 150 150)');assert.match(readout.textContent,/270°/);assert.equal(north.style.transform,'rotate(-123deg)','chart arrow remains independent of phone heading');
+  w.nauticNorthBearing(180);assert.equal(dial.getAttribute('transform'),'rotate(-270 150 150)','map rotation must not override device heading');
+  w.nauticDeviceHeading({status:'low',heading:45});assert.equal(dial.getAttribute('transform'),'rotate(-45 150 150)');assert.match(readout.textContent,/≈ 45°.*Précision faible/);assert.equal(rose.dataset.quality,'low');
+  w.nauticDeviceHeading({status:'disturbed',heading:81});assert.equal(dial.getAttribute('transform'),'rotate(-81 150 150)');assert.match(readout.textContent,/≈ 81°.*Perturbation magnétique/);assert.equal(readout.dataset.quality,'disturbed');
+  w.nauticDeviceHeading({status:'unreliable',heading:90});assert.equal(dial.getAttribute('transform'),'rotate(-90 150 150)');assert.match(readout.textContent,/non fiable/);
+  w.nauticDeviceHeading({status:'unreliable',heading:null});assert.equal(dial.getAttribute('transform'),null);assert.equal(rose.dataset.quality,'missing');assert.match(readout.textContent,/non fiable/);
+  w.nauticDeviceHeading({status:'unavailable',heading:null});assert.match(readout.textContent,/indisponible/);assert.equal(dial.getAttribute('transform'),null);
+  assert.equal(w.nauticGpsCompassCourse,undefined,'GPS course cannot drive phone compass');
+  const calibration=d.createElement('div');d.body.append(calibration);w.modal=(title,body)=>{calibration.dataset.title=title;calibration.innerHTML=body;};readout.click();assert.equal(calibration.dataset.title,'Étalonner la boussole');assert.match(calibration.textContent,/huit lentement/);assert.match(calibration.textContent,/indisponible/);
+  w.nauticDeviceHeading({status:'low',heading:10});assert.equal(w.$('nauticCompassCalibrationStatus').dataset.quality,'low');assert.match(w.$('nauticCompassCalibrationStatus').textContent,/Précision faible/);
+  // Capture the real timeout callback without waiting four seconds.
+  const realTimeout=w.setTimeout;let expiry;w.setTimeout=(fn,ms)=>{assert.equal(ms,4000);expiry=fn;return 0;};w.nauticDeviceHeading({status:'ok',heading:25,trueNorth:true});w.setTimeout=realTimeout;
+  assert.equal(dial.getAttribute('transform'),'rotate(-25 150 150)');assert.match(readout.textContent,/Nord vrai/);assert.equal(w.$('nauticCompassCalibrationStatus').dataset.quality,'ok');assert.match(w.$('nauticCompassCalibrationStatus').textContent,/signalée par Android/);
+  expiry();assert.equal(dial.getAttribute('transform'),null);assert.equal(rose.dataset.quality,'missing');assert.match(readout.textContent,/sans réponse/);assert.equal(w.$('nauticCompassCalibrationStatus').dataset.quality,'missing');
+  w.nauticNorthBearing(350);assert.equal(dial.getAttribute('transform'),null,'no frozen or chart-sourced dial');assert.equal(north.style.transform,'rotate(-350deg)');calibration.remove();
   north.click();assert.ok(rose.hidden);assert.ok(w.$('nauticCompassSource').hidden);assert.equal(w.localStorage.getItem('nautic-compass-rose'),'false');north.click();assert.ok(!rose.hidden);assert.ok(!w.$('nauticCompassSource').hidden);
   for(const [lang,required,absent] of [
    ['nl',['Regen','Wind 12 km/h, uit 198°','windstoten 23 km/h','neerslag over de periode','Bron Open-Meteo','Lokale tijd van het apparaat.'],['Pluie','précipitations','provenance','actualisé']],
@@ -115,7 +120,7 @@ console.log('PASS actual weather sky, switch in 37, no demo or particles, persis
    for(const phrase of required)assert.ok(box.textContent.includes(phrase),lang+': '+phrase+' '+box.textContent);
    for(const phrase of absent)assert.ok(!box.textContent.includes(phrase),lang+': unexpected '+phrase);
    assert.equal(rose.querySelector('[data-rose-cardinal="3"]').textContent,lang==='fr'?'O':'W');
-   assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),'rotate(-123 150 150)');
+   assert.equal(rose.querySelector('.rose-turn').getAttribute('transform'),null);
   }
   // Legacy false scale preference is ignored. Never show a misleading
   // scale when there is no chart or projected distance is unavailable.
