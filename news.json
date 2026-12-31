@@ -2,7 +2,7 @@
   "version": 1,
   "race": "sydney-hobart-2026",
   "source": "https://www.rolexsydneyhobart.com/race/2026/results/",
-  "asOf": "2026-12-31T14:40:00+00:00",
+  "asOf": "2026-12-31T21:10:00+00:00",
   "leaders": [
     "Tribeca LOYAL",
     "InfoTrack",
@@ -497,18 +497,16 @@
     {
       "name": "Navy One",
       "rank": 80,
-      "lat": -43.0,
-      "lon": 147.38333333333333,
-      "speed": 6.4,
-      "course": 346.0
+      "finished": true,
+      "finishRank": 80
     },
     {
       "name": "Titoki (DH)",
       "rank": 81,
-      "lat": -42.56666666666667,
-      "lon": 148.63333333333333,
-      "speed": 8.2,
-      "course": 177.0
+      "lat": -43.21666666666667,
+      "lon": 148.15,
+      "speed": 6.1,
+      "course": 239.0
     },
     {
       "name": "Abracadabra",
