@@ -840,9 +840,12 @@ function settingsDialog(sounderSection=false){
  <p class="muted">CPU : pourcentage d’un cœur ; RAM : mémoire PSS du processus. Échelles distinctes. Le réseau est mesuré pendant les périodes actives. Les mesures restent sur cet appareil.</p>
  <h3>Hauteur d’eau automatique</h3>
  <label>Correction de hauteur d’eau (cm)<input id="settingDailyWaterOffset" type="text" inputmode="decimal" placeholder="Ex. 25" value="${esc(state.dailyWaterOffsetCm??'')}"></label>
- <label><input id="settingDailyWaterEnabled" type="checkbox" ${state.dailyWaterEnabled===true?'checked':''}> Relevé quotidien · bief de Châtillon</label>
+ <label><input id="settingDailyWaterEnabled" type="checkbox" ${state.dailyWaterEnabled===true?'checked':''}> Relevé quotidien automatique</label>
  <label>Heure du relevé<input id="settingDailyWaterTime" type="time" required value="${esc(state.dailyWaterTime||'18:00')}"></label>
+ <label>Baisse de profondeur déclenchant l’alerte (cm)<input id="settingDailyWaterDropCm" type="number" min="0.1" max="100" step="0.1" inputmode="decimal" value="${esc(state.dailyWaterDropCm??2)}"></label>
  <p class="muted">Une seule prise de 30 secondes.</p>
+ <p class="muted">Surveillance obligatoire sous 2,50 m ; toutes les 2 heures sous 2 m. Notification à la première baisse, alarme si elle se poursuit au relevé suivant.</p>
+ <p id="settingDailyWaterProtection" class="muted" role="status"></p>
  <p id="settingDailyWaterStatus" class="muted" role="status"></p>
  <p id="settingDailyWaterPermissions" class="muted" role="status" hidden></p>
  <button type="button" id="settingDailyWaterAlarmPermission" hidden>Autoriser les alarmes exactes</button>
@@ -961,6 +964,14 @@ function settingsDialog(sounderSection=false){
  const refreshDailyStatus=()=>{try{
   const catalog=window.NauticCatalog,tx=value=>catalog?.uiText(value)||value;
   const value=native?.dailyWaterStatus?.();if(value&&dailyStatus)dailyStatus.textContent=tx(value);
+  const protection=JSON.parse(native?.dailyWaterProtectionInfo?.()||'{}'),protectionStatus=get('settingDailyWaterProtection');
+  if(protectionStatus&&typeof protection.enabled==='boolean'){
+   const parts=[];
+   if(Number.isFinite(protection.depth))parts.push(tx('Dernière profondeur réelle')+' : '+protection.depth.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:3})+' m');
+   parts.push(tx(protection.enabled?(protection.rapid?'Toutes les 2 heures':protection.forced?'Quotidien · obligatoire':'Quotidien'):'Surveillance désactivée'));
+   if(protection.enabled&&protection.nextAt>0)parts.push(tx('Prochain relevé')+' : '+new Date(protection.nextAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}));
+   protectionStatus.textContent=parts.join(' · ');
+  }
   const permissions=JSON.parse(native?.dailyWaterPermissions?.()||'{}');
   if(typeof permissions.exact==='boolean'&&typeof permissions.notifications==='boolean'){
    permissionStatus.hidden=false;
@@ -1136,6 +1147,9 @@ function settingsDialog(sounderSection=false){
   state.dailyWaterOffsetCm=correctionInput?correction:null;
   const dailyWaterTime=get('settingDailyWaterTime').value;
   if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(dailyWaterTime)){alert('Choisis une heure de relevé valide.');return;}
+  const dropInput=get('settingDailyWaterDropCm').value.trim().replace(',','.'),drop=Number(dropInput);
+  if(!dropInput||!Number.isFinite(drop)||drop<.1||drop>100){alert(window.NauticCatalog?.uiText('Saisis un seuil de baisse entre 0,1 et 100 cm.')||'Saisis un seuil de baisse entre 0,1 et 100 cm.');return;}
+  state.dailyWaterDropCm=drop;
   state.dailyWaterTime=dailyWaterTime;
   state.dailyWaterEnabled=dailyWaterOn;
   state.boatLocation={mode:boatMode,lat:get('settingBoatLat').value.trim()?boatLat:null,lon:get('settingBoatLon').value.trim()?boatLon:null};

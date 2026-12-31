@@ -25,4 +25,23 @@ public class DailyWaterScheduleTest {
   assertFalse(DailyWaterSchedule.windowFinished(target,target+29999));
   assertTrue(DailyWaterSchedule.windowFinished(target,target+30000));
  }
+ private long at(int day,int hour,int minute){
+  java.util.Calendar c=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Paris"));c.clear();c.set(2026,11,day,hour,minute);return c.getTimeInMillis();
+ }
+ @Test public void rapidProtectionUsesTwoHourSlotsAndOnlyOnePrimarySlot(){
+  long t=at(30,18,0);
+  DailyWaterSchedule.Slot first=DailyWaterSchedule.plan(t,"18:00",true,"");
+  assertTrue(first.primary);assertEquals(t,first.at);
+  DailyWaterSchedule.Slot next=DailyWaterSchedule.plan(t+1000,"18:00",true,first.key);
+  assertFalse(next.primary);assertEquals(at(30,20,0),next.at);
+  DailyWaterSchedule.Slot midnight=DailyWaterSchedule.plan(at(30,23,30),"18:00",true,next.key);
+  assertEquals(at(31,0,0),midnight.at);assertEquals("2026-12-31",midnight.day);
+  assertFalse(midnight.primary);
+ }
+ @Test public void noCatchupBetweenSlotsAndReturnToDailyWhenDepthRecovers(){
+  assertEquals(at(30,20,0),DailyWaterSchedule.plan(at(30,18,15),"18:00",true,"").at);
+  assertEquals(at(31,18,0),DailyWaterSchedule.plan(at(30,20,15),"18:00",false,"").at);
+  assertEquals(at(30,18,0),DailyWaterSchedule.plan(at(30,17,59),"18:00",false,"").at);
+  assertEquals(at(30,16,8),DailyWaterSchedule.plan(at(30,16,7),"18:08",true,"").at);
+ }
 }

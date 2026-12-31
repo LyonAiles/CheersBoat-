@@ -41,9 +41,16 @@ final class SonarPhoneLink {
  synchronized void start(){
   if(worker!=null||(!prefs().getBoolean("enabled",false)&&dailyListener==null))return;
   rateAt=0;receivedHz=0;lastState="";
+  final DepthProtectionPolicy.ManualWindow manualWindow=new DepthProtectionPolicy.ManualWindow();
   directDelivery=new SonarFrameBatch(samples->{
    if(worker==null)return;
    delivered+=samples.size();
+   if(dailyListener==null&&prefs().getBoolean("enabled",false)){
+    for(SonarFrameBatch.Sample sample:samples){
+     double depth=manualWindow.add(sample.time,sample.reading.hasEcho?sample.reading.rangeMetres:Double.NaN);
+     if(DepthProtectionPolicy.real(depth))DailyWaterSampler.manualDepth(context,depth,sample.time);
+    }
+   }else manualWindow.clear();
    try{
     JSONObject o=payload(samples.get(samples.size()-1).reading,lastState);JSONArray values=new JSONArray();
     for(SonarFrameBatch.Sample sample:samples)values.put(new JSONObject().put("depth",sample.reading.hasEcho?sample.reading.rangeMetres:JSONObject.NULL).put("time",sample.time));
