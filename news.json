@@ -2,7 +2,7 @@
   "version": 1,
   "race": "sydney-hobart-2026",
   "source": "https://www.rolexsydneyhobart.com/race/2026/results/",
-  "asOf": "2026-12-30T23:50:00+00:00",
+  "asOf": "2026-12-31T06:00:00+00:00",
   "leaders": [
     "Tribeca LOYAL",
     "InfoTrack",
@@ -429,108 +429,98 @@
       "finishRank": 68
     },
     {
-      "name": "Inner Circle",
+      "name": "Magellan",
       "rank": 69,
-      "lat": -42.93333333333333,
-      "lon": 147.38333333333333,
-      "speed": 4.3,
-      "course": 324.0
+      "finished": true,
+      "finishRank": 69
+    },
+    {
+      "name": "Inner Circle",
+      "rank": 70,
+      "finished": true,
+      "finishRank": 70
     },
     {
       "name": "Wild Oats",
-      "rank": 70,
-      "lat": -42.95,
-      "lon": 147.38333333333333,
-      "speed": 3.4,
-      "course": 357.0
-    },
-    {
-      "name": "Magellan",
       "rank": 71,
-      "lat": -42.95,
-      "lon": 147.38333333333333,
-      "speed": 2.7,
-      "course": 334.0
+      "finished": true,
+      "finishRank": 71
     },
     {
       "name": "Blue Planet (DH)",
       "rank": 72,
-      "lat": -42.96666666666667,
-      "lon": 147.38333333333333,
-      "speed": 4.8,
-      "course": 9.0
+      "finished": true,
+      "finishRank": 72
     },
     {
       "name": "Wyuna",
       "rank": 73,
-      "lat": -43.2,
-      "lon": 147.68333333333334,
-      "speed": 6.7,
-      "course": 261.0
-    },
-    {
-      "name": "Troubadour",
-      "rank": 74,
-      "lat": -43.21666666666667,
-      "lon": 147.68333333333334,
-      "speed": 4.3,
-      "course": 258.0
+      "finished": true,
+      "finishRank": 73
     },
     {
       "name": "Rising Sun",
-      "rank": 75,
-      "lat": -43.21666666666667,
-      "lon": 147.68333333333334,
-      "speed": 6.5,
-      "course": 4.0
-    },
-    {
-      "name": "Cyan Moon",
-      "rank": 76,
-      "lat": -43.25,
-      "lon": 147.7,
-      "speed": 2.5,
-      "course": 291.0
+      "rank": 74,
+      "lat": -42.88333333333333,
+      "lon": 147.33333333333334,
+      "speed": 5.5,
+      "course": 345.0
     },
     {
       "name": "Inukshuk (DH)",
-      "rank": 77,
-      "lat": -43.25,
-      "lon": 147.71666666666667,
-      "speed": 4.0,
-      "course": 240.0
+      "rank": 75,
+      "lat": -42.9,
+      "lon": 147.35,
+      "speed": 1.5,
+      "course": 327.0
     },
     {
-      "name": "Western Morning",
-      "rank": 78,
-      "lat": -43.15,
-      "lon": 148.08333333333334,
-      "speed": 4.9,
-      "course": 91.0
+      "name": "Troubadour",
+      "rank": 76,
+      "lat": -42.9,
+      "lon": 147.35,
+      "speed": 2.5,
+      "course": 332.0
+    },
+    {
+      "name": "Cyan Moon",
+      "rank": 77,
+      "lat": -42.9,
+      "lon": 147.35,
+      "speed": 2.6,
+      "course": 334.0
     },
     {
       "name": "Shimmer",
+      "rank": 78,
+      "lat": -43.2,
+      "lon": 147.66666666666666,
+      "speed": 6.9,
+      "course": 290.0
+    },
+    {
+      "name": "Western Morning",
       "rank": 79,
-      "lat": -43.083333333333336,
-      "lon": 148.08333333333334,
-      "speed": 0.9,
-      "course": 264.0
+      "lat": -43.2,
+      "lon": 147.7,
+      "speed": 5.2,
+      "course": 291.0
     },
     {
       "name": "Navy One",
       "rank": 80,
-      "lat": -42.666666666666664,
-      "lon": 148.33333333333334,
-      "speed": 3.7,
-      "course": 166.0
+      "lat": -43.1,
+      "lon": 148.03333333333333,
+      "speed": 7.3,
+      "course": 246.0
     },
     {
       "name": "Titoki (DH)",
       "rank": 81,
-      "lat": -42.1,
-      "lon": 149.05,
-      "speed": 3.1,
-      "course": 176.0
+      "lat": -42.25,
+      "lon": 148.83333333333334,
+      "speed": 2.6,
+      "course": 227.0
     },
     {
       "name": "Abracadabra",
