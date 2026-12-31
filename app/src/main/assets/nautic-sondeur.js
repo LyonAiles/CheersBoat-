@@ -239,7 +239,7 @@
   // A single automatic choice on opening; a previously saved demo choice is ignored.
   window.nauticSondeurSourceMode=()=>quietDemo?'demo':'live';
   let sonarEnabled = !document.getElementById('app')?.classList.contains('hide-sondeurToggle');
-  let manualPlot = false, plotOrientation = null;
+  let manualPlot = false, dailyPlot = false, plotOrientation = null;
   let sonarRequested = false, currentReading = null;
   window.nauticSondeurRunning = () => sonarRequested;
   let autoSuppressed = false;
@@ -494,13 +494,13 @@
     while (recordings.length && recordings[0].time < time - oneHour) recordings.shift();
     const simulated = !get('sondeurTitle').dataset.live;
     const missing = depth === null;
-    const previous = missing ? (quietDemo ? history : recordings).findLast(entry => entry.simulated === simulated && !entry.missing && Number.isFinite(entry.depth)) : null;
+    const previous = missing ? (quietDemo||dailyPlot&&!sonarRequested ? history : recordings).findLast(entry => entry.simulated === simulated && !entry.missing && Number.isFinite(entry.depth)) : null;
     const heldDepth = missing ? previous?.depth ?? (!simulated ? lastDisplayedDepth : null) : null;
     const entry = {time, depth: missing ? (absent ? heldDepth : null) : depth, simulated, missing, absent};
     if (missing && Number.isFinite(heldDepth)) entry.heldDepth = heldDepth;
     if (asperity) entry.asperity = asperity;
     // Explicit demonstration is transient and never enters the navigation log.
-    if (quietDemo) return entry;
+    if (quietDemo||dailyPlot&&!sonarRequested) return entry;
     if (!missing) {
       if (!isDraftAlert(depth)) alertRecorded = false;
       else if (!alertRecorded) {
@@ -642,7 +642,7 @@
   function updateSound(depth) {
     // The explicitly launched fictitious demonstration may audition threshold sounds.
     // quietDemo still excludes every simulated reading from saved/navigation alerts.
-    if (document.hidden || depth === undefined) {
+    if (document.hidden || depth === undefined || dailyPlot&&!sonarRequested) {
       for (const sound of [cautionSound, alertSound]) { sound.pause(); sound.currentTime = 0; }
       activeThresholdSound = null;
       return;
@@ -1075,7 +1075,7 @@
     const previous = history.at(-1);
     const wasVisible = !plot.hidden;
     // Each received reading advances time, even at rest or without a GPS fix.
-    if (entry.simulated || manualPlot) {
+    if (entry.simulated || manualPlot || dailyPlot) {
       history.push(entry);
       if (history.length > historyLimit) history.shift();
     }
@@ -1308,7 +1308,7 @@
     const notice=get('sondeurConnectionNotice');
     notice.hidden=quietDemo||!connectionNotice;setText(get('sondeurConnectionMessage'),connectionNotice);get('sondeurWifiHelp').hidden=dualWifiWaiting||!connectionNotice||typeof window.NauticAndroid?.openSonarDualWifi!=='function';
     setText(get('sondeurDemoExplicit'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
-    setText(get('sondeurTitle'),quietDemo?'DÉMO · FICTIF':initialProbe!==null?'Recherche sonde…':'Sonde');setText(get('sondeurDemoStart'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
+    setText(get('sondeurTitle'),quietDemo?'DÉMO · FICTIF':dailyPlot?'Relevé quotidien':initialProbe!==null?'Recherche sonde…':'Sonde');setText(get('sondeurDemoStart'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
     playButton.hidden = true;
     playButton.title = quietDemo ? (timer !== null ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation') : 'Démonstration sans sonde';
     get('sondeurSimulationRate').closest('label').hidden = true;
@@ -1317,13 +1317,13 @@
     const lastValid = history.findLast(entry => !entry.missing && Number.isFinite(entry.depth))?.depth;
     if (!currentReading && Number.isFinite(lastValid)) lastDisplayedDepth = lastValid;
     const shownDepth = Number.isFinite(latest) ? latest : lastDisplayedDepth;
-    plot.hidden = !sonarEnabled || !manualPlot;
+    plot.hidden = !sonarEnabled || (!manualPlot&&!dailyPlot);
     mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
     const deployed=!plot.hidden,changed=map.classList.contains('sondeur-deployed')!==deployed;
     map.classList.toggle('sondeur-deployed',deployed);if(changed)window.dispatchEvent(new Event('nautic-sondeur-menu'));
     toggle.setAttribute('aria-expanded', String(!plot.hidden));
     toggle.dataset.source=quietDemo?'demo':'live';
-    const measurementsVisible=sonarEnabled&&(sonarRequested||quietDemo);
+    const measurementsVisible=sonarEnabled&&(sonarRequested||quietDemo||dailyPlot);
     depthOutput.hidden=!measurementsVisible||plot.hidden;
     waterTemperature.hidden=!measurementsVisible;
     depthOutput.dataset.demo=quietDemo?'true':'false';
@@ -1378,7 +1378,7 @@
   };
   toggle.onclick = () => {
     if (suppressSondeClick) {suppressSondeClick = false;return;}
-    if (!sonarEnabled) return;
+    if (!sonarEnabled || dailyPlot&&!sonarRequested) return;
     window.nauticSondeurMenu(false);
     if(quietDemo||dualWifiWaiting){stopSondeCompletely();return;}
     if (!sonarRequested) {
@@ -1407,6 +1407,7 @@
     else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
   });
   function startQuietDemo() {
+    if(dailyPlot)return;
     // Only a deliberate user action can start the fictitious profile.
     stopSondeCompletely();quietDemo=true;manualPlot=true;autoSuppressed=false;next=0;
     replayBar.hidden = true;
@@ -1439,9 +1440,9 @@
   // Sensor adapter entry point. Distance is expressed in metres below the transducer.
   window.nauticSondeur = {
     addReading(depth, receivedTime) {
-      if (!sonarEnabled || !sonarRequested) return false;
+      if (!sonarEnabled || (!sonarRequested&&!dailyPlot)) return false;
       if (depth !== null && (!Number.isFinite(depth) || depth < 0)) return false;
-      cancelInitialProbe();connectionNotice='';
+      cancelInitialProbe();if(!dailyPlot||sonarRequested||depth!==null)connectionNotice='';
       if (!get('sondeurTitle').dataset.live) {
         stop();
         history.length = 0;
@@ -1522,10 +1523,34 @@
   const sonarLabels = {OFF:'Liaison arrêtée', PAUSED:'Liaison en pause · CheersBoat en arrière-plan', WIFI:'Connecter le téléphone au Wi-Fi SonarPhone', SEARCH:'Recherche du SP200A…', WAIT:'SP200A reconnu · attente des mesures…', BUSY:'SP200A reconnu · occupé', MASTER:'Initialiser le mode Maître dans l’application SonarPhone, puis réessayer', LIVE:'SP200A · réception active', NO_ECHO:'SP200A connecté · sans écho exploitable', LOST:'Mesures interrompues · reconnexion…', RETRY:'Liaison indisponible · nouvelle tentative…', FORMAT:'Réponse reçue · format non reconnu', OPTIONS:'Réglages refusés · vérifier les valeurs'};
   window.nauticSonarPhoneEvent = value => {
     let event; try { event = JSON.parse(value); } catch (_) { return; }
-    if (event.enabled && !sonarRequested) return;
+    // Native scheduled events open the genuine echo display for the window.
+    // They never switch the user's manual navigation preference on or start a demo.
+    if(event.source==='sonarphone'&&event.daily===true&&!dailyPlot){
+      if(quietDemo)stopSondeCompletely();
+      dailyPlot=true;
+      if(!sonarRequested){
+        endReplay();stop();history.length=0;currentReading=null;lastDisplayedDepth=null;
+        clearTimeout(missingTimer);lastArrival=null;lastSensorTime=null;intervals.length=0;
+        delete get('sondeurTitle').dataset.live;connectionNotice=sonarLabels.SEARCH;
+      }
+      refreshView();
+    }else if(event.source==='sonarphone'&&event.daily===false&&dailyPlot){
+      dailyPlot=false;
+      if(!sonarRequested){
+        stop();clearTimeout(missingTimer);lastArrival=null;lastSensorTime=null;
+        history.length=0;currentReading=null;lastDisplayedDepth=null;connectionNotice='';
+        delete get('sondeurTitle').dataset.live;
+      }
+      refreshView();
+    }
+    if (event.enabled && !sonarRequested&&!dailyPlot) return;
     if(event.enabled&&event.state==='WIFI'){cancelInitialProbe();connectionNotice=sonarLabels.WIFI;refreshView();}
     if(event.enabled&&(['WAIT','MASTER','BUSY','LIVE','NO_ECHO','LOST','FORMAT'].includes(event.state)||event.sample===true||event.samples?.length)){
       const changed=initialProbe!==null||!!connectionNotice;cancelInitialProbe();connectionNotice='';if(changed){setText(get('sondeurTitle'),'Sonde');refreshView();}
+    }
+    if(dailyPlot&&!sonarRequested){
+      const label=event.state==='LIVE'?'':sonarLabels[event.state]||'';
+      if(connectionNotice!==label){connectionNotice=label;refreshView();}
     }
     sonarMetrics = {...sonarMetrics, ...event};
     window.nauticWater?.sonarBusy?.(event.enabled === true && ['LIVE','NO_ECHO'].includes(event.state));
@@ -1542,7 +1567,7 @@
       if (event.state === 'OPTIONS') { deviceGet('sonarDeviceMessage').textContent = 'Réglages refusés.'; sonarPending = null; }
       else if (Object.keys(sonarPending).every(key => sonarPending[key] === event[key])) { deviceGet('sonarDeviceMessage').textContent = 'Réglages mémorisés dans CheersBoat ; application au boîtier pendant la connexion.'; sonarPending = null; }
     }
-    window.nauticSonarPhoneEnabled = event.enabled === true;
+    window.nauticSonarPhoneEnabled = event.manualEnabled ?? (event.enabled === true);
     sonarConnect.textContent = event.enabled ? 'Déconnecter le SP200A' : 'Connecter le SP200A';
     sonarBeam.value = event.beam === 2 ? '2' : '8';
     sonarStatus.textContent = (sonarLabels[event.state] || 'État inconnu') + (event.packets ? ' · ' + event.packets + ' trames reçues · ' + (event.delivered || 0) + ' relevés graphiques' : '');

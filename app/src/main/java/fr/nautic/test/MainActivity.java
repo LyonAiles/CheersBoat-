@@ -509,6 +509,7 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public String dailyWaterStatus(){return DailyWaterSampler.status();}
   @JavascriptInterface public boolean dailyWaterActive(){return DailyWaterSampler.active();}
+  @JavascriptInterface public int dailyWaterMeasuredSeconds(){return DailyWaterSampler.measuredSeconds();}
   @JavascriptInterface public String dailyWaterPermissions(){
    try{
     android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);

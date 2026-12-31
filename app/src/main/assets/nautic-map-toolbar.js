@@ -43,13 +43,25 @@
  const dailyLabel=doc.createElement('small');dailyLabel.id='dailySonarProgress';dailyLabel.hidden=true;
  dailyLabel.setAttribute('role','status');dailyLabel.setAttribute('aria-live','polite');
  sonar.parentElement?.append(dailyLabel);sonar.setAttribute('aria-describedby',dailyLabel.id);
+ let wasDailyActive=false,resultUntil=0;
  const updateDaily=()=>{
-  let active=false;
-  try{active=root.NauticAndroid?.dailyWaterActive?.()===true;}catch(_){}
-  if(active!==!dailyLabel.hidden){
-   sonar.classList.toggle('daily-sonar-active',active);dailyLabel.hidden=!active;
-   dailyLabel.textContent=active?(root.NauticCatalog?.uiText('Relevé quotidien en cours')||'Relevé quotidien en cours'):'';
-  }
+  let active=false,detail='',measured=0;
+  try{
+   active=root.NauticAndroid?.dailyWaterActive?.()===true;
+   detail=root.NauticAndroid?.dailyWaterStatus?.()||'';
+   measured=root.NauticAndroid?.dailyWaterMeasuredSeconds?.()||0;
+  }catch(_){}
+  if(wasDailyActive&&!active)resultUntil=detail?Date.now()+60000:0;
+  if(active)resultUntil=0;
+  wasDailyActive=active;
+  sonar.classList.toggle('daily-sonar-active',active);
+  const recent=!active&&Date.now()<resultUntil&&!!detail;
+  dailyLabel.hidden=!active&&!recent;
+  dailyLabel.dataset.result=recent?'true':'false';
+  const tx=value=>root.NauticCatalog?.uiText(value)||value;
+  const message=active?tx('Relevé quotidien en cours')+(detail&&detail!=='Relevé quotidien en cours'?' · '+tx(detail):'')+(measured?' · '+measured+'/15 s':''):recent?tx(detail):'';
+  if(dailyLabel.textContent!==message)dailyLabel.textContent=message;
+  dailyLabel.title=message;
  };
  if(typeof root.NauticAndroid?.dailyWaterActive==='function'){
   updateDaily();root.setInterval(updateDaily,1000);doc.addEventListener('visibilitychange',updateDaily);

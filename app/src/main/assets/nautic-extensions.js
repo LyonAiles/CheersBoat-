@@ -841,7 +841,8 @@ function settingsDialog(sounderSection=false){
  <h3>Hauteur d’eau automatique</h3>
  <label>Correction de hauteur d’eau (cm)<input id="settingDailyWaterOffset" type="text" inputmode="decimal" placeholder="Ex. 25" value="${esc(state.dailyWaterOffsetCm??'')}"></label>
  <label><input id="settingDailyWaterEnabled" type="checkbox" ${state.dailyWaterEnabled===true?'checked':''}> Relevé quotidien · bief de Châtillon</label>
- <label>Heure du premier relevé<input id="settingDailyWaterTime" type="time" required value="${esc(state.dailyWaterTime||'18:00')}"></label>
+ <label>Heure du relevé<input id="settingDailyWaterTime" type="time" required value="${esc(state.dailyWaterTime||'18:00')}"></label>
+ <p class="muted">Une seule prise de 15 secondes.</p>
  <p id="settingDailyWaterStatus" class="muted" role="status"></p>
  <p id="settingDailyWaterPermissions" class="muted" role="status" hidden></p>
  <button type="button" id="settingDailyWaterAlarmPermission" hidden>Autoriser les alarmes exactes</button>

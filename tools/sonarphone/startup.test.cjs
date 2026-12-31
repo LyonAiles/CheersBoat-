@@ -26,6 +26,20 @@ try {
  dailyActive=false;w.document.dispatchEvent(new w.Event('visibilitychange'));
  assert.equal(get('dailySonarProgress').hidden,true);assert(!get('sondeurToggle').classList.contains('daily-sonar-active'));
  assert.deepEqual(calls,['ready'],'scheduled indicator never starts manual sonar or demo');
+ // Physical scheduled data opens the plot without toggling the manual adapter.
+ w.nauticSonarPhoneEvent(JSON.stringify({source:'sonarphone',daily:true,manualEnabled:false,enabled:true,state:'SEARCH',beam:8}));
+ assert.equal(w.nauticSondeurRunning(),false);assert.equal(get('sondeurDepth').hidden,false);assert.equal(get('sondeurTitle').textContent,'Relevé quotidien');
+ assert.deepEqual(calls,['ready'],'scheduled display is not another physical connection');
+ w.nauticSonarPhoneEvent(JSON.stringify({source:'sonarphone',daily:true,manualEnabled:false,enabled:true,state:'LIVE',beam:8,sample:true,depth:2.1}));
+ assert.equal(get('sondeurDepthValue').textContent,'2,10');assert.equal(w.nauticSondeurSourceMode(),'live');
+ w.nauticSonarPhoneEvent(JSON.stringify({source:'sonarphone',daily:false,manualEnabled:false,enabled:false,state:'OFF',beam:8}));
+ assert.equal(get('sondeurDepth').hidden,true);assert.equal(w.nauticSondeurRunning(),false);assert.deepEqual(calls,['ready']);
+ let dailyStatus='Recherche du SP200A…';w.NauticAndroid.dailyWaterStatus=()=>dailyStatus;
+ dailyActive=true;w.document.dispatchEvent(new w.Event('visibilitychange'));assert.match(get('dailySonarProgress').textContent,/Recherche du SP200A/);
+ dailyActive=false;dailyStatus='Sondeur introuvable sur le Wi-Fi';w.document.dispatchEvent(new w.Event('visibilitychange'));
+ assert.equal(get('dailySonarProgress').hidden,false);assert.equal(get('dailySonarProgress').textContent,dailyStatus);assert(!get('sondeurToggle').classList.contains('daily-sonar-active'));
+
+
 
  let resumes=0;w.nauticResumeNavigation=()=>resumes++;const resume=get('nauticNavigationResume');assert.ok(resume);resume.click();assert.equal(resumes,1);assert.deepEqual(calls,['ready'],'resume button must not start sonar');
  const lower=get('nauticMapLowerToolbar');

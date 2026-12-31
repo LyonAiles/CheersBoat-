@@ -11,6 +11,14 @@ public class WaterSampleMathTest {
   assertEquals(2.01,WaterSampleMath.corrected(Arrays.asList(1.70,1.71,1.72),30),.0001);
   assertEquals(1.51,WaterSampleMath.corrected(Arrays.asList(1.70,1.71,1.72),-20),.0001);
  }
+ @Test public void singleFifteenSecondWindowNeedsEightRealStableSeconds(){
+  List<Double> eight=Arrays.asList(1.70,1.71,1.70,1.71,1.70,1.71,1.70,1.71);
+  assertEquals(1.705,WaterSampleMath.stableWindow(eight,8),.001);
+  assertEquals(1.955,WaterSampleMath.correctedSingle(WaterSampleMath.stableWindow(eight,8),25),.001);
+  assertTrue(Double.isNaN(WaterSampleMath.stableWindow(eight.subList(0,7),8)));
+  assertTrue(Double.isNaN(WaterSampleMath.stableWindow(Arrays.asList(1.0,1.1,1.2,1.3,1.4,1.5,1.6,1.7),8)));
+  assertTrue(Double.isNaN(WaterSampleMath.correctedSingle(Double.NaN,25)));
+ }
  @Test public void incompleteOrMovingOrUnstableNeverProducesMeasurement(){
   assertTrue(Double.isNaN(WaterSampleMath.stableWindow(Arrays.asList(1.7,1.7))));
   List<Double> moving=new ArrayList<>();for(int i=0;i<30;i++)moving.add(1.5+i*.02);

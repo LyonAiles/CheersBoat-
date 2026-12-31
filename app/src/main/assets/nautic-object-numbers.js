@@ -645,6 +645,9 @@
  // Unnumbered interface strings, one stable row per caption. The native
  // interface can read this same section without evaluating JavaScript.
  const uiRecords=[
+  {"id":"ui_daily_water_reading_time","translations":{"fr":"Heure du relevé","en":"Reading time","nl":"Meettijd","it":"Ora della misurazione","es":"Hora de lectura","de":"Messzeit"},"source":"DailyWaterSampler"},
+  {"id":"ui_daily_water_single_15","translations":{"fr":"Une seule prise de 15 secondes.","en":"One 15-second reading.","nl":"Eén meting van 15 seconden.","it":"Una sola misurazione di 15 secondi.","es":"Una sola lectura de 15 segundos.","de":"Eine einzige Messung von 15 Sekunden."},"source":"DailyWaterSampler"},
+  {"id":"ui_daily_water_daily_title","translations":{"fr":"Relevé quotidien","en":"Daily reading","nl":"Dagelijkse meting","it":"Misurazione quotidiana","es":"Lectura diaria","de":"Tägliche Messung"},"source":"DailyWaterSampler"},
   {"id":"ui_daily_water_alarm_allowed","translations":{"fr":"Alarme exacte autorisée","en":"Exact alarm allowed","nl":"Exact alarm toegestaan","it":"Allarme esatto consentito","es":"Alarma exacta permitida","de":"Exakter Alarm erlaubt"},"source":"DailyWaterSampler"},
   {"id":"ui_daily_water_alarm_denied","translations":{"fr":"Alarme exacte non autorisée · horaire non garanti","en":"Exact alarm not allowed · timing not guaranteed","nl":"Exact alarm niet toegestaan · tijd niet gegarandeerd","it":"Allarme esatto non consentito · orario non garantito","es":"Alarma exacta no permitida · horario no garantizado","de":"Exakter Alarm nicht erlaubt · Uhrzeit nicht garantiert"},"source":"DailyWaterSampler"},
   {"id":"ui_daily_water_alarm_request","translations":{"fr":"Autoriser les alarmes exactes","en":"Allow exact alarms","nl":"Exacte alarmen toestaan","it":"Consenti allarmi esatti","es":"Permitir alarmas exactas","de":"Exakte Alarme erlauben"},"source":"DailyWaterSampler"},

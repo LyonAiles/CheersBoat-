@@ -18,14 +18,15 @@ final class DailyWaterSampler {
  private static LocationManager samplerGps;
  private static double anchorLat,anchorLon;private static long movingSince;
  private static boolean lastExactAllowed;
- private static long dayStart=-1,windowStart=-1;private static int phase;
+ private static long dayStart=-1,windowStart=-1,windowElapsed;
+ private static final int MIN_STABLE_SECONDS=8;
+ private static volatile int measuredSeconds;
  private static double offset;private static String day,scheduledTime,sensorState="";
  private static volatile String status="En attente du relevé";
  private static volatile boolean dailyActive;
  private static String dueSlot="",dueDay="";
  private static final DailyWaterValidation validation=new DailyWaterValidation();
- private static final ArrayList<Double> windows=new ArrayList<>();
- private static final ArrayList<String> windowFailures=new ArrayList<>();
+ private static final Runnable WINDOW_END=()->ensureTick();
  private static final TreeMap<Integer,ArrayList<Double>> seconds=new TreeMap<>();
  private static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("nautic_daily_water",Context.MODE_PRIVATE);}
  private static JSONObject settings(Context c){try{return new JSONObject(c.getSharedPreferences("nautic_settings",Context.MODE_PRIVATE).getString("nautic-extensions","{}"));}catch(Exception e){return new JSONObject();}}
@@ -38,6 +39,7 @@ final class DailyWaterSampler {
  static boolean enabled(Context c){return settings(c).optBoolean("dailyWaterEnabled",false);}
  private static boolean selectedBief(JSONObject s){JSONObject loc=s.optJSONObject("boatLocation");return loc==null||"chatillon".equals(loc.optString("mode","chatillon"));}
  static String status(){return status;}
+ static int measuredSeconds(){return measuredSeconds;}
  static boolean active(){return dailyActive;}
  static boolean isForeground(){return foreground;}
  static void settingsChanged(){MAIN.post(()->{if(foreground||background)ensureTick();});}
@@ -156,7 +158,7 @@ final class DailyWaterSampler {
   Calendar target=(Calendar)local.clone();target.set(Calendar.HOUR_OF_DAY,Integer.parseInt(configuredTime.substring(0,2)));target.set(Calendar.MINUTE,Integer.parseInt(configuredTime.substring(3,5)));target.set(Calendar.SECOND,0);target.set(Calendar.MILLISECOND,0);long start=target.getTimeInMillis();
   boolean attempted=DailyWaterSchedule.alreadyAttempted(today,configuredTime,prefs(app).getString("attemptedSlot",""));
   // Schedule preflight against the actual local date/time, independent of WebView.
-  // Once near the slot, keep one small timer until the three samples finish.
+  // Once near the slot, keep one small timer until the single physical window ends.
   nextCheckAt=DailyWaterSchedule.nextCheck(now,start,attempted,dayStart>=0);
   if(!attempted&&now<start)armDate(start);
   else if(attempted||now>start+DailyWaterSchedule.START_GRACE){Calendar tomorrow=(Calendar)target.clone();tomorrow.add(Calendar.DATE,1);armDate(tomorrow.getTimeInMillis());}
@@ -181,7 +183,7 @@ final class DailyWaterSampler {
    due(slot,today);
    if(!slot.equals(prefs(app).getString("clockSlot",""))){prefs(app).edit().putString("clockSlot",slot).apply();OperationLog.add(app,297,"DAILY_CLOCK","DUE "+slot);}
    offset=settings(app).optDouble("dailyWaterOffsetCm",Double.NaN);scheduledTime=configuredTime;
-   prefs(app).edit().putString("attemptedSlot",DailyWaterSchedule.slot(today,configuredTime)).apply();day=today;dayStart=now;phase=0;windows.clear();windowFailures.clear();validation.clear();
+   prefs(app).edit().putString("attemptedSlot",DailyWaterSchedule.slot(today,configuredTime)).apply();day=today;dayStart=now;measuredSeconds=0;validation.clear();
    OperationLog.add(app,297,"DAILY_CLOCK","ACQUISITION_START "+slot);
    Calendar tomorrow=(Calendar)target.clone();tomorrow.add(Calendar.DATE,1);armDate(tomorrow.getTimeInMillis());
   }
@@ -190,59 +192,66 @@ final class DailyWaterSampler {
   double currentOffset=currentSettings.optDouble("dailyWaterOffsetCm",Double.NaN);
   validation.configuration(selectedBief(currentSettings),currentOffset);
   if(Double.compare(offset,currentOffset)!=0)validation.reject("Correction de hauteur modifiée");
-  // Latch invalid observations without interrupting the three physical windows.
+  // Latch invalid observations without interrupting the physical window.
   validation.gps(freshGps(now),inBief(),stationary(now),false);
-  long next=DailyWaterSchedule.phaseTime(dayStart,phase);
   if(windowStart<0){
-   if(now<next)return;
-   if(now>next+DailyWaterSchedule.PHASE_GRACE){fail("Créneau de relevé manqué");return;}
    validation.gps(freshGps(now),inBief(),stationary(now),true);
    if(link==null)link=new SonarPhoneLink(app,null,false);
-   measuring=link;windowStart=now;seconds.clear();sensorState="";report("Mesure "+(phase+1)+"/3");
+   measuring=link;windowStart=now;windowElapsed=SystemClock.elapsedRealtime();seconds.clear();sensorState="";measuredSeconds=0;
+   report("Recherche du SP200A…");
    final long begin=windowStart;
-   OperationLog.add(app,297,"DAILY_SENSOR","START "+(phase+1)+"/3");
+   OperationLog.add(app,297,"DAILY_SENSOR","START 15s");
    measuring.dailyStart(raw->MAIN.post(()->collect(raw,begin)));
-  }else if(now-windowStart>=30000){
+   MAIN.removeCallbacks(WINDOW_END);MAIN.postDelayed(WINDOW_END,DailyWaterSchedule.WINDOW);
+  }else if(DailyWaterSchedule.windowFinished(windowElapsed,SystemClock.elapsedRealtime())){
    stopWindow();ArrayList<Double> medians=new ArrayList<>();
    for(ArrayList<Double> second:seconds.values())medians.add(WaterSampleMath.median(second));
-   double stable=WaterSampleMath.stableWindow(medians);
-   if(!Double.isFinite(stable)){if(medians.isEmpty()&&!sensorState.isEmpty())OperationLog.add(app,297,"DAILY_SENSOR",sensorState);windowFailures.add("Prise "+(phase+1)+"/3 · "+(medians.isEmpty()?DailyWaterFailure.sensor(sensorState):medians.size()<15?"Mesure insuffisante":"Mesure instable"));}
-   windows.add(stable);phase++;if(phase<3)report("En attente de la mesure suivante");
-   if(phase==3){
-    validation.gps(freshGps(now),inBief(),stationary(now),true);
-    // Keep diagnostic values only; never promote an invalid attempt to a water level.
-    try{
-     JSONArray rawWindows=new JSONArray();for(double value:windows)rawWindows.put(Double.isFinite(value)?value:JSONObject.NULL);
-     prefs(app).edit().putString("lastAttemptDay",day).putString("lastAttemptWindows",rawWindows.toString()).apply();
-    }catch(Exception ignored){}
-    double height=WaterSampleMath.corrected(windows,offset);
-    ArrayList<String> failures=new ArrayList<>(windowFailures);
-    failures.addAll(validation.reasons());
-    if(!Double.isFinite(height)&&windowFailures.isEmpty()&&validation.valid())failures.add("Trois mesures non concordantes ou hauteur corrigée invalide");
-    // All checks are publication checks: never send an unvalidated or virtual height.
-    if(!failures.isEmpty()||!Double.isFinite(height)){
-     fail(failures.isEmpty()?"Hauteur corrigée invalide":android.text.TextUtils.join(" ; ",failures));return;
-    }
-    prefs(app).edit().putString("lastLocalDay",day).putString("lastLocalHeight",Double.toString(height)).apply();
-    queueReading(day,height);report("Relevé en attente de transmission");
-    sendPending(now);
-    prefs(app).edit().remove("inProgressSlot").apply();abort();
+   double stable=WaterSampleMath.stableWindow(medians,MIN_STABLE_SECONDS);
+   validation.gps(freshGps(now),inBief(),stationary(now),true);
+   // Save diagnostics separately from the height; a failure is never a water level.
+   try{
+    JSONArray rawWindows=new JSONArray().put(Double.isFinite(stable)?stable:JSONObject.NULL);
+    prefs(app).edit().putString("lastAttemptDay",day).putString("lastAttemptWindows",rawWindows.toString()).putInt("lastAttemptSeconds",medians.size()).apply();
+   }catch(Exception ignored){}
+   double height=WaterSampleMath.correctedSingle(stable,offset);
+   ArrayList<String> failures=new ArrayList<>();
+   if(!Double.isFinite(stable)){
+    if(medians.isEmpty())failures.add(DailyWaterFailure.sensor(sensorState));
+    else if(medians.size()<MIN_STABLE_SECONDS)failures.add("Mesure insuffisante ("+medians.size()+"/"+MIN_STABLE_SECONDS+" s)");
+    else failures.add("Mesure instable");
    }
+   failures.addAll(validation.reasons());
+   if(!Double.isFinite(height)&&failures.isEmpty())failures.add("Hauteur corrigée invalide");
+   OperationLog.add(app,297,"DAILY_SENSOR","END 15s · "+medians.size()+" s · "+sensorState);
+   if(!failures.isEmpty()||!Double.isFinite(height)){
+    String reason=failures.isEmpty()?"Hauteur corrigée invalide":android.text.TextUtils.join(" ; ",failures);
+    if(Double.isFinite(stable))reason+=String.format(Locale.FRANCE," · profondeur mesurée %.3f m (non publiée)",stable);
+    fail(reason);return;
+   }
+   prefs(app).edit().putString("lastLocalDay",day).putString("lastLocalHeight",Double.toString(height)).apply();
+   queueReading(day,height);report("Relevé en attente de transmission");
+   sendPending(now);
+   prefs(app).edit().remove("inProgressSlot").apply();abort();
   }
  }
  private static void collect(String raw,long begin){
   if(windowStart!=begin||dayStart<0)return;
   try{
-   JSONObject event=new JSONObject(raw);if(!"sonarphone".equals(event.optString("source")))return;sensorState=event.optString("state",sensorState);JSONArray samples=event.optJSONArray("samples");if(samples==null)return;
+   JSONObject event=new JSONObject(raw);if(!"sonarphone".equals(event.optString("source")))return;String state=event.optString("state",sensorState);
+   if(!state.equals(sensorState)){
+    sensorState=state;
+    report("LIVE".equals(state)?"SP200A · réception active":"SEARCH".equals(state)?"Recherche du SP200A…":DailyWaterFailure.sensor(state));
+   }
+   JSONArray samples=event.optJSONArray("samples");if(samples==null)return;
    for(int i=0;i<samples.length();i++){
     JSONObject s=samples.getJSONObject(i);long t=s.optLong("time",0);double depth=s.optDouble("depth",Double.NaN);
-    if(t<begin||t>=begin+30000||!Double.isFinite(depth)||depth<=0||depth>30)continue;
-    int second=(int)((t-begin)/1000);ArrayList<Double> bucket=seconds.computeIfAbsent(second,k->new ArrayList<>());if(bucket.size()<100)bucket.add(depth);
+    if(t<begin||t>=begin+DailyWaterSchedule.WINDOW||!Double.isFinite(depth)||depth<=0||depth>30)continue;
+    int second=(int)((t-begin)/1000);ArrayList<Double> bucket=seconds.computeIfAbsent(second,k->new ArrayList<>());if(bucket.size()<100)bucket.add(depth);measuredSeconds=seconds.size();
    }
   }catch(Exception ignored){}
  }
- private static void stopWindow(){if(measuring!=null)measuring.dailyStop();measuring=null;windowStart=-1;}
- private static void abort(){stopWindow();dayStart=-1;dailyActive=false;dueSlot="";dueDay="";windows.clear();windowFailures.clear();seconds.clear();validation.clear();if(!sending)WatchService.finishClockOnly();}
+ private static void stopWindow(){MAIN.removeCallbacks(WINDOW_END);if(measuring!=null)measuring.dailyStop();measuring=null;windowStart=-1;}
+ private static void abort(){stopWindow();dayStart=-1;dailyActive=false;dueSlot="";dueDay="";seconds.clear();validation.clear();if(!sending)WatchService.finishClockOnly();}
  private static JSONObject pending(){
   try{
    JSONObject queue=new JSONObject(prefs(app).getString("pendingReadings","{}"));

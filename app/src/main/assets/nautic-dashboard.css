@@ -1393,3 +1393,5 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 @media (max-height:500px){#mapWrap #nauticWelcomeLower{gap:2px;top:calc(50% + 30px)}#mapWrap #nauticStartupStages{font-size:9px}#mapWrap .nautic-welcome-choices{padding-top:1px}}
 
 #dialog :is(#settingDailyWaterPermissions,#settingDailyWaterAlarmPermission,#settingDailyWaterNotificationPermission)[hidden]{display:none!important}
+
+#dailySonarProgress[data-result=true]{background:#153743;max-width:175px}

@@ -19,9 +19,14 @@ final class SonarPhoneLink {
  private final Context context;private volatile Listener listener;private volatile Listener backgroundListener;private volatile Listener dailyListener;
  void listener(Listener l){listener=l;}
  void backgroundListener(Listener l){backgroundListener=l;}
- private void deliver(String value){Listener daily=dailyListener;if(daily!=null)daily.event(value);Listener l=backgroundListener!=null?backgroundListener:listener;if(l!=null&&(daily==null||prefs().getBoolean("enabled",false)))l.event(value);}
- synchronized void dailyStart(Listener observer){dailyListener=observer;try{observer.event(payload(null,worker==null?"SEARCH":lastState).toString());}catch(Exception ignored){}start();}
- synchronized void dailyStop(){dailyListener=null;if(!prefs().getBoolean("enabled",false))stop();}
+ private void deliver(String value){
+  Listener daily=dailyListener;if(daily!=null)daily.event(value);
+  Listener l=backgroundListener!=null?backgroundListener:listener;
+  // Daily-only samples are visible on the dashboard but are not navigation alarms.
+  if(l!=null&&(backgroundListener==null||daily==null||prefs().getBoolean("enabled",false)))l.event(value);
+ }
+ synchronized void dailyStart(Listener observer){dailyListener=observer;try{deliver(payload(null,worker==null?"SEARCH":lastState).toString());}catch(Exception ignored){}start();}
+ synchronized void dailyStop(){dailyListener=null;if(!prefs().getBoolean("enabled",false)){stop();emit(null,"OFF");}else snapshot();}
  private volatile SonarFrameBatch directDelivery;
  private volatile DatagramSocket socket;private volatile Thread worker;
  private int lastDepthWhole=-1,lastDepthFraction,lastDepthUnit;private long lastDepthEdgeLog;
@@ -70,7 +75,7 @@ final class SonarPhoneLink {
   stop();prefs().edit().putInt("beam",beam).putInt("minimum",min).putInt("maximum",max).putInt("displayHz",hz).putInt("depthScale",depthScale).apply();
   state(prefs().getBoolean("enabled",false)?"SEARCH":"OFF");snapshot();start();
  }catch(Exception invalid){state("OPTIONS");}}
- void snapshot(){emit(null,lastState.isEmpty()?(prefs().getBoolean("enabled",false)?"SEARCH":"OFF"):lastState);}
+ void snapshot(){emit(null,lastState.isEmpty()?(prefs().getBoolean("enabled",false)||dailyListener!=null?"SEARCH":"OFF"):lastState);}
  // A missing eligible Wi-Fi network is a definite negative for this UDP adapter.
  // If Android cannot inspect networks, keep trying discovery instead of assuming absence.
  static boolean compatibleWifiAvailable(Context c){try{return wifi(c)!=null;}catch(RuntimeException unavailable){return true;}}
@@ -101,7 +106,8 @@ final class SonarPhoneLink {
   if(!value.equals(lastState)){lastState=value;OperationLog.add(context,297,"SONAR",value);if(!value.equals("LIVE")&&!value.equals("NO_ECHO"))emit(null,value);}
  }
  private JSONObject payload(SonarPhoneProtocol.Reading r,String state)throws org.json.JSONException{
-  JSONObject o=new JSONObject().put("source","sonarphone").put("state",state).put("enabled",prefs().getBoolean("enabled",false))
+  boolean manual=prefs().getBoolean("enabled",false),daily=dailyListener!=null;
+  JSONObject o=new JSONObject().put("source","sonarphone").put("state",state).put("enabled",manual||daily).put("daily",daily).put("manualEnabled",manual)
    .put("beam",prefs().getInt("beam",8)).put("packets",packets).put("invalid",invalid)
    .put("minimum",prefs().getInt("minimum",0)).put("maximum",prefs().getInt("maximum",0))
    .put("depthScale",prefs().getInt("depthScale",10)).put("displayHz",0).put("receivedHz",Math.round(receivedHz*10)/10.0).put("delivered",delivered);
@@ -118,7 +124,7 @@ final class SonarPhoneLink {
     Network network=wifi(context);if(network==null){state("WIFI");Thread.sleep(1500);continue;}
     s=new DatagramSocket(null);socket=s;if(!current(self))break;
     network.bindSocket(s);s.bind(new java.net.InetSocketAddress(0));s.connect(InetAddress.getByName("192.168.1.1"),SonarPhoneProtocol.PORT);s.setSoTimeout(750);
-    byte[] bytes=new byte[2048],mac=null;long requestAt=0,lastData=0,opened=SystemClock.elapsedRealtime();
+    byte[] bytes=new byte[2048],mac=null;long requestAt=0,lastData=0,opened=SystemClock.elapsedRealtime();boolean discoveryLogged=false,requestLogged=false;
     state("SEARCH");
     while(current(self)){
      long now=SystemClock.elapsedRealtime();
@@ -127,6 +133,8 @@ final class SonarPhoneLink {
      if(now-requestAt>=(mac==null?1500:10000)){
       byte[] out=mac==null?SonarPhoneProtocol.discover():SonarPhoneProtocol.request(mac,prefs().getInt("beam",8),prefs().getInt("minimum",0),prefs().getInt("maximum",0));
       s.send(new DatagramPacket(out,out.length));requestAt=now;
+      if(dailyListener!=null&&mac==null&&!discoveryLogged){discoveryLogged=true;OperationLog.add(context,297,"DAILY_SENSOR","UDP_DISCOVERY_SENT");}
+      if(dailyListener!=null&&mac!=null&&!requestLogged){requestLogged=true;OperationLog.add(context,297,"DAILY_SENSOR","UDP_MEASUREMENT_SENT");}
      }
      DatagramPacket p=new DatagramPacket(bytes,bytes.length);
      try{s.receive(p);}catch(java.net.SocketTimeoutException timeout){

@@ -57,7 +57,7 @@ public class WatchService extends Service implements LocationListener {
    if(Build.VERSION.SDK_INT>=29)startForeground(NOTICE,notice,clockOnly?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
    else startForeground(NOTICE,notice);
   }catch(RuntimeException refused){OperationLog.add(this,297,"WATCH","FOREGROUND_REFUSED "+refused.getClass().getSimpleName());stopSelf();return START_NOT_STICKY;}
-  ResourceMonitor.watch(this,true);main.removeCallbacks(clockTimeout);if(clockOnly)main.postDelayed(clockTimeout,13*60*1000L);
+  ResourceMonitor.watch(this,true);main.removeCallbacks(clockTimeout);if(clockOnly)main.postDelayed(clockTimeout,90*1000L);
   try{config=new JSONObject(prefs(this).getString("config","{}"));fix=config.optJSONObject("fix");}catch(Exception ignored){}
   requested=true;if(wake==null){wake=((PowerManager)getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Nautic:veilles");wake.acquire();}
   if(sharedSonar==null&&(getSharedPreferences("nautic_sonarphone",MODE_PRIVATE).getBoolean("enabled",false)||DailyWaterSampler.enabled(this)))sharedSonar=new SonarPhoneLink(this,null,false);

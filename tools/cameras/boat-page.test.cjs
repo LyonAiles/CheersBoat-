@@ -79,16 +79,16 @@ assert.match(dailySource,/Calendar.HOUR_OF_DAY,Integer.parseInt\(configuredTime.
 assert.match(dailySource,/Calendar.MINUTE,Integer.parseInt\(configuredTime.substring\(3,5\)\)/);
 assert.match(dailySource,/DailyWaterSchedule.inStartWindow\(now,start\)/); // No catch-up hours after scheduled time.
 assert.match(dailySource,/DailyWaterSchedule.alreadyAttempted\(today,configuredTime/);
-assert.match(dailySource,/day=today;dayStart=now;phase=0/);
-assert.match(dailySource,/DailyWaterSchedule.phaseTime\(dayStart,phase\)/);
-assert.match(dailySource,/DailyWaterSchedule.PHASE_GRACE/);
-assert.match(dailySource,/now-windowStart>=30000/);
+assert.match(dailySource,/day=today;dayStart=now;measuredSeconds=0/);
+assert.match(dailySource,/DailyWaterSchedule.windowFinished\(windowElapsed,SystemClock.elapsedRealtime\(\)\)/);
+assert.match(dailySource,/MAIN.postDelayed\(WINDOW_END,DailyWaterSchedule.WINDOW\)/);
+assert.doesNotMatch(dailySource,/phaseTime|phase==3|En attente de la mesure suivante/);
 assert.match(dailySource,/stationary\(now\)/);
 assert.match(dailySource,/requestLocationUpdates\(LocationManager.GPS_PROVIDER,2000,0,GPS,MAIN.getLooper\(\)\)/);
 assert.match(dailySource,/now>=start-120000L&&now<=start\+DailyWaterSchedule.START_GRACE/);
 assert.match(dailySource,/WatchService.hasAisGps\(\)/);
 assert.match(dailySource,/validation.gps\(freshGps\(now\),inBief\(\),stationary\(now\),true\)/);
-assert.match(dailySource,/WaterSampleMath.corrected\(windows,offset\)/);
+assert.match(dailySource,/WaterSampleMath.correctedSingle\(stable,offset\)/);
 assert.match(dailySource,/WaterLevelDialog.publishSonar/);
 assert.match(dailySource,/if\(outcome==WaterLevelDialog.PublishResult.CONFIRMED\)\{[^}]*notice/);
 assert.match(dailySource,/outcome!=WaterLevelDialog.PublishResult.UNCONFIRMED/);
