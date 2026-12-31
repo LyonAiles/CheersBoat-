@@ -11,7 +11,7 @@ public class WaterSampleMathTest {
   assertEquals(2.01,WaterSampleMath.corrected(Arrays.asList(1.70,1.71,1.72),30),.0001);
   assertEquals(1.51,WaterSampleMath.corrected(Arrays.asList(1.70,1.71,1.72),-20),.0001);
  }
- @Test public void singleFifteenSecondWindowNeedsEightRealStableSeconds(){
+ @Test public void singleThirtySecondWindowNeedsEightRealStableSeconds(){
   List<Double> eight=Arrays.asList(1.70,1.71,1.70,1.71,1.70,1.71,1.70,1.71);
   assertEquals(1.705,WaterSampleMath.stableWindow(eight,8),.001);
   assertEquals(1.955,WaterSampleMath.correctedSingle(WaterSampleMath.stableWindow(eight,8),25),.001);

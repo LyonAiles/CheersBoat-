@@ -35,7 +35,7 @@ try {
  w.nauticSonarPhoneEvent(JSON.stringify({source:'sonarphone',daily:false,manualEnabled:false,enabled:false,state:'OFF',beam:8}));
  assert.equal(get('sondeurDepth').hidden,true);assert.equal(w.nauticSondeurRunning(),false);assert.deepEqual(calls,['ready']);
  let dailyStatus='Recherche du SP200A…';w.NauticAndroid.dailyWaterStatus=()=>dailyStatus;
- dailyActive=true;w.document.dispatchEvent(new w.Event('visibilitychange'));assert.match(get('dailySonarProgress').textContent,/Recherche du SP200A/);
+ w.NauticAndroid.dailyWaterMeasuredSeconds=()=>22;dailyActive=true;w.document.dispatchEvent(new w.Event('visibilitychange'));assert.match(get('dailySonarProgress').textContent,/Recherche du SP200A/);assert.match(get('dailySonarProgress').textContent,/22\/30 s/);
  dailyActive=false;dailyStatus='Sondeur introuvable sur le Wi-Fi';w.document.dispatchEvent(new w.Event('visibilitychange'));
  assert.equal(get('dailySonarProgress').hidden,false);assert.equal(get('dailySonarProgress').textContent,dailyStatus);assert(!get('sondeurToggle').classList.contains('daily-sonar-active'));
 

@@ -842,12 +842,12 @@ function settingsDialog(sounderSection=false){
  <label>Correction de hauteur d’eau (cm)<input id="settingDailyWaterOffset" type="text" inputmode="decimal" placeholder="Ex. 25" value="${esc(state.dailyWaterOffsetCm??'')}"></label>
  <label><input id="settingDailyWaterEnabled" type="checkbox" ${state.dailyWaterEnabled===true?'checked':''}> Relevé quotidien · bief de Châtillon</label>
  <label>Heure du relevé<input id="settingDailyWaterTime" type="time" required value="${esc(state.dailyWaterTime||'18:00')}"></label>
- <p class="muted">Une seule prise de 15 secondes.</p>
+ <p class="muted">Une seule prise de 30 secondes.</p>
  <p id="settingDailyWaterStatus" class="muted" role="status"></p>
  <p id="settingDailyWaterPermissions" class="muted" role="status" hidden></p>
  <button type="button" id="settingDailyWaterAlarmPermission" hidden>Autoriser les alarmes exactes</button>
  <button type="button" id="settingDailyWaterNotificationPermission" hidden>Autoriser les notifications du relevé</button>
- <p class="muted">Dénivellement + vase. Sans correction renseignée ou GPS valide, le sondeur se déclenche mais le relevé ne sera pas publié. Saisis 0 si aucune correction.</p>
+ <p class="muted">Dénivellement + vase. Le point GPS doit rester dans un rayon de 20 m autour de son point initial pendant la prise. Saisis 0 si aucune correction.</p>
  <h3>Apparence et disposition</h3>
  <label>Modèle de présentation<select class="nautic-select" id="settingLayout"><option value="navigation">Navigation</option><option value="manoeuvres">Manœuvres — caméras agrandies</option><option value="custom">Personnalisé</option></select></label>
  <button type="button" id="settingArrange">↔ Déplacer les panneaux</button>

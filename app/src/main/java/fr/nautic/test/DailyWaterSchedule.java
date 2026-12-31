@@ -2,7 +2,7 @@ package fr.nautic.test;
 
 /** A deliberate new time is a new slot. Never replay a slot hours after opening. */
 final class DailyWaterSchedule {
- static final long START_GRACE=90000L, WINDOW=15000L;
+ static final long START_GRACE=90000L, WINDOW=30000L;
  static String slot(String day,String time){return day+"@"+time;}
  static boolean inStartWindow(long now,long target){return now>=target&&now-target<=START_GRACE;}
  static boolean alreadyAttempted(String day,String time,String previous){return slot(day,time).equals(previous);}

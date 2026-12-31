@@ -59,7 +59,7 @@
   dailyLabel.hidden=!active&&!recent;
   dailyLabel.dataset.result=recent?'true':'false';
   const tx=value=>root.NauticCatalog?.uiText(value)||value;
-  const message=active?tx('Relevé quotidien en cours')+(detail&&detail!=='Relevé quotidien en cours'?' · '+tx(detail):'')+(measured?' · '+measured+'/15 s':''):recent?tx(detail):'';
+  const message=active?tx('Relevé quotidien en cours')+(detail&&detail!=='Relevé quotidien en cours'?' · '+tx(detail):'')+(measured?' · '+measured+'/30 s':''):recent?tx(detail):'';
   if(dailyLabel.textContent!==message)dailyLabel.textContent=message;
   dailyLabel.title=message;
  };

@@ -14,9 +14,8 @@ final class DailyWaterSampler {
  private static final Handler MAIN=new Handler(Looper.getMainLooper());
  private static Context app;private static SonarPhoneLink link,measuring;
  private static boolean foreground,background,sending;
- private static JSONObject fix;private static long anchorTime,lastFixTime,lastSend,inactiveSince,nativeFixAt,nextGpsRequest,nextCheckAt,armedAt;
+ private static long lastSend,inactiveSince,nativeFixAt,nextGpsRequest,nextCheckAt,armedAt;
  private static LocationManager samplerGps;
- private static double anchorLat,anchorLon;private static long movingSince;
  private static boolean lastExactAllowed;
  private static long dayStart=-1,windowStart=-1,windowElapsed;
  private static final int MIN_STABLE_SECONDS=8;
@@ -35,7 +34,7 @@ final class DailyWaterSampler {
   return value.matches("(?:[01]\\d|2[0-3]):[0-5]\\d")?value:"18:00";
  }
  // The only switch that can prevent a new physical attempt is the user's
- // explicit daily enable setting. GPS, zone and correction govern publication.
+ // explicit daily enable setting. GPS displacement and correction govern publication.
  static boolean enabled(Context c){return settings(c).optBoolean("dailyWaterEnabled",false);}
  private static boolean selectedBief(JSONObject s){JSONObject loc=s.optJSONObject("boatLocation");return loc==null||"chatillon".equals(loc.optString("mode","chatillon"));}
  static String status(){return status;}
@@ -102,14 +101,19 @@ final class DailyWaterSampler {
  static void paused(){foreground=false;ensureTick();}
  static void background(Context c,SonarPhoneLink sonar){app=c.getApplicationContext();background=true;if(sonar!=null)link=sonar;ensureTick();}
  static void stopped(){background=false;if(foreground)ensureTick();}
- static void fix(JSONObject value){if(value!=null)MAIN.post(()->{if(System.currentTimeMillis()-nativeFixAt>20000)observe(value);});}
+ static void fix(JSONObject value){if(value!=null)MAIN.post(()->{if(System.currentTimeMillis()-nativeFixAt>20000)validation.gpsPoint(value.optLong("sourceTime",value.optLong("t",0)),value.optDouble("lat",Double.NaN),value.optDouble("lon",Double.NaN));});}
+ // Forward native positions independently of accuracy or speed filters used
+ // by navigation. Native GPS is preferred over WebView fixes when available.
+ static void nativePosition(Location location){
+  if(location==null)return;
+  final long time=location.getTime();final double lat=location.getLatitude(),lon=location.getLongitude();
+  MAIN.post(()->{if(validation.gpsPoint(time,lat,lon))nativeFixAt=System.currentTimeMillis();});
+ }
  // The WebView may deliver GPS fixes irregularly at rest. Use the existing
  // Android location permission for the scheduled measurement only, not all day.
  private static final LocationListener GPS=new LocationListener(){
   @Override public void onLocationChanged(Location location){
-   if(samplerGps==null||location==null||!location.hasAccuracy())return;
-   long now=System.currentTimeMillis();if(now-location.getTime()>20000||location.getTime()>now+5000)return;
-   try{if(location.getAccuracy()<=20)nativeFixAt=now;observe(new JSONObject().put("lat",location.getLatitude()).put("lon",location.getLongitude()).put("acc",location.getAccuracy()).put("t",location.getTime()).put("speed",location.hasSpeed()?location.getSpeed():JSONObject.NULL));}catch(Exception ignored){}
+   if(samplerGps!=null)nativePosition(location);
   }
   @Override public void onProviderEnabled(String provider){}
   @Override public void onProviderDisabled(String provider){}
@@ -121,32 +125,11 @@ final class DailyWaterSampler {
   if(samplerGps!=null||now<nextGpsRequest)return;nextGpsRequest=now+30000;
   try{LocationManager manager=(LocationManager)app.getSystemService(Context.LOCATION_SERVICE);if(manager!=null&&app.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED&&manager.isProviderEnabled(LocationManager.GPS_PROVIDER)){manager.requestLocationUpdates(LocationManager.GPS_PROVIDER,2000,0,GPS,MAIN.getLooper());samplerGps=manager;}}catch(RuntimeException ignored){}
  }
- private static void observe(JSONObject value){
-  long t=value.optLong("sourceTime",value.optLong("t",0)),now=System.currentTimeMillis();
-  double lat=value.optDouble("lat",Double.NaN),lon=value.optDouble("lon",Double.NaN),acc=value.optDouble("acc",Double.NaN),speed=value.optDouble("speed",Double.NaN);
-  if(t<=lastFixTime||now-t>30000||t>now+5000||!Double.isFinite(acc)||acc>20||acc<0||
-     !Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||
-     ((!Double.isFinite(speed)||speed<0)&&acc>10))return;
-  long previous=lastFixTime;lastFixTime=t;fix=value;
-  // A single noisy speed or position update at the dock is not proof of movement.
-  boolean moving=Double.isFinite(speed)&&speed>=0&&speed>.5;
-  if(moving){if(movingSince==0)movingSince=t;}else movingSince=0;
-  if(dayStart>=0&&!inBief())validation.reject("Hors zone du bief de Châtillon");
-  if(anchorTime==0||t-previous>30000||distance(lat,lon,anchorLat,anchorLon)>30||
-      movingSince>0&&t-movingSince>=10000){
-   anchorTime=t;anchorLat=lat;anchorLon=lon;if(dayStart>=0)validation.reject("GPS ou arrêt non confirmé");
-  }
-
- }
- private static double distance(double lat,double lon,double lat2,double lon2){float[] result=new float[1];Location.distanceBetween(lat,lon,lat2,lon2,result);return result[0];}
- private static boolean freshGps(long now){return fix!=null&&now-lastFixTime<=30000&&now>=lastFixTime-5000;}
- private static boolean stationary(long now){return fix!=null&&anchorTime>0&&movingSince==0&&lastFixTime-anchorTime>=30000&&now-lastFixTime<=30000&&now>=lastFixTime-5000;}
- private static boolean inBief(){return fix!=null&&distance(fix.optDouble("lat",Double.NaN),fix.optDouble("lon",Double.NaN),47.5911,2.7521)<=300;}
  private static void ensureTick(){MAIN.removeCallbacks(TICK);MAIN.post(TICK);}
  private static final Runnable TICK=new Runnable(){public void run(){
   nextCheckAt=System.currentTimeMillis()+30000;
   try{tick();}catch(Exception e){fail("Relevé interrompu");}
-  if(foreground||background){inactiveSince=0;MAIN.postDelayed(this,Math.max(250,Math.min(30000,nextCheckAt-System.currentTimeMillis())));}else{if(inactiveSince==0)inactiveSince=System.currentTimeMillis();if(System.currentTimeMillis()-inactiveSince<5000)MAIN.postDelayed(this,1000);else{sampleGps(false,System.currentTimeMillis());if(dailyActive)fail("Veille Android interrompue");else abort();inactiveSince=0;anchorTime=0;}}
+  if(foreground||background){inactiveSince=0;MAIN.postDelayed(this,Math.max(250,Math.min(30000,nextCheckAt-System.currentTimeMillis())));}else{if(inactiveSince==0)inactiveSince=System.currentTimeMillis();if(System.currentTimeMillis()-inactiveSince<5000)MAIN.postDelayed(this,1000);else{sampleGps(false,System.currentTimeMillis());if(dailyActive)fail("Veille Android interrompue");else abort();inactiveSince=0;}}
  }};
  private static void tick(){
   if(!foreground&&!background){sampleGps(false,System.currentTimeMillis());if(app!=null&&(!enabled(app)||!WatchService.prefs(app).getBoolean("allowed",true)))armDate(0);return;}
@@ -192,22 +175,19 @@ final class DailyWaterSampler {
   double currentOffset=currentSettings.optDouble("dailyWaterOffsetCm",Double.NaN);
   validation.configuration(selectedBief(currentSettings),currentOffset);
   if(Double.compare(offset,currentOffset)!=0)validation.reject("Correction de hauteur modifiée");
-  // Latch invalid observations without interrupting the physical window.
-  validation.gps(freshGps(now),inBief(),stationary(now),false);
   if(windowStart<0){
-   validation.gps(freshGps(now),inBief(),stationary(now),true);
    if(link==null)link=new SonarPhoneLink(app,null,false);
-   measuring=link;windowStart=now;windowElapsed=SystemClock.elapsedRealtime();seconds.clear();sensorState="";measuredSeconds=0;
+   measuring=link;windowStart=now;windowElapsed=SystemClock.elapsedRealtime();validation.beginGps(windowStart);nativeFixAt=0;seconds.clear();sensorState="";measuredSeconds=0;
    report("Recherche du SP200A…");
    final long begin=windowStart;
-   OperationLog.add(app,297,"DAILY_SENSOR","START 15s");
+   OperationLog.add(app,297,"DAILY_SENSOR","START 30s");
    measuring.dailyStart(raw->MAIN.post(()->collect(raw,begin)));
    MAIN.removeCallbacks(WINDOW_END);MAIN.postDelayed(WINDOW_END,DailyWaterSchedule.WINDOW);
   }else if(DailyWaterSchedule.windowFinished(windowElapsed,SystemClock.elapsedRealtime())){
    stopWindow();ArrayList<Double> medians=new ArrayList<>();
    for(ArrayList<Double> second:seconds.values())medians.add(WaterSampleMath.median(second));
    double stable=WaterSampleMath.stableWindow(medians,MIN_STABLE_SECONDS);
-   validation.gps(freshGps(now),inBief(),stationary(now),true);
+   validation.finishGps();
    // Save diagnostics separately from the height; a failure is never a water level.
    try{
     JSONArray rawWindows=new JSONArray().put(Double.isFinite(stable)?stable:JSONObject.NULL);
@@ -222,7 +202,7 @@ final class DailyWaterSampler {
    }
    failures.addAll(validation.reasons());
    if(!Double.isFinite(height)&&failures.isEmpty())failures.add("Hauteur corrigée invalide");
-   OperationLog.add(app,297,"DAILY_SENSOR","END 15s · "+medians.size()+" s · "+sensorState);
+   OperationLog.add(app,297,"DAILY_SENSOR","END 30s · "+medians.size()+" s · "+sensorState);
    if(!failures.isEmpty()||!Double.isFinite(height)){
     String reason=failures.isEmpty()?"Hauteur corrigée invalide":android.text.TextUtils.join(" ; ",failures);
     if(Double.isFinite(stable))reason+=String.format(Locale.FRANCE," · profondeur mesurée %.3f m (non publiée)",stable);

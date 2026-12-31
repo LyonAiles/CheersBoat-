@@ -78,9 +78,9 @@ public class WatchService extends Service implements LocationListener {
    save();main.postDelayed(this,15000);
   }};
  private void call(String name,JSONObject value){main.post(()->{if(!stopped&&ready&&engine!=null)engine.evaluateJavascript("window."+name+"&&window."+name+"("+value+")",null);});}
- public void onLocationChanged(Location location){try{long time=location.getTime();if(System.currentTimeMillis()-time>60000||time>System.currentTimeMillis()+30000||!location.hasAccuracy()||location.getAccuracy()>100)return;
+ public void onLocationChanged(Location location){try{if(LocationManager.GPS_PROVIDER.equals(location.getProvider()))DailyWaterSampler.nativePosition(location);long time=location.getTime();if(System.currentTimeMillis()-time>60000||time>System.currentTimeMillis()+30000||!location.hasAccuracy()||location.getAccuracy()>100)return;
   JSONObject next=new JSONObject().put("lat",location.getLatitude()).put("lon",location.getLongitude()).put("acc",location.getAccuracy()).put("t",time).put("speed",location.hasSpeed()?location.getSpeed():JSONObject.NULL).put("head",location.hasBearing()?location.getBearing():JSONObject.NULL);
-  if(fix!=null&&time>fix.optLong("t")&&distance(fix,next)>500+(time-fix.optLong("t"))/1000.0*150)return;boolean move=subscribed==null||distance(subscribed,next)>500;fix=next;if(LocationManager.GPS_PROVIDER.equals(location.getProvider()))DailyWaterSampler.fix(next);lastGps=time;prefs(this).edit().putString("fix",next.toString()).apply();call("nauticWatchFix",next);if(move)connect();
+  if(fix!=null&&time>fix.optLong("t")&&distance(fix,next)>500+(time-fix.optLong("t"))/1000.0*150)return;boolean move=subscribed==null||distance(subscribed,next)>500;fix=next;lastGps=time;prefs(this).edit().putString("fix",next.toString()).apply();call("nauticWatchFix",next);if(move)connect();
  }catch(Exception ignored){}}
  public void onProviderEnabled(String p){}public void onProviderDisabled(String p){}public void onStatusChanged(String p,int s,Bundle b){}
  private static double distance(JSONObject a,JSONObject b){float[] result=new float[1];Location.distanceBetween(a.optDouble("lat"),a.optDouble("lon"),b.optDouble("lat"),b.optDouble("lon"),result);return result[0];}

@@ -22,7 +22,7 @@ public class DailyWaterScheduleTest {
   assertTrue(DailyWaterSchedule.inStartWindow(target+60000,target));
   assertFalse(DailyWaterSchedule.inStartWindow(target+90001,target));
   assertFalse(DailyWaterSchedule.inStartWindow(target+3600000,target));
-  assertFalse(DailyWaterSchedule.windowFinished(target,target+14999));
-  assertTrue(DailyWaterSchedule.windowFinished(target,target+15000));
+  assertFalse(DailyWaterSchedule.windowFinished(target,target+29999));
+  assertTrue(DailyWaterSchedule.windowFinished(target,target+30000));
  }
 }
