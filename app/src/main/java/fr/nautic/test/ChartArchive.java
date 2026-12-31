@@ -17,24 +17,24 @@ final class ChartArchive {
  static final int RESOURCE_LIMIT=3000;
  static final long BYTE_LIMIT=50_000_000L;
  private final File root;
- private volatile boolean busy;
+ private static volatile boolean busy;
  ChartArchive(Context context){root=new File(context.getFilesDir(),"chart-archive-v1");}
  static boolean allowed(HttpUrl url){return MapResourceCache.allowed(url)&&"tiles.openfreemap.org".equals(url.host());}
  private static String hash(String url)throws Exception{
   byte[] digest=MessageDigest.getInstance("SHA-256").digest(url.getBytes(StandardCharsets.UTF_8));
   StringBuilder out=new StringBuilder();for(byte b:digest)out.append(String.format(Locale.ROOT,"%02x",b&255));return out.toString();
  }
- private static JSONObject read(File file)throws Exception{
+ private static synchronized JSONObject read(File file)throws Exception{
   return new JSONObject(new String(new AtomicFile(file).readFully(),StandardCharsets.UTF_8));
  }
- private static void write(File file,JSONObject json)throws Exception{
+ private static synchronized void write(File file,JSONObject json)throws Exception{
   AtomicFile atomic=new AtomicFile(file);FileOutputStream stream=atomic.startWrite();
   try{stream.write(json.toString().getBytes(StandardCharsets.UTF_8));atomic.finishWrite(stream);}
   catch(Exception e){atomic.failWrite(stream);throw e;}
  }
  private static boolean finite(double value){return !Double.isNaN(value)&&!Double.isInfinite(value);}
  private static boolean validId(String id){return id!=null&&id.matches("[0-9a-f-]{36}");}
- synchronized String start(OkHttpClient client,String raw){
+ String start(OkHttpClient client,String raw){synchronized(ChartArchive.class){
   try{
    if(busy)return "Un enregistrement est déjà en cours.";
    if(raw==null||raw.length()>6_000_000)return "Sélection trop grande.";
@@ -51,7 +51,7 @@ final class ChartArchive {
    new Thread(()->download(client,dir,manifest,urls),"CheersBoat-chart-archive").start();
    return "OK";
   }catch(Exception e){busy=false;return "Impossible de préparer l’enregistrement.";}
- }
+ }}
  private void download(OkHttpClient shared,File dir,JSONObject manifest,Set<String> urls){
   int count=0;long bytes=0,consumed=0;
   try{
