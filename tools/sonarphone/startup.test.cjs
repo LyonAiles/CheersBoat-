@@ -291,6 +291,10 @@ try {
  w.nauticSonarDualWifiResult('PRIMARY_LOST');assert.match(get('sondeurConnectionMessage').textContent,/point d’accès/);assert.equal(get('sondeurDepth').dataset.demo,'false');
 
  w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
+ const requestsBefore=dualRequests;w.NauticAndroid.sonarDualWifiShouldOffer=()=>true;
+ mainSonde.click();assert.equal(dualRequests,requestsBefore,'current hotspot is probed before a second network is proposed');
+ assert.equal(calls.at(-1).enabled,true);
+ w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');
  // Existing device settings and saved source survive a new startup, but
  // changing default graphics never starts the real or fictitious sounder.

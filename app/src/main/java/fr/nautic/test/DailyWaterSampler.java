@@ -33,7 +33,8 @@ final class DailyWaterSampler {
   if(!s.optBoolean("dailyWaterEnabled",false))return "Relevé automatique désactivé";
   if(!Double.isFinite(s.optDouble("dailyWaterOffsetCm",Double.NaN)))return "Correction de hauteur manquante";
   if(location!=null&&!"chatillon".equals(location.optString("mode","chatillon")))return "Bief de Châtillon non sélectionné";
-  if(!c.getSharedPreferences("nautic_sonarphone",Context.MODE_PRIVATE).getBoolean("knownSounder",false))return "Sondeur non repéré";
+  // An explicitly enabled slot may discover the physical sounder itself.
+  // A past recognition is diagnostic, not permission to take a measurement.
   return "";
  }
  static boolean enabled(Context c){return disabledReason(c).isEmpty();}
@@ -142,7 +143,7 @@ final class DailyWaterSampler {
    stopWindow();ArrayList<Double> medians=new ArrayList<>();
    for(ArrayList<Double> second:seconds.values())medians.add(WaterSampleMath.median(second));
    double stable=WaterSampleMath.stableWindow(medians);
-   if(!Double.isFinite(stable)){if(medians.isEmpty()&&!sensorState.isEmpty())OperationLog.add(app,297,"DAILY_SENSOR",sensorState);fail("Mesure insuffisante ou instable");return;}
+   if(!Double.isFinite(stable)){if(medians.isEmpty()&&!sensorState.isEmpty())OperationLog.add(app,297,"DAILY_SENSOR",sensorState);fail(medians.isEmpty()?"Aucune mesure réelle du sondeur"+(sensorState.isEmpty()?"":" · "+sensorState):"Mesure insuffisante ou instable");return;}
    windows.add(stable);phase++;if(phase<3)report("En attente de la mesure suivante");
    if(phase==3){
     double height=WaterSampleMath.corrected(windows,offset);
@@ -163,7 +164,7 @@ final class DailyWaterSampler {
  private static void collect(String raw,long begin){
   if(windowStart!=begin||dayStart<0||movingSince!=0)return;
   try{
-   JSONObject event=new JSONObject(raw);sensorState=event.optString("state",sensorState);JSONArray samples=event.optJSONArray("samples");if(samples==null)return;
+   JSONObject event=new JSONObject(raw);if(!"sonarphone".equals(event.optString("source")))return;sensorState=event.optString("state",sensorState);JSONArray samples=event.optJSONArray("samples");if(samples==null)return;
    for(int i=0;i<samples.length();i++){
     JSONObject s=samples.getJSONObject(i);long t=s.optLong("time",0);double depth=s.optDouble("depth",Double.NaN);
     if(t<begin||t>=begin+30000||!Double.isFinite(depth)||depth<=0||depth>30)continue;

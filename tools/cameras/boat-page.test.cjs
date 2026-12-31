@@ -8,6 +8,7 @@ assert.equal(scope.averageDecline(measurements([2,1.96,1.92,1.95,1.98,2.01])),0,
 assert.equal(scope.averageDecline(measurements([2,1.96,1.92,1.92])),0,'plateau remains stable');
 assert(Math.abs(scope.averageDecline(measurements([2,1.96,1.92]))-.04)<1e-10);
 assert(Math.abs(scope.averageDecline(measurements([2,1.9,1.94,1.9]))-.1/3)<1e-10,'rises count in the net slope');
+assert.equal(scope.averageDecline([...measurements([2.2,2.2]),{date:'2026-12-03',height:2.05,virtual:true},{date:'2026-12-04',height:0}]),0,'virtual and zero placeholders never determine physical decline');
 
 // Run the real page with an isolated DOM and stub network; verify which locations are queried.
 async function scenario(query){
@@ -98,3 +99,11 @@ assert.doesNotMatch(dailySource,/pendingDay[^\n]*return;\}/,'pending uploads mus
 assert.match(dailySource,/if\(allInBief&&inBief\(\)\)/,'shared data remains geographically restricted');
 assert.match(dailySource,/pendingReadings/,'offline readings persist by date');
 assert.match(mainActivity,/DailyWaterSampler.settingsChanged\(\)/,'changing time reschedules native timer');
+
+const sonarLink=fs.readFileSync('app/src/main/java/fr/nautic/test/SonarPhoneLink.java','utf8');
+assert.doesNotMatch(dailySource,/if\([^\n]*knownSounder/,'a scheduled acquisition is permitted to discover the physical sounder');
+assert.match(dailySource,/"sonarphone".equals\(event.optString\("source"\)\)/,'the daily sampler accepts only native source events');
+assert.match(sonarLink,/put\("source","sonarphone"\)/);
+assert.match(sonarLink,/if\(dailyListener!=null&&\(!enabled\|\|requestedBeam[^}]+start\(\);[^}]+return;\s*\}\s*stop\(\)/,'display-only off keeps the daily receiver running');
+assert.match(sonarLink,/return fallback!=null\?fallback:routed;/,'a routed hotspot is allowed after a direct network');
+console.log('PASS native daily source isolation, independent acquisition and hotspot routing guards');

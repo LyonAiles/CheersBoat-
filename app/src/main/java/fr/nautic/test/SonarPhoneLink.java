@@ -49,7 +49,17 @@ final class SonarPhoneLink {
  }
  synchronized void stop(){if(directDelivery!=null){directDelivery.close();directDelivery=null;}Thread t=worker;worker=null;if(t!=null)t.interrupt();DatagramSocket s=socket;if(s!=null)s.close();if(prefs().getBoolean("enabled",false))state("PAUSED");}
  synchronized void configure(boolean enabled,int beam){
-  stop();recognized=false;prefs().edit().putBoolean("enabled",enabled).putInt("beam",beam==2?2:8).apply();
+  // The navigation/display switch does not own the independent scheduled
+  // measurement. In particular starting the fictitious WebView demo must not
+  // stop a real daily acquisition or change its beam halfway through a window.
+  int requestedBeam=beam==2?2:8;
+  if(dailyListener!=null&&(!enabled||requestedBeam==prefs().getInt("beam",8))){
+   prefs().edit().putBoolean("enabled",enabled).apply();
+   start();
+   if(enabled)snapshot();
+   return;
+  }
+  stop();recognized=false;prefs().edit().putBoolean("enabled",enabled).putInt("beam",requestedBeam).apply();
   if(enabled)start();else state("OFF");
  }
  void options(String json){try{
@@ -70,20 +80,28 @@ final class SonarPhoneLink {
   Network leased=DualWifiSonar.network();if(leased!=null)return leased;
   if(DualWifiSonar.pending())return null;
   ConnectivityManager cm=(ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
-  if(cm==null)return null;Network fallback=null;
+  if(cm==null)return null;Network fallback=null,routed=null;
   for(Network n:cm.getAllNetworks()){
    NetworkCapabilities caps=cm.getNetworkCapabilities(n);
-   if(caps==null||!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||!DualWifiSonar.eligible(cm.getLinkProperties(n)))continue;
+   if(caps==null||!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))continue;
+   LinkProperties props=cm.getLinkProperties(n);
+   // A hotspot may route 192.168.1.1 via its own gateway from a different
+   // subnet. Prefer a directly attached sounder, but allow that Wi-Fi route
+   // to be probed too. Only an actual SP200A protocol frame qualifies.
+   if(!DualWifiSonar.eligible(props)){
+    if(props!=null&&(routed==null||n.equals(cm.getActiveNetwork())))routed=n;
+    continue;
+   }
    if(!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))return n;
    if(fallback==null)fallback=n;
   }
-  return fallback;
+  return fallback!=null?fallback:routed;
  }
  private void state(String value){
   if(!value.equals(lastState)){lastState=value;OperationLog.add(context,297,"SONAR",value);if(!value.equals("LIVE")&&!value.equals("NO_ECHO"))emit(null,value);}
  }
  private JSONObject payload(SonarPhoneProtocol.Reading r,String state)throws org.json.JSONException{
-  JSONObject o=new JSONObject().put("state",state).put("enabled",prefs().getBoolean("enabled",false))
+  JSONObject o=new JSONObject().put("source","sonarphone").put("state",state).put("enabled",prefs().getBoolean("enabled",false))
    .put("beam",prefs().getInt("beam",8)).put("packets",packets).put("invalid",invalid)
    .put("minimum",prefs().getInt("minimum",0)).put("maximum",prefs().getInt("maximum",0))
    .put("depthScale",prefs().getInt("depthScale",10)).put("displayHz",0).put("receivedHz",Math.round(receivedHz*10)/10.0).put("delivered",delivered);

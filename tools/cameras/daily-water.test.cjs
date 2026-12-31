@@ -1,9 +1,9 @@
 const path=require('node:path'),root=path.join(__dirname,'../../app/src/main/assets/mon-bateau');
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
-async function scenario(mode,source,locked=false){
+async function scenario(mode,source,locked=false,placeholder=false){
  const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://boat.test/?mode='+mode+'&lat=47&lon=2',runScripts:'outside-only'});
  try{
-  const w=dom.window,errors=[],alphas=[],writes=[];let shared=2.26;Object.defineProperty(w.crypto,'subtle',{value:require('node:crypto').webcrypto.subtle});w.TextEncoder=TextEncoder;if(!locked)w.localStorage.setItem('monbateau_admin_v065','1');w.addEventListener('error',e=>errors.push(e.error));
+  const w=dom.window,errors=[],alphas=[],writes=[];let shared=placeholder?0:2.26;Object.defineProperty(w.crypto,'subtle',{value:require('node:crypto').webcrypto.subtle});w.TextEncoder=TextEncoder;if(!locked)w.localStorage.setItem('monbateau_admin_v065','1');w.addEventListener('error',e=>errors.push(e.error));
   const g=new Proxy({globalAlpha:1,measureText:()=>({width:60}),createLinearGradient:()=>({addColorStop(){}}),arc(){alphas.push(this.globalAlpha);}},{get:(t,k)=>k in t?t[k]:(()=>{})});
   w.HTMLCanvasElement.prototype.getContext=()=>g;
   w.fetch=async (url,options={})=>{
@@ -22,8 +22,13 @@ async function scenario(mode,source,locked=false){
   if(source==='empty')assert(note.includes('En attente'));
   else {
    assert(note.includes(source==='test'?'TEST':source==='sondeur'?'mesure réelle':'Complément virtuel'));assert(note.includes('moyenne 2,25 m'));
-   assert($('waterHint').textContent.includes(mode==='chatillon'?'2,26 m':'2,25 m'),'manual bief measurement cannot be overwritten by simulated summary');
+   assert($('waterHint').textContent.includes(mode==='chatillon'&&!placeholder?'2,26 m':'2,25 m'),'manual bief measurement cannot be overwritten by simulated summary');
    assert.equal(alphas.includes(.45),source!=='sondeur','only virtual points are attenuated');
+   if(placeholder){
+    assert.match($('waterHint').textContent,/estimé/,'a zero placeholder cannot turn the carried value into a measurement');
+    assert.equal($('todayLevel').textContent,'—','carried data cannot be the daily observed height');
+    assert.match($('todayNote').textContent,/Aucun relevé réel/);
+   }
   }
   assert.equal($('manualWater').closest('.card').hidden,false);
   assert.equal(w.document.querySelector('main').lastElementChild.tagName,'FOOTER');
@@ -54,4 +59,4 @@ async function scenario(mode,source,locked=false){
   assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 }
-(async()=>{for(const mode of ['chatillon','gps','saved'])for(const source of ['test','carried','sondeur','empty'])await scenario(mode,source);await scenario('chatillon','sondeur',true);console.log('PASS: manual and sonar summaries in the same card, observed values outrank simulated ones, local/shared isolation and empty-sonar fallback');})().catch(e=>{console.error(e);process.exit(1);});
+(async()=>{for(const mode of ['chatillon','gps','saved'])for(const source of ['test','carried','sondeur','empty'])await scenario(mode,source);await scenario('chatillon','sondeur',true);await scenario('chatillon','carried',false,true);console.log('PASS: manual and sonar summaries in the same card, observed values outrank simulated ones, local/shared isolation and empty-sonar fallback');})().catch(e=>{console.error(e);process.exit(1);});

@@ -288,11 +288,13 @@
     if(!window.NauticAndroid?.sonarPhoneConnect){connectionNotice='Sondeur disponible dans l’application Android';refreshView();return;}
     // Without a compatible network the SP200A adapter cannot reach a sensor.
     // Do not wait for UDP retries. An unknown network state still gets discovery.
-    if(window.NauticAndroid?.sonarDualWifiShouldOffer?.()===true){
-      dualWifiWaiting=true;window.NauticAndroid.openSonarDualWifi();return;
-    }
     let wifiAvailable=true;
     try{wifiAvailable=window.NauticAndroid.sonarPhoneWifiAvailable?.()!==false;}catch(_){}
+    // Try the existing Wi-Fi first: a shared hotspot can route to the sonde.
+    // The local-only secondary connection remains available from Wi-Fi help.
+    if(!wifiAvailable&&window.NauticAndroid?.sonarDualWifiShouldOffer?.()===true){
+      dualWifiWaiting=true;window.NauticAndroid.openSonarDualWifi();return;
+    }
     if(!wifiAvailable){connectionNotice=window.NauticAndroid?.sonarDualWifiSupported?.()===false?'Double Wi-Fi non pris en charge · connecter le Wi-Fi SonarPhone':sonarLabels.WIFI;sonarStatus.textContent=connectionNotice;refreshView();return;}
     initialProbe=setTimeout(finishUnansweredProbe,10000);connectionNotice=sonarLabels.SEARCH;
     sonarStatus.textContent=sonarLabels.SEARCH;
