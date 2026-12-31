@@ -76,13 +76,25 @@
  const races=doc.createElement('div');races.id='nauticWelcomeRaces';races.setAttribute('aria-label','Régates');choices.append(races);
  const tidal=doc.createElement('div');tidal.id='nauticWelcomeTide';tidal.hidden=true;tidal.innerHTML='<div class="nautic-welcome-tide-track"><span class="nautic-welcome-tide-bubble"></span><span class="nautic-welcome-tide-label"></span></div>';intro.append(tidal);
  wrap.append(intro);
- let timer=0,watchdog=0,preloaded=false,state='loading',holding=true,visible=true;
+ let watchdog=0,preloaded=false,state='loading',holding=true,visible=true,autoOpen=true,savObserver=null;
  const startupLog=phase=>{try{root.NauticAndroid?.logOperation?.(0,'STARTUP',phase+' '+Math.round(performance.now())+'ms');}catch(_){}};
  startupLog('WELCOME');
  const stopWatchdog=()=>{clearTimeout(watchdog);watchdog=0;};
+ function stopAuto(){autoOpen=false;savObserver?.disconnect();savObserver=null;}
+ // The automatic startup cover follows actual chart readiness, never an arbitrary countdown.
+ function completeAuto(){
+  if(!autoOpen||!visible||!['ready','failed'].includes(state))return;
+  const app=doc.getElementById('app');
+  if(app?.classList.contains('nautic-sav-reveal')){
+   if(!savObserver&&typeof root.MutationObserver==='function'){savObserver=new root.MutationObserver(completeAuto);savObserver.observe(app,{attributes:true,attributeFilter:['class']});}
+   return;
+  }
+  stopAuto();holding=false;render();
+ }
  function waitForChart(){
-  if(!visible||holding||state==='ready'||state==='failed'||watchdog)return;
-  watchdog=setTimeout(()=>{watchdog=0;if(!visible||holding||state==='ready')return;state='failed';render();},8000);
+  if(!preloaded||!visible||(!autoOpen&&holding)||state!=='loading'||watchdog)return;
+  // Allow the bounded 10 s online attempt followed by the local fallback (up to 20 s).
+  watchdog=setTimeout(()=>{watchdog=0;if(!visible||(!autoOpen&&holding)||state!=='loading')return;state='failed';completeAuto();render();},35000);
  }
  function retryChart(){
   stopWatchdog();state='loading';render();
@@ -122,15 +134,15 @@
  });
 
  const releaseCameras=()=>{if(!root.nauticStartupCameraPending)return;root.nauticStartupCameraPending=false;root.nauticStartupStage('cameras','released');startupLog('CAMERAS');html.classList.remove('nautic-startup-cameras');setTimeout(()=>{try{root.nauticDashboardResume?.();}catch(e){console.warn('Caméras :',e);}},0);};
- const preload=()=>{if(preloaded)return;preloaded=true;startupLog('CHART_BEGIN');root.NauticStartupDiagnostics?.begin('chart');root.nauticStartupPending=false;try{if(root.nauticPrepareStartupMap)root.nauticPrepareStartupMap();else root.nauticApplyNavigation?.();}catch(e){console.warn('Carte :',e);root.nauticStartupChartState?.('failed');}};
+ const preload=()=>{if(preloaded)return;preloaded=true;startupLog('CHART_BEGIN');root.NauticStartupDiagnostics?.begin('chart');root.nauticStartupPending=false;try{if(root.nauticPrepareStartupMap)root.nauticPrepareStartupMap();else root.nauticApplyNavigation?.();}catch(e){console.warn('Carte :',e);root.nauticStartupChartState?.('failed');}waitForChart();};
  function render(){
   if(!visible)return;
   intro.classList.toggle('nautic-welcome-waiting',!holding);
   mapLabel.textContent=tr('Carte');share.title=tr('Partager l’application');share.querySelector('span').textContent=share.title;share.setAttribute('aria-label',share.title);
   if(!holding&&state==='ready'){
-   visible=false;clearTimeout(timer);stopWatchdog();root.nauticStartupChartHidden=false;intro.remove();html.classList.remove('nautic-startup','nautic-welcome-only');
+   visible=false;stopAuto();stopWatchdog();root.nauticStartupChartHidden=false;intro.remove();html.classList.remove('nautic-startup','nautic-welcome-only');
    // Paint the chart before starting the deferred camera surface work.
-   startupLog('CHART_VISIBLE');root.NauticStartupDiagnostics?.end('welcome');root.dispatchEvent(new Event('nauticstartupmap'));setTimeout(releaseCameras,1200);return;
+   startupLog('CHART_VISIBLE');root.NauticStartupDiagnostics?.end('welcome');const dispatch=()=>root.dispatchEvent(new Event('nauticstartupmap'));if(root.NauticStartupDiagnostics?.measure)root.NauticStartupDiagnostics.measure('Ensemble des actions à l’affichage',dispatch);else dispatch();setTimeout(releaseCameras,1200);return;
   }
   root.nauticStartupChartHidden=true;
   html.classList.toggle('nautic-welcome-only',state==='none');
@@ -144,30 +156,30 @@
  }
  function refreshRaces(){root.NauticRace?.renderWelcome?.(races);}
  function returnMap(){
-  clearTimeout(timer);holding=false;
+  stopAuto();holding=false;
   try{preload();if(state==='none')root.nauticWelcomeReturnMap?.();}catch(e){console.warn('Carte :',e);state='failed';}
   render();waitForChart();
  }
- function expire(){if(!visible||!holding)return;if(doc.getElementById('app')?.classList.contains('nautic-sav-reveal')){arm();return;}returnMap();}
- // Single timer: no animated progress loop or synchronous camera startup on the transition.
- function arm(){clearTimeout(timer);timer=setTimeout(expire,15000);render();}
  root.nauticOpenWelcome=()=>{
-  if(visible&&holding){arm();refreshRaces();return;}
-  visible=true;holding=true;stopWatchdog();root.nauticStartupChartHidden=true;
+  // An explicitly reopened welcome/race gallery stays open until the user chooses.
+  stopAuto();stopWatchdog();
+  if(visible&&holding){refreshRaces();render();return;}
+  visible=true;holding=true;root.nauticStartupChartHidden=true;
   if(!intro.isConnected)wrap.append(intro);
-  refreshRaces();render();requestReport();root.dispatchEvent(new Event('nauticwelcomeopen'));arm();
+  refreshRaces();render();requestReport();root.dispatchEvent(new Event('nauticwelcomeopen'));
  };
  // A race chosen before a map is loaded releases the cover only when the
  // selected chart is ready. A previously loaded map needs no reload.
- root.nauticWelcomeRaceChosen=()=>{clearTimeout(timer);holding=false;try{preload();}catch(e){console.warn('Carte :',e);state='failed';}render();waitForChart();};
+ root.nauticWelcomeRaceChosen=()=>{stopAuto();holding=false;try{preload();}catch(e){console.warn('Carte :',e);state='failed';}render();waitForChart();};
  root.nauticStartupChartState=value=>{
   if(!['loading','ready','failed','none'].includes(value))return;
   if(state===value)return;
   if(value==='ready'){root.NauticStartupDiagnostics?.end('chart');root.NauticStartupDiagnostics?.begin('welcome');}
   state=value;
   if(value==='ready'||value==='failed')startupLog(value==='ready'?'CHART_READY':'CHART_FAILED');
-  if(value==='none'&&!visible){root.nauticOpenWelcome();return;}
-  render();if(value==='failed')stopWatchdog();else waitForChart();
+  if(value==='none'){stopAuto();stopWatchdog();if(!visible){root.nauticOpenWelcome();return;}holding=true;}
+  if(value==='ready'||value==='failed'){stopWatchdog();completeAuto();}
+  render();waitForChart();
  };
  root.nauticAcknowledgeResume=()=>{html.classList.remove('nautic-resume-attention');html.classList.add('nautic-resume-acknowledged');};
  root.nauticReleaseStartup=()=>{if(visible)returnMap();else{preload();releaseCameras();}};
@@ -176,5 +188,5 @@
  // navigation control explicitly requests the chart.
  root.addEventListener('nautic-language-change',()=>{render();if(visible&&holding){refreshRaces();drawReport();}});
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',preload,{once:true});else preload();
- refreshRaces();arm();requestReport();
+ refreshRaces();render();requestReport();
 })();

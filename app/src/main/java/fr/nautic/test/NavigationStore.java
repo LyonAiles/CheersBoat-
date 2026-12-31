@@ -14,7 +14,9 @@ import org.json.*;
 final class NavigationStore extends SQLiteOpenHelper {
  private static NavigationStore instance;
  private JSONObject cachedStats;
- private String importError="";
+ private final Object importLock=new Object(),statsLock=new Object();
+ private long statsGeneration=0;
+ private volatile String importError="";
  static synchronized NavigationStore get(Context context){
   if(instance==null){instance=new NavigationStore(context.getApplicationContext());instance.seedBundled(context.getApplicationContext());}return instance;
  }
@@ -35,7 +37,9 @@ final class NavigationStore extends SQLiteOpenHelper {
    prefs.edit().putBoolean("nautic-idf-bootstrap-v1",true).apply();
   }catch(Exception error){importError=error.getMessage()==null?"import local interrompu":error.getMessage();}
  }
- synchronized void importRegions(JSONArray regions)throws JSONException{
+ void importRegions(JSONArray regions)throws JSONException{
+  // Group in the worker, not under the database/helper monitor used by synchronous reads.
+  synchronized(importLock){
   java.util.Map<String,JSONObject> grouped=new java.util.LinkedHashMap<>();
   for(int r=0;r<regions.length();r++){
    JSONObject region=regions.optJSONObject(r);if(region==null)continue;
@@ -53,18 +57,24 @@ final class NavigationStore extends SQLiteOpenHelper {
     tile.put("updated",Math.min(tile.getLong("updated"),date));tile.getJSONArray("elements").put(e);
    }
   }
-  for(java.util.Map.Entry<String,JSONObject> row:grouped.entrySet()){
-   JSONObject previous=read(row.getKey()),next=row.getValue();
+  for(java.util.Map.Entry<String,JSONObject> row:grouped.entrySet())mergeImportedTile(row.getKey(),row.getValue());
+  }
+ }
+ // A single tile is merged atomically; foreground reads can continue between tiles.
+ private synchronized void mergeImportedTile(String key,JSONObject next)throws JSONException{
+   JSONObject previous=read(key);
    // Never replace a complete downloaded lot with a partial legacy/imported lot.
-   if(previous!=null&&previous.optBoolean("complete",true))continue;
+   if(previous!=null&&previous.optBoolean("complete",true))return;
    java.util.Map<String,JSONObject> unique=new java.util.LinkedHashMap<>();
    for(JSONObject part:new JSONObject[]{previous,next})if(part!=null){
     JSONArray elements=part.getJSONArray("elements");for(int i=0;i<elements.length();i++){JSONObject e=elements.getJSONObject(i);unique.put(e.optString("type")+"/"+e.optLong("id"),e);}
    }
    JSONArray merged=new JSONArray();for(JSONObject e:unique.values())merged.put(e);
    if(previous!=null)next.put("updated",Math.min(previous.optLong("updated",0),next.optLong("updated",0)));
-   next.put("elements",merged);save(row.getKey(),next);
-  }
+   next.put("elements",merged);
+   // Re-importing the same legacy cache must not rewrite identical database pages.
+   if(previous!=null&&previous.toString().equals(next.toString()))return;
+   save(key,next);
  }
  synchronized JSONObject read(String key)throws JSONException{
   try(Cursor cursor=getReadableDatabase().query("tiles",new String[]{"payload"},"id=?",new String[]{key},null,null,null)){
@@ -75,11 +85,14 @@ final class NavigationStore extends SQLiteOpenHelper {
   if(!key.matches("(?:fr|sign|pk)-[0-9]+-[0-9]+")||!entry.has("updated")||!(entry.opt("elements") instanceof JSONArray))throw new JSONException("lot invalide");
   JSONObject stable=new JSONObject(entry.toString());
   ContentValues values=new ContentValues();values.put("id",key);values.put("payload",stable.toString());
-  cachedStats=null;
   if(getWritableDatabase().insertWithOnConflict("tiles",null,values,SQLiteDatabase.CONFLICT_REPLACE)<0)throw new android.database.sqlite.SQLiteException("enregistrement local impossible");
+  cachedStats=null;statsGeneration++;
  }
- synchronized JSONObject stats()throws JSONException{
-  if(cachedStats!=null)return cachedStats;
+ JSONObject stats()throws JSONException{
+  // Serialise counters with one another, not with foreground tile reads.
+  synchronized(statsLock){
+  final long generation;
+  synchronized(this){if(cachedStats!=null)return cachedStats;generation=statsGeneration;}
   java.util.HashSet<String> ids=new java.util.HashSet<>();long bytes=0,oldest=Long.MAX_VALUE,newest=0;int lots=0,partial=0;
   try(Cursor cursor=getReadableDatabase().query("tiles",new String[]{"payload"},null,null,null,null,null)){
    while(cursor.moveToNext()){
@@ -89,9 +102,11 @@ final class NavigationStore extends SQLiteOpenHelper {
     for(int i=0;i<elements.length();i++){JSONObject e=elements.getJSONObject(i);ids.add(e.optString("type")+"/"+e.optLong("id"));}
    }
   }
-  cachedStats=new JSONObject().put("importError",importError).put("partialLots",partial).put("lots",lots).put("objects",ids.size()).put("bytes",bytes)
+  JSONObject result=new JSONObject().put("importError",importError).put("partialLots",partial).put("lots",lots).put("objects",ids.size()).put("bytes",bytes)
    .put("oldest",oldest==Long.MAX_VALUE?0:oldest).put("newest",newest);
-  return cachedStats;
+  synchronized(this){if(generation==statsGeneration)cachedStats=result;}
+  return result;
+  }
  }
  static JSONObject shared(String base,String key)throws Exception{
   if(base==null||base.isEmpty())return null;

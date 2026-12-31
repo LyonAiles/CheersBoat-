@@ -28,24 +28,24 @@ const vector=fs.readFileSync(base+'nautic-vector.js','utf8');
 assert.match(vector,/forceLocal\|\|diagnostic\?\.isolated\('local'\)\|\|navigator\.onLine===false/);
 assert.match(vector,/switchTo\(where,true\)/);
 assert.match(vector,/if\(local\|\|diagnostic\?\.isolated\('scene'\)\)return/);
-assert.match(vector,/Fond local schématique · pas pour navigation/);
+assert.match(vector,/Fond local schématique · pas pour navigation/);assert.match(vector,/workRegions.length&&!diagnostic\?\.isolated\?\.\('legacyImport'\)/);
 const html=fs.readFileSync(base+'index.html','utf8');assert.ok(html.indexOf('nautic-startup-diagnostics.js')<html.indexOf('nautic-welcome.js'));assert.ok(html.indexOf('nautic-offline-map.js')<html.indexOf('nautic-vector.js'));
 console.log('PASS local real world geometry, glyphs, styles, no remote URL, parallel diagnostic timing, fallback and isolation hooks');
 const {JSDOM}=require('jsdom');
 const dom=new JSDOM('<body></body>',{url:'https://test.cheersboat.invalid',runScripts:'outside-only'});
-const w=dom.window;
+const w=dom.window,frames=[];w.requestAnimationFrame=fn=>{frames.push(fn);return frames.length;};
 let copied='';
 w.NauticAndroid={copyStartupDiagnostic:text=>{copied=text;return true;},startupActivityElapsed:()=>1200,startupChartCacheStats:()=>'{"requests":4,"cache":3,"network":2,"errors":0,"headerMs":90}'};
 w.eval(fs.readFileSync(base+'nautic-startup-diagnostics.js','utf8'));
-const d=w.NauticStartupDiagnostics;d.vectorStart();d.vectorMark('Décodage des voies EuRIS');d.scriptDone('nautic-vector.js');d.begin('chart');d.stage('ais','gps');d.stage('ais','connecting');d.stage('ais','active');d.end('chart');
+const d=w.NauticStartupDiagnostics;assert.equal(d.measure('Lecture locale test',()=>7),7);assert.throws(()=>d.measure('Lecture locale test',()=>{throw Error('test');}),/test/);assert.equal(d.snapshot().syncMeasures[0].calls,2);d.vectorStart();d.vectorMark('Décodage des voies EuRIS');d.scriptDone('nautic-vector.js');d.begin('chart');d.stage('ais','gps');d.stage('ais','connecting');d.stage('ais','active');d.end('chart');
 assert.equal(w.document.getElementById('cheersboatStartupDiagnostic'),null);
 w.dispatchEvent(new w.Event('nauticstartupmap'));
 const panel=w.document.getElementById('cheersboatStartupDiagnostic');
-assert.equal(panel.hidden,false);assert.match(panel.textContent,/Ouverture réelle/);assert.match(panel.textContent,/AIS · connexion au flux/);assert.match(panel.textContent,/4 requêtes/);assert.match(panel.textContent,/Carte · détail du script/);assert.match(panel.textContent,/Décodage des voies EuRIS : \d+ ms/);assert.match(panel.textContent,/nautic-vector.js : \d+ ms/);
-const checks=panel.querySelectorAll('input');assert.equal(checks.length,4);checks[0].checked=true;checks[0].dispatchEvent(new w.Event('change'));assert.equal(d.isolated('local'),false,'test isolation applies next launch only');assert.equal(JSON.parse(w.localStorage.getItem('cheersboat-startup-isolation-v1')).local,true);
+assert.equal(panel.hidden,false);assert.match(panel.textContent,/Ouverture signalée/);assert.equal(d.snapshot().rows.find(row=>row.id==='firstFrame').state,'en cours');frames.shift()();frames.shift()();assert.equal(d.snapshot().rows.find(row=>row.id==='firstFrame').state,'terminé');assert.match(panel.textContent,/AIS · connexion au flux/);assert.match(panel.textContent,/4 requêtes/);assert.match(panel.textContent,/Carte · détail du script/);assert.match(panel.textContent,/Décodage des voies EuRIS : \d+ ms/);assert.match(panel.textContent,/nautic-vector.js : \d+ ms/);
+const checks=panel.querySelectorAll('input');assert.equal(checks.length,5);checks[0].checked=true;checks[0].dispatchEvent(new w.Event('change'));assert.equal(d.isolated('local'),false,'test isolation applies next launch only');assert.equal(JSON.parse(w.localStorage.getItem('cheersboat-startup-isolation-v1')).local,true);
 assert.equal(panel.querySelector('[data-section="vector"]').open,false);
 panel.querySelector('#cheersboatCopyDiagnostic').click();
-assert.match(copied,/Décodage des voies EuRIS : \d+ ms/,'copy includes closed nested sections');assert.match(copied,/nautic-vector.js : \d+ ms/);assert.match(copied,/Isoler au prochain démarrage : Fond mondial local/);assert.match(copied,/Configuration mesurée : normal/);assert.match(panel.textContent,/Rapport copié/);
+assert.match(copied,/Décodage des voies EuRIS : \d+ ms/,'copy includes closed nested sections');assert.match(copied,/nautic-vector.js : \d+ ms/);assert.match(copied,/Lecture locale test : 2 appel/);assert.match(copied,/Première image estimée/);assert.match(copied,/Isoler au prochain démarrage : Fond mondial local/);assert.match(copied,/Configuration mesurée : normal/);assert.match(panel.textContent,/Rapport copié/);
 panel.querySelector('#cheersboatCloseDiagnostic').click();assert.equal(panel.hidden,true);
 w.dispatchEvent(new w.Event('nauticstartupmap'));assert.equal(panel.hidden,true,'automatic refresh must not reopen a closed report');
 w.dispatchEvent(new w.Event('pagehide'));assert.equal(panel.hidden,true);d.show();assert.equal(panel.hidden,false);assert.equal(checks[0].checked,true,'reopening must preserve the next-launch setting');
@@ -54,3 +54,23 @@ panel.querySelector('[data-section="vector"]').open=true;panel.querySelector('#c
 const history=JSON.parse(w.localStorage.getItem('cheersboat-startup-reports-v1'));assert.equal(history.length,1);assert.equal(history[0].config.local,false);assert.equal(history[0].cache.requests,4);assert.equal(history[0].vector.phases[0].label,'Décodage des voies EuRIS');assert.ok(history[0].vector.remainingMs>=0);assert.ok(history[0].duration>=0);
 dom.window.close();
 console.log('PASS report appears after chart visibility, preserves timing configuration, cache metrics and local history');
+
+
+// Read all fresh work lots once, rebuild their combined graph once, preserve all saved lots.
+(async()=>{
+ const D=require('../../app/src/main/assets/nautic-local-data.js');
+ const plan=['fr-1-2','fr-1-3','fr-2-2'].map(id=>({id})),now=Date.now();
+ const saved=new Map(plan.map((tile,i)=>[tile.id,{id:tile.id,complete:true,updated:now,elements:[{type:'node',id:i+1}]}]));
+ let reads=0,rebuilds=0,signs=0,fetches=0,renders=0;
+ const c={window:{NauticLocalData:{...D,tiles:()=>plan}},native:{readNavigationTile(id){reads++;return JSON.stringify(saved.get(id)||null);},writeSetting(){}},
+  localStorage:{setItem(){}},localTileEntries:new Map(),signMemory:new Map(),W:{parse(elements){rebuilds++;return {items:elements.map(e=>({id:e.type+'/'+e.id}))};}},
+  data:null,lastList:[],lastRender:'',cache:null,workNoticeUntil:0,workArea:()=>({p:{lat:1,lon:2},radius:5000}),visibleWorks:()=>c.data.items,renderWorks(){renders++;},updateSigns(){signs++;},
+  fetchTile:()=>{fetches++;throw Error('fresh lots must not fetch');},worksCollectionEnabled:()=>true,selectedSignature:()=>'',notice(){},updateDataCounter(){},console};
+ vm.createContext(c);const start=vector.indexOf('  async function updateLocalWorks('),end=vector.indexOf('\n async function updateWorks(',start);assert.ok(start>=0&&end>start);vm.runInContext(vector.slice(start,end),c);
+ assert.equal(await c.updateLocalWorks(c.workArea(),false),true);assert.equal(reads,3);assert.equal(rebuilds,1);assert.equal(signs,1);assert.equal(renders,1);assert.equal(fetches,0);assert.equal(c.localTileEntries.size,3);assert.equal(c.data.items.length,3);assert.equal(c.cache.elements.length,3);
+ // A stale lot is shown from memory first, then replaced only after a validated refresh.
+ const tile=plan[0],old=saved.get(tile.id);saved.set(tile.id,{...old,updated:now-D.age-1000});c.window.NauticLocalData.tiles=()=>[tile];
+ const newer={...old,updated:now+1,elements:[{type:'node',id:111}]};c.fetchTile=async()=>{fetches++;assert.equal(c.data.items.some(x=>x.id==='node/1'),true);return {entry:newer,source:'réseau'};};
+ assert.equal(await c.updateLocalWorks(c.workArea(),false),true);assert.equal(fetches,1);assert.equal(c.localTileEntries.size,3);assert.equal(c.data.items.some(x=>x.id==='node/111'),true);assert.equal(c.data.items.some(x=>x.id==='node/2'),true);assert.equal(c.data.items.some(x=>x.id==='node/3'),true);
+ console.log('PASS initial work lots read once and combined into one render; stale lot preserved until validated refresh');
+})().catch(error=>{console.error(error);process.exitCode=1;});

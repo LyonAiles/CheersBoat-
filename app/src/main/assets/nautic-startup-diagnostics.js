@@ -1,8 +1,8 @@
 /* Independent wall-clock spans (can overlap), saved locally only. */
 (function(root){
  const key='cheersboat-startup-reports-v1',configKey='cheersboat-startup-isolation-v1';
- const labels={ui:'Interface (DOM)',chart:'Carte · total',library:'Bibliothèque MapLibre',world:'Données mondiales locales',online:'Fond en ligne · premier rendu',base:'Fond local · premier rendu',overlays:'Couches et pictogrammes carte',gps:'GPS · première position',ais:'AIS · initialisation et attente',aisConnection:'AIS · connexion au flux',weather:'Météo · requête',camera:'Caméra · première image',welcome:'Attente accueil après carte',scene:'Initialisation effets 3D'};
- const switches={local:'Fond mondial local (sans détail Internet)',scene:'Sans relief et effets 3D',models:'Sans modèles 3D des bateaux',sky:'Sans ciel météo (prévisions conservées)'};
+ const labels={ui:'Interface (DOM)',chart:'Carte · total',library:'Bibliothèque MapLibre',world:'Données mondiales locales',online:'Fond en ligne · premier rendu',base:'Fond local · premier rendu',overlays:'Couches et pictogrammes carte',gps:'GPS · première position',ais:'AIS · initialisation et attente',aisConnection:'AIS · connexion au flux',weather:'Météo · requête',camera:'Caméra · première image',welcome:'Attente accueil après carte',scene:'Initialisation effets 3D',firstFrame:'Délai après signal avant première image estimée'};
+ const switches={local:'Fond mondial local (sans détail Internet)',scene:'Sans relief et effets 3D',models:'Sans modèles 3D des bateaux',sky:'Sans ciel météo (prévisions conservées)',legacyImport:'Sans réimport des archives d’ouvrages (test)'};
  function recorder(now,options){
   const spans={},config={...options},work={};let visible=null;
   function begin(id,start=now()){if(!spans[id])spans[id]={start,end:null,state:'en cours'};}
@@ -37,14 +37,14 @@
  const config=Object.fromEntries(Object.keys(switches).map(k=>[k,saved[k]===true]));
  let nativeOffset=null;try{const elapsed=root.NauticAndroid?.startupActivityElapsed?.();if(Number.isFinite(elapsed))nativeOffset=Math.max(0,elapsed-root.performance.now());}catch(_){}
  const record=recorder(()=>root.performance.now(),config);record.begin('ui',0);
- const scripts=[],vectorPhases=phaseRecorder(()=>root.performance.now());let previousScript=performance.now();
+ const scripts=[],vectorPhases=phaseRecorder(()=>root.performance.now()),syncMeasures=new Map();let previousScript=performance.now();
  let completed=false,stopped=false,panel=null,body=null,copyStatus=null,refreshTimer=0,saveTimer=0;
  const visibility=[{at:0,state:doc.visibilityState}];
  const observeVisibility=()=>visibility.push({at:root.performance.now(),state:doc.visibilityState});
  let observer=null,blocks=null;
  function collectBlocks(entries){if(blocks)for(const e of entries)blocks.push({startTime:e.startTime,duration:e.duration});}
  try{if(root.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){blocks=[];observer=new root.PerformanceObserver(list=>collectBlocks(list.getEntries()));observer.observe({type:'longtask',buffered:true});doc.addEventListener('visibilitychange',observeVisibility);}}catch(_){blocks=null;}
- function snapshot(){const data=record.snapshot();data.scripts=scripts.slice();
+ function snapshot(){const data=record.snapshot();data.scripts=scripts.slice();data.syncMeasures=[...syncMeasures.values()].map(v=>({...v,totalMs:Math.round(v.totalMs),maxMs:Math.round(v.maxMs),maxAt:Math.round(v.maxAt+(nativeOffset||0))}));
   if(blocks)data.blocks=summarizeBlocks(blocks,data.duration,visibility);
   const vector=vectorPhases.snapshot(),script=scripts.find(s=>s.name==='nautic-vector.js');
   if(vector)data.vector={...vector,remainingMs:script?Math.max(0,script.ms-vector.ms):null};
@@ -60,7 +60,9 @@
  function change(){if(!completed||stopped||refreshTimer)return;refreshTimer=setTimeout(()=>{refreshTimer=0;render();},180);}
  const lastStage={};
  function stage(id,value){if(stopped||lastStage[id]===value)return;lastStage[id]=value;const action=operationStates[id]?.[value];if(!action)return;const name=id==='cameras'?'camera':id;if(id==='ais'&&value==='connecting')record.begin('aisConnection');if(id==='ais'&&action!=='begin')record.end('aisConnection',action==='end'?'terminé':action);if(action==='begin')record.begin(name);else{if(action!=='end'&&!record.has(name))record.begin(name);record.end(name,action==='end'?'terminé':action);}change();}
- const api={begin(id){if(!stopped){record.begin(id);change();}},end(id,state){if(!stopped){record.end(id,state);change();}},stage,vectorStart(){if(!stopped)vectorPhases.start();},vectorMark(label){if(!stopped)vectorPhases.mark(label);},scriptDone(name){const at=performance.now();scripts.push({name,ms:Math.round(at-previousScript)});previousScript=at;},isolated:id=>config[id]===true,work(id,ms){if(!stopped)record.work(id,ms);},snapshot,show(){mount();panel.hidden=false;render();}};
+ // Only time the synchronous part of each operation: do not count Promise/network waits.
+ function measure(label,fn){if(stopped)return fn();const at=root.performance.now();try{return fn();}finally{const ms=root.performance.now()-at,row=syncMeasures.get(label)||{label,calls:0,totalMs:0,maxMs:0,maxAt:at};row.calls++;row.totalMs+=ms;if(ms>row.maxMs){row.maxMs=ms;row.maxAt=at;}syncMeasures.set(label,row);}}
+ const api={measure,begin(id){if(!stopped){record.begin(id);change();}},end(id,state){if(!stopped){record.end(id,state);change();}},stage,vectorStart(){if(!stopped)vectorPhases.start();},vectorMark(label){if(!stopped)vectorPhases.mark(label);},scriptDone(name){const at=performance.now();scripts.push({name,ms:Math.round(at-previousScript)});previousScript=at;},isolated:id=>config[id]===true,work(id,ms){if(!stopped)record.work(id,ms);},snapshot,show(){mount();panel.hidden=false;render();}};
  root.NauticStartupDiagnostics=api;
  const tr=value=>root.NauticCatalog?.uiText?.(value)||value;
  const fmt=ms=>(ms/1000).toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1})+' s';
@@ -69,7 +71,8 @@
   if(!body||panel.hidden)return;const data=finalSnapshot||snapshot();
   const openSections=new Set([...body.querySelectorAll('details[open]')].map(el=>el.dataset.section));body.replaceChildren();
   function restoreSection(el,id){el.dataset.section=id;el.open=openSections.has(id);}
-  const total=doc.createElement('strong');total.textContent=data.duration===null?tr('Carte indisponible / pas encore affichée'):tr('Ouverture réelle')+' : '+fmt(data.duration);body.append(total);
+  const total=doc.createElement('strong');total.textContent=data.duration===null?tr('Carte indisponible / pas encore affichée'):tr('Ouverture signalée')+' : '+fmt(data.duration);body.append(total);
+  const frame=data.rows.find(row=>row.id==='firstFrame');if(data.duration!==null&&frame?.state==='terminé'){const line=doc.createElement('div');line.textContent='Première image estimée : '+fmt(data.duration+frame.ms);body.append(line);}
   if(data.nativeMs!==undefined){const native=doc.createElement('div');native.textContent='Préparation Android : '+fmt(data.nativeMs);body.append(native);}
   for(const row of data.rows){const line=doc.createElement('div');line.textContent=(labels[row.id]||row.id)+' : '+fmt(row.ms)+(row.state==='terminé'?'':' · '+row.state);body.append(line);}
   if(Object.keys(data.work).length){const cpu=doc.createElement('small');cpu.style.display='block';cpu.textContent='Calcul JS mesuré : '+Object.entries(data.work).map(([k,v])=>k+' '+fmt(v)).join(' · ');body.append(cpu);}
@@ -82,6 +85,8 @@
    for(const phase of data.vector.phases){const row=doc.createElement('div');row.textContent=phase.label+' : '+phase.ms+' ms';list.append(row);}
    if(data.vector.remainingMs!==null){const row=doc.createElement('div');row.textContent='Reste de l’intervalle script (lecture, analyse, attente…) : '+data.vector.remainingMs+' ms';list.append(row);}body.append(list);
   }
+  if(data.syncMeasures?.length){const list=doc.createElement('details'),head=doc.createElement('summary');head.textContent='Opérations synchrones · ouverture et suite';restoreSection(list,'sync');list.append(head);
+   for(const item of data.syncMeasures.slice().sort((a,b)=>b.maxMs-a.maxMs)){const line=doc.createElement('div');line.textContent=item.label+' : '+item.calls+' appel(s), '+item.totalMs+' ms cumulés, max '+item.maxMs+' ms à '+fmt(item.maxAt);list.append(line);}body.append(list);}
   if(data.scripts?.length){const list=doc.createElement('details'),head=doc.createElement('summary');head.textContent=tr('Scripts : lecture et exécution');restoreSection(list,'scripts');list.append(head);for(const item of data.scripts.slice().sort((a,b)=>b.ms-a.ms)){const line=doc.createElement('div');line.textContent=item.name+' : '+item.ms+' ms';list.append(line);}body.append(list);}
   const note=doc.createElement('small');note.textContent='Durées parallèles, à ne pas additionner. '+(data.nativeMs===undefined?'Temps WebView, hors lancement Android.':'Depuis onCreate Android, hors démarrage du processus.');body.append(note);
   const old=read(key,[]);if(Array.isArray(old)&&old.length){const history=doc.createElement('details'),head=doc.createElement('summary');head.textContent='Historique ('+old.length+')';restoreSection(history,'history');history.append(head);for(const item of old){const line=doc.createElement('div');const modes=Object.keys(switches).filter(k=>item.config?.[k]).map(k=>switches[k]);line.textContent=new Date(item.date).toLocaleString()+' · '+(item.duration==null?'incomplet':fmt(item.duration))+(modes.length?' · '+modes.join(', '):' · normal');history.append(line);}body.append(history);}
@@ -120,8 +125,15 @@
   const help=doc.createElement('small');help.textContent=tr('Tests visuels séparés ou combinés. GPS, AIS réel, mesures et alarmes ne sont pas coupés.');isolation.append(help);panel.append(isolation);
   doc.body.append(panel);render();
  }
+ function markVisible(){
+  record.visible();
+  if(stopped||record.has('firstFrame')||typeof root.requestAnimationFrame!=='function')return;
+  record.begin('firstFrame');
+  // Two animation callbacks bracket a browser rendering opportunity, not proof of GPU presentation.
+  root.requestAnimationFrame(()=>root.requestAnimationFrame(()=>{if(!stopped){record.end('firstFrame');change();}}));
+ }
  function finish(success){
-  if(completed){if(success){record.visible();render();}return;}completed=true;if(success)record.visible();mount();
+  if(completed){if(success){markVisible();render();}return;}completed=true;if(success)markVisible();measure('Affichage du rapport',mount);
   // Allow asynchronous AIS, weather and camera spans to settle; do not hold up the map.
   saveTimer=setTimeout(persist,25000);
  }

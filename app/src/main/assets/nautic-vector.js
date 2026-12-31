@@ -1742,7 +1742,12 @@
  }else if(!vector){failed=false;start();}else if(active){if(!startupGlobe)applyGlobe(vector,chartProjection());syncGlobeOverlays();}if(options.mapProjection!=='globe')globeOverviewPending=false;if(active&&vector?.getLayer('nautic-works')){const sizes=I.expression(Number(options.waterwayIconSize)||120);for(const layer of ['nautic-works','nautic-signs'])if(vector.getLayer(layer))vector.setLayoutProperty(layer,'icon-size',sizes);}lastRender='';renderWorks();paintWalkRoute(true);paintFerryRoutes();}
  window.nauticApplyNavigation=settings;
  window.nauticRetryVectorStartup=()=>{fallback();settings(options);};
- window.addEventListener('nauticstartupmap',()=>{rememberChartView();positionBoat();updateWorks();updateSigns();updatePk();startupGPSFlight();});
+ window.addEventListener('nauticstartupmap',()=>{
+  const measure=(label,fn)=>diagnostic?.measure?diagnostic.measure(label,fn):fn();
+  measure('Mémoriser la vue',rememberChartView);measure('Positionner le bateau',positionBoat);
+  measure('Ouvrages · démarrage',updateWorks);measure('Panneaux · démarrage',updateSigns);
+  measure('PK · démarrage',updatePk);measure('Animation GPS · démarrage',startupGPSFlight);
+ });
  window.nauticApplyMapPitch=()=>{
   if(!vector||chartFlightActive)return;
   if(mapPitch>=75&&window.NauticRace?.active?.()&&vector.getZoom()<8){window.nauticAISLand80?.();return;}
@@ -1861,7 +1866,7 @@
   return '[out:json][timeout:18];(way[waterway~"^(canal|river|fairway)$"]'+area+';node["seamark:distance_mark:distance"]["seamark:distance_mark:units"]'+area+';node[waterway=milestone][distance]'+area+';node[waterway=milestone]["river:waterway_distance"]'+area+';);out body geom;';
  }
  function pkRead(cell){
-  try{const entry=JSON.parse(native?.readNavigationTile?.(cell.id)||localStorage.getItem('nautic-'+cell.id)||'null');
+  try{const read=()=>native?.readNavigationTile?.(cell.id);const raw=window.NauticStartupDiagnostics?.measure?window.NauticStartupDiagnostics.measure('Lecture SQLite · PK',read):read();const entry=JSON.parse(raw||localStorage.getItem('nautic-'+cell.id)||'null');
    return entry?.id===cell.id&&Array.isArray(entry.elements)?entry:null;
   }catch(_){return null;}
  }
@@ -1928,25 +1933,35 @@
   savePending(plan);
   let remaining=[...plan];const collected=localTileEntries;
   // Render every saved lot first, even if it now needs an update.
-  const read=id=>{try{return JSON.parse(native.readNavigationTile(id)||'null');}catch(_){return null;}};
-  function install(entry){
-   if(!entry||!Array.isArray(entry.elements))return;
+  const measure=(label,fn)=>window.NauticStartupDiagnostics?.measure?window.NauticStartupDiagnostics.measure(label,fn):fn();
+  const read=id=>{try{return measure('Lecture SQLite · ouvrages',()=>JSON.parse(native.readNavigationTile(id)||'null'));}catch(_){return null;}};
+  function remember(entry){
+   if(!entry||!Array.isArray(entry.elements))return false;
    collected.delete(entry.id);collected.set(entry.id,entry);
    for(const [key,row] of signMemory)if(row.tile.workId===entry.id&&!row.dedicated)signMemory.delete(key);
    while(collected.size>32)collected.delete(collected.keys().next().value);
-   data=W.parse([...collected.values()].flatMap(row=>row.elements));
+   return true;
+  }
+  function rebuild(){
+   data=measure('Reconstruction du réseau des ouvrages',()=>W.parse([...collected.values()].flatMap(row=>row.elements)));
    const dates=new Map();for(const saved of collected.values())for(const e of saved.elements){const key=e.type+'/'+e.id;dates.set(key,Math.max(dates.get(key)||0,saved.updated||0));}
    for(const item of data.items)item.updated=dates.get(item.id)||0;
-   lastList=visibleWorks(workArea());lastRender='';renderWorks();
+   lastList=measure('Calcul des ouvrages visibles',()=>visibleWorks(workArea()));lastRender='';renderWorks();
    // Recompose all remembered sources, never replace the regional signs while a work lot arrives.
-   updateSigns(false,true);
+   measure('Recomposition des panneaux',()=>updateSigns(false,true));
   }
-  for(const tile of plan)install(read(tile.id));
+  const initial=new Map();let changed=false;
+  for(const tile of plan){const entry=read(tile.id);if(remember(entry)){initial.set(tile.id,entry);changed=true;}}
+  // The initial loop is synchronous: intermediate renders could never reach the screen.
+  if(changed)rebuild();
+  // Reuse only fresh, complete validated snapshots; missing or stale lots must be checked again.
+  function readForSync(id){const entry=initial.get(id);return entry?.id===id&&entry.complete!==false&&Number.isFinite(entry.updated)&&Date.now()-entry.updated<=D.age?entry:read(id);}
+
   window.nauticSetDataUpdating?.(true);
   try{
-   await D.sync({plan,force,read,fetch:fetchTile,shouldContinue:worksCollectionEnabled,
+   await D.sync({plan,force,read:readForSync,fetch:fetchTile,shouldContinue:worksCollectionEnabled,
     checkpoint:id=>{remaining=remaining.filter(tile=>tile.id!==id);savePending(remaining);updateDataCounter();},
-    progress:step=>{if(step.entry)install(step.entry);notice(`Base locale · ${step.done}/${step.total} · ${step.source} · aperçus caméra suspendus`);},
+    progress:step=>{if(step.entry&&step.entry!==initial.get(step.tile.id)&&remember(step.entry))rebuild();notice(`Base locale · ${step.done}/${step.total} · ${step.source} · aperçus caméra suspendus`);},
     delay:()=>new Promise(resolve=>setTimeout(resolve,5500))});
    if(!worksCollectionEnabled()||remaining.length)return false;
    cache={center:area.p,radius:Math.min(area.radius,8000),signature:selectedSignature(),time:Date.now(),elements:[...collected.values()].flatMap(row=>row.elements)};
@@ -2034,14 +2049,15 @@
  function readSignCell(tile){
   if(signMemory.has(tile.id))return signMemory.get(tile.id);
   let entry=null;
-  try{entry=JSON.parse(native?.readNavigationTile?.(tile.id)||localStorage.getItem('nautic-'+tile.id)||'null');}catch(_){}
+  const read=id=>window.NauticStartupDiagnostics?.measure?window.NauticStartupDiagnostics.measure('Lecture SQLite · panneaux',()=>native?.readNavigationTile?.(id)):native?.readNavigationTile?.(id);
+  try{entry=JSON.parse(read(tile.id)||localStorage.getItem('nautic-'+tile.id)||'null');}catch(_){}
   if(entry?.id===tile.id&&entry.complete===true&&(Array.isArray(entry.elements)||Array.isArray(entry.items))){
    const items=entry.items||W.parse(entry.elements).items.filter(p=>p.category==='notice');
    return rememberSignCell(tile,{complete:true,updated:entry.updated,items:items.map(p=>({...p,updated:entry.updated})),dedicated:true});
   }
   // Existing work lots already contain signs; even a partial lot is useful offline.
   try{
-   const work=localTileEntries.get(tile.workId)||JSON.parse(native?.readNavigationTile?.(tile.workId)||'null');
+   const work=localTileEntries.get(tile.workId)||JSON.parse(read(tile.workId)||'null');
    if(work&&Array.isArray(work.elements)){
     const items=W.parse(work.elements).items.filter(p=>p.category==='notice').map(p=>({...p,updated:work.updated}));
     // A work lot is a radius query, not complete coverage of the rectangular sign cell.
@@ -2279,12 +2295,18 @@
   const call=$('waterwayCall');if(call)call.onclick=()=>{if(window.NauticAndroid?.call)window.NauticAndroid.call(safePhone);else location.href='tel:'+encodeURIComponent(safePhone);};
  }
  function showList(list=lastList){modal(selectedWorkPoint?'Ouvrages autour du point choisi':'Ouvrages autour du bateau', `<p class="muted">Périmètre : ${(Number(options.waterwayRadius)||5000)/1000} km. Réseau d’eau calculé quand raccordé ; bifurcations à confirmer. Source : © contributeurs OpenStreetMap, cache ${cache?new Date(cache.time).toLocaleString('fr-FR'):'absent'}.</p>`+(list.length?list.slice(0,200).map(p=>`<button type="button" data-work="${esc(p.id)}" style="display:block;width:100%;margin:6px 0;text-align:left">${info(p)}</button>`).join(''):'<p>Aucun ouvrage disponible dans ce périmètre.</p>'));$('dialogContent').querySelectorAll('[data-work]').forEach(b=>b.onclick=()=>showItem(b.dataset.work));}status.onclick=()=>showList();
- try{cache=JSON.parse(localStorage.getItem('nautic-waterways-cache')||'null');if(cache&&Array.isArray(cache.elements)){try{workRegions=JSON.parse(localStorage.getItem('nautic-work-regions')||'[]').filter(row=>row?.center&&Array.isArray(row.elements)).slice(0,6);}catch(_){workRegions=[];}if(!workRegions.length)workRegions=[cache];data=W.parse(workRegions.flatMap(row=>row.elements));}else cache=null;}catch(_){cache=null;}
- try{if(workRegions.length)native?.importNavigationMemory?.(JSON.stringify(workRegions));}catch(_){}
+ diagnostic?.vectorMark?.('Préparation des fonctions d’ouvrages');
+ try{cache=JSON.parse(localStorage.getItem('nautic-waterways-cache')||'null');if(cache&&Array.isArray(cache.elements)){try{workRegions=JSON.parse(localStorage.getItem('nautic-work-regions')||'[]').filter(row=>row?.center&&Array.isArray(row.elements)).slice(0,6);}catch(_){workRegions=[];}if(!workRegions.length)workRegions=[cache];}else cache=null;}catch(_){cache=null;}
+ diagnostic?.vectorMark?.('Lecture brute des archives d’ouvrages');
+ try{if(workRegions.length)data=W.parse(workRegions.flatMap(row=>row.elements));}catch(_){cache=null;}
+ diagnostic?.vectorMark?.('Reconstruction du réseau archivé');
+ try{if(workRegions.length&&!diagnostic?.isolated?.('legacyImport'))native?.importNavigationMemory?.(JSON.stringify(workRegions));}catch(_){}
+ diagnostic?.vectorMark?.('Envoi des archives vers SQLite (hors import de fond)');
  if(routeState&&(!routeState.trip?.closedEdges||routeState.trip.restrictionVersion!==3)){
   const updated=cachedRoute(routeState.start,routeState.end,!!routeState.exactEnd);
   if(updated){Object.assign(routeState,updated);saveTrip();renderTrip();}
  }
+ diagnostic?.vectorMark?.('Migration éventuelle du trajet');
  // Stored ferry paths are geographic layers, independent of expiring AIS marker/trail frames.
  let ferryGeo={type:'FeatureCollection',features:[]},ferryLegacy=null;
  function paintFerryRoutes(){

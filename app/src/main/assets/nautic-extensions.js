@@ -242,7 +242,7 @@ window.nauticPrepareStartupMap=()=>{
  if(state.mapEngine==='legacy'&&!layerDefs[state.map]){state.map='osm';persist();}
  window.nauticApplyNavigation?.(state);
 };
-// When the welcome expires without a choice, use the last actual map.
+// When the user explicitly returns from a no-chart welcome, use the last actual map.
 window.nauticWelcomeReturnMap=()=>{
  if(navigationMapEngine(state.mapEngine)!=='none')return;
  state.mapEngine=navigationMapEngine(state.lastMapEngine)==='legacy'?'legacy':'vector';
