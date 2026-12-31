@@ -2,7 +2,7 @@
   "version": 1,
   "race": "sydney-hobart-2026",
   "source": "https://www.rolexsydneyhobart.com/race/2026/results/",
-  "asOf": "2026-12-31T06:00:00+00:00",
+  "asOf": "2026-12-31T14:40:00+00:00",
   "leaders": [
     "Tribeca LOYAL",
     "InfoTrack",
@@ -461,66 +461,54 @@
     {
       "name": "Rising Sun",
       "rank": 74,
-      "lat": -42.88333333333333,
-      "lon": 147.33333333333334,
-      "speed": 5.5,
-      "course": 345.0
-    },
-    {
-      "name": "Inukshuk (DH)",
-      "rank": 75,
-      "lat": -42.9,
-      "lon": 147.35,
-      "speed": 1.5,
-      "course": 327.0
+      "finished": true,
+      "finishRank": 74
     },
     {
       "name": "Troubadour",
+      "rank": 75,
+      "finished": true,
+      "finishRank": 75
+    },
+    {
+      "name": "Inukshuk (DH)",
       "rank": 76,
-      "lat": -42.9,
-      "lon": 147.35,
-      "speed": 2.5,
-      "course": 332.0
+      "finished": true,
+      "finishRank": 76
     },
     {
       "name": "Cyan Moon",
       "rank": 77,
-      "lat": -42.9,
-      "lon": 147.35,
-      "speed": 2.6,
-      "course": 334.0
+      "finished": true,
+      "finishRank": 77
     },
     {
       "name": "Shimmer",
       "rank": 78,
-      "lat": -43.2,
-      "lon": 147.66666666666666,
-      "speed": 6.9,
-      "course": 290.0
+      "finished": true,
+      "finishRank": 78
     },
     {
       "name": "Western Morning",
       "rank": 79,
-      "lat": -43.2,
-      "lon": 147.7,
-      "speed": 5.2,
-      "course": 291.0
+      "finished": true,
+      "finishRank": 79
     },
     {
       "name": "Navy One",
       "rank": 80,
-      "lat": -43.1,
-      "lon": 148.03333333333333,
-      "speed": 7.3,
-      "course": 246.0
+      "lat": -43.0,
+      "lon": 147.38333333333333,
+      "speed": 6.4,
+      "course": 346.0
     },
     {
       "name": "Titoki (DH)",
       "rank": 81,
-      "lat": -42.25,
-      "lon": 148.83333333333334,
-      "speed": 2.6,
-      "course": 227.0
+      "lat": -42.56666666666667,
+      "lon": 148.63333333333333,
+      "speed": 8.2,
+      "course": 177.0
     },
     {
       "name": "Abracadabra",
@@ -540,7 +528,7 @@
     },
     {
       "name": "Magic (DH)",
-      "retired": true
+      "rank": null
     },
     {
       "name": "Mako",
@@ -548,7 +536,7 @@
     },
     {
       "name": "Midnight Rambler (DH)",
-      "retired": true
+      "rank": null
     },
     {
       "name": "Pacman (DH)",
