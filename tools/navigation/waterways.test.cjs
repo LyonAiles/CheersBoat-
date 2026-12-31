@@ -31,3 +31,27 @@ console.log('PASS: lock VHF channel is preserved and missing channel remains unk
 const structures=W.parse([{type:'node',id:111,lat:47,lon:2,tags:{'seamark:type':'bridge',tunnel:'yes',waterway:'canal'}},{type:'way',id:112,center:{lat:47.1,lon:2},tags:{tunnel:'culvert',waterway:'canal'}},{type:'way',id:113,center:{lat:47.2,lon:2},tags:{tunnel:'yes',waterway:'canal'}}]);
 assert.equal(structures.items.find(x=>x.id==='node/111').category,'bridge');assert.ok(!structures.items.find(x=>x.id==='way/112'));assert.equal(structures.items.find(x=>x.id==='way/113').category,'tunnel');
 console.log('PASS explicit charted bridge and distinction between canal tunnel and culvert');
+
+// Regression oracle: above the index threshold, compare all produced geometry,
+// bridge intersections, near-edge references and order against exhaustive scans.
+const network=[],objects=[];
+for(let row=0;row<8;row++){
+ const lat=47+row*.003,geometry=[];
+ for(let j=0;j<90;j++)geometry.push({lat,lon:1.99+j*.0003});
+ network.push({type:'way',id:1000+row,tags:{waterway:'canal'},geometry});
+ for(let j=0;j<6;j++){
+  const lon=1.99+j*.004;
+  objects.push({type:'way',id:2000+row*6+j,tags:{bridge:'yes'},geometry:[{lat:lat-.001,lon},{lat:lat+.001,lon}]});
+  objects.push({type:'node',id:3000+row*6+j,lat:lat+.0003,lon,tags:{mooring:'yes'}});
+ }
+}
+// A very long diagonal must not be omitted just because its bounding box is wide.
+network.push({type:'way',id:9000,tags:{waterway:'river'},geometry:[{lat:46.5,lon:1.5},{lat:47.5,lon:2.5}]});
+objects.push({type:'way',id:9001,tags:{bridge:'yes'},geometry:[{lat:47,lon:1.999},{lat:47,lon:2.001}]});
+objects.push({type:'node',id:9002,lat:47.0001,lon:2.0001,tags:{leisure:'marina'}});
+objects.push({type:'node',id:9003,lat:47.2,lon:2.2,tags:{'seamark:type':'notice'}});
+const dense=[...network,...objects];assert.deepStrictEqual(W.parse(dense),W.parse(dense,{exhaustive:true}));
+// Longitude bounds expand conservatively at high latitudes; equality includes ties and near thresholds.
+const polar=dense.map(e=>({...e,...(e.lat!==undefined?{lat:e.lat+34}:{}),...(e.geometry?{geometry:e.geometry.map(g=>({...g,lat:g.lat+34}))}:{})}));
+assert.deepStrictEqual(W.parse(polar),W.parse(polar,{exhaustive:true}));
+console.log('PASS indexed and exhaustive geometry are identical for dense canals, bridges, wide segments and high latitudes');

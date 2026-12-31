@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
+const sandbox={URL,chartResourceOverflow:false};vm.createContext(sandbox);
+vm.runInContext(src.slice(src.indexOf(' const archiveURL='),src.indexOf(' window.nauticSaveChartArchive='))+'\nthis.url=archiveURL;this.transform=archiveRequest;',sandbox);
+const resources=new Set();
+const tile='https://tiles.openfreemap.org/planet/1/2/3.pbf';
+assert.equal(sandbox.transform(tile,null,resources).url,tile);
+assert.equal(resources.size,1);
+sandbox.transform(tile,null,resources);assert.equal(resources.size,1);
+for(const url of ['https://tiles.openfreemap.org.evil.test/tile','http://tiles.openfreemap.org/tile','https://user@tiles.openfreemap.org/tile','https://tiles.mapterhorn.com/tile','file:///android_asset/data.js'])sandbox.transform(url,null,resources);
+assert.equal(resources.size,1);
+for(let i=0;i<3000;i++)sandbox.transform('https://tiles.openfreemap.org/tile/'+i,null,resources);
+assert.equal(resources.size,3000);assert.equal(sandbox.chartResourceOverflow,true);
+const saved=new URL(sandbox.transform(tile,{id:'123'},null).url);
+assert.equal(saved.hostname,'cheersboat-offline.invalid');assert.equal(saved.searchParams.get('pack'),'123');assert.equal(saved.searchParams.get('url'),tile);
+assert.equal(new URL(sandbox.transform('https://other.example/tile',{id:'123'},null).url).hostname,'cheersboat-offline.invalid');
+assert.equal(sandbox.transform('file:///android_asset/logo.png',{id:'123'},null).url,'file:///android_asset/logo.png');
+console.log('PASS OpenFreeMap-only collection, bounded unique resources, offline request routing');

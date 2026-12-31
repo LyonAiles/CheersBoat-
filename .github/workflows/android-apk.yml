@@ -33,6 +33,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/sonar-dom" --no-audit --no-fund jsdom@26.1.0
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/sonarphone/startup.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ui/offline-startup.test.cjs
+          node tools/ui/chart-archive.test.cjs
           node tools/ais/ais.test.cjs
           node tools/ais/community.test.cjs
           node tools/ais/particulars.test.cjs
@@ -111,6 +112,7 @@ jobs:
           node tools/ui/network-diagnostic.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/ais/race.test.cjs
           node tools/ui/brand.test.cjs
+          node tools/navigation/waterways.test.cjs
           node tools/navigation/backoff.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/navigation/tidal-current.test.cjs
           NODE_PATH="$RUNNER_TEMP/sonar-dom/node_modules" node tools/navigation/coastal-tide.test.cjs

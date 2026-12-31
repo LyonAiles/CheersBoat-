@@ -493,6 +493,8 @@ public class MainActivity extends Activity {
 
  public class Bridge {
   @JavascriptInterface public long startupActivityElapsed(){return Math.max(0,android.os.SystemClock.elapsedRealtime()-startupActivityAt);}
+  @JavascriptInterface public String startChartArchive(String spec){return chartResourceCache==null?"Stockage indisponible.":chartResourceCache.startArchive(spec);}
+  @JavascriptInterface public String listChartArchives(){return chartResourceCache==null?"[]":chartResourceCache.listArchives();}
   @JavascriptInterface public String startupChartCacheStats(){return chartResourceCache==null?"{}":chartResourceCache.stats();}
   // Called only by the explicit Copy all button in the startup report.
   @JavascriptInterface public boolean copyStartupDiagnostic(String text){

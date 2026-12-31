@@ -25,9 +25,12 @@ final class MapResourceCache {
  private static volatile OkHttpClient client;
  private static final long LIMIT=64L*1024*1024;
  private final Context app;
+ private final ChartArchive archive;
  private final AtomicLong requests=new AtomicLong(),cacheHits=new AtomicLong(),network=new AtomicLong(),failures=new AtomicLong(),headerTimeMs=new AtomicLong();
  String stats(){try{return new org.json.JSONObject().put("requests",requests.get()).put("cache",cacheHits.get()).put("network",network.get()).put("errors",failures.get()).put("headerMs",headerTimeMs.get()).toString();}catch(Exception e){return "{}";}}
- MapResourceCache(Context context){app=context.getApplicationContext();}
+ MapResourceCache(Context context){app=context.getApplicationContext();archive=new ChartArchive(app);}
+ String startArchive(String spec){return archive.start(client(),spec);}
+ String listArchives(){return archive.list();}
  private OkHttpClient client(){
   OkHttpClient existing=client;if(existing!=null)return existing;
   synchronized(MapResourceCache.class){
@@ -48,7 +51,7 @@ final class MapResourceCache {
  }
  WebResourceResponse intercept(WebResourceRequest request){
   if(request==null||request.isForMainFrame()||!"GET".equals(request.getMethod()))return null;
-  HttpUrl url=HttpUrl.parse(request.getUrl().toString());if(!allowed(url))return null;
+  HttpUrl url=HttpUrl.parse(request.getUrl().toString());if(url!=null&&ChartArchive.HOST.equals(url.host()))return archive.intercept(url);if(!allowed(url))return null;
   Response response=null;long started=0;
   try{
    Request.Builder builder=new Request.Builder().url(url);
@@ -58,6 +61,7 @@ final class MapResourceCache {
     if(key.equals("authorization")||key.equals("cookie")||key.equals("range"))return null;
     if(key.equals("accept")||key.equals("origin")||key.equals("referer")||key.equals("user-agent")||key.equals("cache-control")||key.equals("pragma"))builder.header(h.getKey(),h.getValue());
    }
+   if(ChartArchive.allowed(url))builder.header("User-Agent",ChartArchive.AGENT);
    started=android.os.SystemClock.elapsedRealtime();requests.incrementAndGet();
    response=client().newCall(builder.build()).execute();
    if(response.cacheResponse()!=null)cacheHits.incrementAndGet();

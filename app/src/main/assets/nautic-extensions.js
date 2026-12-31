@@ -12,7 +12,9 @@ const stored=(k,d)=>{try{return Object.assign({},d,JSON.parse(readSetting(k)||'{
 const vectorPalettes=Object.freeze({liberty:'Liberty · actuel',bright:'Bright · coloré',positron:'Positron · sobre',dark:'Dark · nuit',fiord:'Fiord · bleu sombre'});
 const selectedVectorPalette=value=>Object.prototype.hasOwnProperty.call(vectorPalettes,value)?value:'liberty';
 const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'vector',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:false});
-state.mapEngine=navigationMapEngine(state.mapEngine)==='none'?'none':'vector';state.mapProjection='mercator'; // local chart at opening; explicit globe overview remains available
+state.mapEngine=navigationMapEngine(state.mapEngine)==='none'?'none':'vector';
+let globeMigration=false;try{if(!localStorage.getItem('cheersboat-default-globe-v1')){globeMigration=true;state.mapEngine='vector';state.mapProjection='globe';state.mapRaster=null;state.mapSatellite=false;}}catch(_){}
+state.mapProjection=state.mapProjection==='mercator'?'mercator':'globe';
 // The active palette is session-only. Discard any legacy stored selection.
 const dayNight=window.NauticDayNight.create();
 state.mapPalette=dayNight.effective(new Date(),latest);
@@ -37,6 +39,7 @@ const persist=()=>{try{
  try{localStorage.setItem('nautic-extensions',value)}catch(_){}
  return true;
 }catch(e){alert('Échec de mémorisation des paramètres : '+e.message);return false}};
+if(globeMigration&&persist()){try{localStorage.setItem('cheersboat-default-globe-v1','1');}catch(_){}}
 if(state.vehicleAlertsForBothWatches!==true){
  state.alertTypes={
   ...state.alertTypes,
@@ -383,6 +386,13 @@ function mapDialog(){
  const colorSettings=[['mapWaterOnly','water','Transparence de l’eau'],['mapGreenOnly','green','Transparence de la végétation'],['mapLightOnly','light','Transparence des zones claires']];
  openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><button type="button" id="chooseSatelliteMap" aria-pressed="${state.mapEngine==='vector'&&state.mapSatellite===true}">${tr("Satellite · MapLibre 3D","Satellite · MapLibre 3D","Satelliet · MapLibre 3D")}</button><button type="button" id="chooseGlobeMap">${tr("MapLibre · Globe","MapLibre · Globe","MapLibre · Wereldbol")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${(state.mapEngine==='legacy'&&state.map===k||state.mapEngine==='vector'&&state.mapRaster===k)}">${v.label}</button>`).join('')}</div>
  <p class="muted">Les boutons inférieurs commandent les informations ajoutées ; les inscriptions imprimées dans les fonds classiques restent visibles.</p>
+ <fieldset><legend>Carte locale · OpenFreeMap</legend>
+ <p class="muted">Enregistre les ressources des vues vectorielles consultées depuis l’ouverture de la carte (3 000 ressources, 50 Mo maximum par enregistrement). Les archives restent sur cet appareil. Couverture limitée, pas une carte nautique homologuée.</p>
+ <button type="button" id="saveChartArchive">Conserver les vues consultées</button>
+ <output id="chartArchiveMessage" aria-live="polite"></output>
+ <label>Archives locales <select id="chartArchiveList"><option value="">Aucune archive</option></select></label>
+ <button type="button" id="openChartArchive" disabled>Ouvrir la vue enregistrée</button>
+ </fieldset>
  <label><input id="mapGlobeGrid" type="checkbox" ${state.globeGrid===true?'checked':''}> ${tr("Quadrillage du globe","Globe grid","Wereldbolraster")}</label>
  <label><input id="mapGlobeNight" type="checkbox" ${state.globeNight!==false?'checked':''}> ${tr("Jour et nuit sur le globe","Day and night on the globe","Dag en nacht op de wereldbol")}</label>
  <label>${objectLabel("mapPaletteChoice","Palette MapLibre")} <select id="mapPaletteChoice"><option value="auto" ${dayNight.choice==='auto'?'selected':''}>Automatique · jour/nuit</option>${Object.entries(vectorPalettes).map(([id,label])=>`<option value="${id}" ${dayNight.choice===id?'selected':''}>${tr(label,({liberty:'Liberty · current',bright:'Bright · colourful',positron:'Positron · muted',dark:'Dark · night',fiord:'Fiord · dark blue'})[id]||label,({liberty:'Liberty · huidig',bright:'Bright · kleurrijk',positron:'Positron · gedempt',dark:'Dark · nacht',fiord:'Fiord · donkerblauw'})[id]||label)}</option>`).join('')}</select><output id="mapPaletteEffective">${vectorPalettes[state.mapPalette]}</output></label>
@@ -395,13 +405,26 @@ function mapDialog(){
  ${colorSettings.map(([id,kind,label])=>{const percent=window.nauticWaterOnly?.getTransparency(kind)??0;return '<label>'+objectLabel(id,label)+' <output>'+percent+' %</output><input id="'+id+'" type="range" min="0" max="100" step="5" value="'+percent+'"></label>';}).join('')}</fieldset>
  <details id="mapPaletteColors"><summary>Transparence par couleur</summary><p class="muted">Réglages propres à cette palette. Attention : les routes et les libellés du fond peuvent devenir moins visibles. Les couleurs personnalisées priment sur les réglages sélectifs pour les couches concernées.</p><div id="mapPaletteColorRows"></div><button id="mapPaletteColorsReset" type="button">Réinitialiser les couleurs de cette palette</button></details></section>
  <p class="muted">${tr("Vue en perspective. OpenSeaMap ajoute le balisage disponible. Connexion Internet nécessaire.","Perspective view. OpenSeaMap adds available navigation marks. Internet connection required.","Perspectiefweergave. OpenSeaMap voegt beschikbare vaarwegmarkeringen toe. Internetverbinding vereist.")}</p>`);
+ const archiveList=get('chartArchiveList'),archiveMessage=get('chartArchiveMessage'),archiveOpen=get('openChartArchive');
+ let packs=[];
+ const refreshArchives=()=>{try{packs=JSON.parse(native?.listChartArchives?.()||'[]');if(!Array.isArray(packs))packs=[];}catch(_){packs=[];}
+  const selected=archiveList.value;archiveList.replaceChildren();
+  if(!packs.length)archiveList.add(new Option('Aucune archive',''));
+  for(const entry of packs){const stateLabel=entry.status==='complete'?'enregistrée':entry.status==='downloading'?'en cours':'incomplète';const date=new Date(entry.date).toLocaleString();const option=new Option(date+' · '+stateLabel+' · '+entry.count+'/'+entry.expected+' · '+(entry.bytes/1e6).toFixed(1)+' Mo',entry.id);option.disabled=entry.status!=='complete';archiveList.add(option);}
+  if(packs.some(p=>p.id===selected&&p.status==='complete'))archiveList.value=selected;
+  archiveOpen.disabled=!packs.some(p=>p.id===archiveList.value&&p.status==='complete');
+ };
+ archiveList.onchange=()=>{archiveOpen.disabled=!packs.some(p=>p.id===archiveList.value&&p.status==='complete');};
+ get('saveChartArchive').onclick=()=>{const result=window.nauticSaveChartArchive?.()||'Carte indisponible.';archiveMessage.textContent=result==='OK'?'Enregistrement en arrière-plan. Les ressources déjà conservées ne sont pas supprimées.':result;refreshArchives();};
+ archiveOpen.onclick=()=>{const selected=packs.find(p=>p.id===archiveList.value&&p.status==='complete');if(!selected)return;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection=selected.view.projection==='mercator'?'mercator':'globe';persist();window.nauticApplyNavigation?.(state);if(window.nauticOpenChartArchive?.(selected))dialog.close();else archiveMessage.textContent='Impossible d’ouvrir cette archive.';};
+ refreshArchives();const archiveTimer=setInterval(()=>{if(!archiveList.isConnected||!dialog.open){clearInterval(archiveTimer);return;}refreshArchives();},1500);
  get('mapWorkSettings').onclick=()=>settingsDialog('settingWaterwayWorks');
  get('mapSignCoverage').onclick=()=>{if(!window.nauticShowSignCoverage?.())alert('Active les panneaux et zoome sur la zone.');};
  const gear=get('mapLocalSettings'),local=get('mapLocalOptions');gear.onclick=()=>{local.hidden=!local.hidden;gear.setAttribute('aria-expanded',String(!local.hidden));window.nauticNumberObjects?.();};
  get('chooseNoMap').onclick=()=>{window.nauticCloseRace?.();racePreviousEngine=null;state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseSatelliteMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=true;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state);window.nauticShowGlobe?.();dialog.close();};
+ get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);window.nauticExitChartArchive?.();dialog.close();};
+ get('chooseSatelliteMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=true;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);window.nauticExitChartArchive?.();dialog.close();};
+ get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state);window.nauticExitChartArchive?.();window.nauticShowGlobe?.();dialog.close();};
  get('mapGlobeNight').onchange=e=>{state.globeNight=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapGlobeGrid').onchange=e=>{state.globeGrid=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapPaletteChoice').onchange=e=>{dayNight.select(e.target.value);updateDayNight();};
@@ -421,7 +444,7 @@ function mapDialog(){
  transparency.onchange=()=>persist();
  const pitchInput=get('mapPitch'),pitchValue=get('mapPitchValue');
  dialog.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{
-  racePreviousEngine=null;state.map=b.dataset.map;state.mapRaster=b.dataset.map;state.mapEngine='vector';state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);
+  racePreviousEngine=null;state.map=b.dataset.map;state.mapRaster=b.dataset.map;state.mapEngine='vector';state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);window.nauticExitChartArchive?.();
   pitchInput.max=pitchLimit();pitchInput.value=clampMapPitch(mapPitch,pitchLimit());
   pitchValue.textContent=pitchInput.value+'°';
   dialog.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));

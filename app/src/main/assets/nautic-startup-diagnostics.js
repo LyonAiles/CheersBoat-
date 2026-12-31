@@ -34,6 +34,9 @@
  const doc=root.document;
  function read(k,fallback){try{return JSON.parse(root.localStorage.getItem(k)||'null')??fallback;}catch(_){return fallback;}}
  let saved=read(configKey,{});if(!saved||typeof saved!=='object')saved={};
+ // End the temporary local-world-only experiment once; later isolation choices remain respected.
+ try{if(!root.localStorage.getItem('cheersboat-globe-archive-v1')){saved.local=false;root.localStorage.setItem(configKey,JSON.stringify(saved));root.localStorage.setItem('cheersboat-globe-archive-v1','1');}}catch(_){}
+
  const config=Object.fromEntries(Object.keys(switches).map(k=>[k,saved[k]===true]));
  let nativeOffset=null;try{const elapsed=root.NauticAndroid?.startupActivityElapsed?.();if(Number.isFinite(elapsed))nativeOffset=Math.max(0,elapsed-root.performance.now());}catch(_){}
  const record=recorder(()=>root.performance.now(),config);record.begin('ui',0);

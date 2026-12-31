@@ -30,23 +30,58 @@
   const access=tags.motorboat??tags.boat??tags.access;
   return access==='no'||access==='private'||tags.opening_hours?.trim().toLowerCase()==='off';
  }
- function parse(elements){
+ // Conservative grid of segment bounding boxes. Only rejects segments that cannot
+ // meet the existing distance thresholds or intersect a bridge. Exact projection,
+ // intersection, distance, edge order and all returned data stay unchanged.
+ function spatialCandidates(edges,exhaustive=false){
+  const all=edges.map((_,i)=>i),cells=new Map(),wide=[],step=.01,limit=256,pad=1e-10;
+  const valid=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
+  const fallback={point:()=>all,segment:()=>all};
+  if(exhaustive||edges.length<64||edges.some(e=>!valid(e.a)||!valid(e.b)))return fallback;
+  const ranges=(south,west,north,east)=>[Math.floor((south-pad)/step),Math.floor((west-pad)/step),Math.floor((north+pad)/step),Math.floor((east+pad)/step)];
+  const key=(y,x)=>y+','+x;
+  edges.forEach(({a,b},i)=>{
+   const [y0,x0,y1,x1]=ranges(Math.min(a.lat,b.lat),Math.min(a.lon,b.lon),Math.max(a.lat,b.lat),Math.max(a.lon,b.lon));
+   // Very long segments remain eligible for every query; bound index memory.
+   if((y1-y0+1)*(x1-x0+1)>limit){wide.push(i);return;}
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const k=key(y,x);let cell=cells.get(k);if(!cell)cells.set(k,cell=[]);cell.push(i);}
+  });
+  function box(south,west,north,east){
+   const [y0,x0,y1,x1]=ranges(south,west,north,east);
+   if(![y0,x0,y1,x1].every(Number.isFinite)||(y1-y0+1)*(x1-x0+1)>limit)return all;
+   const found=new Set(wide);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)for(const i of cells.get(key(y,x))||[])found.add(i);
+   return [...found].sort((a,b)=>a-b);
+  }
+  return {
+   point(p,metres){
+    if(!valid(p))return all;
+    const dy=metres/R*180/Math.PI,latitude=Math.min(90,Math.abs(p.lat)+dy),k=Math.cos(rad(latitude));
+    if(k<1e-6)return all;
+    // distance() uses cosine of the mean latitude. This larger bounding box
+    // therefore contains every point at most metres away under that formula.
+    const dx=dy/k;return box(p.lat-dy,p.lon-dx,p.lat+dy,p.lon+dx);
+   },
+   segment(a,b){return valid(a)&&valid(b)?box(Math.min(a.lat,b.lat),Math.min(a.lon,b.lon),Math.max(a.lat,b.lat),Math.max(a.lon,b.lon)):all;}
+  };
+ }
+ function parse(elements,{exhaustive=false}={}){
   const unique=new Map();for(const e of elements){const key=e.type+'/'+e.id,old=unique.get(key);if(!old||e.geometry||!old.geometry)unique.set(key,e);}elements=[...unique.values()];
   const edges=[],nodes=new Map(),items=[];
   const point=g=>({lat:g.lat,lon:g.lon});
   for(const e of elements){const t=e.tags||{};if(e.type==='way'&&/^(canal|river|fairway)$/.test(t.waterway||'')&&e.geometry){for(let i=1;i<e.geometry.length;i++){const a=point(e.geometry[i-1]),b=point(e.geometry[i]),from=String(e.nodes?.[i-1]??`${a.lat},${a.lon}`),to=String(e.nodes?.[i]??`${b.lat},${b.lon}`);nodes.set(from,a);nodes.set(to,b);edges.push({from,to,a,b,length:distance(a,b),waterway:t.name||"way/"+e.id,wayId:e.sourceId??e.id,waterwayKind:t.waterway,...(t.tidal==='yes'?{tidal:true}:t.tidal==='no'?{tidal:false}:{}),restricted:restrictedAccess(t),chartedOpen:/^(yes|designated)$/.test(t.motorboat??t.boat??'')});}}
   }
+  let index=null;const candidates=()=>index||(index=spatialCandidates(edges,exhaustive));
   for(const e of elements){const t=e.tags||{};const notice=[...new Set(Object.entries(t)
     .filter(([key])=>/^seamark:notice:(?:\d+:)?category$/.test(key))
     .flatMap(([,value])=>value.split(';').map(mark=>mark.trim()).filter(Boolean)))];
    const isNotice=t['seamark:type']==='notice'||notice.length>0;
    let type=isNotice?'Panneau':t.waterway==='lock_gate'||t.lock==='yes'?'Écluse':t.waterway==='dam'?'Barrage':t.waterway==='weir'?'Seuil':(t['seamark:type']==='bridge'||t.bridge&&t.bridge!=='no')?'Pont':t.tunnel&&!['no','culvert','building_passage'].includes(t.tunnel)&&/^(canal|river|fairway)$/.test(t.waterway||'')?'Tunnel':t.leisure==='marina'||t.harbour==='yes'||t.harbour==='marina'||t.industrial==='port'||t['seamark:type']==='harbour'?'Port':t.mooring&& !['no','private'].includes(t.mooring)?'Halte':t.leisure==='slipway'?'Cale':null;if(!type)continue;
    const g=e.geometry||[],p=e.lat!==undefined?point(e):e.center?point(e.center):g.length?point(g[Math.floor(g.length/2)]):null;if(!p)continue;
-   let candidate=p;if(type==='Pont'&&g.length&&t['seamark:type']!=='bridge'){let best=null;for(const vertex of g){for(const edge of edges){const q=project(vertex,edge.a,edge.b);if(!best||q.d<best.d)best=q;}}// Long bridges often cross the channel halfway along a segment.
-    for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];for(const edge of edges){const c=edge.a,d=edge.b,den=(b.lon-a.lon)*(d.lat-c.lat)-(b.lat-a.lat)*(d.lon-c.lon);if(Math.abs(den)<1e-16)continue;const u=((c.lon-a.lon)*(d.lat-c.lat)-(c.lat-a.lat)*(d.lon-c.lon))/den,v=((c.lon-a.lon)*(b.lat-a.lat)-(c.lat-a.lat)*(b.lon-a.lon))/den;if(u>=0&&u<=1&&v>=0&&v<=1){best={lat:a.lat+u*(b.lat-a.lat),lon:a.lon+u*(b.lon-a.lon),d:0};break;}}}
+   let candidate=p;if(type==='Pont'&&g.length&&t['seamark:type']!=='bridge'){let best=null;for(const vertex of g){for(const i of candidates().point(vertex,65)){const edge=edges[i],q=project(vertex,edge.a,edge.b);if(!best||q.d<best.d)best=q;}}// Long bridges often cross the channel halfway along a segment.
+    for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];for(const j of candidates().segment(a,b)){const edge=edges[j],c=edge.a,d=edge.b,den=(b.lon-a.lon)*(d.lat-c.lat)-(b.lat-a.lat)*(d.lon-c.lon);if(Math.abs(den)<1e-16)continue;const u=((c.lon-a.lon)*(d.lat-c.lat)-(c.lat-a.lat)*(d.lon-c.lon))/den,v=((c.lon-a.lon)*(b.lat-a.lat)-(c.lat-a.lat)*(b.lon-a.lon))/den;if(u>=0&&u<=1&&v>=0&&v<=1){best={lat:a.lat+u*(b.lat-a.lat),lon:a.lon+u*(b.lon-a.lon),d:0};break;}}}
     if(!best||best.d>65)continue;candidate=best;
    }
-   let near=null;for(let i=0;i<edges.length&&(!edges.length||distance(candidate,edges[0].a)<40000);i++){const q=project(candidate,edges[i].a,edges[i].b);if(!near||q.d<near.d)near={...q,edge:i};}
+   let near=null;if(edges.length&&distance(candidate,edges[0].a)<40000)for(const i of candidates().point(candidate,120)){const q=project(candidate,edges[i].a,edges[i].b);if(!near||q.d<near.d)near={...q,edge:i};}
    if(type==='Pont'&&g.length&&t['seamark:type']!=='bridge'&&(!near||near.d>65))continue;
    const name=t.name||t['ref:vnf']||t.ref||type;
    // Gate pairs form one lock; do not display one entry per door.
