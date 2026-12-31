@@ -16,7 +16,8 @@ final class DailyWaterSampler {
  private static boolean foreground,background,sending;
  private static long lastSend,inactiveSince,nativeFixAt,nextGpsRequest,nextCheckAt,armedAt;
  private static LocationManager samplerGps;
- private static boolean lastExactAllowed,primaryReading;
+ private static boolean lastExactAllowed;
+ private static String lastSendKey="";
  private static long dayStart=-1,windowStart=-1,windowElapsed;
  private static final int MIN_STABLE_SECONDS=8;
  private static volatile int measuredSeconds;
@@ -202,7 +203,7 @@ final class DailyWaterSampler {
    }
    due(slot.key,slot.day);
    if(!slot.key.equals(prefs(app).getString("clockSlot",""))){prefs(app).edit().putString("clockSlot",slot.key).apply();OperationLog.add(app,297,"DAILY_CLOCK","DUE "+slot.key);}
-   offset=settings(app).optDouble("dailyWaterOffsetCm",Double.NaN);scheduledTime=configuredTime;primaryReading=slot.primary;
+   offset=settings(app).optDouble("dailyWaterOffsetCm",Double.NaN);scheduledTime=configuredTime;
    prefs(app).edit().putString("attemptedSlot",slot.key).apply();day=slot.day;dayStart=now;measuredSeconds=0;validation.clear();publicationValidation.clear();
    OperationLog.add(app,297,"DAILY_CLOCK","ACQUISITION_START "+slot.key);
    scheduleNext(now);
@@ -246,9 +247,8 @@ final class DailyWaterSampler {
    recordProtectionDepth(stable,now);
    scheduleNext(now); // New actual depth can shorten or lengthen the next interval.
    double height=WaterSampleMath.correctedSingle(stable,offset);
-   // Only the configured daily slot feeds the shared height. Extra protection
-   // readings stay local; no overwrite of a manual or daily published value.
-   if(primaryReading&&selectedBief(currentSettings)){
+   // Every validated reading feeds the selected bief, with its actual acquisition timestamp.
+   if(selectedBief(currentSettings)){
     failures.addAll(publicationValidation.reasons());
     if(!Double.isFinite(height)&&failures.isEmpty())failures.add("Hauteur corrigée invalide");
     if(!failures.isEmpty()||!Double.isFinite(height)){
@@ -256,8 +256,9 @@ final class DailyWaterSampler {
       String.format(Locale.FRANCE," · profondeur mesurée %.3f m (non publiée)",stable);
      fail(reason);return;
     }
-    prefs(app).edit().putString("lastLocalDay",day).putString("lastLocalHeight",Double.toString(height)).apply();
-    queueReading(day,height);report("Relevé en attente de transmission");sendPending(now);
+    String measuredDay=measurementDate(now);
+    prefs(app).edit().putString("lastLocalDay",measuredDay).putString("lastLocalHeight",Double.toString(height)).putLong("lastLocalAt",now).apply();
+    queueReading(now,height);report("Relevé en attente de transmission");sendPending(now);
    }else{
     String message=String.format(Locale.FRANCE,"Profondeur relevée : %.3f m",stable);report(message);
     notice(app,day,stable,"Relevé de surveillance enregistré");
@@ -324,41 +325,74 @@ final class DailyWaterSampler {
    return queue;
   }catch(Exception e){return new JSONObject();}
  }
- private static void queueReading(String date,double height){
-  try{JSONObject queue=pending();queue.put(date,height);prefs(app).edit().putString("pendingReadings",queue.toString()).apply();}catch(Exception ignored){}
+ private static JSONObject timedPending(){
+  try{return new JSONObject(prefs(app).getString("pendingTimedReadings","{}"));}catch(Exception ignored){return new JSONObject();}
+ }
+ private static String measurementDate(long time){
+  java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ROOT);
+  format.setTimeZone(TimeZone.getTimeZone("Europe/Paris"));return format.format(new Date(time));
+ }
+ private static String measurementLabel(long time){
+  java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.ROOT);
+  format.setTimeZone(TimeZone.getTimeZone("Europe/Paris"));return format.format(new Date(time));
+ }
+ private static void queueReading(long observedAt,double height){
+  try{JSONObject queue=timedPending();queue.put(Long.toString(observedAt),height);prefs(app).edit().putString("pendingTimedReadings",queue.toString()).apply();}catch(Exception ignored){}
  }
  private static void sendPending(long now){
-  if(sending||now-lastSend<60000)return;
-  JSONObject queue=pending();ArrayList<String> dates=new ArrayList<>();for(Iterator<String> it=queue.keys();it.hasNext();)dates.add(it.next());
-  if(dates.isEmpty())return;Collections.sort(dates);
-  String date=dates.get(0);double value=queue.optDouble(date,Double.NaN);if(!Double.isFinite(value))return;lastSend=now;sending=true;
+  if(sending)return;
+  // Prioritize the newest real reading so the screens are updated promptly.
+  // Older queued observations remain in history, and cannot replace newer ones.
+  JSONObject timed=timedPending(),legacy=pending();
+  ArrayList<Long> observations=new ArrayList<>();
+  for(Iterator<String> it=timed.keys();it.hasNext();)try{observations.add(Long.parseLong(it.next()));}catch(Exception ignored){}
+  observations.sort(Collections.reverseOrder());
+  final boolean isTimed=!observations.isEmpty();
+  final long observedAt;final String key,date,label;final double value;
+  if(isTimed){
+   observedAt=observations.get(0);key=Long.toString(observedAt);date=measurementDate(observedAt);label=measurementLabel(observedAt);value=timed.optDouble(key,Double.NaN);
+  }else{
+   ArrayList<String> dates=new ArrayList<>();for(Iterator<String> it=legacy.keys();it.hasNext();)dates.add(it.next());
+   if(dates.isEmpty())return;Collections.sort(dates);observedAt=0;key=dates.get(0);date=key;label=key;value=legacy.optDouble(key,Double.NaN);
+  }
+  if(!Double.isFinite(value)||key.equals(lastSendKey)&&now-lastSend<60000)return;
+  lastSendKey=key;lastSend=now;sending=true;
   final Context context=app;
   new Thread(()->{
    WaterLevelDialog.PublishResult result=WaterLevelDialog.PublishResult.UNCONFIRMED;
    String error="Réponse serveur non confirmée";
-   try{result=WaterLevelDialog.publishSonar(date,value);}catch(Exception failure){error=DailyWaterFailure.transmission(failure);}
+   try{result=isTimed?WaterLevelDialog.publishTimedSonar(observedAt,value):WaterLevelDialog.publishSonar(date,value);}catch(Exception failure){error=DailyWaterFailure.transmission(failure);}
    final WaterLevelDialog.PublishResult outcome=result;final String reason=error;
    MAIN.post(()->{sending=false;
+    boolean latest=isTimed?observedAt>=prefs(context).getLong("lastLocalAt",0):prefs(context).getLong("lastLocalAt",0)==0;
     if(outcome!=WaterLevelDialog.PublishResult.UNCONFIRMED){
-     JSONObject remaining=pending();
-     if(Double.compare(remaining.optDouble(date,Double.NaN),value)==0){remaining.remove(date);prefs(context).edit().putString("pendingReadings",remaining.toString()).apply();}
-     prefs(context).edit().remove("uploadFailure:"+date).apply();
-     if(outcome==WaterLevelDialog.PublishResult.CONFIRMED){
-      if(dayStart<0&&!dailyActive)report("Relevé transmis et vérifié");
-      notice(context,date,value,"Relevé sondeur vérifié");
-     }else{
-      if(dayStart<0&&!dailyActive)report("Hauteur déjà renseignée");
-      notice(context,date,value,"Relevé non transmis : hauteur déjà renseignée");
+     JSONObject remaining=isTimed?timedPending():pending();
+     if(Double.compare(remaining.optDouble(key,Double.NaN),value)==0){remaining.remove(key);prefs(context).edit().putString(isTimed?"pendingTimedReadings":"pendingReadings",remaining.toString()).apply();}
+     prefs(context).edit().remove("uploadFailure:"+key).apply();
+     if(latest){
+      if(outcome==WaterLevelDialog.PublishResult.CONFIRMED){
+       if(dayStart<0&&!dailyActive)report("Relevé transmis et vérifié");
+       notice(context,label,value,"Relevé sondeur vérifié");
+      }else if(outcome==WaterLevelDialog.PublishResult.ARCHIVED){
+       if(dayStart<0&&!dailyActive)report("Relevé conservé · une mesure plus récente est affichée");
+       notice(context,label,value,"Relevé enregistré dans l’historique");
+      }else{
+       if(dayStart<0&&!dailyActive)report("Hauteur déjà renseignée");
+       notice(context,label,value,"Relevé non transmis : hauteur déjà renseignée");
+      }
      }
+     sendPending(System.currentTimeMillis());
     }else{
      String message="Échec de transmission : "+reason+" · mesure conservée, nouvel essai automatique";
-     if(!message.equals(prefs(context).getString("uploadFailure:"+date,""))){
-      prefs(context).edit().putString("uploadFailure:"+date,message).apply();
-      notice(context,date,value,message);
+     if(!message.equals(prefs(context).getString("uploadFailure:"+key,""))){
+      prefs(context).edit().putString("uploadFailure:"+key,message).apply();
+      notice(context,label,value,message);
      }
-     if(dayStart<0&&!dailyActive)report(message);
+     if(latest&&dayStart<0&&!dailyActive)report(message);
+     // A newer reading may have arrived while this older upload was running.
+     sendPending(System.currentTimeMillis());
     }
-    if(dayStart<0&&!dailyActive)WatchService.finishClockOnly();
+    if(!sending&&dayStart<0&&!dailyActive)WatchService.finishClockOnly();
    });
   },"nautic-daily-sonar-upload").start();
  }

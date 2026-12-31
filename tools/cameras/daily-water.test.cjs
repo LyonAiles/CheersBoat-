@@ -12,7 +12,7 @@ async function scenario(mode,source,locked=false,placeholder=false){
    return {ok:true,json:async()=>u.includes('actualiser_niveau_bateau')?(source==='empty'?[]:[
     {date:'2026-12-09',minimum:2.28,maximum:2.28,average:2.28,source,finalized:true},
     {date:'2026-12-10',minimum:2.25,maximum:2.25,average:2.25,source,finalized:false}
-   ]):u.includes('releves_bief_partages')?[{date:'2026-12-10',hauteur:shared,source:sharedSource}]:u.includes('open-meteo')?{daily:{time:[],precipitation_sum:[]}}:{data:[]}};
+   ]):u.includes('releves_bief_partages')?[{date:'2026-12-10',hauteur:shared,source:sharedSource,mesure_at:sharedSource==='sondeur'?'2026-12-10T09:05:00Z':null}]:u.includes('open-meteo')?{daily:{time:[],precipitation_sum:[]}}:{data:[]}};
   };
   w.eval(fs.readFileSync(path.join(root,'js/app.js'),'utf8'));
   for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));
@@ -21,7 +21,7 @@ async function scenario(mode,source,locked=false,placeholder=false){
   const $=id=>w.document.getElementById(id);
   assert(!requests.some(u=>u.includes('actualiser_niveau_bateau')),'no synthetic summary RPC');
   const real=mode==='chatillon'&&!placeholder;
-  if(real&&source==='sondeur')assert.match(note,/dernier relevé vérifié/);
+  if(real&&source==='sondeur'){assert.match(note,/dernier relevé vérifié/);assert.match(note,/10:05/);}
   else if(mode==='chatillon')assert.match(note,/En attente d’un relevé réel/);
   else assert.match(note,/Relevés manuels uniquement/);
   assert(!/TEST|virtuel|estimé|2,25 m/.test(note+' '+$('waterHint').textContent));

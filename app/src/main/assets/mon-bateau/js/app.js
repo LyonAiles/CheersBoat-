@@ -21,7 +21,7 @@ const allMeasurements=()=>{
  const m=new Map();
  if(isChatillon){
   for(const x of official)if(['sondeur','manual'].includes(x.source)&&Number(x.hauteur)>0)m.set(x.date,{date:x.date,height:Number(x.hauteur),local:false,source:x.source});
-  for(const x of local)if(Number(x.height)>0)m.set(x.date,{...x,local:true,source:'manual'});
+  for(const x of local)if(Number(x.height)>0&&!m.has(x.date))m.set(x.date,{...x,local:true,source:'manual'}); // A cached legacy entry never hides a verified shared measurement.
  }else for(const x of boatManual)if(Number(x.height)>0)m.set(x.date,{...x,local:true,source:'manual'});
  return [...m.values()].filter(x=>Number.isFinite(x.height)&&x.height>0).sort((a,b)=>a.date.localeCompare(b.date));
 };
@@ -31,13 +31,14 @@ async function fetchLevels(){
  try{
   const headers={apikey:KEY,'Content-Type':'application/json'};
   if(isChatillon){
-   const history=await fetch(API+'?select=date,hauteur,source&order=date.asc',{headers,cache:'no-store'});
+   const history=await fetch(API+'?select=date,hauteur,source,mesure_at&order=date.asc',{headers,cache:'no-store'});
    if(!history.ok)throw Error('Relevés indisponibles');
    const d=await history.json();if(Array.isArray(d)&&revision===manualRevision)official=d;
   }
   const automatic=isChatillon?official.filter(x=>x.source==='sondeur'&&Number(x.hauteur)>0).sort((a,b)=>a.date.localeCompare(b.date)).at(-1):null;
   const note=$('dailyWaterStatus');
-  note.textContent=automatic?'Sondeur · dernier relevé vérifié · '+automatic.date.split('-').reverse().join('/')+' · '+fmt(automatic.hauteur)+' m.':isChatillon?'En attente d’un relevé réel du sondeur.':'Relevés manuels uniquement pour cette position.';
+  const observed=automatic?.mesure_at?new Date(automatic.mesure_at):null,observedTime=observed&&!Number.isNaN(observed.getTime())?' à '+observed.toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'}):'';
+  note.textContent=automatic?'Sondeur · dernier relevé vérifié · '+automatic.date.split('-').reverse().join('/')+observedTime+' · '+fmt(automatic.hauteur)+' m.':isChatillon?'En attente d’un relevé réel du sondeur.':'Relevés manuels uniquement pour cette position.';
   $('dbStatus').textContent=allMeasurements().length+' relevé(s) affiché(s).'+(!isChatillon&&boatManual.length?' · '+boatManual.length+' relevé(s) manuel(s) sur cet appareil.':'');
  }catch(e){$('dbStatus').textContent='Relevés momentanément indisponibles ; derniers relevés conservés.';}
  finally{levelsPending=false;$('water').closest('.waterCard').hidden=false;drawWater();updateToday();}
