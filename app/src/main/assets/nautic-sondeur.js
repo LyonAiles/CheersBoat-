@@ -24,6 +24,7 @@
       <h3>Liaison SonarPhone SP200A</h3>
       <output id="sonarPhoneStatus" role="status">Liaison arrêtée</output>
       <button type="button" id="sonarDualWifi" hidden>Double Wi-Fi · point d’accès + sonde</button>
+      <button type="button" id="sondeurDemoExplicit">Démonstration sans sonde</button>
       <label>Faisceau <select id="sonarPhoneBeam"><option value="8">20° · étroit</option><option value="2">40° · large</option></select></label>
       <button type="button" id="sonarPhoneConnect">Connecter le SP200A</button>
       <button type="button" id="sondeurDemoStart">Démonstration sans sonde</button>
@@ -78,6 +79,7 @@
       <button type="button" id="sondeurReplayClose">Quitter</button>
     </div>
     <div class="sondeur-plot" hidden>
+      <div id="sondeurConnectionNotice" role="status" hidden></div>
       <div class="sondeur-picture">
         <div class="sondeur-sun-rays" aria-hidden="true">
           ${[0, 7, 3, 10, 5, 1, 9, 4, 11, 2, 8, 6].map((index, order) => {
@@ -132,7 +134,7 @@
   reservedSettings.id = 'sondeurReservedSettings';
   reservedSettings.hidden = true;
   reservedSettings.setAttribute('inert','');
-  const publicIds = new Set(['sonarPhoneStatus','sonarDualWifi','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView']);
+  const publicIds = new Set(['sonarPhoneStatus','sonarDualWifi','sondeurDemoExplicit','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView']);
   for (const element of [...settingsPanel.children]) {
     const control = element.matches('label') ? element.querySelector('input,select') : element;
     const publicHeading = element.matches('h3') &&
@@ -253,16 +255,16 @@
   let lastSave = 0, saveTask = null, saveIdle = false;
   let alertRecorded = false;
   let simulatedAlertCount = 0, quietDemo=false;
-  let initialProbe=null,dualWifiWaiting=false;
+  let initialProbe=null,dualWifiWaiting=false,connectionNotice='';
   const dualButton=get('sonarDualWifi');
   dualButton.hidden=window.NauticAndroid?.sonarDualWifiSupported?.()!==true;
-  dualButton.onclick=()=>{dualWifiWaiting=true;window.NauticAndroid?.openSonarDualWifi?.();};
+  dualButton.onclick=()=>{if(quietDemo)stopSondeCompletely();dualWifiWaiting=true;window.NauticAndroid?.openSonarDualWifi?.();};
+  get('sondeurDemoExplicit').onclick=()=>{closeGeneralSettings();if(quietDemo)stopSondeCompletely();else if(sonarEnabled&&!dualWifiWaiting)startQuietDemo();};
   window.nauticSonarDualWifiResult=state=>{
     const waiting=dualWifiWaiting;dualWifiWaiting=false;
     if(state==='CONNECTED'&&waiting&&!sonarRequested){manualPlot=true;plotOrientation='horizontal';openAutomaticSonde();}
-    else if(state==='DEMO'&&waiting)startQuietDemo();
     else if(state==='DISCONNECTED')stopSondeCompletely();
-    else if(waiting&&!sonarRequested){manualPlot=false;refreshView();}
+    else if(waiting&&!sonarRequested){connectionNotice=state==='CANCEL'?'':'Connexion Wi-Fi non établie';manualPlot=state!=='CANCEL';refreshView();}
   };
   function cancelInitialProbe(){if(initialProbe!==null){clearTimeout(initialProbe);initialProbe=null;}}
   function nativeRecognizedSonde(){
@@ -270,11 +272,12 @@
   }
   function finishUnansweredProbe(){
     // Native recognition can precede the WebView event; never replace it with a demo.
-    if(nativeRecognizedSonde()){cancelInitialProbe();refreshView();return;}
-    if(initialProbe!==null&&sonarRequested&&manualPlot&&sonarEnabled&&!document.hidden)startQuietDemo();
+    if(nativeRecognizedSonde()){cancelInitialProbe();connectionNotice='';refreshView();return;}
+    if(initialProbe===null)return;cancelInitialProbe();connectionNotice='Sondeur non détecté · recherche en cours';refreshView();
   }
   function openAutomaticSonde(){
-    if(!window.NauticAndroid?.sonarPhoneConnect){startQuietDemo();return;}
+    connectionNotice='';
+    if(!window.NauticAndroid?.sonarPhoneConnect){connectionNotice='Sondeur disponible dans l’application Android';refreshView();return;}
     // Without a compatible network the SP200A adapter cannot reach a sensor.
     // Do not wait for UDP retries. An unknown network state still gets discovery.
     if(window.NauticAndroid?.sonarDualWifiShouldOffer?.()===true){
@@ -282,8 +285,8 @@
     }
     let wifiAvailable=true;
     try{wifiAvailable=window.NauticAndroid.sonarPhoneWifiAvailable?.()!==false;}catch(_){}
-    if(!wifiAvailable){startQuietDemo();return;}
-    initialProbe=setTimeout(finishUnansweredProbe,10000);
+    if(!wifiAvailable){connectionNotice=sonarLabels.WIFI;sonarStatus.textContent=connectionNotice;refreshView();return;}
+    initialProbe=setTimeout(finishUnansweredProbe,10000);connectionNotice=sonarLabels.SEARCH;
     sonarStatus.textContent=sonarLabels.SEARCH;
     connectSonar(true);
   }
@@ -1292,6 +1295,9 @@
     inputs.caution.min = settings.alert;
     const current = replay ? history.at(-1) : currentReading || history.at(-1);
     panel.classList.toggle('sondeur-demonstration', quietDemo);
+    const notice=get('sondeurConnectionNotice');
+    notice.hidden=quietDemo||!connectionNotice;setText(notice,connectionNotice);
+    setText(get('sondeurDemoExplicit'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
     setText(get('sondeurTitle'),quietDemo?'DÉMO · FICTIF':initialProbe!==null?'Recherche sonde…':'Sonde');setText(get('sondeurDemoStart'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
     playButton.hidden = true;
     playButton.title = quietDemo ? (timer !== null ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation') : 'Démonstration sans sonde';
@@ -1341,7 +1347,7 @@
   });
   let holdTimer = null, suppressSondeClick = false;
   function stopSondeCompletely() {
-    cancelInitialProbe();
+    cancelInitialProbe();connectionNotice='';
     if(dualWifiWaiting){dualWifiWaiting=false;window.NauticAndroid?.cancelSonarDualWifi?.();}
     quietDemo=false;sonarRequested = false;manualPlot = false;plotOrientation=null;autoSuppressed = true;waterTemperatureRaw=null;showWaterTemperature();delete waterTemperature.dataset.stale;
     endReplay();stop();clearTimeout(missingTimer);lastArrival = null;lastSensorTime = null;
@@ -1356,7 +1362,7 @@
   window.nauticSondeurResumeNavigation=()=>{
     window.nauticSondeurMenu(false);
     clearTimeout(holdTimer);
-    if(quietDemo||initialProbe!==null){stopSondeCompletely();return;}
+    if(quietDemo||dualWifiWaiting||initialProbe!==null){stopSondeCompletely();return;}
     endReplay();replayBar.hidden=true;manualPlot=false;autoSuppressed=true;
     refreshView();
   };
@@ -1367,7 +1373,7 @@
     if(quietDemo||dualWifiWaiting){stopSondeCompletely();return;}
     if (!sonarRequested) {
       manualPlot = true;plotOrientation='horizontal';openAutomaticSonde();
-    } else if(initialProbe!==null) {stopSondeCompletely();return;}
+    } else if(initialProbe!==null||connectionNotice) {stopSondeCompletely();return;}
     else if(!manualPlot){manualPlot=true;plotOrientation='horizontal';}
     else if(!frontMode()){plotOrientation='front';}
     else {manualPlot=false;plotOrientation=null;}
@@ -1385,14 +1391,13 @@
   document.addEventListener('visibilitychange', () => {
     if(document.hidden)stopFront();else if(frontMode()&&!plot.hidden){drawFront();scheduleFront();}
     if (document.hidden) {
-      // A cancelled, unrecognised search must not leave 297 stuck in live mode.
-      if(initialProbe!==null)stopSondeCompletely();
+      // Network discovery survives the Android Wi-Fi selection dialog.
       clearTimeout(missingTimer); cancelGraphAnimation(); updateSound();
     }
     else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
   });
   function startQuietDemo() {
-    // Only selected on initial discovery with no recognised hardware, never after real reception.
+    // Only a deliberate user action can start the fictitious profile.
     stopSondeCompletely();quietDemo=true;manualPlot=true;autoSuppressed=false;next=0;
     replayBar.hidden = true;
     waterTemperatureRaw=null;showWaterTemperature();
@@ -1426,7 +1431,7 @@
     addReading(depth, receivedTime) {
       if (!sonarEnabled || !sonarRequested) return false;
       if (depth !== null && (!Number.isFinite(depth) || depth < 0)) return false;
-      cancelInitialProbe();
+      cancelInitialProbe();connectionNotice='';
       if (!get('sondeurTitle').dataset.live) {
         stop();
         history.length = 0;
@@ -1508,9 +1513,9 @@
   window.nauticSonarPhoneEvent = value => {
     let event; try { event = JSON.parse(value); } catch (_) { return; }
     if (event.enabled && !sonarRequested) return;
-    if(event.enabled&&event.state==='WIFI'&&initialProbe!==null){finishUnansweredProbe();if(quietDemo)return;}
+    if(event.enabled&&event.state==='WIFI'){cancelInitialProbe();connectionNotice=sonarLabels.WIFI;refreshView();}
     if(event.enabled&&(['WAIT','MASTER','BUSY','LIVE','NO_ECHO','LOST','FORMAT'].includes(event.state)||event.sample===true||event.samples?.length)){
-      const probing=initialProbe!==null;cancelInitialProbe();if(probing){setText(get('sondeurTitle'),'Sonde');refreshView();}
+      const changed=initialProbe!==null||!!connectionNotice;cancelInitialProbe();connectionNotice='';if(changed){setText(get('sondeurTitle'),'Sonde');refreshView();}
     }
     sonarMetrics = {...sonarMetrics, ...event};
     window.nauticWater?.sonarBusy?.(event.enabled === true && ['LIVE','NO_ECHO'].includes(event.state));
@@ -1574,7 +1579,7 @@
     sonarEnabled = enabled;panel.hidden = !enabled;
     window.nauticSondeurEnabled = enabled;
     if (!enabled) {
-      cancelInitialProbe();window.nauticSondeurMenu(false);quietDemo=false;endReplay();stop();clearTimeout(missingTimer);lastArrival = null;
+      cancelInitialProbe();connectionNotice='';if(dualWifiWaiting){dualWifiWaiting=false;window.NauticAndroid?.cancelSonarDualWifi?.();}window.nauticSondeurMenu(false);quietDemo=false;endReplay();stop();clearTimeout(missingTimer);lastArrival = null;
       sonarRequested = false;currentReading = null;lastDisplayedDepth = null;
       delete get('sondeurTitle').dataset.live;history.length = 0;
       manualPlot = false;get('sondeurSettings').hidden = true;

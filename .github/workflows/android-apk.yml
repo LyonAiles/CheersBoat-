@@ -153,6 +153,14 @@ jobs:
           echo "NAUTIC_KEYSTORE_PATH=$RUNNER_TEMP/nautic-release.p12" >> "$GITHUB_ENV"
           echo "NAUTIC_SIGNING_PASSWORD=$NAUTIC_SIGNING_PASSWORD" >> "$GITHUB_ENV"
 
+      - name: Intégrer MapLibre au paquet Android
+        run: |
+          npm pack --silent maplibre-gl@5.6.1 --pack-destination "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/maplibre" app/src/main/assets/maplibre
+          tar -xzf "$RUNNER_TEMP/maplibre-gl-5.6.1.tgz" -C "$RUNNER_TEMP/maplibre"
+          cp "$RUNNER_TEMP/maplibre/package/dist/maplibre-gl.js" "$RUNNER_TEMP/maplibre/package/dist/maplibre-gl.css" app/src/main/assets/maplibre/
+          cp "$RUNNER_TEMP/maplibre/package"/LICENSE* app/src/main/assets/maplibre/
+
       - name: Compiler APK de mise à jour signé
         run: |
           gradle --no-daemon :app:testReleaseUnitTest :app:assembleRelease \

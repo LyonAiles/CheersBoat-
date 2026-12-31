@@ -231,7 +231,7 @@ try {
  const caution=get('sondeurCaution');caution.value='3';caution.dispatchEvent(new w.Event('input'));const alert=get('sondeurAlert');alert.value='2.5';alert.dispatchEvent(new w.Event('input'));
  const soundsBeforeDemo=sonarSounds.length,alertsBeforeDemo=JSON.stringify(w.nauticSondeurAlertPoints());
  // Capture the discovery timeout: recognised sensor must cancel it; an unanswered initial
- // discovery is the only route to demonstration.
+ // discovery never launches a demonstration.
  const realSet=w.setTimeout.bind(w),realClear=w.clearTimeout.bind(w);let probe=null;
  w.setTimeout=(fn,ms,...args)=>ms===10000?(probe=fn,987654):realSet(fn,ms,...args);
  w.clearTimeout=id=>{if(id===987654)probe=null;else realClear(id);};
@@ -239,14 +239,14 @@ try {
  mainSonde.click();assert.equal(probe,null,'closing pending discovery cancels timer');assert.equal(calls.at(-1).enabled,false,'closing pending discovery stops unrecognised link');
  mainSonde.click();assert.ok(probe,'297 restarts initial discovery after cancellation');
  Object.defineProperty(w.document,'hidden',{value:true,configurable:true});
- w.document.dispatchEvent(new w.Event('visibilitychange'));assert.equal(probe,null,'backgrounding cancels only unrecognised discovery');assert.equal(calls.at(-1).enabled,false);
+ w.document.dispatchEvent(new w.Event('visibilitychange'));assert.ok(probe,'Android Wi-Fi dialog does not cancel discovery');assert.equal(calls.at(-1).enabled,true);
  Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
  w.document.dispatchEvent(new w.Event('visibilitychange'));
- mainSonde.click();assert.ok(probe,'297 works again after returning from background');w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WAIT',beam:8}));assert.equal(probe,null,'recognised sensor cancels demo permanently');
+ assert.ok(probe,'search survives returning from background');w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WAIT',beam:8}));assert.equal(probe,null,'recognised sensor cancels demo permanently');
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LOST',beam:8}));assert.notEqual(get('sondeurTitle').textContent,'DÉMO · FICTIF');
  w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
- mainSonde.click();assert.ok(probe);const expired=probe;probe=null;expired();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');mainSonde.click();assert.equal(get('sondeurTitle').textContent,'Sonde');
- // Normal Android path: no suitable Wi-Fi must start a visible demo immediately.
+ mainSonde.click();assert.ok(probe);const expired=probe;probe=null;expired();assert.equal(get('sondeurDepth').dataset.demo,'false');assert.equal(w.nauticSondeurRunning(),true);assert.match(get('sondeurConnectionNotice').textContent,/non détecté/);get('sondeurDemoExplicit').click();assert.equal(get('sondeurTitle').textContent,'DÉMO · FICTIF');assert.equal(sonarSounds.length,soundsBeforeDemo+1,'explicit demo auditions the first shallow threshold');assert.ok(sonarSounds.at(-1).endsWith('alertefond.mp3'),'demo uses the alert sound');assert.equal(JSON.stringify(w.nauticSondeurAlertPoints()),alertsBeforeDemo,'demo sound creates no saved or mapped alert');assert.ok(!get('sondeurDepth').hidden);assert.ok(!get('sondeurTemperature').hidden);assert.equal(get('sondeurTemperature').textContent,'— °C');assert.equal(w.nauticSondeurRunning(),false,'demo is not a hardware watch');assert.equal(w.nauticSondeur.addReading(1),false,'live packet cannot contaminate explicit demo');mainSonde.click();assert.equal(get('sondeurTitle').textContent,'Sonde');
+ // No compatible Wi-Fi must never start demo; the user may request it explicitly.
  w.NauticAndroid.sonarPhoneWifiAvailable=()=>false;
  w.nauticQuietMode=true;w.nauticMapInteracting=true;
  const beforeOffline=calls.filter(c=>c?.enabled===true).length;
@@ -255,8 +255,8 @@ try {
  mainSonde.click();
  assert.equal(probe,null,'no discovery timeout when Android confirms there is no compatible Wi-Fi');
  assert.equal(calls.filter(c=>c?.enabled===true).length,beforeOffline,'no native connection attempted on missing network');
- assert.equal(get('sondeurDepth').dataset.demo,'true');assert.ok(!get('sondeurDepth').hidden);
- assert.ok(w.document.querySelector('.sondeur-plot').classList.contains('sondeur-front-view'),'the automatic demonstration uses the single frontal wave');assert.equal(JSON.parse(w.localStorage.getItem('nautic-sondeur-settings')).frontView,'bars','demo does not alter the real-sonar preference');
+ assert.equal(get('sondeurDepth').dataset.demo,'false');assert.match(get('sondeurConnectionNotice').textContent,/Wi-Fi SonarPhone/);get('sondeurDemoExplicit').click();assert.equal(get('sondeurDepth').dataset.demo,'true');assert.ok(!get('sondeurDepth').hidden);
+ assert.ok(w.document.querySelector('.sondeur-plot').classList.contains('sondeur-front-view'),'the explicit demonstration uses the single frontal wave');assert.equal(JSON.parse(w.localStorage.getItem('nautic-sondeur-settings')).frontView,'bars','demo does not alter the real-sonar preference');
  assert.equal(get('sondeurDepthValue').textContent,'2,30','first fictitious sample is displayed immediately');
  assert.ok(demoTick);demoTick();assert.notEqual(get('sondeurDepthValue').textContent,'2,30','demo continues despite quiet/map-interaction flags');
  w.setInterval=originalInterval;
@@ -266,7 +266,7 @@ try {
  w.NauticAndroid.sonarPhoneWifiAvailable=()=>true;
  mainSonde.click();assert.equal(get('sondeurDepth').dataset.searching,'true');
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WIFI',beam:8}));
- assert.equal(probe,null);assert.equal(get('sondeurDepth').dataset.demo,'true','native WIFI response starts demo immediately');
+ assert.equal(probe,null);assert.equal(get('sondeurDepth').dataset.demo,'false','native WIFI response must not start demo');assert.equal(w.nauticSondeurRunning(),true);
  mainSonde.click();mainSonde.click();
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WAIT',beam:8}));
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WIFI',beam:8}));
@@ -280,6 +280,14 @@ try {
  assert.equal(get('sondeurDepth').dataset.demo,'false');assert.equal(get('sondeurDepth').dataset.searching,'false');
  assert.equal(w.nauticSondeurRunning(),true);
  delete w.NauticAndroid.sonarPhoneResponseRecognized;
+ w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
+ get('sondeurDemoExplicit').click();assert.equal(get('sondeurDepth').dataset.demo,'true');
+ let dualRequests=0;w.NauticAndroid.openSonarDualWifi=()=>dualRequests++;
+ get('sonarDualWifi').click();assert.equal(dualRequests,1);assert.equal(get('sondeurDepth').dataset.demo,'false');
+ w.nauticSonarDualWifiResult('CONNECTED');assert.equal(w.nauticSondeurRunning(),true);
+ assert.equal(get('sondeurDepth').dataset.demo,'false');
+ w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WIFI',beam:8}));assert.equal(w.nauticSondeurRunning(),true);
+
  w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');
  // Existing device settings and saved source survive a new startup, but

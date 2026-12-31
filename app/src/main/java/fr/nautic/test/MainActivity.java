@@ -331,7 +331,7 @@ public class MainActivity extends Activity {
   EditText ssid=new EditText(this);ssid.setSingleLine(true);ssid.setHint("Nom du Wi-Fi SonarPhone");ssid.setText(getSharedPreferences("nautic_dual_wifi",MODE_PRIVATE).getString("ssid",""));fields.addView(ssid);
   EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Mot de passe Wi-Fi (vide si réseau ouvert)");password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);fields.addView(password);
   android.widget.CheckBox show=new android.widget.CheckBox(this);show.setText("Afficher le mot de passe");show.setOnCheckedChangeListener((b,on)->{password.setTransformationMethod(on?null:android.text.method.PasswordTransformationMethod.getInstance());password.setSelection(password.length());});fields.addView(show);
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Internet + sondeur").setView(fields).setNegativeButton("Annuler",(d,w)->js("nauticSonarDualWifiResult","CANCEL")).setNeutralButton("Démo",(d,w)->js("nauticSonarDualWifiResult","DEMO")).setPositiveButton("Connecter",null).create();
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Internet + sondeur").setView(fields).setNegativeButton("Annuler",(d,w)->js("nauticSonarDualWifiResult","CANCEL")).setPositiveButton("Connecter",null).create();
   dialog.setOnCancelListener(d->js("nauticSonarDualWifiResult","CANCEL"));dialog.show();
   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
    String name=ssid.getText().toString(),pass=password.getText().toString();
