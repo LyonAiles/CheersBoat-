@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import okhttp3.Cache;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
@@ -24,6 +25,8 @@ final class MapResourceCache {
  private static volatile OkHttpClient client;
  private static final long LIMIT=64L*1024*1024;
  private final Context app;
+ private final AtomicLong requests=new AtomicLong(),cacheHits=new AtomicLong(),network=new AtomicLong(),failures=new AtomicLong(),headerTimeMs=new AtomicLong();
+ String stats(){try{return new org.json.JSONObject().put("requests",requests.get()).put("cache",cacheHits.get()).put("network",network.get()).put("errors",failures.get()).put("headerMs",headerTimeMs.get()).toString();}catch(Exception e){return "{}";}}
  MapResourceCache(Context context){app=context.getApplicationContext();}
  private OkHttpClient client(){
   OkHttpClient existing=client;if(existing!=null)return existing;
@@ -46,7 +49,7 @@ final class MapResourceCache {
  WebResourceResponse intercept(WebResourceRequest request){
   if(request==null||request.isForMainFrame()||!"GET".equals(request.getMethod()))return null;
   HttpUrl url=HttpUrl.parse(request.getUrl().toString());if(!allowed(url))return null;
-  Response response=null;
+  Response response=null;long started=0;
   try{
    Request.Builder builder=new Request.Builder().url(url);
    for(Map.Entry<String,String> h:request.getRequestHeaders().entrySet()){
@@ -55,7 +58,11 @@ final class MapResourceCache {
     if(key.equals("authorization")||key.equals("cookie")||key.equals("range"))return null;
     if(key.equals("accept")||key.equals("origin")||key.equals("referer")||key.equals("user-agent")||key.equals("cache-control")||key.equals("pragma"))builder.header(h.getKey(),h.getValue());
    }
+   started=android.os.SystemClock.elapsedRealtime();requests.incrementAndGet();
    response=client().newCall(builder.build()).execute();
+   if(response.cacheResponse()!=null)cacheHits.incrementAndGet();
+   if(response.networkResponse()!=null)network.incrementAndGet();
+   if(!response.isSuccessful())failures.incrementAndGet();
    if(response.body()==null||response.code()>=300&&response.code()<400){response.close();return null;}
    String type=response.header("Content-Type","application/octet-stream");String mime=type.split(";",2)[0].trim();
    Map<String,String> headers=new LinkedHashMap<>();
@@ -68,6 +75,6 @@ final class MapResourceCache {
     @Override public void close()throws IOException{try{super.close();}finally{owned.close();}}
    };
    return new WebResourceResponse(mime,null,response.code(),response.message().isEmpty()?"HTTP "+response.code():response.message(),headers,data);
-  }catch(Exception e){if(response!=null)response.close();return null;}
+  }catch(Exception e){if(started!=0)failures.incrementAndGet();if(response!=null)response.close();return null;}finally{if(started!=0)headerTimeMs.addAndGet(Math.max(0,android.os.SystemClock.elapsedRealtime()-started));}
  }
 }

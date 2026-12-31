@@ -6,7 +6,16 @@
  let overviewPending=false,radius=defaultRadius,overviewTargets=[],overviewRoutes=new Map(),overviewFit='',selectedShopKey='';
  const foodTypes=['supermarket','convenience','grocery','greengrocer','deli','marketplace'];
  const categories={bakery:'Boulangerie',food:'Alimentation',pharmacy:'Pharmacie',restaurant:'Restaurant',fuel:'Carburant',atm:'Distributeur de billets'};
- const icons={bakery:'🥐',food:'🛒',pharmacy:'✚',restaurant:'🍴',fuel:'⛽',atm:'€'};
+ const tr=value=>window.NauticCatalog?.uiText?.(value)||value;
+ const shopName=item=>String(item.name||categories[item.kind||'bakery']).trim()||categories[item.kind||'bakery'];
+ const shopHeading=item=>{
+  const type=item.kind||'bakery',name=shopName(item),category=categories[type];
+  // Bakery cards always identify the type, and keep a real name if available.
+  // Grocery cards use the actual shop name/brand, or its known category.
+  return type==='bakery'?[tr(category),...(name!==category?[name]:[])].join('\n'):name===category?tr(category):name;
+ };
+ const openingLabel=opening=>opening===true?tr('Ouvert'):opening===false?tr('Fermé'):'';
+
  // Conservative local interpretation of ordinary OSM opening_hours. Unknown
  // syntax or holiday/seasonal exceptions must never be treated as open.
  function openingState(raw,now=new Date(Date.now())){
@@ -62,11 +71,13 @@
   if((!shown()&&!watchShown())||shown()&&selectedShopKey||wrap.classList.contains('nautic-no-chart')||!freshFix()){svg.replaceChildren();return;}
   const paths=[];
   const targets=shown()?overviewTargets:watchTargets,cache=shown()?overviewRoutes:watchRoutes;
-  for(const item of targets){const r=cache.get(item.kind);if(!r?.route||r.key!==item.key||C.distance(r.origin,fix)>150)continue;
+  for(const item of targets){const r=cache.get(item.kind);if(!r?.route?.segments?.length||r.key!==item.key||C.distance(r.origin,fix)>150)continue;
    const coordinates=[r.route.segments[0].a,...r.route.segments.map(s=>s.b)],points=coordinates.map(p=>window.nauticMapPOIProject?.(p));
    if(points.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)))continue;
-   const path=document.createElementNS(svg.namespaceURI,'polyline');path.setAttribute('points',points.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '));path.setAttribute('fill','none');path.setAttribute('stroke',colours[item.kind]);path.setAttribute('stroke-width','4');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');paths.push(path);
+   const path=document.createElementNS(svg.namespaceURI,'polyline');path.setAttribute('points',points.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '));path.setAttribute('fill','none');path.setAttribute('stroke',colours[item.kind]);path.setAttribute('stroke-width','4');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');path.dataset.shopKind=item.kind;paths.push(path);
   }
+  // A shared stretch of road must not hide either category's itinerary.
+  if(paths.length>1)for(const path of paths.slice(1))path.setAttribute('stroke-dasharray','9 7');
   svg.replaceChildren(...paths);
  }
  function showTargets(){
@@ -75,7 +86,7 @@
   for(const item of watchTargets){const r=watchRoutes.get(item.kind),button=document.createElement('button');button.type='button';button.style.cssText='text-align:left;white-space:normal;min-height:40px;border-left:4px solid '+colours[item.kind];const distance=C.distance(fix,item);
    const coverage=item.source==='carte'?' · carte (partiel)':'';
    const detail=r?.key===item.key?(r.route&&C.distance(r.origin,fix)<=150?' · à pied '+metres(r.route.total):r.pending?' · trajet…':r.failed?' · accès à confirmer':''):'';
-   button.textContent=icons[item.kind]+' '+item.name+' · '+metres(distance)+' à vol d’oiseau'+coverage+detail;
+   button.textContent=shopHeading(item).replace(/\n/g,' · ')+' · '+metres(distance)+' à vol d’oiseau'+coverage+detail;
    button.onclick=()=>window.nauticMissionCroissant?.open(item);fragment.append(button);texts.push(item.key+'|'+button.textContent);
   }
   const signature=texts.join('\n');if(signature!==bannerSignature){bannerSignature=signature;banner.replaceChildren(fragment);}banner.hidden=false;
@@ -108,9 +119,13 @@
   if(!shown()||!freshFix()){overviewTargets=[];drawRoutes();return;}
   const nearest=new Map();
   for(const item of candidates){
-   if(!['bakery','food'].includes(item.kind)||currentOpening(item.hours)!==true)continue;
+   const type=item.kind||'bakery',opening=currentOpening(item.hours);
+   if(!['bakery','food'].includes(type)||opening===false)continue;
    const distance=C.distance(fix,item);if(distance>maxLookupRadius)continue;
-   const old=nearest.get(item.kind);if(!old||distance<old.distance)nearest.set(item.kind,{...item,distance});
+   // Prefer a known-open shop; if none is known, still offer a real route
+   // to the nearest shop without claiming its opening status.
+   const old=nearest.get(type);
+   if(!old||opening===true&&old.opening!==true||opening===old.opening&&distance<old.distance)nearest.set(type,{...item,kind:type,distance,opening});
   }
   overviewTargets=[...nearest.values()].sort((a,b)=>a.kind.localeCompare(b.kind));
   if(!selectedShopKey){updateRoutes(overviewTargets,overviewRoutes,true);fitOverview();}drawRoutes();
@@ -128,14 +143,14 @@
   for(const [key,record] of announced){if(C.distance(fix,record)>watch.radius+300&&now-record.at>1800000)announced.delete(key);}
   for(const item of watchTargets){if(!announced.has(item.key)&&![...announced.values()].some(p=>p.kind===item.kind&&p.name===item.name&&C.distance(p,item)<20)){notices.push(item);announced.set(item.key,{...item,at:now});}}
   while(announced.size>1000)announced.delete(announced.keys().next().value);
-  if(notices.length){const message=notices.map(item=>icons[item.kind]+' '+item.name+' · '+metres(item.distance)).join(' • ')+' à vol d’oiseau';try{window.NauticAndroid?.shopProximityNotice?.(message);}catch(_){}}
+  if(notices.length){const message=notices.map(item=>shopHeading(item).replace(/\n/g,' · ')+' · '+metres(item.distance)).join(' • ')+' à vol d’oiseau';try{window.NauticAndroid?.shopProximityNotice?.(message);}catch(_){}}
   updateRoutes();showTargets();drawRoutes();
  }
  const layer=document.createElement('div');layer.className='nautic-bakeries';layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;z-index:500';wrap.append(layer);
  const note=document.createElement('small');note.id='bakerySearchStatus';note.className='nautic-bakery-status';note.style.cssText='max-width:100%;font-size:10px;color:#d4eef5;background:#103746cc;padding:2px 5px;border-radius:4px;pointer-events:none';note.hidden=true;wrap.append(note);let searchState='';
  const emptyTiles=[];
  const tileItems=()=>enabled?(window.nauticMapBakeries?.()||emptyTiles):emptyTiles;
- const control=document.createElement('button');control.id='mapShops';control.type='button';control.textContent='🛒';control.title='Commerces à proximité';control.setAttribute('aria-label','Afficher ou masquer les commerces');control.setAttribute('aria-pressed','false');control.hidden=wrap.classList.contains('nautic-no-chart');wrap.append(control);
+ const control=document.createElement('button');control.id='mapShops';control.type='button';control.textContent='Services';control.title='Commerces à proximité';control.setAttribute('aria-label','Afficher ou masquer les commerces');control.setAttribute('aria-pressed','false');control.hidden=wrap.classList.contains('nautic-no-chart');wrap.append(control);
  window.nauticShops={openWatch,configureWatch:configure,watchSettings:()=>({...watch,types:watch.types.slice()}),setEnabled(value,{recenter=true}={}){
   const next=value===true;if(next===enabled)return;
   enabled=next;overviewPending=next;
@@ -169,20 +184,33 @@
    for(const item of [...items,...near])if((!item.kind||['bakery','food'].includes(item.kind))&&!candidates.some(p=>(p.kind||'bakery')===(item.kind||'bakery')&&(C.distance(p,item)<5||(p.name===item.name&&C.distance(p,item)<20))))candidates.push(item);
   }
   updateOverview(candidates);
-  const hasBakery=candidates.some(p=>C.distance(fix,p)<=radius);
-  const missing=freshFix()&&center&&loadedGroups.split(',').includes('bakery')&&loadedGroups.split(',').includes('food')?['bakery','food'].filter(k=>!overviewTargets.some(p=>p.kind===k)):[];
-  const missingText=missing.length?'Horaires ouverts non confirmés : '+missing.map(k=>categories[k]).join(' · '):'';
-  note.hidden=!missingText&&(hasBakery||!searchState);note.textContent=missingText||searchState;
+  const visibleCandidates=candidates.map(item=>({item,distance:C.distance(fix,item)})).filter(p=>p.distance<=radius);
+  const hasBakery=visibleCandidates.length>0;
+  // Unknown hours are intentionally silent; actual search status remains available when no shop has been found.
+  note.hidden=hasBakery||!searchState;note.textContent=note.hidden?'':searchState;
   const bounds=wrap.getBoundingClientRect(),controls=[...wrap.querySelectorAll('button,a,[role="button"],.maplibregl-ctrl-attrib,.leaflet-control-attribution')].filter(n=>!n.closest('.nautic-bakeries,.maplibregl-marker,.leaflet-marker-pane,.nautic-work-marker')).map(n=>n.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0).map(r=>({left:r.left-bounds.left-8,right:r.right-bounds.left+8,top:r.top-bounds.top-8,bottom:r.bottom-bounds.top+8}));
-  const keep=new Set();for(const item of candidates){const distance=C.distance(fix,item);if(distance>radius)continue;
+  const targetKeys=new Set(overviewTargets.map(p=>p.key)),keep=new Set(),used=[];
+  const ordered=visibleCandidates.sort((a,b)=>Number(targetKeys.has(b.item.key))-Number(targetKeys.has(a.item.key))||a.distance-b.distance);
+  const collision=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+  for(const {item,distance} of ordered){
    const q=window.nauticMapPOIProject?.(item);if(!q||!Number.isFinite(q.x)||!Number.isFinite(q.y))continue;
-   keep.add(item.key);let button=markers.get(item.key);if(!button){button=document.createElement('button');button.type='button';button.className='nautic-bakery'+(item.kind==='food'?' nautic-grocery-pin':'');button.style.cssText='position:absolute;pointer-events:auto;background:transparent;border:0;padding:2px 3px;min-width:28px;min-height:28px;max-width:min(210px,60%);font-size:11px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;text-shadow:0 1px 3px #000,0 0 3px #000,0 0 3px #000;transform:translate(-50%,-100%);transform-origin:50% 100%';markers.set(item.key,button);layer.append(button);}
-   const kindName=item.kind==='food'?'food':'bakery',opening=currentOpening(item.hours),nearest=overviewTargets.some(p=>p.key===item.key),label=icons[kindName]+' '+item.name+' · '+metres(distance)+(opening===true?' · '+(nearest?'Ouvert · le plus proche':'Ouvert'):opening===false?' · Fermé':'');
-   if(button.textContent!==label)button.textContent=label;button.dataset.open=String(opening);button.classList.toggle('nautic-shop-nearest',nearest);button.style.color=nearest?'#a1ffc3':'#fff';
-   button.title=item.name+' · '+Math.round(distance)+' m'+(opening===true?' · ouvert selon les horaires indiqués'+(nearest?' · le plus proche parmi les commerces trouvés':''):opening===false?' · fermé selon les horaires indiqués':' · horaires inconnus');button.setAttribute('aria-label',button.title);
+   keep.add(item.key);let button=markers.get(item.key);if(!button){button=document.createElement('button');button.type='button';button.setAttribute('data-no-i18n','');button.className='nautic-bakery'+(item.kind==='food'?' nautic-grocery-pin':'');button.style.cssText='position:absolute;pointer-events:auto;width:max-content;max-width:min(185px,60%);box-sizing:border-box;text-align:left;overflow:hidden;transform:translate(-50%,-100%);transform-origin:50% 100%';markers.set(item.key,button);layer.append(button);}
+   const kindName=item.kind==='food'?'food':'bakery',opening=currentOpening(item.hours),nearest=targetKeys.has(item.key),route=overviewRoutes.get(kindName);
+   const walk=route?.key===item.key&&route.route?.segments?.length>0&&Number.isFinite(route.route.total)&&C.distance(route.origin,fix)<=150;
+   const detail=metres(walk?route.route.total:distance)+' '+tr(walk?'à pied':'à vol d’oiseau');
+   const label=[shopHeading(item),detail,openingLabel(opening)].filter(Boolean).join('\n');
+   if(button.dataset.label!==label){button.dataset.label=label;button.replaceChildren(C.popupContent(document,label));}
+   if(opening===null)delete button.dataset.open;else button.dataset.open=String(opening);
+   button.classList.toggle('nautic-shop-nearest',nearest);button.style.setProperty('--nautic-shop-colour',colours[kindName]);
+   button.title=[shopHeading(item).replace(/\n/g,' · '),detail,opening===true?tr('Ouvert selon les horaires indiqués'):opening===false?tr('Fermé selon les horaires indiqués'):''].filter(Boolean).join(' · ');button.setAttribute('aria-label',button.title);
    button.onclick=()=>{if(!shown())return;if(window.nauticLandRoute?.start){selectedShopKey=item.key;drawRoutes();Promise.resolve(window.nauticLandRoute.start({...item,mode:'foot'})).then(ok=>{if(!ok&&selectedShopKey===item.key){selectedShopKey='';overviewFit='';render();}}).catch(()=>{if(selectedShopKey===item.key){selectedShopKey='';render();}});}else window.nauticMissionCroissant?.open(item);};
-   button.style.left=q.x+'px';button.style.top=q.y+'px';const scale=window.nauticMapPOIScale?.(item)??.8,half=Math.min(105,Math.max(14,label.length*3.1))*scale,pinHeight=28*scale,occluded=controls.some(r=>q.x+half>r.left&&q.x-half<r.right&&q.y>r.top&&q.y-pinHeight<r.bottom);button.style.transform='translate(-50%,-100%) scale('+scale.toFixed(3)+')';button.style.visibility=occluded?'hidden':'visible';button.style.pointerEvents=occluded?'none':'auto';
-
+   // AIS-style screen labels retain a readable fixed type size. Avoid chart
+   // controls and other labels; give the two proposed destinations priority.
+   const lines=label.split('\n'),width=Math.min(185,bounds.width>0?bounds.width*.6:185,Math.max(58,...lines.map(t=>t.length*6.2+20))),height=lines.reduce((n,t)=>n+Math.max(1,Math.ceil((t.length*6.2+20)/width)),0)*16.2+12;
+   const positions=[{x:q.x,y:q.y,transform:'translate(-50%,-100%)',left:q.x-width/2,top:q.y-height},
+    ...(nearest?[{x:q.x,y:q.y,transform:'translate(-50%,0)',left:q.x-width/2,top:q.y},{x:q.x,y:q.y,transform:'translate(-100%,-50%)',left:q.x-width,top:q.y-height/2},{x:q.x,y:q.y,transform:'translate(0,-50%)',left:q.x,top:q.y-height/2}]:[])];
+   const box=positions.map(pos=>({...pos,right:pos.left+width,bottom:pos.top+height})).find(pos=>(!bounds.width||pos.left>=0&&pos.right<=bounds.width)&&(!bounds.height||pos.top>=0&&pos.bottom<=bounds.height)&&![...controls,...used].some(r=>collision(pos,r)));
+   button.style.left=q.x+'px';button.style.top=q.y+'px';button.style.transform=box?.transform||positions[0].transform;button.style.visibility=box?'visible':'hidden';button.style.pointerEvents=box?'auto':'none';if(box)used.push(box);
   }
   for(const [key,button]of markers)if(!keep.has(key)){button.remove();markers.delete(key);}
  }
@@ -211,7 +239,7 @@
   const initialWatchSearch=watching&&!watchSearchOrigin;const token=++generation;searchState='Commerces · recherche…';render();queriedAt=now;const origin={...fix};const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),(window.NauticAndroid?.searchMapServices||window.NauticAndroid?.searchMapShops||window.NauticAndroid?.searchMapBakeries)?70000:20000);
   try{
    const data=await lookup(origin,controller.signal,requestRadius,groups);if(token!==generation||(!enabled&&!watchActive()))return;if(!Array.isArray(data.elements))throw Error('Réponse incomplète');
-   const unique=new Map();for(const e of data.elements){const p=e.center||e;if(!C.valid(p))continue;const item={key:e.type+'/'+e.id,lat:p.lat,lon:p.lon,kind:kind(e),name:e.tags?.name||categories[kind(e)],hours:e.tags?.opening_hours||''};if([...unique.values()].some(q=>q.kind===item.kind&&q.name===item.name&&C.distance(q,item)<20))continue;unique.set(item.key,item);}
+   const unique=new Map();for(const e of data.elements){const p=e.center||e;if(!C.valid(p))continue;const item={key:e.type+'/'+e.id,lat:p.lat,lon:p.lon,kind:kind(e),name:e.tags?.name||e.tags?.brand||categories[kind(e)],hours:e.tags?.opening_hours||''};if([...unique.values()].some(q=>q.kind===item.kind&&q.name===item.name&&C.distance(q,item)<20))continue;unique.set(item.key,item);}
    if(C.distance(origin,fix)>500){searchState='Commerces · actualisation de la zone';return;}
    items=[...unique.values()];center=origin;loadedAt=Date.now();loadedRadius=requestRadius;loadedGroups=signature;retryAt=0;searchFailures=0;if(watching&&watchCovered())watchSearchOrigin=origin;checkWatch();if(initialWatchSearch&&watchActive()&&!watchTargets.length)window.NauticAndroid?.objectLocationMessage?.('Aucun service repéré dans le rayon choisi');note.title='';searchState=watching&&watchTargets.length||items.some(p=>C.distance(fix,p)<=(watching?watch.radius:radius))?'':'Aucun commerce dans les données reçues';
   }catch(error){if(token!==generation)return;const reason=String(error?.message||'');note.title=reason;searchFailures=Math.min(searchFailures+1,4);const limited=/pause serveur|HTTP 429/i.test(reason);retryAt=Math.max(Number(error?.retryAt)||0,Date.now()+Math.min(300000,(limited?120000:60000)*2**(searchFailures-1)));searchState=limited?'Commerces · serveur en pause, reprise automatique':/délai|Abort|timeout/i.test(reason)||controller.signal.aborted?'Commerces · délai dépassé, reprise automatique':'Commerces · recherche indisponible, reprise automatique';checkWatch();}

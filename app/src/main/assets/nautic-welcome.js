@@ -111,6 +111,7 @@
  }
  root.nauticStartupStage=(key,value)=>{
   if(!Object.prototype.hasOwnProperty.call(captions,key)||!Object.prototype.hasOwnProperty.call(captions[key],value))return;
+  root.NauticStartupDiagnostics?.stage(key,value);
   const gpsRenewed=key==='gps'&&value==='ready'&&Date.now()-gpsAt>30000;
   if(key==='gps'&&value==='ready')gpsAt=Date.now();
   if(progress[key]!==value||gpsRenewed){progress[key]=value;displayStages();}
@@ -121,7 +122,7 @@
  });
 
  const releaseCameras=()=>{if(!root.nauticStartupCameraPending)return;root.nauticStartupCameraPending=false;root.nauticStartupStage('cameras','released');startupLog('CAMERAS');html.classList.remove('nautic-startup-cameras');setTimeout(()=>{try{root.nauticDashboardResume?.();}catch(e){console.warn('Caméras :',e);}},0);};
- const preload=()=>{if(preloaded)return;preloaded=true;startupLog('CHART_BEGIN');root.nauticStartupPending=false;try{if(root.nauticPrepareStartupMap)root.nauticPrepareStartupMap();else root.nauticApplyNavigation?.();}catch(e){console.warn('Carte :',e);root.nauticStartupChartState?.('failed');}};
+ const preload=()=>{if(preloaded)return;preloaded=true;startupLog('CHART_BEGIN');root.NauticStartupDiagnostics?.begin('chart');root.nauticStartupPending=false;try{if(root.nauticPrepareStartupMap)root.nauticPrepareStartupMap();else root.nauticApplyNavigation?.();}catch(e){console.warn('Carte :',e);root.nauticStartupChartState?.('failed');}};
  function render(){
   if(!visible)return;
   intro.classList.toggle('nautic-welcome-waiting',!holding);
@@ -129,7 +130,7 @@
   if(!holding&&state==='ready'){
    visible=false;clearTimeout(timer);stopWatchdog();root.nauticStartupChartHidden=false;intro.remove();html.classList.remove('nautic-startup','nautic-welcome-only');
    // Paint the chart before starting the deferred camera surface work.
-   startupLog('CHART_VISIBLE');root.dispatchEvent(new Event('nauticstartupmap'));setTimeout(releaseCameras,1200);return;
+   startupLog('CHART_VISIBLE');root.NauticStartupDiagnostics?.end('welcome');root.dispatchEvent(new Event('nauticstartupmap'));setTimeout(releaseCameras,1200);return;
   }
   root.nauticStartupChartHidden=true;
   html.classList.toggle('nautic-welcome-only',state==='none');
@@ -139,7 +140,7 @@
   displayStages();
   gallery.hidden=!holding;
   retry.hidden=holding||state!=='failed';retry.textContent=tr('Réessayer');
-  if(!holding&&state==='failed')releaseCameras();
+  if(!holding&&state==='failed'){root.NauticStartupDiagnostics?.end('chart','indisponible');root.NauticStartupDiagnostics?.finish(false);releaseCameras();}
  }
  function refreshRaces(){root.NauticRace?.renderWelcome?.(races);}
  function returnMap(){
@@ -162,6 +163,7 @@
  root.nauticStartupChartState=value=>{
   if(!['loading','ready','failed','none'].includes(value))return;
   if(state===value)return;
+  if(value==='ready'){root.NauticStartupDiagnostics?.end('chart');root.NauticStartupDiagnostics?.begin('welcome');}
   state=value;
   if(value==='ready'||value==='failed')startupLog(value==='ready'?'CHART_READY':'CHART_FAILED');
   if(value==='none'&&!visible){root.nauticOpenWelcome();return;}

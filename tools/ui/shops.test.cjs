@@ -20,7 +20,7 @@ ctx.options.mapEngine='none';assert.equal(ctx.window.nauticFitShopsArea({lat:48.
  shop.click();assert.equal(shop.getAttribute('aria-pressed'),'true');assert.equal(modalCalls,0);assert.equal(fits.length,0);assert.equal(queries,0,'no invented GPS position');
  gps();await new Promise(setImmediate);assert.equal(queries,1);assert.deepEqual(requested,{radius:2300,bakeries:true,food:true},'bounded 2 km search finds open shops outside initial viewport');assert.deepEqual(fits,[[48.85,2.3,650]]);
  assert.equal(layer.querySelectorAll('.nautic-bakery').length,2,'include food stores within diagonal, exclude beyond radius');
- viewportRadius=800;tick();assert.equal(layer.querySelectorAll('.nautic-bakery').length,1,'zoom in narrows the visible radius');viewportRadius=1342;tick();assert.equal(layer.querySelectorAll('.nautic-bakery').length,2,'zoom out restores known stores without a new query');assert.match(layer.querySelector('.nautic-grocery-pin').textContent,/🛒 Courses/);tick();assert.equal(fits.length,1,'no repeated camera movement');
+ viewportRadius=800;tick();assert.equal(layer.querySelectorAll('.nautic-bakery').length,1,'zoom in narrows the visible radius');viewportRadius=1342;tick();assert.equal(layer.querySelectorAll('.nautic-bakery').length,2,'zoom out restores known stores without a new query');assert.match(layer.querySelector('.nautic-grocery-pin').textContent,/^Courses\n/);tick();assert.equal(fits.length,1,'no repeated camera movement');
  baseToggle.click();await new Promise(setImmediate);assert.equal(layer.hidden,false);assert.equal(w.NauticChartLayers.enabled('shops'),false);assert.equal(queries,1);
  shop.click();assert.equal(shop.getAttribute('aria-pressed'),'false');assert.equal(layer.hidden,true);assert.equal(returns,1);assert.equal(pitchStates.at(-1),false);assert.equal(w.NauticChartLayers.enabled('shops'),false);
  baseToggle.click();assert.equal(layer.hidden,true);assert.equal(queries,1,'1040 alone never searches');
@@ -122,12 +122,46 @@ ctx.options.mapEngine='none';assert.equal(ctx.window.nauticFitShopsArea({lat:48.
   d.getElementById('mapShops').click();await new Promise(setImmediate);await new Promise(setImmediate);tick();
   assert.equal(lookups,1);assert.deepEqual(previews.sort(),['Courses ouvertes','Pain ouvert']);
   assert.equal(fits.length,1);assert.equal(fits[0].routes.length,2);
-  const nearest=[...d.querySelectorAll('.nautic-shop-nearest')].map(b=>b.textContent);assert.equal(nearest.length,2);assert(nearest.some(t=>t.includes('Pain ouvert ·')));assert(nearest.some(t=>t.includes('Courses ouvertes')));
+  assert.deepEqual([...d.querySelectorAll('svg polyline')].map(p=>p.getAttribute('stroke')),['#ffc96c','#79e6a3']);
+  assert.ok(d.querySelector('svg polyline[data-shop-kind="food"]').hasAttribute('stroke-dasharray'),'both colours remain visible on shared streets');
+  assert.equal(d.querySelector('.nautic-bakery .nautic-ais-popup')!==null,true);
+  assert.ok([...d.querySelectorAll('.nautic-bakery')].every(b=>!/[🥐🛒]/u.test(b.textContent)));
+  const unknown=[...d.querySelectorAll('.nautic-bakery')].find(b=>b.textContent.includes('Pain inconnu'));assert.equal(unknown.hasAttribute('data-open'),false);assert.doesNotMatch(unknown.title,/horaires|Fermé|Ouvert/);
+  const nearest=[...d.querySelectorAll('.nautic-shop-nearest')].map(b=>b.textContent);assert.equal(nearest.length,2);assert(nearest.some(t=>t.includes('Boulangerie\nPain ouvert\n')));assert(nearest.some(t=>t.includes('Courses ouvertes')));
   assert.equal(d.querySelector('.nautic-shop-alert').parentElement.id,'mapWrap');assert.equal(d.querySelector('.nautic-shop-alert').hidden,true);
   assert.equal(d.querySelectorAll('#outside *').length,0);
   const btn=[...d.querySelectorAll('.nautic-shop-nearest')].find(b=>b.textContent.includes('Pain ouvert'));btn.click();await new Promise(setImmediate);
   assert.equal(starts[0].key,'node/3');assert.equal(starts[0].mode,'foot');
   d.getElementById('mapShops').click();assert.equal(stopped,'node/3');assert.equal(returned,1);assert.equal(d.querySelector('.nautic-bakeries').hidden,true);
-  console.log('PASS 976: conservative opening-hours rules, two nearest open categories, full route fitting, transparent map-only labels, direct walk and navigation restoration');
+  console.log('PASS 976: conservative opening-hours rules, two nearest open categories, full route fitting, AIS-style map-only labels, direct walk and navigation restoration');
+ }finally{dom.window.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
+
+;(async()=>{
+ const dom=new JSDOM('<div id="mapWrap"></div>',{runScripts:'outside-only',pretendToBeVisual:true,url:'https://nautic.test/'});
+ try{
+  const w=dom.window,d=w.document;const clock=new w.Date(2026,11,31,10,0).getTime();w.Date.now=()=>clock;
+  let tick;const requested=[];
+  w.nauticEvery=fn=>tick=fn;w.nauticFitShopsArea=()=>true;w.nauticFitShopRoutes=()=>true;
+  w.nauticMapPOIProject=p=>({x:200+(p.lon-2.3)*10000,y:200+(p.lat-48.85)*10000});
+  w.nauticShopViewportRadius=()=>2000;
+  w.nauticPreviewWalkRoute=async(origin,item)=>{requested.push(item.key);return {segments:[{a:origin,b:item}],total:450};};
+  w.NauticAndroid={searchMapShops(id,lat,lon){w.nauticBakeriesResult({request:id,elements:[
+   {type:'node',id:10,lat:lat+.001,lon,tags:{shop:'bakery',opening_hours:'off'}},
+   {type:'node',id:11,lat:lat+.003,lon,tags:{shop:'bakery'}},
+   {type:'node',id:12,lat:lat+.005,lon,tags:{shop:'bakery'}},
+   {type:'node',id:13,lat:lat+.006,lon,tags:{shop:'supermarket',brand:'Intermarché',opening_hours:'24/7'}}]});}};
+  for(const name of ['nautic-ais-core.js','nautic-bakeries.js'])w.eval(fs.readFileSync('app/src/main/assets/'+name,'utf8'));
+  d.getElementById('mapShops').click();w.dispatchEvent(new w.CustomEvent('nauticgpsfix',{detail:{lat:48.85,lon:2.3,t:clock,acc:5}}));
+  await new Promise(setImmediate);await new Promise(setImmediate);tick();
+  assert.deepEqual(requested.sort(),['node/11','node/13'],'unknown-hours bakery fallback, not known-closed shop');
+  assert.equal(d.querySelectorAll('svg polyline').length,2);
+  const target=[...d.querySelectorAll('.nautic-shop-nearest')];
+  assert.equal(target.length,2);
+  assert.equal(target.find(b=>b.textContent.startsWith('Boulangerie')).textContent,'Boulangerie\n450 m à pied');
+  assert.equal(target.find(b=>b.textContent.startsWith('Intermarché')).textContent,'Intermarché\n450 m à pied\nOuvert');
+  assert.equal(d.getElementById('bakerySearchStatus').hidden,true);
+  assert.equal(d.getElementById('bakerySearchStatus').textContent,'');
+  console.log('PASS distinct real routes with unknown hours fallback, plain names, actual route distance and no fabricated status');
  }finally{dom.window.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

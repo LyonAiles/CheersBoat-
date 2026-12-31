@@ -5,7 +5,7 @@ assert.match(sonde,/localStorage\.removeItem\('nautic-sondeur-map-alerts'\)/);
 assert.doesNotMatch(sonde,/nauticSondeurAlertPoints|alertPosition|saveAlerts|entry\.gps\s*=/);
 assert.doesNotMatch(vector,/syncSondeurAlerts|sondeur-map-alert|nauticCaptureSondeurMap|waterwaySondeurAlerts/);
 assert.doesNotMatch(app,/id="sondeurAlertList"/);
-assert.doesNotMatch(toolbar,/mapQuickSounderAlerts/);
+assert.match(toolbar,/b.id='mapQuickSounderAlerts';b.textContent='–'/);assert.doesNotMatch(toolbar,/\['alerts','mapQuickSounderAlerts'/);
 assert.doesNotMatch(settings,/\['sondeurAlert','Points d’alerte du sondeur'\]/);
 assert.match(sonde,/NauticSounderArchive\?\.record/);
 console.log('PASS cartographic alerts removed, archive purge retained, no markers or alert controls; measured route archive unchanged');

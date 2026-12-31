@@ -1,0 +1,43 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const base='app/src/main/assets/';
+const {style}=require('../../app/src/main/assets/nautic-offline-map.js');
+const {recorder}=require('../../app/src/main/assets/nautic-startup-diagnostics.js');
+const sandbox={window:{}};vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(base+'offline-world/data.js','utf8'),sandbox);
+vm.runInContext(fs.readFileSync(base+'offline-world/glyphs.js','utf8'),sandbox);
+const data=sandbox.window.CheersBoatWorldData;
+assert.equal(data.countries.features.length,177);
+assert.equal(data.cities.features.length,243);
+assert.ok(data.countryLabels.features.some(f=>f.properties.name==='France'));
+assert.ok(data.rivers.features.length>0&&data.lakes.features.length>0);
+for(const pal of ['liberty','bright','positron','dark','fiord']){
+ const s=style(data,pal);assert.equal(s.version,8);assert.ok(s.glyphs.startsWith('cheersboat-glyph://'));
+ for(const l of s.layers)if(l.source)assert.ok(s.sources[l.source]);
+ assert.ok(!JSON.stringify(s).includes('https://'));assert.ok(s.sources['local-countries'].attribution.includes('Natural Earth'));
+}
+for(const [range,glyph] of Object.entries(sandbox.window.CheersBoatWorldGlyphs)){assert.match(range,/^\d+-\d+$/);assert.ok(Buffer.from(glyph,'base64').length>100);}
+let now=0;const r=recorder(()=>now,{local:true});r.begin('ui',0);now=500;r.begin('chart');now=800;r.begin('ais');now=1200;r.end('ui');now=5800;r.end('ais');r.work('AIS',0.3);r.work('AIS',0.3);now=23500;r.end('chart');now=24000;r.visible();
+const snap=r.snapshot();assert.equal(snap.duration,24000);assert.deepEqual(snap.rows.map(({id,ms})=>[id,ms]),[['ui',1200],['chart',23000],['ais',5000]]);assert.equal(snap.work.AIS,1);assert.equal(snap.config.local,true);now=30000;r.end('ais','failed');assert.equal(r.snapshot().rows.find(x=>x.id==='ais').ms,5000);
+assert.ok(snap.rows.reduce((a,x)=>a+x.ms,0)>snap.duration,'parallel spans need not sum to elapsed time');
+const vector=fs.readFileSync(base+'nautic-vector.js','utf8');
+assert.match(vector,/forceLocal\|\|diagnostic\?\.isolated\('local'\)\|\|navigator\.onLine===false/);
+assert.match(vector,/switchTo\(where,true\)/);
+assert.match(vector,/if\(local\|\|diagnostic\?\.isolated\('scene'\)\)return/);
+assert.match(vector,/Fond local schématique · pas pour navigation/);
+const html=fs.readFileSync(base+'index.html','utf8');assert.ok(html.indexOf('nautic-startup-diagnostics.js')<html.indexOf('nautic-welcome.js'));assert.ok(html.indexOf('nautic-offline-map.js')<html.indexOf('nautic-vector.js'));
+console.log('PASS local real world geometry, glyphs, styles, no remote URL, parallel diagnostic timing, fallback and isolation hooks');
+const {JSDOM}=require('jsdom');
+const dom=new JSDOM('<body></body>',{url:'https://test.cheersboat.invalid',runScripts:'outside-only'});
+const w=dom.window;
+w.NauticAndroid={startupActivityElapsed:()=>1200,startupChartCacheStats:()=>'{"requests":4,"cache":3,"network":2,"errors":0,"headerMs":90}'};
+w.eval(fs.readFileSync(base+'nautic-startup-diagnostics.js','utf8'));
+const d=w.NauticStartupDiagnostics;d.begin('chart');d.stage('ais','gps');d.stage('ais','connecting');d.stage('ais','active');d.end('chart');
+assert.equal(w.document.getElementById('cheersboatStartupDiagnostic'),null);
+w.dispatchEvent(new w.Event('nauticstartupmap'));
+const panel=w.document.getElementById('cheersboatStartupDiagnostic');
+assert.ok(panel.open);assert.match(panel.textContent,/Ouverture réelle/);assert.match(panel.textContent,/AIS · connexion au flux/);assert.match(panel.textContent,/4 requêtes/);
+const checks=panel.querySelectorAll('input');assert.equal(checks.length,4);checks[0].checked=true;checks[0].dispatchEvent(new w.Event('change'));assert.equal(d.isolated('local'),false,'test isolation applies next launch only');assert.equal(JSON.parse(w.localStorage.getItem('cheersboat-startup-isolation-v1')).local,true);
+w.dispatchEvent(new w.Event('pagehide'));
+const history=JSON.parse(w.localStorage.getItem('cheersboat-startup-reports-v1'));assert.equal(history.length,1);assert.equal(history[0].config.local,false);assert.equal(history[0].cache.requests,4);assert.ok(history[0].duration>=0);
+dom.window.close();
+console.log('PASS report appears after chart visibility, preserves timing configuration, cache metrics and local history');

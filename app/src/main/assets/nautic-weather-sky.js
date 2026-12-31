@@ -113,7 +113,7 @@
  }
  const attr=(name,value)=>{if(sky.dataset[name]!==value)sky.dataset[name]=value;};
  function render(allowQuery=true){
-  if(root.nauticFlightPriority){stop();sky.hidden=true;return;}
+  if(root.nauticFlightPriority||root.NauticStartupDiagnostics?.isolated('sky')){stop();sky.hidden=true;return;}
   const plot=wrap.querySelector('.sondeur-plot'),sonar=wrap.classList.contains('sondeur-deployed')&&plot&&!plot.hidden;
   // Insert between underwater background and traces, not over the depth display.
   if(sonar&&sky.parentElement!==plot){const picture=plot.querySelector('.sondeur-picture');if(picture)picture.after(sky);else plot.prepend(sky);}

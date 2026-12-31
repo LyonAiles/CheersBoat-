@@ -247,11 +247,14 @@ public class MainActivity extends Activity {
  }catch(Exception ignored){}}
  private PermissionRequest pendingCamera;
  private NotesPad notesPad;
+ private long startupActivityAt;
+ private MapResourceCache chartResourceCache;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
  @Override protected void onPause(){updates.pause();if(phoneVoice!=null)phoneVoice.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);DailyWaterSampler.paused();ResourceMonitor.foreground(this,false);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
+  startupActivityAt=android.os.SystemClock.elapsedRealtime();
   super.onCreate(state);
   phoneVoice=new PhoneVoiceController(this,this::voiceCrewCall,this::voiceState);
   WatchService.clearLegacyAlerts(this);
@@ -267,7 +270,7 @@ public class MainActivity extends Activity {
   s.setUserAgentString(s.getUserAgentString()+" NauticAIS/1 (https://github.com/LyonAiles/CheersBoat-)");s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(true);
   s.setGeolocationEnabled(true);s.setMediaPlaybackRequiresUserGesture(false);
   web.addJavascriptInterface(new Bridge(),"NauticAndroid");
-  final MapResourceCache chartCache=new MapResourceCache(this);
+  final MapResourceCache chartCache=new MapResourceCache(this);chartResourceCache=chartCache;
   web.setWebViewClient(new WebViewClient(){
    @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){return chartCache.intercept(req);}
    @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){
@@ -489,6 +492,8 @@ public class MainActivity extends Activity {
  }
 
  public class Bridge {
+  @JavascriptInterface public long startupActivityElapsed(){return Math.max(0,android.os.SystemClock.elapsedRealtime()-startupActivityAt);}
+  @JavascriptInterface public String startupChartCacheStats(){return chartResourceCache==null?"{}":chartResourceCache.stats();}
   @JavascriptInterface public void compassLocation(double lat,double lon,double altitude,double accuracy,long time){
    runOnUiThread(()->{if(deviceCompass!=null)deviceCompass.updateLocation(lat,lon,altitude,accuracy,time);});
   }

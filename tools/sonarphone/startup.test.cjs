@@ -44,9 +44,9 @@ try {
  let resumes=0;w.nauticResumeNavigation=()=>resumes++;const resume=get('nauticNavigationResume');assert.ok(resume);resume.click();assert.equal(resumes,1);assert.deepEqual(calls,['ready'],'resume button must not start sonar');
  const lower=get('nauticMapLowerToolbar');
  assert.equal(lower.previousElementSibling,get('mapWrap'),'lower row is outside the actual chart');
- assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,1);assert.equal(lower.children[1].style.visibility,'hidden');assert.equal(get('mapQuickSounderAlerts'),null);assert.equal(lower.children[5].id,'mapQuickOtherPOI');assert.equal(lower.children[5].getAttribute('aria-pressed'),'false');
+ assert.equal(lower.children.length,8);assert.equal([...lower.children].filter(b=>b.disabled).length,1);assert.equal(lower.children[1].style.visibility,'');assert.equal(get('mapQuickSounderAlerts').disabled,true);assert.equal(lower.children[5].id,'mapQuickOtherPOI');assert.equal(lower.children[5].getAttribute('aria-pressed'),'false');
  const buttons=['mapQuickWorks','mapQuickSounderAlerts','mapQuickNames','mapQuickShops','mapQuickTransports'].map(get);const other=get('mapQuickOtherPOI');
- assert.ok(buttons.filter(Boolean).every(b=>b.querySelector('svg')&&b.getAttribute('aria-pressed')==='true'));
+ assert.ok(buttons.filter(b=>b&&!b.disabled).every(b=>b.querySelector('svg')&&b.getAttribute('aria-pressed')==='true'));
  const layerChanges=[];w.addEventListener('nautic-chart-layers',e=>layerChanges.push(e.detail));
  buttons[0].click();assert.equal(buttons[0].getAttribute('aria-pressed'),'false');assert.ok(get('mapWrap').classList.contains('nautic-hide-works'));
  w.NauticChartLayers.set('alerts',true);assert.equal(w.NauticChartLayers.enabled('alerts'),false);assert.equal(w.NauticChartLayers.enabled('works'),false);

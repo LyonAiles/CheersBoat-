@@ -236,6 +236,7 @@
  function centralDisplayReady(ready){
   ready=ready&&!mapCamera.hidden&&!mapCamera.classList.contains('nautic-hidden');
   if(centralVideoReady===ready)return;
+  if(ready)window.NauticStartupDiagnostics?.end('camera');
   centralVideoReady=ready;mapCamera.classList.toggle('nautic-camera-awaiting',!ready);
   refreshMapViews();previews(true);numberButtons();
  }
