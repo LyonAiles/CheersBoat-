@@ -46,6 +46,20 @@ public class MainActivity extends Activity {
  private String captureToMove;
  private WebView web;
  private boolean phoneObserverAttached,phoneActivityResumed;
+ private PhoneVoiceController phoneVoice;
+ private void voiceState(boolean enabled,String status){
+  if(web==null||isDestroyed())return;
+  try{js("nauticPhoneVoiceState",new JSONObject().put("enabled",enabled).put("status",NauticLanguage.text(this,status)).toString());}catch(Exception ignored){}
+ }
+ private void voiceCrewCall(){
+  try{
+   JSONObject settings=new JSONObject(getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-extensions","{}"));
+   String number=settings.optString("favoritePhone","");
+   if(number.isEmpty()){toast("Renseigne le numéro du mousse dans Téléphone → ⚙.");return;}
+   if("sip".equals(settings.optString("callMode"))){toast("Commande vocale disponible pour les appels téléphoniques Android uniquement.");return;}
+   new Bridge().favoriteCall(number,settings.optBoolean("favoriteSpeaker",true));
+  }catch(Exception e){toast("Téléphone indisponible");}
+ }
  private final Runnable phoneObserver=this::refreshDashboardPhone;
  private void refreshDashboardPhone(){
   if(web==null||isDestroyed())return;
@@ -235,10 +249,11 @@ public class MainActivity extends Activity {
  private NotesPad notesPad;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
- @Override protected void onPause(){updates.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);DailyWaterSampler.paused();ResourceMonitor.foreground(this,false);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
+ @Override protected void onPause(){if(phoneVoice!=null)phoneVoice.pause();updates.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);DailyWaterSampler.paused();ResourceMonitor.foreground(this,false);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
+  phoneVoice=new PhoneVoiceController(this,this::voiceCrewCall,this::voiceState);
   WatchService.clearLegacyAlerts(this);
   SavScreenshot.prune(this);
   OperationLog.add(this,0,"APP","OPEN");
@@ -922,7 +937,11 @@ public class MainActivity extends Activity {
     else{Intent change=new Intent(android.telecom.TelecomManager.ACTION_CHANGE_DEFAULT_DIALER);change.putExtra(android.telecom.TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,getPackageName());startActivityForResult(change,412);}
    }catch(Exception e){toast("Application téléphonique indisponible");}
   });}
+  @JavascriptInterface public boolean phoneVoiceEnabled(){return PhoneVoiceController.enabled(MainActivity.this);}
+  @JavascriptInterface public String phoneVoiceStatus(){return phoneVoice==null?"":NauticLanguage.text(MainActivity.this,phoneVoice.status());}
+  @JavascriptInterface public void setPhoneVoiceEnabled(boolean enabled){runOnUiThread(()->{if(phoneVoice!=null)phoneVoice.enable(enabled);});}
   @JavascriptInterface public void dashboardPhoneReady(){runOnUiThread(()->{
+   if(phoneVoice!=null)voiceState(PhoneVoiceController.enabled(MainActivity.this),phoneVoice.status());
    if(!phoneObserverAttached){phoneObserverAttached=true;NauticInCallService.subscribe(phoneObserver);}else refreshDashboardPhone();
    NauticInCallService.dashboardForeground(phoneActivityResumed);
   });}
@@ -1091,7 +1110,7 @@ public class MainActivity extends Activity {
   super.onResume();ResourceMonitor.foreground(this,true);phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();DailyWaterSampler.foreground(this,sonarPhone);WatchService.foreground(this);WaterDailyReceiver.cancelLegacy(this);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");refreshDashboardPhone();
-  updates.resume();
+  updates.resume();if(phoneVoice!=null)phoneVoice.resume();
   String saved=getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-v04","");
   if(!saved.isEmpty())js("nauticCameraAddressSync",saved);
  }
@@ -1202,6 +1221,7 @@ public class MainActivity extends Activity {
  }
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
   super.onRequestPermissionsResult(code,permissions,results);
+  if(code==PhoneVoiceController.MICROPHONE_PERMISSION&&phoneVoice!=null){phoneVoice.permissionResult(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED);return;}
   if(code==GPS&&web!=null)web.reload();
   if(code==FAVORITE_CALL){
    if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)Toast.makeText(this,NauticLanguage.text(this,"Appui long à nouveau pour appeler le favori","Hold again to call the favourite","Houd opnieuw ingedrukt om de favoriet te bellen"),Toast.LENGTH_LONG).show();
@@ -1217,9 +1237,9 @@ public class MainActivity extends Activity {
     r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
  }
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){if(postcardReplayCache!=null)postcardReplayCache.close();if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(!WatchService.running())DualWifiSonar.release();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){if(phoneVoice!=null)phoneVoice.close();if(postcardReplayCache!=null)postcardReplayCache.close();if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(!WatchService.running())DualWifiSonar.release();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
-  super.onWindowFocusChanged(hasFocus);if(hasFocus)NauticFullscreen.applyDashboard(this);
+  super.onWindowFocusChanged(hasFocus);if(phoneVoice!=null)phoneVoice.focus(hasFocus);if(hasFocus)NauticFullscreen.applyDashboard(this);
  }
 
 }

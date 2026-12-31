@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 
-/** Reject publication, never the physical acquisition, when a condition is unverified. */
+/** Validate the physical 30-second window after stationarity has been established. */
 final class DailyWaterValidation {
  static final double MAX_DISPLACEMENT_METRES=20.0;
  private final LinkedHashSet<String> reasons=new LinkedHashSet<>();
@@ -18,7 +18,7 @@ final class DailyWaterValidation {
   if(!Double.isFinite(offset)||Math.abs(offset)>500)reject("Correction de hauteur manquante ou invalide");
  }
  // The first actual point of the single window is the reference. Never use
- // speed, reported accuracy, an absolute location or a pre-window dwell.
+ // speed, reported accuracy or an absolute location within this window.
  void beginGps(long started){gpsStart=started;lastGpsTime=-1;gpsPoints=0;}
  boolean gpsPoint(long time,double lat,double lon){
   if(gpsStart<0||time<gpsStart||time>gpsStart+DailyWaterSchedule.WINDOW||

@@ -16,6 +16,13 @@ const w=dom.window,d=w.document;let dial=0,short=0,holdTimer;const actions=[];w.
 const dash=fs.readFileSync('app/src/main/assets/nautic-dashboard.js','utf8');
 w.eval("const $=id=>document.getElementById(id),contacts=$('nauticContactsButton'),bridge=null,call=(...a)=>window.actions.push(a);contacts.onclick=()=>window.shortClick();"+dash.slice(dash.indexOf("const slot=$('nauticCallsSlot');"),dash.indexOf(' for(const [id,symbol,label]')));
 w.shortClick=()=>short++;const phone=d.getElementById('dashboardPhone');
+const mic=phone.querySelector('.dashboard-phone-voice');assert.equal(mic.hidden,true);
+const voiceField=d.createElement('input');voiceField.type='checkbox';voiceField.id='favoriteCallVoice';d.body.appendChild(voiceField);
+const voiceStatus=d.createElement('output');voiceStatus.id='favoriteCallVoiceStatus';d.body.appendChild(voiceStatus);
+w.nauticPhoneVoiceState(JSON.stringify({enabled:true,status:'À l’écoute des commandes'}));
+assert.equal(mic.hidden,false);assert.equal(voiceField.checked,true);assert.equal(voiceStatus.textContent,'À l’écoute des commandes');
+w.nauticPhoneVoiceState(JSON.stringify({enabled:false,status:'Autorisation du microphone refusée'}));
+assert.equal(mic.hidden,true);assert.equal(voiceField.checked,false);assert.equal(dial,0);
 function pointer(type,x=0){const e=new w.Event(type,{bubbles:true});Object.assign(e,{button:0,isPrimary:true,pointerId:1,clientX:x,clientY:0});phone.dispatchEvent(e);}
 pointer('pointerdown');pointer('pointerup');phone.click();assert.equal(short,1);assert.equal(dial,0);
 pointer('pointerdown');assert.ok(holdTimer);holdTimer();pointer('pointerup');phone.click();assert.equal(dial,1);assert.equal(short,1,'hold never opens normal dialog on release');assert.equal(phone.querySelector('.dashboard-mousse-label').textContent,'Appel au mousse');

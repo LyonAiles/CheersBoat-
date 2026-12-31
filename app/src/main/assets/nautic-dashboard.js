@@ -12,7 +12,7 @@
  const slot=$('nauticCallsSlot');if(slot){
   const handset='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6l8 9-5 5c3 6 7 10 13 13l5-5 9 8-4 7C22 45 3 26 5 10z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>';
   const headset='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 25v-6a16 16 0 0 1 32 0v9m0 5c0 7-6 10-13 10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><rect x="5" y="21" width="9" height="15" rx="4" fill="currentColor"/><rect x="34" y="21" width="9" height="15" rx="4" fill="currentColor"/><rect x="20" y="39" width="10" height="6" rx="3" fill="currentColor"/></svg>';
-  slot.innerHTML='<button type="button" id="dashboardPhone" aria-label="Téléphone" title="Téléphone">'+handset+'<small data-no-i18n class="dashboard-phone-time" hidden></small><span class="dashboard-mousse-label" data-no-i18n></span></button>';
+  slot.innerHTML='<button type="button" id="dashboardPhone" aria-label="Téléphone" title="Téléphone">'+handset+'<small data-no-i18n class="dashboard-phone-time" hidden></small><span class="dashboard-mousse-label" data-no-i18n></span><span class="dashboard-phone-voice" aria-hidden="true" hidden>🎙</span></button>';
   const phone=$('dashboardPhone'),badge=phone.querySelector('small');let timer=null,held=false,origin=null,pointer=null,activeCall=null,clock=null;
   const cancel=()=>{clearTimeout(timer);timer=null;origin=null;pointer=null;};
   const tick=()=>{if(!activeCall)return;if(activeCall.ringing){badge.textContent=activeCall.number||'☎';return;}const n=activeCall.connected?Math.max(0,Math.floor((Date.now()-activeCall.connected)/1000)):0;badge.textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');};
@@ -32,6 +32,14 @@
   phone.addEventListener('contextmenu',e=>{e.preventDefault();if(origin&&!held)favorite();});
   phone.onclick=e=>{if(held){held=false;e.preventDefault();return;}if(activeCall){call('dashboardPhoneAction',activeCall.id,activeCall.ringing?'answer':'hangup');return;}contacts?.click();};
   phone.addEventListener('keydown',e=>{if(e.key==='F2'){e.preventDefault();held=false;favorite();}});
+  window.nauticPhoneVoiceState=raw=>{
+   try{
+    const voice=JSON.parse(raw),indicator=phone.querySelector('.dashboard-phone-voice');
+    indicator.hidden=voice.enabled!==true;indicator.title=voice.status||'';
+    const toggle=$('favoriteCallVoice'),out=$('favoriteCallVoiceStatus');
+    if(toggle)toggle.checked=voice.enabled===true;if(out)out.textContent=voice.status||'';
+   }catch(_){}
+  };
   call('dashboardPhoneReady');
  }
  for(const [id,symbol,label] of [['gpsCard','🆘','Urgences'],['boatCard','⚓','Mon bateau'],['logCard','▤','Journal de bord']]){

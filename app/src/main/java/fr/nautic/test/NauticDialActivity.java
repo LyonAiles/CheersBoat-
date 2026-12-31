@@ -14,6 +14,8 @@ import android.widget.*;
 public class NauticDialActivity extends Activity {
  private EditText number;private LinearLayout dial;private NauticPhonePanel calls;
  private boolean showingCalls,observing;
+ private PhoneVoiceController phoneVoice;
+ private TextView voiceStatus;
  private final Runnable callObserver=()->{if(showingCalls){NauticInCallService s=NauticInCallService.instance();if(s==null||s.dashboardCall()==null)closePhoneScreen();}};
  private static final int CALL_PERMISSION=411;
  private String tr(String fr,String en,String nl){return NauticLanguage.text(this,fr,en,nl);}
@@ -31,6 +33,11 @@ public class NauticDialActivity extends Activity {
   FrameLayout.LayoutParams pageParams=new FrameLayout.LayoutParams(width,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);frame.addView(page,pageParams);
   TextView brand=NauticPhoneTheme.label(this,"⚓  CheersBoat",24,NauticPhoneTheme.CYAN);brand.setTypeface(android.graphics.Typeface.SERIF,android.graphics.Typeface.BOLD_ITALIC);brand.setPadding(0,0,0,dp(18));page.addView(brand);
   calls=new NauticPhonePanel(this,false);page.addView(calls,new LinearLayout.LayoutParams(-1,-2));
+  if(this instanceof NauticCallScreenActivity){
+   voiceStatus=NauticPhoneTheme.label(this,"",14,NauticPhoneTheme.MUTED);
+   voiceStatus.setVisibility(View.GONE);page.addView(voiceStatus);
+   phoneVoice=new PhoneVoiceController(this,null,(enabled,status)->{voiceStatus.setVisibility(enabled?View.VISIBLE:View.GONE);voiceStatus.setText(NauticLanguage.text(this,status));});
+  }
   dial=new LinearLayout(this);dial.setOrientation(LinearLayout.VERTICAL);dial.setPadding(dp(12),dp(12),dp(12),dp(12));dial.setBackground(NauticPhoneTheme.surface(this,NauticPhoneTheme.PANEL,0xff478aa0,22));page.addView(dial);
   number=new EditText(this);number.setSingleLine(true);number.setTextColor(NauticPhoneTheme.TEXT);number.setHintTextColor(NauticPhoneTheme.MUTED);number.setTextSize(24);number.setInputType(android.text.InputType.TYPE_CLASS_PHONE);number.setHint(tr("Numéro","Number","Nummer"));number.setBackground(NauticPhoneTheme.surface(this,NauticPhoneTheme.INK,0xff478aa0,14));number.setPadding(dp(12),dp(10),dp(12),dp(10));dial.addView(number);
   for(String set:new String[]{"123","456","789","*0#+"}){LinearLayout row=new LinearLayout(this);dial.addView(row);for(char c:set.toCharArray()){Button b=dialButton(String.valueOf(c),NauticPhoneTheme.BLUE);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(50),1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(b,lp);b.setOnClickListener(v->number.append(String.valueOf(c)));}}
@@ -44,6 +51,10 @@ public class NauticDialActivity extends Activity {
   if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(forCall);setTurnScreenOn(forCall);}else if(forCall)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
   if(!forCall&&i.getData()!=null&&"tel".equals(i.getData().getScheme()))number.setText(i.getData().getSchemeSpecificPart());if(forCall&&observing)callObserver.run();
  }
+ @Override protected void onResume(){super.onResume();if(phoneVoice!=null)phoneVoice.resume();}
+ @Override protected void onPause(){if(phoneVoice!=null)phoneVoice.pause();super.onPause();}
+ @Override protected void onDestroy(){if(phoneVoice!=null)phoneVoice.close();super.onDestroy();}
+ @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(phoneVoice!=null)phoneVoice.focus(focused);}
  @Override protected void onStart(){super.onStart();if(!observing){observing=true;NauticInCallService.subscribe(callObserver);}}
  @Override protected void onStop(){if(observing){observing=false;NauticInCallService.unsubscribe(callObserver);}super.onStop();}
  private void place(){

@@ -18,7 +18,9 @@ final class DailyWaterSampler {
  private static LocationManager samplerGps;
  private static boolean lastExactAllowed;
  private static String lastSendKey="";
- private static long dayStart=-1,windowStart=-1,windowElapsed;
+ private static long dayStart=-1,windowStart=-1,windowElapsed,stationDeadline;
+ private static double stationLat=Double.NaN,stationLon=Double.NaN;
+ private static final StationaryGpsGate station=new StationaryGpsGate();
  private static final int MIN_STABLE_SECONDS=8;
  private static volatile int measuredSeconds;
  private static double offset;private static String day,scheduledTime,sensorState="";
@@ -150,13 +152,22 @@ final class DailyWaterSampler {
  static void paused(){foreground=false;ensureTick();}
  static void background(Context c,SonarPhoneLink sonar){app=c.getApplicationContext();background=true;if(sonar!=null)link=sonar;ensureTick();}
  static void stopped(){background=false;if(foreground)ensureTick();}
- static void fix(JSONObject value){if(value!=null)MAIN.post(()->{if(System.currentTimeMillis()-nativeFixAt>20000)validation.gpsPoint(value.optLong("sourceTime",value.optLong("t",0)),value.optDouble("lat",Double.NaN),value.optDouble("lon",Double.NaN));});}
+ static void fix(JSONObject value){if(value!=null)MAIN.post(()->{if(System.currentTimeMillis()-nativeFixAt>StationaryGpsGate.FRESH_MS)position(value.optLong("sourceTime",value.optLong("t",0)),value.optDouble("lat",Double.NaN),value.optDouble("lon",Double.NaN));});}
+ private static boolean position(long time,double lat,double lon){
+  boolean accepted=station.fix(time,lat,lon,System.currentTimeMillis());
+  if(!accepted)return false;
+  if(windowStart>=0){
+   validation.gpsPoint(time,lat,lon);
+   if(!StationaryGpsGate.near(stationLat,stationLon,lat,lon)||!validation.valid())fail("Déplacement GPS supérieur à 20 m");
+  }
+  return true;
+ }
  // Forward native positions independently of accuracy or speed filters used
  // by navigation. Native GPS is preferred over WebView fixes when available.
  static void nativePosition(Location location){
   if(location==null)return;
   final long time=location.getTime();final double lat=location.getLatitude(),lon=location.getLongitude();
-  MAIN.post(()->{if(validation.gpsPoint(time,lat,lon))nativeFixAt=System.currentTimeMillis();});
+  MAIN.post(()->{if(position(time,lat,lon))nativeFixAt=System.currentTimeMillis();});
  }
  // The WebView may deliver GPS fixes irregularly at rest. Use the existing
  // Android location permission for the scheduled measurement only, not all day.
@@ -204,7 +215,7 @@ final class DailyWaterSampler {
    due(slot.key,slot.day);
    if(!slot.key.equals(prefs(app).getString("clockSlot",""))){prefs(app).edit().putString("clockSlot",slot.key).apply();OperationLog.add(app,297,"DAILY_CLOCK","DUE "+slot.key);}
    offset=settings(app).optDouble("dailyWaterOffsetCm",Double.NaN);scheduledTime=configuredTime;
-   prefs(app).edit().putString("attemptedSlot",slot.key).apply();day=slot.day;dayStart=now;measuredSeconds=0;validation.clear();publicationValidation.clear();
+   prefs(app).edit().putString("attemptedSlot",slot.key).apply();day=slot.day;dayStart=now;stationDeadline=start+DailyWaterSchedule.START_GRACE;measuredSeconds=0;validation.clear();publicationValidation.clear();
    OperationLog.add(app,297,"DAILY_CLOCK","ACQUISITION_START "+slot.key);
    scheduleNext(now);
   }else{nextCheckAt=now+1000;sampleGps(true,now);}
@@ -214,8 +225,15 @@ final class DailyWaterSampler {
   publicationValidation.configuration(selectedBief(currentSettings),currentOffset);
   if(Double.compare(offset,currentOffset)!=0)publicationValidation.reject("Correction de hauteur modifiée");
   if(windowStart<0){
+   // No automatic sounding, even at shallow depths, until recent GPS points
+   // establish a stationary boat. A missed stationary window is not a reading.
+   if(now>stationDeadline||!station.stationary(now)){
+    if(now>=stationDeadline){fail(station.fresh(now)?"Relevé ignoré : bateau en mouvement ou immobilité non confirmée":"Relevé ignoré : GPS indisponible");return;}
+    report("Vérification de l’immobilité GPS…");nextCheckAt=now+1000;return;
+   }
+   stationLat=station.latitude();stationLon=station.longitude();
    if(link==null)link=new SonarPhoneLink(app,null,false);
-   measuring=link;windowStart=now;windowElapsed=SystemClock.elapsedRealtime();validation.beginGps(windowStart);nativeFixAt=0;seconds.clear();sensorState="";measuredSeconds=0;
+   measuring=link;windowStart=now;windowElapsed=SystemClock.elapsedRealtime();validation.beginGps(windowStart);seconds.clear();sensorState="";measuredSeconds=0;
    report("Recherche du SP200A…");
    final long begin=windowStart;
    OperationLog.add(app,297,"DAILY_SENSOR","START 30s");
@@ -226,6 +244,7 @@ final class DailyWaterSampler {
    for(ArrayList<Double> second:seconds.values())medians.add(WaterSampleMath.median(second));
    double stable=WaterSampleMath.stableWindow(medians,MIN_STABLE_SECONDS);
    validation.finishGps();
+   if(!station.fresh(now))validation.reject("GPS indisponible en fin de relevé");
    // Save diagnostics separately from the height; a failure is never a water level.
    try{
     JSONArray rawWindows=new JSONArray().put(Double.isFinite(stable)?stable:JSONObject.NULL);
@@ -270,9 +289,14 @@ final class DailyWaterSampler {
  private static void recordProtectionDepth(double depth,long now){
   android.content.SharedPreferences p=prefs(app);
   double previous=Double.NaN;try{previous=Double.parseDouble(p.getString("lastTrendDepth","NaN"));}catch(Exception ignored){}
-  DepthProtectionPolicy.Trend trend=DepthProtectionPolicy.trend(previous,depth,p.getBoolean("depthFalling",false),threshold(app));
+  // Do not compare two different moorings or inherit a trend from a moving boat.
+  double previousLat=Double.NaN,previousLon=Double.NaN;
+  try{previousLat=Double.parseDouble(p.getString("lastTrendLat","NaN"));previousLon=Double.parseDouble(p.getString("lastTrendLon","NaN"));}catch(Exception ignored){}
+  boolean samePlace=StationaryGpsGate.near(previousLat,previousLon,stationLat,stationLon);
+  DepthProtectionPolicy.Trend trend=samePlace?DepthProtectionPolicy.trend(previous,depth,p.getBoolean("depthFalling",false),threshold(app)):DepthProtectionPolicy.Trend.NONE;
   p.edit().putString("lastRealDepth",Double.toString(depth)).putLong("lastRealDepthAt",now)
-   .putString("previousTrendDepth",Double.toString(previous)).putString("lastTrendDepth",Double.toString(depth)).putLong("lastTrendAt",now)
+   .putString("previousTrendDepth",Double.toString(samePlace?previous:Double.NaN)).putString("lastTrendDepth",Double.toString(depth)).putLong("lastTrendAt",now)
+   .putString("lastTrendLat",Double.toString(stationLat)).putString("lastTrendLon",Double.toString(stationLon))
    .putBoolean("depthFalling",trend!=DepthProtectionPolicy.Trend.NONE).apply();
   if(trend!=DepthProtectionPolicy.Trend.NONE)depthWarning(previous,depth,trend==DepthProtectionPolicy.Trend.ALARM);
  }
@@ -313,7 +337,7 @@ final class DailyWaterSampler {
   }catch(Exception ignored){}
  }
  private static void stopWindow(){MAIN.removeCallbacks(WINDOW_END);if(measuring!=null)measuring.dailyStop();measuring=null;windowStart=-1;}
- private static void abort(){stopWindow();dayStart=-1;dailyActive=false;dueSlot="";dueDay="";seconds.clear();validation.clear();publicationValidation.clear();if(!sending)WatchService.finishClockOnly();}
+ private static void abort(){stopWindow();dayStart=-1;stationLat=stationLon=Double.NaN;dailyActive=false;dueSlot="";dueDay="";seconds.clear();validation.clear();publicationValidation.clear();if(!sending)WatchService.finishClockOnly();}
  private static JSONObject pending(){
   try{
    JSONObject queue=new JSONObject(prefs(app).getString("pendingReadings","{}"));
