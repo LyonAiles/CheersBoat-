@@ -1391,3 +1391,5 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 @media (max-height:500px){#mapWrap #nauticWelcomeResources{gap:1px;padding:2px 4px;font-size:9px}#mapWrap #nauticWelcomeResources canvas{height:25px}#mapWrap #nauticWelcomeResources .resource-title,#mapWrap #nauticWelcomeResources .resource-values{font-size:10px}}
 
 @media (max-height:500px){#mapWrap #nauticWelcomeLower{gap:2px;top:calc(50% + 30px)}#mapWrap #nauticStartupStages{font-size:9px}#mapWrap .nautic-welcome-choices{padding-top:1px}}
+
+#dialog :is(#settingDailyWaterPermissions,#settingDailyWaterAlarmPermission,#settingDailyWaterNotificationPermission)[hidden]{display:none!important}

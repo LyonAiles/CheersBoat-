@@ -87,7 +87,7 @@ assert.match(dailySource,/stationary\(now\)/);
 assert.match(dailySource,/requestLocationUpdates\(LocationManager.GPS_PROVIDER,2000,0,GPS,MAIN.getLooper\(\)\)/);
 assert.match(dailySource,/now>=start-120000L&&now<=start\+DailyWaterSchedule.START_GRACE/);
 assert.match(dailySource,/WatchService.hasAisGps\(\)/);
-assert.match(dailySource,/report\(stationaryReason\(now\)\)/);
+assert.match(dailySource,/validation.gps\(freshGps\(now\),inBief\(\),stationary\(now\),true\)/);
 assert.match(dailySource,/WaterSampleMath.corrected\(windows,offset\)/);
 assert.match(dailySource,/WaterLevelDialog.publishSonar/);
 assert.match(dailySource,/if\(outcome==WaterLevelDialog.PublishResult.CONFIRMED\)\{[^}]*notice/);
@@ -96,7 +96,17 @@ assert.match(source,/select=date,hauteur,source/);
 
 assert.match(dailySource,/DailyWaterSchedule.nextCheck\(now,start,attempted,dayStart>=0\)/);
 assert.doesNotMatch(dailySource,/pendingDay[^\n]*return;\}/,'pending uploads must not block new samples');
-assert.match(dailySource,/if\(allInBief&&inBief\(\)\)/,'shared data remains geographically restricted');
+assert.match(dailySource,/failures.addAll\(validation.reasons\(\)\)/,'shared data remains geographically restricted');
+assert.doesNotMatch(dailySource,/compatibleWifiAvailable\(/,'Wi-Fi discovery belongs to each real acquisition, never a preflight gate');
+assert.doesNotMatch(dailySource,/if\(!stationary\(now\)\)|if\(!inBief\(\)\)/,'GPS and geography cannot stop the sampling cycle');
+assert.match(dailySource,/measuring.dailyStart\(raw->MAIN.post/,'physical acquisition starts per window independently of validation');
+assert.match(dailySource,/if\(!failures.isEmpty\(\)\|\|!Double.isFinite\(height\)\)\{[\s\S]*?fail\([\s\S]*?return;[\s\S]*?queueReading\(day,height\)/,'invalid acquisition cannot reach the publication queue');
+assert.match(dailySource,/lastAttemptWindows/,'raw diagnostic windows are retained separately from published height');
+const validation=fs.readFileSync('app/src/main/java/fr/nautic/test/DailyWaterValidation.java','utf8');
+assert.match(validation,/Hors zone du bief de Châtillon/);
+assert.match(validation,/GPS récent indisponible/);
+assert.match(validation,/Correction de hauteur manquante ou invalide/);
+
 assert.match(dailySource,/pendingReadings/,'offline readings persist by date');
 assert.match(mainActivity,/DailyWaterSampler.settingsChanged\(\)/,'changing time reschedules native timer');
 

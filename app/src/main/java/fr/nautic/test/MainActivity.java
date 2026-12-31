@@ -509,6 +509,38 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public String dailyWaterStatus(){return DailyWaterSampler.status();}
   @JavascriptInterface public boolean dailyWaterActive(){return DailyWaterSampler.active();}
+  @JavascriptInterface public String dailyWaterPermissions(){
+   try{
+    android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);
+    boolean notices=nm!=null&&(android.os.Build.VERSION.SDK_INT<24||nm.areNotificationsEnabled());
+    if(notices&&android.os.Build.VERSION.SDK_INT>=26){android.app.NotificationChannel channel=nm.getNotificationChannel("nautic_water_daily");if(channel!=null&&channel.getImportance()==android.app.NotificationManager.IMPORTANCE_NONE)notices=false;}
+    return new JSONObject().put("exact",WaterDailyReceiver.exactAllowed(MainActivity.this)).put("notifications",notices).toString();
+   }catch(Exception e){return "{}";}
+  }
+  @JavascriptInterface public void dailyWaterAlarmPermission(){runOnUiThread(()->{
+   if(android.os.Build.VERSION.SDK_INT<31||WaterDailyReceiver.exactAllowed(MainActivity.this))return;
+   try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}
+   catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+  });}
+  @JavascriptInterface public void dailyWaterNotificationPermission(){runOnUiThread(()->{
+   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+    android.content.SharedPreferences asked=getSharedPreferences("nautic_daily_water",MODE_PRIVATE);
+    if(!asked.getBoolean("askedNotifications",false)||shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)){
+     asked.edit().putBoolean("askedNotifications",true).apply();
+     requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},106);return;
+    }
+   }
+   Intent settings=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));
+   if(android.os.Build.VERSION.SDK_INT>=26){
+    android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);
+    android.app.NotificationChannel channel=nm==null?null:nm.getNotificationChannel("nautic_water_daily");
+    if(nm!=null&&nm.areNotificationsEnabled()&&channel!=null&&channel.getImportance()==android.app.NotificationManager.IMPORTANCE_NONE)
+     settings=new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,"nautic_water_daily");
+    else settings=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());
+   }
+   try{startActivity(settings);}catch(ActivityNotFoundException unavailable){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+  });}
+
   @JavascriptInterface public boolean sonarDualWifiShouldOffer(){return DualWifiSonar.shouldOffer(MainActivity.this);}
   @JavascriptInterface public boolean sonarDualWifiSupported(){return DualWifiSonar.supported(MainActivity.this);}
   @JavascriptInterface public String sonarDualWifiStatus(){return DualWifiSonar.status();}

@@ -843,7 +843,10 @@ function settingsDialog(sounderSection=false){
  <label><input id="settingDailyWaterEnabled" type="checkbox" ${state.dailyWaterEnabled===true?'checked':''}> Relevé quotidien · bief de Châtillon</label>
  <label>Heure du premier relevé<input id="settingDailyWaterTime" type="time" required value="${esc(state.dailyWaterTime||'18:00')}"></label>
  <p id="settingDailyWaterStatus" class="muted" role="status"></p>
- <p class="muted">Dénivellement + vase. Correction du relevé partagé uniquement, jamais des alertes du sondeur.</p>
+ <p id="settingDailyWaterPermissions" class="muted" role="status" hidden></p>
+ <button type="button" id="settingDailyWaterAlarmPermission" hidden>Autoriser les alarmes exactes</button>
+ <button type="button" id="settingDailyWaterNotificationPermission" hidden>Autoriser les notifications du relevé</button>
+ <p class="muted">Dénivellement + vase. Sans correction renseignée ou GPS valide, le sondeur se déclenche mais le relevé ne sera pas publié. Saisis 0 si aucune correction.</p>
  <h3>Apparence et disposition</h3>
  <label>Modèle de présentation<select class="nautic-select" id="settingLayout"><option value="navigation">Navigation</option><option value="manoeuvres">Manœuvres — caméras agrandies</option><option value="custom">Personnalisé</option></select></label>
  <button type="button" id="settingArrange">↔ Déplacer les panneaux</button>
@@ -951,7 +954,19 @@ function settingsDialog(sounderSection=false){
  get('settingWaterwayIconSize').oninput=e=>{get('settingWorkSizeValue').textContent=e.target.value+'%';window.nauticPreviewWorkSize?.(Number(e.target.value));};
  get('settingShopWatch')?.addEventListener('click',()=>{dialog.close();window.nauticShops?.openWatch?.();});
  const dailyStatus=get('settingDailyWaterStatus');
- const refreshDailyStatus=()=>{try{const value=native?.dailyWaterStatus?.();if(value&&dailyStatus)dailyStatus.textContent=window.NauticCatalog?.uiText(value)||value;}catch(_){} };
+ const permissionStatus=get('settingDailyWaterPermissions'),alarmPermission=get('settingDailyWaterAlarmPermission'),notificationPermission=get('settingDailyWaterNotificationPermission');
+ alarmPermission.onclick=()=>nativeCall('dailyWaterAlarmPermission');
+ notificationPermission.onclick=()=>nativeCall('dailyWaterNotificationPermission');
+ const refreshDailyStatus=()=>{try{
+  const catalog=window.NauticCatalog,tx=value=>catalog?.uiText(value)||value;
+  const value=native?.dailyWaterStatus?.();if(value&&dailyStatus)dailyStatus.textContent=tx(value);
+  const permissions=JSON.parse(native?.dailyWaterPermissions?.()||'{}');
+  if(typeof permissions.exact==='boolean'&&typeof permissions.notifications==='boolean'){
+   permissionStatus.hidden=false;
+   permissionStatus.textContent=tx(permissions.exact?'Alarme exacte autorisée':'Alarme exacte non autorisée · horaire non garanti')+' · '+tx(permissions.notifications?'Notifications autorisées':'Notifications non autorisées');
+   alarmPermission.hidden=permissions.exact;notificationPermission.hidden=permissions.notifications;
+  }
+ }catch(_){} };
  refreshDailyStatus();const dailyStatusTimer=setInterval(refreshDailyStatus,2000);dialog.addEventListener('close',()=>clearInterval(dailyStatusTimer),{once:true});
  get('settingWaterLevel').onclick=()=>nativeCall('openWaterLevel');
  get('settingRemoteTwin').onclick=()=>nativeCall('openRemoteTwin');
@@ -1116,8 +1131,7 @@ function settingsDialog(sounderSection=false){
   const boatMode=get('settingBoatLocation').value,boatLat=Number(get('settingBoatLat').value.trim().replace(',','.')),boatLon=Number(get('settingBoatLon').value.trim().replace(',','.'));
   if(boatMode==='saved'&&(!get('settingBoatLat').value.trim()||!get('settingBoatLon').value.trim()||!Number.isFinite(boatLat)||!Number.isFinite(boatLon)||Math.abs(boatLat)>90||Math.abs(boatLon)>180)){alert((window.NauticUI?.translate||String)('Saisis une latitude et une longitude valides pour le point mémorisé.'));return;}
   const correctionInput=get('settingDailyWaterOffset').value.trim().replace(',','.'),correction=Number(correctionInput),dailyWaterOn=get('settingDailyWaterEnabled').checked;
-  if((dailyWaterOn&&!correctionInput)||(correctionInput&&(!/^[+-]?\d+(?:\.\d+)?$/.test(correctionInput)||!Number.isFinite(correction)||Math.abs(correction)>500))){alert('Saisis une correction en centimètres (0 si aucune correction).');return;}
-  if(dailyWaterOn&&boatMode!=='chatillon'){alert('Le relevé automatique partagé est réservé au bief de Châtillon.');return;}
+  if(correctionInput&&(!/^[+-]?\d+(?:\.\d+)?$/.test(correctionInput)||!Number.isFinite(correction)||Math.abs(correction)>500)){alert('Saisis une correction en centimètres (0 si aucune correction).');return;}
   state.dailyWaterOffsetCm=correctionInput?correction:null;
   const dailyWaterTime=get('settingDailyWaterTime').value;
   if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(dailyWaterTime)){alert('Choisis une heure de relevé valide.');return;}

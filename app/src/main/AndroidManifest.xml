@@ -4,6 +4,7 @@
  <uses-permission android:name="android.permission.WAKE_LOCK"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
  <uses-permission android:name="android.permission.VIBRATE"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -11,6 +12,7 @@
  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
  <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
  <uses-permission android:name="android.permission.CAMERA"/>
@@ -52,8 +54,14 @@
   <service android:name=".TrematageService" android:exported="false"/>
   <service android:name=".Camera42Service" android:exported="false"/>
   <service android:name=".CommunityShareService" android:exported="false" android:foregroundServiceType="location"/>
-  <service android:name=".WatchService" android:exported="false" android:foregroundServiceType="location"/>
-  <receiver android:name=".WaterDailyReceiver" android:exported="false"/>
+  <service android:name=".WatchService" android:exported="false" android:foregroundServiceType="location|connectedDevice"/>
+  <receiver android:name=".WaterDailyReceiver" android:exported="false">
+    <intent-filter>
+     <action android:name="android.intent.action.BOOT_COMPLETED"/>
+     <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+     <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+    </intent-filter>
+   </receiver>
   <service android:name=".RemoteTwinService" android:exported="false"/>
   <activity android:name=".CameraMosaicActivity" android:exported="false"/>
   <activity android:name=".CameraActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>

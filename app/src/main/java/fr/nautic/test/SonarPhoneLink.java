@@ -35,7 +35,7 @@ final class SonarPhoneLink {
  private android.content.SharedPreferences prefs(){return context.getSharedPreferences("nautic_sonarphone",Context.MODE_PRIVATE);}
  synchronized void start(){
   if(worker!=null||(!prefs().getBoolean("enabled",false)&&dailyListener==null))return;
-  rateAt=0;receivedHz=0;
+  rateAt=0;receivedHz=0;lastState="";
   directDelivery=new SonarFrameBatch(samples->{
    if(worker==null)return;
    delivered+=samples.size();
