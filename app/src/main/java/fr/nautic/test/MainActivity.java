@@ -252,7 +252,9 @@ public class MainActivity extends Activity {
   s.setUserAgentString(s.getUserAgentString()+" NauticAIS/1 (https://github.com/LyonAiles/CheersBoat-)");s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(true);
   s.setGeolocationEnabled(true);s.setMediaPlaybackRequiresUserGesture(false);
   web.addJavascriptInterface(new Bridge(),"NauticAndroid");
+  final MapResourceCache chartCache=new MapResourceCache(this);
   web.setWebViewClient(new WebViewClient(){
+   @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){return chartCache.intercept(req);}
    @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){
     return external(req.getUrl());
    }
@@ -316,15 +318,27 @@ public class MainActivity extends Activity {
   web.loadUrl("file:///android_asset/index.html");
  }
  private void showSonarDualWifi(){
-  if(!DualWifiSonar.supported(this)){toast("Double Wi-Fi non pris en charge par cet appareil");js("nauticSonarDualWifiResult","UNSUPPORTED");return;}
+  if(!DualWifiSonar.supported(this)){
+   new AlertDialog.Builder(this).setTitle("Double Wi-Fi indisponible")
+    .setMessage("Android ne déclare pas la prise en charge de deux connexions Wi-Fi simultanées pour les applications. Tu peux te connecter directement au Wi-Fi SonarPhone.")
+    .setNegativeButton("Retour",null).setPositiveButton("Réglages Wi-Fi",(d,w)->startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))).show();
+   js("nauticSonarDualWifiResult","UNSUPPORTED");return;
+  }
   if(DualWifiSonar.active()){
-   new AlertDialog.Builder(this).setTitle("Double Wi-Fi").setMessage(DualWifiSonar.network()!=null?"Le Wi-Fi de la sonde est distinct du point d’accès.":"Connexion Android en cours.")
-    .setNegativeButton("Retour",(d,w)->js("nauticSonarDualWifiResult","CANCEL"))
-    .setPositiveButton("Arrêter le second Wi-Fi",(d,w)->{DualWifiSonar.release();js("nauticSonarDualWifiResult","DISCONNECTED");}).show();return;
+   boolean connected=DualWifiSonar.network()!=null;
+   new AlertDialog.Builder(this).setTitle("Double Wi-Fi").setMessage(connected?"Le Wi-Fi de la sonde est distinct du point d’accès.":"Android attend la connexion au sondeur.")
+    .setNegativeButton("Arrêter le second Wi-Fi",(d,w)->{DualWifiSonar.release();js("nauticSonarDualWifiResult","DISCONNECTED");})
+    .setPositiveButton(connected?"Tester le sondeur":"Retour",(d,w)->js("nauticSonarDualWifiResult",connected?"CONNECTED":"PENDING")).show();return;
   }
   if(DualWifiSonar.internetWifi(this)==null){toast("Connecte d’abord le téléphone au point d’accès Wi-Fi.");js("nauticSonarDualWifiResult","PRIMARY_REQUIRED");return;}
   if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
-   toast("Autorise la localisation précise, puis réessaie.");requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},GPS);js("nauticSonarDualWifiResult","CANCEL");return;
+   toast("Autorise la localisation précise, puis réessaie.");requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},GPS);js("nauticSonarDualWifiResult","PERMISSION");return;
+  }
+  android.location.LocationManager location=(android.location.LocationManager)getSystemService(LOCATION_SERVICE);
+  if(location!=null&&android.os.Build.VERSION.SDK_INT>=28&&!location.isLocationEnabled()){
+   new AlertDialog.Builder(this).setTitle("Localisation désactivée").setMessage("Android demande que la localisation soit activée pour sélectionner le Wi-Fi.")
+    .setNegativeButton("Retour",null).setPositiveButton("Activer la localisation",(d,w)->startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))).show();
+   js("nauticSonarDualWifiResult","LOCATION_OFF");return;
   }
   LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);int dp=(int)(16*getResources().getDisplayMetrics().density);fields.setPadding(dp,dp,dp,0);
   TextView info=new TextView(this);info.setText("Le point d’accès reste connecté. Indique le Wi-Fi de la sonde.");fields.addView(info);
@@ -339,7 +353,8 @@ public class MainActivity extends Activity {
    if(!pass.isEmpty()&&(pass.length()<8||pass.length()>63)){password.setError("8 à 63 caractères");return;}
    getSharedPreferences("nautic_dual_wifi",MODE_PRIVATE).edit().putString("ssid",name).apply();
    dialog.dismiss();
-   DualWifiSonar.start(this,name,pass,state->{if(isDestroyed())return;js("nauticSonarDualWifiResult",state);if(!"CONNECTED".equals(state))toast("Double Wi-Fi : connexion non établie.");});
+   js("nauticSonarDualWifiResult","PENDING");
+   DualWifiSonar.start(this,name,pass,state->{if(isDestroyed())return;js("nauticSonarDualWifiResult",state);if(!"CONNECTED".equals(state)&&!"OFF".equals(state))OperationLog.add(MainActivity.this,297,"DUAL_WIFI",state);});
   });
  }
  private void toast(String s){runOnUiThread(()->Toast.makeText(this,NauticLanguage.text(this,s),Toast.LENGTH_LONG).show());}

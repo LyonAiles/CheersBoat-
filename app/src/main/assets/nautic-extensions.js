@@ -121,7 +121,8 @@ function networkDiagnosticReport(){
   translate('Internet par Wi-Fi')+' : '+status(d.wifiInternet),translate('Internet mobile')+' : '+status(d.mobileInternet)];
  if(d.dualWifi==='yes'&&Number(d.target)<31)lines.push(translate('Activation du second Wi-Fi à adapter dans CheersBoat.'));
  if(d.sonarWifi==='CONNECTED')lines.push('Wi-Fi sondeur : '+translate('Oui'),'Point d’accès maintenu : '+status(d.primaryWifi));
- else if(d.sonarWifi==='PENDING')lines.push('Wi-Fi sondeur : connexion…');
+ else if(['PENDING','WAIT_ADDRESS'].includes(d.sonarWifi))lines.push('Wi-Fi sondeur : connexion…');
+ else if(['ADDRESS_MISSING','TIMEOUT','PRIMARY_LOST','LOST','PERMISSION','INVALID','FAILED'].includes(d.sonarWifi))lines.push('Wi-Fi sondeur : '+({ADDRESS_MISSING:'Adresse IP incompatible',TIMEOUT:'Android n’a pas confirmé',PRIMARY_LOST:'Point d’accès perdu',LOST:'Second Wi-Fi perdu',PERMISSION:'Autorisation manquante',INVALID:'Identifiants invalides',FAILED:'Connexion refusée'}[d.sonarWifi]));
  else if(d.dualWifi==='yes'&&Number(d.target)>=31)lines.push('Double Wi-Fi : à connecter depuis Sonde');
  return lines.join('\n');
 }

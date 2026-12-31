@@ -284,9 +284,11 @@ try {
  get('sondeurDemoExplicit').click();assert.equal(get('sondeurDepth').dataset.demo,'true');
  let dualRequests=0;w.NauticAndroid.openSonarDualWifi=()=>dualRequests++;
  get('sonarDualWifi').click();assert.equal(dualRequests,1);assert.equal(get('sondeurDepth').dataset.demo,'false');
+ w.nauticSonarDualWifiResult('PENDING');assert.match(get('sondeurConnectionMessage').textContent,/Connexion Android/);
  w.nauticSonarDualWifiResult('CONNECTED');assert.equal(w.nauticSondeurRunning(),true);
  assert.equal(get('sondeurDepth').dataset.demo,'false');
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WIFI',beam:8}));assert.equal(w.nauticSondeurRunning(),true);
+ w.nauticSonarDualWifiResult('PRIMARY_LOST');assert.match(get('sondeurConnectionMessage').textContent,/point d’accès/);assert.equal(get('sondeurDepth').dataset.demo,'false');
 
  w.nauticSondeurSetEnabled(false);w.nauticSondeurSetEnabled(true);
  assert.deepEqual(errors,[],'no DOM errors during connect, popup or received sample');

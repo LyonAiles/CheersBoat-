@@ -97,7 +97,8 @@ function layoutNavigationMap(){
  element.querySelectorAll('.leaflet-bottom').forEach(control=>control.style.setProperty('bottom',Math.max(0,top+size-h)+'px','important'));
  element.querySelectorAll('.leaflet-right').forEach(control=>control.style.setProperty('right',Math.max(0,left+size-w)+'px','important'));
 }
-function initMap(){if(!window.L){$('mapFallback').style.display='block';return}layoutNavigationMap();map=L.map('map',{zoomControl:false}).setView([47.5911,2.7521],14);L.control.zoom({position:'bottomright'}).addTo(map);routeLine=L.polyline(points.map(p=>[p.lat,p.lon]),{color:'#28bdf1',weight:4}).addTo(map);map.on('tileerror',()=>{$('mapFallback').style.display='block'});map.on('tileload',()=>{$('mapFallback').style.display='none'});map.on('moveend zoomend',rotateMap);map.dragging.enable();map.on('dragstart',()=>{window.nauticMapFreePan=true;rotateMap()});map.on('move',()=>{if(window.nauticMapFreePan)window.nauticPositionBoat?.()});enableMapRotation()}
+function cachedStartupChart(){try{const v=JSON.parse(localStorage.getItem('cheersboat-last-chart-view')||'null');if(Number.isFinite(v?.lat)&&Math.abs(v.lat)<=85&&Number.isFinite(v.lon)&&Math.abs(v.lon)<=180&&Number.isFinite(v.zoom)&&v.zoom>=3&&v.zoom<=22)return v;}catch(_){}return null;}
+function initMap(){if(!window.L){$('mapFallback').style.display='block';return}layoutNavigationMap();const saved=cachedStartupChart();map=L.map('map',{zoomControl:false}).setView(saved?[saved.lat,saved.lon]:[47.5911,2.7521],saved?.zoom??14);L.control.zoom({position:'bottomright'}).addTo(map);routeLine=L.polyline(points.map(p=>[p.lat,p.lon]),{color:'#28bdf1',weight:4}).addTo(map);map.on('tileerror',()=>{$('mapFallback').style.display='block'});map.on('tileload',()=>{$('mapFallback').style.display='none'});map.on('moveend zoomend',rotateMap);map.dragging.enable();map.on('dragstart',()=>{window.nauticMapFreePan=true;rotateMap()});map.on('move',()=>{if(window.nauticMapFreePan)window.nauticPositionBoat?.()});enableMapRotation()}
 // Heading-up is a visual CSS rotation; geographic marker placement is handled by Leaflet.
 const MAX_VECTOR_PITCH=80,MAX_CLASSIC_PITCH=45;
 // No implicit chart; unexpected engine values fall back to MapLibre.
@@ -430,7 +431,7 @@ function onPos(result){
  if(!confirmed&&now-stationarySince>=opt.stopMs)fuelPending=0;
  renderNavigationHeading();
  if(map){let ll=[stableFix.lat,stableFix.lon];
-  if(!mapPositioned){map.setView(ll,16);mapPositioned=true;}
+  if(!mapPositioned){map.setView(ll,cachedStartupChart()?.zoom??16);mapPositioned=true;}
   rotateMap();
  }
  prev=p;

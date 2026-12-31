@@ -77,3 +77,10 @@ const app=fs.readFileSync('app/src/main/assets/app.js','utf8'),wind={hidden:true
 vm.createContext(C);vm.runInContext(app.slice(app.indexOf('function updateWindOverlay(){'),app.indexOf("window.addEventListener('nauticstartupmap',updateWindOverlay)")),C);
 boat.hidden=false;C.updateWindOverlay();assert.equal(wind.hidden,true);C.weather={wind_speed_10m:5,wind_direction_10m:90};C.updateWindOverlay();assert.equal(wind.hidden,true);C.window.nauticStartupChartHidden=false;C.updateWindOverlay();assert.equal(wind.hidden,false);assert.equal(arrow.style.transform,'rotate(250deg)');C.weather.wind_direction_10m=null;C.updateWindOverlay();assert.equal(wind.hidden,true);C.weather.wind_direction_10m=90;C.weatherAt-=600001;C.updateWindOverlay();assert.equal(wind.hidden,true);C.weatherAt=Date.now();boat.hidden=true;C.updateWindOverlay();assert.equal(wind.hidden,true);
 console.log('PASS boat and wind remain hidden until chart, fix, position and weather are valid, and hide when invalid');
+
+// The cached chart centre is separate from GPS and races. Invalid entries are ignored.
+const readCameraContext={localStorage:{getItem:k=>readCameraContext.saved,setItem:(k,v)=>{readCameraContext.saved=v;}},mapPitch:65,heading:20,active:true,vector:{getCenter:()=>({lat:47.59,lng:2.75}),getZoom:()=>16},stableFix:{lat:47.59,lon:2.75},latest:null,window:{nauticStartupChartHidden:false},chartFlightActive:false,mainPostcardSession:null,validPoint:p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon),Date:{now:()=>10000}};
+vm.createContext(readCameraContext);vm.runInContext(vector.slice(vector.indexOf(" const startupViewKey="),vector.indexOf(" async function start(view=null)")),readCameraContext);
+assert.equal(readCameraContext.rememberedChartView(),null);readCameraContext.rememberChartView();assert.equal(readCameraContext.rememberedChartView().center.lat,47.59);assert.equal(readCameraContext.rememberedChartView().zoom,16);
+readCameraContext.saved='{"lat":999,"lon":2,"zoom":16}';assert.equal(readCameraContext.rememberedChartView(),null);
+console.log('PASS remembered chart view is bounded and separate from live GPS');

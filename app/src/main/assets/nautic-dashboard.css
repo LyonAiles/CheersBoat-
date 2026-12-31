@@ -1360,3 +1360,6 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticSondeur *{visibility:visi
 html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none!important}
 #sondeurConnectionNotice{position:absolute;top:15%;left:10%;right:10%;z-index:10;padding:10px;border-radius:8px;background:#0a243b;color:#e3f7fd;text-align:center;pointer-events:none}
 #sondeurConnectionNotice[hidden]{display:none}
+
+#sondeurWifiHelp{display:block;margin:8px auto 0;pointer-events:auto;font:inherit;padding:6px 12px}
+#sondeurWifiHelp[hidden]{display:none}

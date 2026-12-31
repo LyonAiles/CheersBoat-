@@ -79,7 +79,7 @@
       <button type="button" id="sondeurReplayClose">Quitter</button>
     </div>
     <div class="sondeur-plot" hidden>
-      <div id="sondeurConnectionNotice" role="status" hidden></div>
+      <div id="sondeurConnectionNotice" hidden><span id="sondeurConnectionMessage" role="status"></span> <button type="button" id="sondeurWifiHelp" hidden>Connexion Wi-Fi</button></div>
       <div class="sondeur-picture">
         <div class="sondeur-sun-rays" aria-hidden="true">
           ${[0, 7, 3, 10, 5, 1, 9, 4, 11, 2, 8, 6].map((index, order) => {
@@ -257,14 +257,22 @@
   let simulatedAlertCount = 0, quietDemo=false;
   let initialProbe=null,dualWifiWaiting=false,connectionNotice='';
   const dualButton=get('sonarDualWifi');
-  dualButton.hidden=window.NauticAndroid?.sonarDualWifiSupported?.()!==true;
+  dualButton.hidden=typeof window.NauticAndroid?.openSonarDualWifi!=='function';
   dualButton.onclick=()=>{if(quietDemo)stopSondeCompletely();dualWifiWaiting=true;window.NauticAndroid?.openSonarDualWifi?.();};
+  get('sondeurWifiHelp').onclick=()=>{dualButton.onclick();};
   get('sondeurDemoExplicit').onclick=()=>{closeGeneralSettings();if(quietDemo)stopSondeCompletely();else if(sonarEnabled&&!dualWifiWaiting)startQuietDemo();};
   window.nauticSonarDualWifiResult=state=>{
+    if(state==='PENDING'){dualWifiWaiting=true;manualPlot=true;connectionNotice='Connexion Android au Wi-Fi SonarPhone…';refreshView();return;}
     const waiting=dualWifiWaiting;dualWifiWaiting=false;
-    if(state==='CONNECTED'&&waiting&&!sonarRequested){manualPlot=true;plotOrientation='horizontal';openAutomaticSonde();}
-    else if(state==='DISCONNECTED')stopSondeCompletely();
-    else if(waiting&&!sonarRequested){connectionNotice=state==='CANCEL'?'':'Connexion Wi-Fi non établie';manualPlot=state!=='CANCEL';refreshView();}
+    if(state==='CONNECTED'){
+      if(quietDemo)stopSondeCompletely();
+      if(waiting||!sonarRequested){manualPlot=true;plotOrientation='horizontal';connectionNotice='';openAutomaticSonde();}
+      return;
+    }
+    if(state==='DISCONNECTED'||state==='OFF'){stopSondeCompletely();return;}
+    if(state==='CANCEL'){if(waiting&&!sonarRequested){connectionNotice='';manualPlot=false;refreshView();}return;}
+    const reasons={UNSUPPORTED:'Double Wi-Fi non pris en charge par Android',PRIMARY_REQUIRED:'Connecter le point d’accès Wi-Fi',PERMISSION:'Autoriser la localisation précise',LOCATION_OFF:'Activer la localisation Android',ADDRESS_MISSING:'Wi-Fi sondeur sans adresse IP compatible',TIMEOUT:'Android n’a pas confirmé le second Wi-Fi',PRIMARY_LOST:'Le point d’accès a été déconnecté',LOST:'Second Wi-Fi perdu',INVALID:'Nom ou mot de passe Wi-Fi invalide',FAILED:'Connexion Wi-Fi refusée ou indisponible'};
+    if(waiting||sonarRequested){cancelInitialProbe();connectionNotice=reasons[state]||'Connexion Wi-Fi non établie';manualPlot=true;refreshView();}
   };
   function cancelInitialProbe(){if(initialProbe!==null){clearTimeout(initialProbe);initialProbe=null;}}
   function nativeRecognizedSonde(){
@@ -285,7 +293,7 @@
     }
     let wifiAvailable=true;
     try{wifiAvailable=window.NauticAndroid.sonarPhoneWifiAvailable?.()!==false;}catch(_){}
-    if(!wifiAvailable){connectionNotice=sonarLabels.WIFI;sonarStatus.textContent=connectionNotice;refreshView();return;}
+    if(!wifiAvailable){connectionNotice=window.NauticAndroid?.sonarDualWifiSupported?.()===false?'Double Wi-Fi non pris en charge · connecter le Wi-Fi SonarPhone':sonarLabels.WIFI;sonarStatus.textContent=connectionNotice;refreshView();return;}
     initialProbe=setTimeout(finishUnansweredProbe,10000);connectionNotice=sonarLabels.SEARCH;
     sonarStatus.textContent=sonarLabels.SEARCH;
     connectSonar(true);
@@ -1296,7 +1304,7 @@
     const current = replay ? history.at(-1) : currentReading || history.at(-1);
     panel.classList.toggle('sondeur-demonstration', quietDemo);
     const notice=get('sondeurConnectionNotice');
-    notice.hidden=quietDemo||!connectionNotice;setText(notice,connectionNotice);
+    notice.hidden=quietDemo||!connectionNotice;setText(get('sondeurConnectionMessage'),connectionNotice);get('sondeurWifiHelp').hidden=dualWifiWaiting||!connectionNotice||typeof window.NauticAndroid?.openSonarDualWifi!=='function';
     setText(get('sondeurDemoExplicit'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
     setText(get('sondeurTitle'),quietDemo?'DÉMO · FICTIF':initialProbe!==null?'Recherche sonde…':'Sonde');setText(get('sondeurDemoStart'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
     playButton.hidden = true;
