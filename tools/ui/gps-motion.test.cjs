@@ -51,8 +51,8 @@ console.log('PASS remembered displacement course, stationary rejection, recent t
 const mapMoves=[],events=[];const actual=east;
 Object.assign(ctx,{latest:{...actual,t:Date.now(),speed:0},stableFix:actual,targetHeading:180,speed:0,userMapRotation:47,manualRotationUntil:99,rotationGesture:{},headingCandidate:{},mapPositioned:false,gpsFollowTarget:null,smoothCenter:null,
  window:{nauticResumeMapFollow:()=>events.push('follow'),nauticResetVectorView:(p,z)=>events.push(['vector',p.lat,z]),nauticRecenterZoom:z=>events.push(z)},map:{stop(){events.push('stop');},setView:(p,z)=>mapMoves.push([p,z])},rotateMap:()=>events.push('rotate'),refreshDisplayGps:()=>events.push('display'),$:()=>({}),weatherReadout:(id,s)=>events.push(s)});
- assert.equal(ctx.resumeNavigationAtGps(),true);assert.equal(ctx.userMapRotation,0);assert.equal(mapMoves[0][1],16);assert.ok(Math.abs(ctx.targetHeading-90)<2);assert.ok(Math.abs(ctx.heading-90)<2);assert.equal(ctx.window.nauticMapFreePan,false);assert.ok(events.includes('follow'));
- ctx.window.nauticAnimatedRecenter=()=>{throw Error('1045 must not animate');};ctx.window.nauticCancelCameraFlight=()=>events.push('cancel-flight');assert.equal(ctx.resumeNavigationAtGps(true),true);assert.ok(events.includes('cancel-flight'));assert.equal(mapMoves.length,2);
+ assert.equal(ctx.resumeNavigationAtGps(),true);assert.equal(ctx.userMapRotation,0);assert.equal(mapMoves[0][1],19);assert.equal(ctx.navigationCloseZoom(),19);assert.equal(ctx.navigationRecenterZoom(1.55,true),19);assert.equal(ctx.navigationRecenterZoom(19,false),19);assert.equal(ctx.navigationRecenterZoom(19,true),11);assert.equal(ctx.navigationRecenterZoom(11,true),19);assert.ok(Math.abs(ctx.targetHeading-90)<2);assert.ok(Math.abs(ctx.heading-90)<2);assert.equal(ctx.window.nauticMapFreePan,false);assert.ok(events.includes('follow'));
+ ctx.window.nauticAnimatedRecenter=()=>{throw Error('1045 must not animate');};ctx.window.nauticCancelCameraFlight=()=>events.push('cancel-flight');assert.equal(ctx.resumeNavigationAtGps(true),true);assert.ok(events.includes('cancel-flight'));assert.equal(mapMoves.length,2);assert.equal(mapMoves[1][1],19);
  ctx.stableFix=null;ctx.latest=null;assert.equal(ctx.resumeNavigationAtGps(),false);assert.equal(mapMoves.length,2,'no invented GPS position');assert.ok(events.includes('En attente du GPS'));
 const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8'),actions=[],state={mapEngine:'none',lastMapEngine:'legacy',map:'osm',mapPitch:65},switches={works:false,alerts:false,shops:true};
 const env={state,MAX_VECTOR_PITCH:80,setChartPitch:p=>actions.push(['pitch',p]),navigationMapEngine:x=>x,layerDefs:{osm:{}},chosenLayer:null,persist:()=>actions.push('persist'),resumeNavigationAtGps:direct=>{assert.equal(direct,true);actions.push('gps');},window:{nauticShops:{setEnabled:value=>actions.push(['nautic-shops',value])},nauticEndMapInteraction:()=>actions.push('end'),nauticCancelChartExploration:()=>actions.push('cancel'),nauticSondeurMenu:x=>actions.push(['menu',x]),nauticChartSelection:x=>actions.push(x),nauticApplyNavigation:s=>actions.push(['chart',s.mapEngine]),NauticChartLayers:{enabled:k=>switches[k],set:(k,v)=>switches[k]=v}}};
@@ -88,7 +88,7 @@ console.log('PASS 1045 restores active or pending routing, preserves distance an
 // rather than starting another distant animation or restoring no-chart mode.
 {
  const events=[];let inRace=true;
- const raceCtx={racePreviousEngine:'none',state:{mapEngine:'vector'},latest:{lat:48,lon:2},resumeNavigationAtGps:direct=>events.push(['gps',direct]),window:{
+ const raceCtx={racePreviousEngine:'none',state:{mapEngine:'vector'},latest:{lat:48,lon:2},resumeNavigationAtGps:(direct,globe)=>events.push(globe?['gps',direct,globe]:['gps',direct]),window:{
   NauticRace:{active:()=>inRace},nauticAISResumeNavigation:keep=>{events.push(['ais',keep]);inRace=false;},
   nauticCancelCameraFlight:()=>events.push('cancel'),nauticWelcomeReturnMap:()=>events.push('map'),
   nauticRefreshDayNightAtLocation:p=>events.push(['palette',p.lat]),nauticApplyNavigation:s=>events.push(['engine',s.mapEngine])
@@ -98,5 +98,9 @@ console.log('PASS 1045 restores active or pending routing, preserves distance an
  assert.equal(raceCtx.window.nauticReturnFromRace(),true);
  assert.equal(raceCtx.racePreviousEngine,null);assert.deepEqual(events,[['ais',true],'cancel','map',['gps',true],['palette',48],['engine','vector']]);
  assert.equal(raceCtx.window.nauticReturnFromRace(),false);
+ inRace=true;events.length=0;
+ assert.equal(raceCtx.window.nauticReturnFromRace(true),true);
+ assert.deepEqual(events,[['ais',true],'cancel','map',['gps',false,true]]);
+ assert.match(ext,/nauticReturnFromRace\?\.\(true\)/);
  console.log('PASS empty race exits directly to GPS and retains selected chart');
 }

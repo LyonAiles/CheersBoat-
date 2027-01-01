@@ -166,12 +166,14 @@ if(map)map.on('zoomend',()=>updateRecenterIcon());
 updateRecenterIcon();
 recenter.onclick=()=>{
  window.nauticCloseAISPopups?.();
- if(window.nauticReturnFromRace?.())return;
+ if(window.nauticReturnFromRace?.(true))return;
  if(!map||!latest)return;
- const zoom=map.getZoom()>=14?11:16;
+ // Read the displayed camera rather than the hidden legacy map. A distant
+ // exploration always returns close to GPS, even if it is already zoomed in.
+ const zoom=navigationRecenterZoom(window.nauticVectorZoom?.()??map.getZoom(),mapViewAtGps());
  gpsFollowTarget={...latest};smoothCenter={lat:latest.lat,lon:latest.lon};
  manualRotationUntil=0;userMapRotation=0;
- if(window.nauticAnimatedRecenter?.(latest,zoom)){updateRecenterIcon(zoom);return;}
+ if(window.nauticAnimatedRecenter?.(latest,zoom,true)){updateRecenterIcon(zoom);return;}
  window.nauticLeaveRaceForTravel?.();
  map.setView([latest.lat,latest.lon],Math.min(map.getMaxZoom(),Math.max(map.getMinZoom(),zoom)),{animate:true,duration:.9/(window.nauticAnimationSpeed?.()||1)});
  rotateMap();window.nauticResumeMapFollow?.();
@@ -264,15 +266,16 @@ window.nauticRestoreRaceChart=()=>{
  if(racePreviousEngine===null)return;
  state.mapEngine=racePreviousEngine;racePreviousEngine=null;window.nauticApplyNavigation?.(state);
 };
-// Explicit return from the race is not another long globe flight. Keep a
-// usable chart, cancel the old animation, restore GPS and refresh local AIS.
-window.nauticReturnFromRace=()=>{
+// 54 returns by an animated globe flight; the default return is immediate.
+// Keep the chart and refresh local AIS without resetting its appearance.
+window.nauticReturnFromRace=(animated=false)=>{
  if(window.NauticRace?.active?.()!==true)return false;
  window.nauticAISResumeNavigation?.(true);
  if(window.NauticRace?.active?.())window.nauticLeaveRaceForTravel?.();
  racePreviousEngine=null;
  window.nauticCancelCameraFlight?.();
  window.nauticWelcomeReturnMap?.();
+ if(animated){resumeNavigationAtGps(false,true);return true;}
  resumeNavigationAtGps(true);
  window.nauticRefreshDayNightAtLocation?.(latest);
  window.nauticApplyNavigation?.(state);

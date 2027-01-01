@@ -104,19 +104,16 @@
    select('.solar-latest').textContent=clock(season.latest);
    const mode=tr(timeMode(offset,regimes));
    modeButton.textContent=preview?mode+' · '+tr('Aperçu'):mode;
+   el.dataset.previewEnabled=String(canPreview);el.dataset.preview=String(preview);
    modeButton.disabled=!canPreview;modeButton.setAttribute('aria-pressed',String(preview));
    modeButton.title=canPreview?tr(preview?'Revenir à l’heure normale':'Comparer les heures d’hiver et d’été'):mode;
    modeButton.setAttribute('aria-label',modeButton.textContent+' · '+modeButton.title);
-   current.hidden=value.state!=='normal';
-   // An opposite-season preview can contain more daylight than that
-   // season ever has. Show the real preview hours, not false endpoint dots.
-   const outsideScale=preview&&value.state==='normal'&&value.halfDayMinutes>plot.max+.001;
-   const riseClock=preview&&value.state==='normal'?eventClock(value.solarNoonMs-value.halfDayMinutes*60000,offset):clock(value.rise);
-   const setClock=preview&&value.state==='normal'?eventClock(value.solarNoonMs+value.halfDayMinutes*60000,offset):clock(value.set);
+   current.hidden=preview||value.state!=='normal';
+   const riseClock=clock(value.rise),setClock=clock(value.set);
    let riseX=0,setX=0;
    for(const name of ['rise','set']){
     const group=select('[data-solar-event="'+name+'"]'),t=value[name],line=group.querySelector('line'),point=group.querySelector('circle');
-    group.style.display=Number.isFinite(t)&&!outsideScale?'':'none';if(!Number.isFinite(t))continue;
+    group.style.display=Number.isFinite(t)&&!preview?'':'none';if(!Number.isFinite(t))continue;
     const relative=(name==='rise'?-1:1)*value.halfDayMinutes;
     const px=plot.x(relative),py=plot.y(relative);
     line.setAttribute('x1',px);line.setAttribute('x2',px);line.setAttribute('y2',py);
@@ -129,19 +126,20 @@
     if(riseX<=setX){riseX=left;setX=right;}else{riseX=right;setX=left;}
    }
    el.style.setProperty('--solar-rise-x',riseX+'%');el.style.setProperty('--solar-set-x',setX+'%');
-   rise.textContent='↑ '+riseClock;set.textContent='↓ '+setClock;
-   gradient.replaceChildren(...lightStops(value,plot).map(([offset,color])=>{
+   rise.textContent=preview?'':'↑ '+riseClock;set.textContent=preview?'':'↓ '+setClock;
+   gradient.replaceChildren(...(preview?[[0,'#ffe46e'],[1,'#ffe46e']]:lightStops(value,plot)).map(([offset,color])=>{
     const stop=doc.createElementNS('http://www.w3.org/2000/svg','stop');stop.setAttribute('offset',offset);stop.setAttribute('stop-color',color);return stop;
    }));
    // No month scale: symmetrical solar extent and today's actual local event times.
    const polar=value.state==='day'?tr('Jour polaire'):value.state==='night'?tr('Nuit polaire'):'';
-   note.textContent=[polar,outsideScale?tr('Lever et coucher hors échelle'): '',isFresh?'':tr('Dernière position GPS · heures estimées')].filter(Boolean).join(' · ');
+   note.textContent=[preview?'':polar,isFresh?'':tr('Dernière position GPS · heures estimées')].filter(Boolean).join(' · ');
    note.hidden=!note.textContent;
-   el.setAttribute('aria-label',[tr('Lever')+' / '+tr('Coucher'),localDate,tr('Lever')+' '+riseClock,tr('Coucher')+' '+setClock,tr('Midi solaire')+' '+(preview?noonClock(value.solarNoonMs,offset):noonClock(value.solarNoonMs)),modeButton.textContent,note.textContent||tr('Heures locales estimées')].join(' · '));
+   el.setAttribute('aria-label',(preview?[modeButton.textContent,clock(season.earliest),clock(season.latest),note.textContent]:[tr('Lever')+' / '+tr('Coucher'),localDate,tr('Lever')+' '+riseClock,tr('Coucher')+' '+setClock,tr('Midi solaire')+' '+noonClock(value.solarNoonMs),modeButton.textContent,note.textContent||tr('Heures locales estimées')]).filter(Boolean).join(' · '));
   }
   function resetPreview(){if(!preview)return;preview=false;renderKey='';refresh();}
-  modeButton.addEventListener('click',event=>{
-   event.stopPropagation();if(!visible||modeButton.disabled)return;
+  el.addEventListener('pointerdown',event=>event.stopPropagation());
+  el.addEventListener('click',event=>{
+   event.stopPropagation();if(!visible||!plot||modeButton.disabled)return;
    preview=!preview;renderKey='';refresh();
   });
   function tick(){timer=0;if(!visible)return;refresh();timer=root.setTimeout(tick,Math.max(100,60000-Date.now()%60000));}

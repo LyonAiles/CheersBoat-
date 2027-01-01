@@ -72,7 +72,7 @@
  if(typeof module!=='undefined'){module.exports={RGB,KEY,groups,tableFor,isWater,alphaValues,groupFor,parseColor,mapColors,colorInfo,paletteEntries,applyColors,shadedWater};return;}
  const doc=root.document;if(!doc)return;
  const clampPercent=value=>Math.max(0,Math.min(100,Math.round(Number(value)||0)));
- const getTransparency=(kind='water')=>{if(!groups[kind])return 0;const v=root.localStorage.getItem(groups[kind].setting);return v===null?(kind==='water'&&root.localStorage.getItem(LEGACY)==='true'?50:0):clampPercent(v);};
+ const getTransparency=(kind='water')=>{if(!groups[kind])return 0;const v=root.localStorage.getItem(groups[kind].setting);return v===null?(kind==='water'?(root.localStorage.getItem(LEGACY)==='true'?50:60):0):clampPercent(v);};
  let attached=null,host=null,saved=[],filter=null,matrices={},changing=false,solarAlpha=0,shadowMatrix=null,shadowChannels=[],overview=false;
  let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map();
  const storageKey=id=>'nautic-map-palette-colors-'+id;
@@ -151,6 +151,7 @@
   setOverview(value){value=!!value;if(!attached||overview===value)return;overview=value;if(value){if(saved.length)restore();restoreCustom();}else{repaintColors();apply();}},
   setSolarShadow(alpha){const next=Math.round(Math.max(0,Math.min(.5,Number(alpha)||0))*100)/100;if(next===solarAlpha)return;const had=solarAlpha>.015;solarAlpha=next;if(!saved.some(s=>s.kind==='water'))return;if(had!==(next>.015)){makeFilter();return;}if(shadowChannels.length)shadowChannels.forEach((el,i)=>el.setAttribute('tableValues',tableFor(shadedWater(next)[i],3)));},
   setTransparency(value,kind='water'){if(!groups[kind])return false;const percent=clampPercent(value);root.localStorage.setItem(groups[kind].setting,String(percent));if(!percent){if(saved.some(s=>s.kind===kind))restore(kind);return false;}if(!matrices[kind])return apply(kind);matrices[kind].setAttribute('values',alphaValues(1-percent/100));if(kind==='water')shadowMatrix?.setAttribute('values',alphaValues(1-percent/100));return true;},
+  isOverview:()=>attached?overview:null,
   active:()=>saved.length>0
  };
 })(typeof window!=='undefined'?window:globalThis);

@@ -15,9 +15,11 @@
  const vigilanceShapes={vigilanceStart:'',vigilanceEnd:'<path d="M8 9l25 24" stroke="#172536" stroke-width="4" stroke-linecap="round"/>'};
  function svg(type){
   if(Object.hasOwn(vigilanceShapes,type))return '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 40 40"><path d="M20 5 37 34H3Z" fill="#ffb020" stroke="white" stroke-width="2.5" stroke-linejoin="round"/><path d="M20 14v9m0 5v.5" stroke="#172536" stroke-width="3" stroke-linecap="round"/>'+vigilanceShapes[type]+'</svg>';const [color,path]=shapes[type]||shapes.group;return `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 40 40"><rect x="1.5" y="1.5" width="37" height="37" rx="10" fill="${color}" stroke="white" stroke-width="2.5"/><g fill="none" stroke="white" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">${path}</g></svg>`;}
- const stops=[[6,12],[10,14],[14,18],[18,22]];
- function at(zoom){for(let i=1;i<stops.length;i++){if(zoom<=stops[i][0]){const [a,x]=stops[i-1],[b,y]=stops[i];return x+(y-x)*Math.max(0,(zoom-a)/(b-a));}}return 18;}
- function size(zoom,percent=120){return Math.round(Math.max(8,Math.min(36,at(zoom)*Math.max(.4,Math.min(1.7,percent/120)))));}
+ // Keep the distant map uncluttered; the nearby signs must remain readable
+ // despite perspective at the 19–22 navigation zoom.
+ const stops=[[6,12],[10,14],[14,20],[16,26],[18,33],[20,38],[22,40]];
+ function at(zoom){for(let i=1;i<stops.length;i++){if(zoom<=stops[i][0]){const [a,x]=stops[i-1],[b,y]=stops[i];return x+(y-x)*Math.max(0,(zoom-a)/(b-a));}}return stops.at(-1)[1];}
+ function size(zoom,percent=120){return Math.round(Math.max(8,Math.min(60,at(zoom)*Math.max(.4,Math.min(1.7,percent/120)))));}
  function expression(percent=120){return ['interpolate',['linear'],['zoom'],...stops.flatMap(([zoom])=>[zoom,size(zoom,percent)/40])];}
 
  async function install(map,valid=()=>true){await Promise.all([...Object.keys(shapes),...Object.keys(vigilanceShapes)].map(type=>new Promise(resolve=>{const img=new Image();img.onload=()=>{if(valid()&&!map.hasImage('nautic-'+type))map.addImage('nautic-'+type,img,{pixelRatio:2});resolve();};img.onerror=resolve;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg(type));})));}

@@ -4,7 +4,9 @@ try{
  const w=dom.window,host=w.document.getElementById('nauticVectorMap'),layers=[{id:'water',type:'fill','source-layer':'water',paint:{'fill-color':'#abc','fill-opacity':.8}},{id:'land',type:'fill','source-layer':'landcover',paint:{'fill-color':'#efe'}},{id:'nautic-route',type:'line',paint:{'line-color':'#20bce9'}},{id:'water-pattern',type:'fill','source-layer':'water',paint:{'fill-pattern':'wave'}}],calls=[];
  const map={getStyle:()=>({layers}),getLayer:id=>layers.find(l=>l.id===id),setPaintProperty:(id,k,v)=>{calls.push([id,k,v]);}};
  w.eval(fs.readFileSync('app/src/main/assets/nautic-water-key.js','utf8'));const api=w.nauticWaterOnly;
- assert.equal(api.attach(map,host),false,'disabled by default');assert.equal(calls.length,0);
+ assert.equal(api.getTransparency(),60,'default selective water opacity');
+ assert.equal(api.attach(map,host,'liberty',true),false,'world remains opaque by default');assert.equal(calls.length,0);assert.equal(api.isOverview(),true);
+ api.setOverview(false);assert.equal(api.isOverview(),false);assert.equal(api.active(),true,'nearby chart restores water transparency');
  assert.equal(api.setTransparency(60),true);assert.ok(host.classList.contains('nautic-water-only'));assert.deepEqual(calls,[['water','fill-color',C.KEY],['water','fill-opacity',1],['water-pattern','fill-pattern',null],['water-pattern','fill-color',C.KEY],['water-pattern','fill-opacity',1]]);
  const mat=w.document.querySelector('feColorMatrix');assert.equal(mat.getAttribute('values'),C.alphaValues(.4));assert.equal(api.getTransparency(),60);w.document.documentElement.style.setProperty('--nautic-chart-opacity','1');assert.equal(mat.getAttribute('values'),C.alphaValues(.4),'general chart opacity does not change water setting');api.setTransparency(100);assert.equal(mat.getAttribute('values'),C.alphaValues(0));assert.equal(w.document.querySelector('feComposite').getAttribute('operator'),'out');
  assert.equal(C.tableFor(C.RGB[0]).split(' ').filter(x=>x==='1').length,3);assert.equal(C.isWater(layers[1]),false);
@@ -20,7 +22,7 @@ try{
  api.setTransparency(0,'green');assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);assert.equal(api.getTransparency(),50);assert.equal(api.getTransparency('light'),40);
  assert.ok(host.classList.contains('nautic-water-only'));assert.ok(!calls.some(c=>c[0]==='building'));
  api.detach(map);assert.equal(host.classList.contains('nautic-water-only'),false);assert.equal(api.attach(map,host),true);assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);
- api.setOverview(true);assert.equal(host.classList.contains('nautic-water-only'),false,'no SVG mask during globe exploration');assert.equal(api.getTransparency(),50);
+ api.setOverview(true);assert.equal(api.isOverview(),true);assert.equal(host.classList.contains('nautic-water-only'),false,'no SVG mask during globe exploration');assert.equal(api.getTransparency(),50);
  api.setOverview(false);assert.equal(host.classList.contains('nautic-water-only'),true,'detailed view restores remembered settings');
 
 
@@ -65,5 +67,15 @@ try{
  const dk={getStyle:()=>({layers:darkWater}),getLayer:id=>darkWater.find(l=>l.id===id),setPaintProperty:(id,k,v)=>calls.push([id,k,v])};
  api.attach(dk,host,'dark');api.setColorTransparency('dark','#304050',25);calls.length=0;api.setTransparency(60);assert.ok(calls.some(c=>c[0]==='ocean'&&c[1]==='fill-color'&&c[2]===C.KEY));assert.ok(calls.some(c=>c[0]==='river'&&c[1]==='line-color'&&c[2]===C.KEY));assert.ok(!calls.some(c=>c[0]==='land'));
  api.setSolarShadow(.35);assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);assert.ok(w.document.querySelector('feComponentTransfer[result="waterNightChannels"]'));api.setTransparency(75);assert.equal(w.document.querySelector('feColorMatrix[result="waterNightMask"]').getAttribute('values'),C.alphaValues(.25));api.setSolarShadow(0);assert.equal(w.document.querySelectorAll('feColorMatrix').length,1);api.detach(dk);
+ const vm=require('node:vm'),source=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
+ const phases=[],flightCtx={window:{nauticFlightPriority:true,nauticWaterOnly:{setOverview:v=>phases.push(v),setSolarShadow(){} }},options:{globeNight:true},automaticSolarMask:()=>true};
+ vm.createContext(flightCtx);vm.runInContext(source.slice(source.indexOf(' function waterOverviewAt('),source.indexOf(' function syncGlobeOverlays()')),flightCtx);
+ assert.equal(flightCtx.waterOverviewAt(1.55,true),true);assert.equal(flightCtx.waterOverviewAt(11.9,true),true);assert.equal(flightCtx.waterOverviewAt(12,true),false);assert.equal(flightCtx.waterOverviewAt(19,true),false);
+ assert.equal(flightCtx.waterOverviewAt(7,false),false);assert.equal(flightCtx.waterOverviewAt(5,false),true);
+ flightCtx.syncWaterShadow({getZoom:()=>1.55,getProjection:()=>({type:'globe'})});
+ flightCtx.syncWaterShadow({getZoom:()=>13,getProjection:()=>({type:'mercator'})});assert.deepEqual(phases,[true,false],'water key activates before flight finishes');
+ const I=require('../../app/src/main/assets/nautic-work-icons.js');
+ assert.equal(I.size(10),14);assert.ok(I.size(19)>=35);assert.ok(I.size(22)>=I.size(20));assert.ok(I.size(24)>=I.size(22));assert.ok(I.size(19,200)>I.size(19,120));
+ console.log('PASS larger signs and early water transparency on approach');
  console.log('PASS water opacity independent of chart opacity, persistent 0–100%, restoration, water-only fill eligibility');
 }finally{dom.window.close();}

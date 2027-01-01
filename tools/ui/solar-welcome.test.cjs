@@ -69,16 +69,19 @@ assert.ok(Math.abs(light[2][0]-(.5-.5*roundedWinter.halfDayMinutes/extent))<.001
 assert.ok(Math.abs(light[4][0]-(.5+.5*roundedWinter.halfDayMinutes/extent))<.001);
 assert.equal(light[3][0],.5);
 for(let i=0;i<light.length;i++){assert.ok(Math.abs(light[i][0]+light[light.length-1-i][0]-1)<.001);assert.equal(light[i][1],light[light.length-1-i][1]);}
-// Tap the civil-time label: opposite seasonal bounds and the same solar
-// events expressed in the preview clock, without changing Android time.
+// Tap anywhere on the solar shape: preview the full seasonal envelope
+// without daily event labels or changing Android time.
 const modeButton=()=>get().querySelector('.solar-time-mode');
 const normalWinterPath=curve().getAttribute('d'),normalWinterNow=w.Date.now();
-modeButton().click();
+curve().dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
 assert.equal(axis('time-mode'),'Heure d’été · Aperçu');
 assert.equal(modeButton().getAttribute('aria-pressed'),'true');
 assert.equal(axis('earliest'),'05:50');assert.equal(axis('latest'),'21:51');
-assert.equal(axis('rise'),'↑ '+clock(roundedWinter.rise+60));
-assert.equal(axis('set'),'↓ '+clock(roundedWinter.set+60));
+assert.equal(axis('rise'),'');assert.equal(axis('set'),'');
+assert.equal(get().querySelector('.solar-current').hidden,true);
+assert.ok(stops().every(s=>s[1]==='#ffe46e'));
+assert.equal(get().querySelector('[data-solar-event=rise]').style.display,'none');
+assert.equal(get().querySelector('[data-solar-event=set]').style.display,'none');
 assert.equal(w.Date.now(),normalWinterNow);assert.equal(new w.Date().getTimezoneOffset(),-60);
 assert.ok(Math.abs(cx('rise')+cx('set')-360)<.001);assert.equal(cx('noon'),180);
 modeButton().click();
@@ -103,11 +106,12 @@ const roundedSummer=api.solarTimes(new Date(2027,5,21),roundedFix),normalSummerP
 modeButton().click();
 assert.equal(axis('time-mode'),'Heure d’hiver · Aperçu');
 assert.equal(axis('earliest'),'06:40');assert.equal(axis('latest'),'19:10');
-assert.equal(axis('rise'),'↑ '+clock(roundedSummer.rise-60));
-assert.equal(axis('set'),'↓ '+clock(roundedSummer.set-60));
+assert.equal(axis('rise'),'');assert.equal(axis('set'),'');
+assert.equal(get().querySelector('.solar-current').hidden,true);
+assert.ok(stops().every(s=>s[1]==='#ffe46e'));
 assert.equal(get().querySelector('[data-solar-event=rise]').style.display,'none');
 assert.equal(get().querySelector('[data-solar-event=set]').style.display,'none');
-assert.match(get().querySelector('.solar-note').textContent,/hors échelle/);
+assert.equal(get().querySelector('.solar-note').hidden,true);
 modeButton().click();
 assert.equal(axis('time-mode'),'Heure d’été');
 assert.equal(get().querySelector('[data-solar-event=rise]').style.display,'');
@@ -116,6 +120,7 @@ assert.equal(curve().getAttribute('d'),normalSummerPath);
 const css=fs.readFileSync(assets+'nautic-dashboard.css','utf8');
 assert.match(css,/#nauticWelcomeSolar\{position:relative;flex:none/);
 // The welcome's inherited centered text must not shift the left endpoint.
+assert.match(css,/\.solar-clock-cursor\{fill:#ff2525/);
 assert.match(css,/\.solar-earliest\{text-align:left\}/);
 assert.match(css,/\.solar-time-mode\{text-align:center;pointer-events:auto/);
 assert.match(css,/\.solar-latest\{text-align:right\}/);

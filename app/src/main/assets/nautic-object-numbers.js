@@ -1013,6 +1013,7 @@
   {"id":"ui_welcome_share_app","translations":{"fr":"Partager l’application","en":"Share the app","nl":"De app delen","it":"Condividi l’app","es":"Compartir la aplicación","de":"App teilen"}},
   {"id":"ui_welcome_invite_friend","translations":{"fr":"Proposer CheersBoat à un ami","en":"Recommend CheersBoat to a friend","nl":"CheersBoat aan een vriend aanbevelen","it":"Consiglia CheersBoat a un amico","es":"Recomendar CheersBoat a un amigo","de":"CheersBoat einem Freund empfehlen"}},
   {"id":"ui_welcome_chart_intro","translations":{"fr":"Présentation de la carte","en":"Preparing to show the chart","nl":"Kaart wordt voorbereid","it":"Presentazione della carta","es":"Presentación de la carta","de":"Kartenvorschau"}},
+  {"id":"ui_race_finish_classification","translations":{"fr":"Arrivés · classement officiel","en":"Finished · official standings","nl":"Gefinisht · officieel klassement","it":"Arrivati · classifica ufficiale","es":"Llegados · clasificación oficial","de":"Im Ziel · offizielle Rangliste"}},
   {"id":"ui_race_finished","translations":{"fr":"Arrivé","en":"Finished","nl":"Gefinisht","it":"Arrivato","es":"Llegado","de":"Im Ziel"}},
   {"id":"ui_race_retired","translations":{"fr":"Abandon","en":"Retired","nl":"Opgegeven","it":"Ritirato","es":"Abandono","de":"Aufgegeben"}},
   {"id":"ui_startup_chart_loading","translations":{"fr":"Chargement de la carte…","en":"Loading chart…","nl":"Kaart laden…","es":"Cargando la carta…","de":"Karte wird geladen…","it":"Caricamento della carta…"}},

@@ -350,7 +350,10 @@ function renderNavigationHeading(){
  const value=$('headingValue');if(!value)return;
  value.textContent=heading==null?'—°':(navigationHeadingEstimated?'≈':'')+Math.round(heading)%360+'°';
 }
-function resumeNavigationAtGps(direct=false){
+// Near navigation view: one shared target for GPS landings and return.
+function navigationCloseZoom(){return 19;}
+function navigationRecenterZoom(currentZoom,atGps){return atGps&&Number.isFinite(currentZoom)&&currentZoom>=14?11:navigationCloseZoom();}
+function resumeNavigationAtGps(direct=false,globeReturn=false){
  if(direct)window.nauticCancelCameraFlight?.();
  const now=Date.now();
  userMapRotation=0;manualRotationUntil=0;rotationGesture=null;headingCandidate=null;
@@ -365,12 +368,18 @@ function resumeNavigationAtGps(direct=false){
  heading=targetHeading=course;navigationHeadingEstimated=course!==null&&!moving;renderNavigationHeading();
  gpsFollowTarget={...p};smoothCenter={lat:p.lat,lon:p.lon};lastGpsMapRefresh=null;refreshDisplayGps(now);
  window.nauticMapFreePan=true;
- const zoom=16;
+ const zoom=navigationCloseZoom();
+ // The legacy map has no globe, but 54 must still travel instead of jumping.
+ if(globeReturn&&!direct&&window.nauticVectorStatus?.()?.engine==='legacy'&&map?.flyTo){
+  map.stop?.();map.once?.('moveend',()=>{rotateMap();window.nauticResumeMapFollow?.();});
+  map.flyTo([p.lat,p.lon],Math.max(map.getMinZoom?.()??0,Math.min(map.getMaxZoom?.()??22,zoom)),{duration:1.6/(window.nauticAnimationSpeed?.()||1)});
+  mapPositioned=true;window.nauticRecenterZoom?.(zoom);if(!fresh)weatherReadout('mapGps','Dernière position GPS');return true;
+ }
  if(map){
   map.stop?.();map.setView([p.lat,p.lon],Math.max(map.getMinZoom?.()??0,Math.min(map.getMaxZoom?.()??22,zoom)),{animate:false});
   mapPositioned=true;rotateMap();
  }
- if(direct||window.nauticAnimatedRecenter?.(p,zoom)!==true){window.nauticMapFreePan=false;window.nauticResetVectorView?.(p,zoom);window.nauticResumeMapFollow?.();}
+ if(direct||window.nauticAnimatedRecenter?.(p,zoom,globeReturn)!==true){window.nauticMapFreePan=false;window.nauticResetVectorView?.(p,zoom);window.nauticResumeMapFollow?.();}
  window.nauticRecenterZoom?.(zoom);
  if(!fresh)weatherReadout('mapGps','Dernière position GPS');
  return true;

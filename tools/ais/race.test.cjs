@@ -21,6 +21,8 @@ const outlier={raceVisible:true,estimatedRank:1,lat:48.2,lon:-1.6};
 assert.equal(R.headOfRace([outlier,...head.map(b=>({...b,raceVisible:true,estimatedRank:b.rank}))])[0].name,'First Light');
 assert.deepEqual(R.headOfRace([outlier]),[]);
 const finalRows=R.officialFleet({...tracker,boats:tracker.boats.map((b,i)=>i===0?{...b,finished:true,finishRank:1}:b)},tracker.race,now);
+const oldResults=R.officialFleet({...tracker,boats:tracker.boats.map((b,i)=>i===0?{...b,finished:true,finishRank:1}:b)},tracker.race,now+30*86400000);
+assert.ok(oldResults.get('FIRSTLIGHT').finished);assert.equal(oldResults.get('FIRSTLIGHT').position,false);assert.equal(oldResults.has('WILDTHING100'),false);
 assert.equal(finalRows.get('FIRSTLIGHT').finished,true);assert.equal(finalRows.get('FIRSTLIGHT').finishRank,1);assert.equal(finalRows.get('FIRSTLIGHT').position,false);
 const retained=R.officialFleet({...tracker,asOf:new Date(now+7*3600000).toISOString(),boats:[{...tracker.boats[0],positionAsOf:new Date(now).toISOString()}]},tracker.race,now+7*3600000);
 assert.equal(retained.get('FIRSTLIGHT').time,now);
@@ -109,6 +111,21 @@ try{
  assert.ok(framed.some(p=>p.name==='Alive'),'wide fleet framing includes the distant third boat');assert.equal(headCentre.lat,-40);assert.equal(headCentre.lon,149);assert.equal(tv.NauticRace.retired('Mako'),true);
  tv.nauticStopRace();
 }finally{trackerDom.window.close();}
+// The dated embedded classification is available even offline, and redirection
+// goes to the last waypoint rather than the departure (not fabricated AIS).
+const finishDom=new JSDOM('',{runScripts:'outside-only',pretendToBeVisual:true,url:'https://test.local/'});const fv=finishDom.window;
+try{
+ fv.Date.now=()=>Date.parse('2027-01-01T10:00:00Z');let centre,points;
+ fv.nauticFitRaceFleet=(p,c)=>{points=p;centre=c;return true};
+ fv.fetch=async()=>({ok:false,status:503});
+ for(const n of ['nautic-ais-core','nautic-race'])fv.eval(fs.readFileSync('app/src/main/assets/'+n+'.js','utf8'));
+ fv.nauticOpenRace();await wait();
+ assert.equal(fv.NauticRace.finishers().length,81);assert.equal(fv.NauticRace.finishers()[0].name,'Tribeca LOYAL');
+ assert.equal(centre.lat,-42.89);assert.equal(centre.lon,147.34);assert.equal(points.length,1);
+ assert.equal(fv.NauticRace.rows().length,0,'official classification never creates imaginary AIS tracks');
+ assert.notEqual(fv.NauticRace.phase(),'Course terminée','one competitor still lacks a final status');
+ fv.nauticStopRace();
+}finally{finishDom.window.close();}
 console.log('PASS race integrated into AIS chart, card, sailboat 3D, ghost, journal, GPS isolation and backoff');
 }finally{dom.window.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

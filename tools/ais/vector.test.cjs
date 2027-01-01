@@ -139,8 +139,29 @@ try{
  projectionTest.flyChartTo({center:[20,0],zoom:9,pitch:78,bearing:0,padding:{top:0,bottom:0,left:0,right:0}},null,true,true);
  assert.equal(switches.length,1);assert.equal(switches[0].lon,20);assert.ok(switches.every(p=>p.zoom===1.55&&p.pitch===0));assert.equal(flightCamera.pitch,78);
  delete projectionTest.window.nauticRefreshDayNightAtLocation;delete projectionTest.window.nauticPaletteForLocation;
+ // Button 54 travels from Hobart to GPS via the globe even though the race
+ // context was already closed. No race orbit or race-specific landing state.
+ flightCamera={center:[147.34,-42.89],zoom:9,pitch:78,bearing:0};
+ projectionTest.options.mapProjection='globe';projectionTest.window.nauticRefreshDayNightAtLocation=()=>{};
+ const beforeReturn=flightStages.length;let returned=false;
+ assert.equal(projectionTest.flyChartTo({center:[2.75,47.59],zoom:16,pitch:65,bearing:12,padding:{top:0,bottom:0,left:0,right:0}},()=>returned=true,false,false,false,true),true);
+ assert.ok(returned,'animated return completes');assert.ok(flightStages.slice(beforeReturn).some(p=>p.zoom===1.55&&p.pitch===0));assert.equal(flightCamera.zoom,16);assert.equal(flightCamera.pitch,65);assert.ok(Math.abs(flightCamera.center[0]-2.75)<.0001);
+ delete projectionTest.window.nauticRefreshDayNightAtLocation;
 
 
+
+ // Official finish marker: one map anchor, symbolic podium and expandable
+ // list. No vessel/AIS marker is created for a result.
+ {
+  const anchors=[],finishers=[{name:'One',rank:1},{name:'Two',rank:2},{name:'Three',rank:3},{name:'Four',rank:4}];
+  let isRace=true;class Marker{constructor(o){this.element=o.element;anchors.push(this);}setLngLat(p){this.coords=p;return this;}addTo(v){return this;}remove(){this.removed=true;}}
+  const finCtx={document:dom.window.document,active:true,vector:{},map:null,options:{mapEngine:'vector'},navigationMapEngine:s=>s,maplibregl:{Marker},window:{NauticRace:{active:()=>isRace,finishPoint:()=>({lat:-42.89,lon:147.34}),finishers:()=>finishers,title:'Sydney–Hobart'}}};
+  vm.createContext(finCtx);vm.runInContext(s.slice(s.indexOf(' let raceFinishMarker='),s.indexOf(" const raceTitleId=")),finCtx);
+  finCtx.syncRaceFinish();assert.equal(anchors.length,1);assert.deepEqual(Array.from(anchors[0].coords),[147.34,-42.89]);
+  const elt=anchors[0].element;assert.match(elt.textContent,/4 · Arrivés · classement officiel/);assert.match(elt.textContent,/One/);assert.doesNotMatch(elt.textContent,/Four/);
+  elt.querySelector('button').click();assert.match(elt.querySelector('.nautic-race-finish-list').textContent,/Four/);
+  finCtx.syncRaceFinish();assert.equal(anchors.length,1,'no new DOM on camera movement');isRace=false;finCtx.syncRaceFinish();assert.ok(anchors[0].removed);
+ }
  // The old globe survives style replacement as one bitmap. No blank
  // canvas is exposed; after the destination is ready it crossfades.
  const frameClasses=new Set(),animations=[];let copied=false,removedFrame=false,captureDone=false,fadeDone=false;
