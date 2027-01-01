@@ -18,7 +18,7 @@ assert.ok(f.w.document.getElementById('nauticWelcomeRaces'));assert.equal(f.w.do
 assert.ok(f.cls().contains('nautic-resume-attention'));
 f.preload();assert.equal(f.w.nauticStartupPending,false);assert.deepEqual(f.calls,['map']);assert.ok(f.cls().contains('nautic-startup'));
 assert.equal(f.w.document.getElementById('nauticWelcomeProgress'),null,'no progress bar during diagnostic test');
-let invites=0;f.w.NauticAndroid={inviteFriend:()=>invites++};f.w.document.getElementById('nauticWelcomeShare').click();assert.equal(invites,1);const share=f.w.document.getElementById('nauticWelcomeShare');assert.equal(share.parentElement.className,'nautic-welcome-brand');assert.equal(share.querySelector('img').getAttribute('src'),'models/voilier_profile.png');assert.match(share.textContent,/Partager l’application/);f.runDelay(15000);assert.ok(f.cls().contains('nautic-startup'),'incomplete map cannot be revealed by the former timer');
+let invites=0;f.w.NauticAndroid={inviteFriend:()=>invites++};f.w.document.getElementById('nauticWelcomeShare').click();assert.equal(invites,1);const share=f.w.document.getElementById('nauticWelcomeShare');assert.equal(share.parentElement.className,'nautic-welcome-brand');assert.equal(share.querySelector('img').getAttribute('src'),'models/voilier_welcome.webp');assert.equal(share.parentElement.firstElementChild,share);assert.equal(share.querySelector('source').getAttribute('srcset'),'models/voilier_profile.png');assert.ok(fs.statSync('app/src/main/assets/models/voilier_welcome.webp').size<200000);assert.match(share.textContent,/Partager l’application/);f.runDelay(15000);assert.ok(f.cls().contains('nautic-startup'),'incomplete map cannot be revealed by the former timer');
 f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null,'ready map opens immediately, without a timer or tap');
 assert.equal(f.w.nauticStartupCameraPending,true);assert.deepEqual(f.calls,['map','visible']);f.runDelay(1200);assert.equal(f.w.nauticStartupCameraPending,false);f.runDelay(1200);f.runDelay(0);assert.deepEqual(f.calls,['map','visible','cameras']);
 assert.ok(f.cls().contains('nautic-resume-attention'),'loading completion never acknowledges 1045');f.w.nauticAcknowledgeResume();assert.ok(f.cls().contains('nautic-resume-acknowledged'));
@@ -39,22 +39,25 @@ assert.equal(f.w.document.getElementById('nauticWelcomeRetry').hidden,false);f.w
 f.runDelay(35000);f.runDelay(1000);assert.equal(attempts,0,'no automatic retry');assert.equal(f.w.nauticStartupChartHidden,true);
 f.w.document.getElementById('nauticWelcomeRetry').click();assert.equal(attempts,1);f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);f.dom.window.close();
 f=fixture();f.preload();f.w.console.warn=()=>{};f.w.nauticDashboardResume=()=>{throw new Error('test camera startup failure');};f.w.nauticStartupChartState('ready');f.runDelay(1200);f.runDelay(0);assert.equal(f.w.document.getElementById('nauticStartupIntro'),null,'camera failure cannot strand a ready chart');f.dom.window.close();
-// Startup stages reflect existing events, not timers or simulated progress.
+// A single rotating status reflects pending operations, never accumulated.
 f=fixture();const stage=id=>f.w.document.getElementById('nauticStartup'+id).textContent;
-assert.equal(stage('Loading'),'Chargement de la carte…');assert.match(stage('Gps'),/recherche/);assert.match(stage('Ais'),/initialisation/);assert.match(stage('Cameras'),/après la carte/);
-f.w.nauticStartupStage('ais','gps');assert.match(stage('Ais'),/attente GPS/);
-f.w.dispatchEvent(new f.w.CustomEvent('nauticgpsfix',{detail:{lat:47,lon:2,acc:8,sourceTime:Date.now()}}));assert.match(stage('Gps'),/position reçue/);
-f.w.nauticStartupStage('ais','connecting');f.w.nauticStartupStage('weather','loading');assert.match(stage('Ais'),/connexion/);assert.match(stage('Weather'),/chargement/);
-f.w.nauticStartupStage('ais','active');f.w.nauticStartupStage('weather','failed');assert.match(stage('Ais'),/flux actif/);assert.match(stage('Weather'),/indisponible/);
-f.w.nauticStartupStage('ais','off');assert.match(stage('Ais'),/désactivé/);f.w.nauticStartupStage('ais','invented');assert.match(stage('Ais'),/désactivé/);
+const row=()=>f.w.document.getElementById('nauticWelcomeLoadingRow');
+assert.equal(stage('Loading'),'Chargement de la carte…');
+assert.equal(f.w.document.getElementById('nauticStartupStages'),null);
+f.advance(1250);assert.match(stage('Loading'),/GPS : recherche/);
+f.advance(1250);assert.match(stage('Loading'),/AIS : initialisation/);
+f.advance(1250);assert.match(stage('Loading'),/Météo : attente GPS/);
+f.w.nauticStartupStage('gps','ready');f.w.nauticStartupStage('ais','active');f.w.nauticStartupStage('weather','ready');
+assert.equal(stage('Loading'),'Chargement de la carte…');
+f.advance(2500);assert.equal(stage('Loading'),'Chargement de la carte…');
 f.w.nauticStartupChartState('ready');assert.equal(f.w.document.getElementById('nauticStartupIntro'),null);
-f.runDelay(1200);f.runDelay(0);f.w.nauticOpenWelcome();assert.equal(stage('Loading'),'Carte chargée');assert.equal(f.w.document.getElementById('nauticWelcomeMap').closest('.nautic-welcome-gallery').hidden,false);assert.match(stage('Cameras'),/lancement autorisé/);f.dom.window.close();
-console.log('PASS real, independent welcome stages, disabled AIS and deferred cameras');
+f.runDelay(1200);f.runDelay(0);f.w.nauticOpenWelcome();assert.equal(stage('Loading'),'');assert.equal(row().hidden,true);assert.equal(f.w.document.getElementById('nauticWelcomeMap').closest('.nautic-welcome-gallery').hidden,false);f.dom.window.close();
+console.log('PASS single alternating real pending status, hidden once loaded');
 // Default 10 seconds is measured from the displayed cover, not added to loading.
 f=fixture(undefined,null);f.preload();
-assert.equal(f.w.document.getElementById('nauticWelcomeMinimum').value,'10');
+assert.equal(f.w.document.getElementById('nauticWelcomeMinimum'),null);
 f.advance(4000);f.w.nauticStartupChartState('ready');
-assert.equal(stage('Loading'),'Carte chargée');assert.equal(f.w.nauticStartupChartHidden,true);
+assert.equal(stage('Loading'),'');assert.equal(row().hidden,true);assert.equal(f.w.nauticStartupChartHidden,true);
 f.advance(5999);assert.equal(f.w.nauticStartupChartHidden,true);
 f.advance(1);assert.equal(f.w.nauticStartupChartHidden,false);
 f.advance(1200);assert.deepEqual(f.calls,['map','visible','cameras']);
@@ -69,17 +72,14 @@ f.w.document.getElementById('nauticWelcomeMap').click();
 assert.equal(f.w.nauticStartupChartHidden,false);f.advance(10000);assert.deepEqual(f.calls,['map','visible','cameras']);f.dom.window.close();
 f=fixture(undefined,null);f.preload();f.advance(1000);f.w.nauticStartupChartState('ready');f.w.nauticWelcomeRaceChosen();
 assert.equal(f.w.nauticStartupChartHidden,false);f.dom.window.close();
-// The unobtrusive setting works during the current welcome and is saved locally.
-f=fixture(undefined,null);f.preload();f.advance(3000);f.w.nauticStartupChartState('ready');
-const select=f.w.document.getElementById('nauticWelcomeMinimum');select.value='5';select.dispatchEvent(new f.w.Event('change'));
+// The previous saved duration is preserved with no selector on the cover.
+f=fixture(undefined,5);f.preload();f.advance(3000);f.w.nauticStartupChartState('ready');
+assert.equal(f.w.document.getElementById('nauticWelcomeMinimum'),null);
 assert.equal(f.w.localStorage.getItem('cheersboat-welcome-minimum-v1'),'5');
 f.advance(1999);assert.equal(f.w.nauticStartupChartHidden,true);
 f.advance(1);assert.equal(f.w.nauticStartupChartHidden,false);
-f.w.nauticOpenWelcome();assert.equal(select.value,'5');f.advance(30000);assert.equal(f.w.nauticStartupChartHidden,true);f.dom.window.close();
-// Turning the minimum off releases an already ready map, and errors reveal immediately.
-f=fixture(undefined,30);f.preload();f.advance(1000);f.w.nauticStartupChartState('ready');
-const disable=f.w.document.getElementById('nauticWelcomeMinimum');disable.value='0';disable.dispatchEvent(new f.w.Event('change'));
-assert.equal(f.w.nauticStartupChartHidden,false);f.dom.window.close();
+f.w.nauticOpenWelcome();f.advance(30000);assert.equal(f.w.nauticStartupChartHidden,true);f.dom.window.close();
+// Errors reveal immediately despite an existing minimum duration.
 f=fixture(undefined,30);f.preload();f.advance(1000);f.w.nauticStartupChartState('failed');
 assert.equal(f.w.document.getElementById('nauticWelcomeRetry').hidden,false);assert.equal(f.w.nauticStartupCameraPending,false);f.dom.window.close();
 console.log('PASS optional welcome minimum, loading overlaps the pause, manual choices and errors bypass it, local preference saved');
@@ -97,7 +97,7 @@ f.dom.window.close();
 console.log('PASS no resource panel or resource query on welcome and manual reopening');
 (async()=>{const sav=fixture();const app=sav.w.document.createElement('div');app.id='app';app.className='nautic-sav-reveal';sav.w.document.body.append(app);sav.preload();sav.w.nauticStartupChartState('ready');assert.ok(sav.w.document.getElementById('nauticStartupIntro'),'do not interrupt a SAV capture');app.classList.remove('nautic-sav-reveal');await Promise.resolve();assert.equal(sav.w.document.getElementById('nauticStartupIntro'),null);sav.dom.window.close();console.log('PASS automatic readiness waits only for an active SAV capture and resumes when it ends');})().catch(error=>{console.error(error);process.exitCode=1;});
 const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
-assert.match(css,/nautic-welcome-brand\{position:absolute;top:50%;left:50%/);assert.match(css,/nautic-welcome-race\{[^}]*background:transparent/);
+assert.match(css,/nautic-welcome-brand\{position:relative;flex:1 1 auto/);assert.match(css,/nautic-welcome-race\{[^}]*background:transparent/);
 assert.match(css,/html\.nautic-resume-attention #nauticNavigationResume\{animation:/);
 assert.match(css,/html\.nautic-resume-acknowledged/);
 const vector=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');

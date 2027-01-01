@@ -138,3 +138,8 @@ Priorité suivante : conservation progressive des commerces/services déjà cons
 - Gradient sombre hors des heures éclairées aujourd'hui, ambre aux transitions, jaune au centre. Cas polaires et jour passant minuit traités séparément. Calcul local et mémo de position inchangés. Validation du rendu Android à la prochaine MAJ.
 
 - SAV #31 : six commandes principales du tableau de bord sur une seule rangée en portrait étroit, comme sur tablette. Bandeau de 94 à 118 px, carte bénéficiaire de l'espace libéré ; quantités/autonomie du carburant réparties sur plusieurs petites lignes, lancement du journal animé empilé sous le journal (44 px). Les actions, numéros et réglages restent inchangés. Vérification visuelle sur appareil nécessaire.
+
+## 01/01/2027 — accueil réorganisé
+- Partage centré au-dessus du logo, voilier animé par 32 images pré-calculées à partir du GLB interne (WebP transparent 176 Ko), fallback photo et respect de la réduction de mouvement. Pas de contexte 3D supplémentaire ni d'animation JS. Animation remplacée par l'image fixe lorsque le choix de navigation libère la couverture.
+- Galerie centrée, une seule ligne de chargement alternant entre opérations réelles en attente et masquée dès disponibilité de la carte. Diagnostics et veilles inchangés, échec et réessai conservés. Minimum de lecture existant conservé, saisie retirée de la couverture.
+- Enveloppe soleil au bas de l'accueil sur une largeur accrue, remplissage translucide seul, curseur à l'heure locale (actualisé à la minute, absent hors plage de l'axe annuel), horaires lever/coucher et extrêmes maintenus. Marée au-dessus lorsque disponible. Tests de fonctionnement local ; rendu Android à vérifier.

@@ -43,19 +43,26 @@
  }
  root.NauticSolarWelcome={mount(intro){
   const el=doc.createElement('section');el.id='nauticWelcomeSolar';el.setAttribute('data-no-i18n','');el.setAttribute('role','img');
-  el.innerHTML='<div class="solar-current"><span class="solar-rise"></span><span class="solar-set"></span></div><svg viewBox="0 0 360 64" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cheersboat-solar-light" x1="0%" y1="0%" x2="100%" y2="0%"></linearGradient></defs><path class="solar-area"/><path class="solar-curve" data-curve="solar-clock"/><g data-solar-event="rise"><line class="solar-today" y1="0"/><circle class="solar-point" data-point="rise" r="3.3"/></g><g data-solar-event="set"><line class="solar-today" y1="0"/><circle class="solar-point" data-point="set" r="3.3"/></g></svg><div class="solar-extremes"><span class="solar-earliest"></span><span class="solar-latest"></span></div><div class="solar-note" hidden></div>';
-  intro.prepend(el);
-  const select=s=>el.querySelector(s),rise=select('.solar-rise'),set=select('.solar-set'),current=select('.solar-current'),note=select('.solar-note'),svg=select('svg'),bounds=select('.solar-extremes'),gradient=select('linearGradient');
+  el.innerHTML='<div class="solar-current"><span class="solar-rise"></span><span class="solar-set"></span></div><svg viewBox="0 0 360 64" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cheersboat-solar-light" x1="0%" y1="0%" x2="100%" y2="0%"></linearGradient></defs><path class="solar-area" data-curve="solar-clock"/><g data-solar-event="rise"><line class="solar-today" y1="0"/><circle class="solar-point" data-point="rise" r="3.3"/></g><g data-solar-event="set"><line class="solar-today" y1="0"/><circle class="solar-point" data-point="set" r="3.3"/></g><path class="solar-clock-cursor" d="M-3.5 -6 L3.5 -6 L0 0 Z"/></svg><div class="solar-extremes"><span class="solar-earliest"></span><span class="solar-latest"></span></div><div class="solar-note" hidden></div>';
+  intro.append(el);
+  const select=s=>el.querySelector(s),rise=select('.solar-rise'),set=select('.solar-set'),current=select('.solar-current'),note=select('.solar-note'),svg=select('svg'),bounds=select('.solar-extremes'),gradient=select('linearGradient'),cursor=select('.solar-clock-cursor');
   const tr=s=>root.NauticCatalog?.uiText(s)||s;
   let remembered=null,latest=null,visible=false,timer=0,yearKey='',renderKey='',year=[],plot=null;
   try{const saved=JSON.parse(root.localStorage.getItem(key));if(api.validFix(saved))remembered=grid(saved);}catch(_){}
   function fresh(now){return latest&&now-latest.sourceTime<=30000&&latest.sourceTime<=now+5000;}
+  function updateClock(now){
+   if(!plot){cursor.style.display='none';return;}
+   const minute=now.getHours()*60+now.getMinutes();
+   // Outside the annual hour axis there is no honest cursor position.
+   cursor.style.display=minute<plot.min||minute>plot.max?'none':'';
+   cursor.setAttribute('transform','translate('+plot.x(minute).toFixed(2)+' '+plot.y(minute).toFixed(2)+')');
+  }
   function refresh(){
    if(!visible)return;
    const now=new Date(),today=api.solarDayIndex(now),language=root.NauticCatalog?.language?.()||'fr',isFresh=!!fresh(now.getTime()),fix=latest?grid(latest):remembered;
    const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||String(now.getTimezoneOffset());
    const annualKey=fix?[now.getFullYear(),fix.lat,fix.lon,zone].join(':'):'';
-   const nextKey=[annualKey,today,language,isFresh].join('|');if(nextKey===renderKey)return;renderKey=nextKey;
+   const nextKey=[annualKey,today,language,isFresh].join('|');if(nextKey===renderKey){updateClock(now);return;}renderKey=nextKey;
    const localDate=new Intl.DateTimeFormat(language,{day:'numeric',month:'short'}).format(now);
    if(!fix){
     current.hidden=true;bounds.hidden=true;note.hidden=false;note.textContent=tr('Soleil : attente GPS');svg.style.display='none';
@@ -64,11 +71,10 @@
    if(annualKey!==yearKey){
     year=api.solarYear(now.getFullYear(),fix);yearKey=annualKey;
     plot=geometry(year);
-    select('[data-curve="solar-clock"]').setAttribute('d',plot.d);
     select('.solar-area').setAttribute('d',plot.area);
    }
    const value=year[today];if(!value||!plot)return;
-   svg.style.display='block';bounds.hidden=false;
+   svg.style.display='block';bounds.hidden=false;updateClock(now);
    select('.solar-earliest').textContent=clock(plot.min);select('.solar-latest').textContent=clock(plot.max);
    current.hidden=value.state!=='normal';
    let riseX=0,setX=0;
@@ -96,7 +102,7 @@
    note.hidden=!note.textContent;
    el.setAttribute('aria-label',[tr('Lever')+' / '+tr('Coucher'),localDate,tr('Lever')+' '+clock(value.rise),tr('Coucher')+' '+clock(value.set),note.textContent||tr('Heures locales estimées')].join(' · '));
   }
-  function tick(){timer=0;if(!visible)return;refresh();timer=root.setTimeout(tick,60000);}
+  function tick(){timer=0;if(!visible)return;refresh();timer=root.setTimeout(tick,Math.max(100,60000-Date.now()%60000));}
   root.addEventListener('nauticgpsfix',e=>{
    const p=e.detail,now=Date.now();if(!api.validFix(p)||!Number.isFinite(p.sourceTime)||p.sourceTime>now+5000||now-p.sourceTime>30000||!Number.isFinite(p.acc)||p.acc<0||p.acc>5000)return;
    const next=grid(p),changed=!same(next,latest&&grid(latest)),wasFresh=fresh(now);latest=p;
