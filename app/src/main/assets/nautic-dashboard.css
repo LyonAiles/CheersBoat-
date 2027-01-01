@@ -1477,3 +1477,18 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 #mapBoat[data-moored] #mapBoatMooring{display:block;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--moored-unrotate,0deg)) translateY(-42px)}
 .nautic-ais-map-marker[data-moored-label]::after{content:attr(data-moored-label);left:50%;top:0;transform:translate(-50%,-100%)}
 html.nautic-flight-priority.nautic-orbit-visible #mapWrap>#mapBoat:not([hidden]){display:block!important}
+
+/* The captain's cabin is an edge-to-edge surface, not an ordinary safe-area popup. */
+html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logbook-layout{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;
+ min-width:100vw!important;min-height:100dvh!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;
+}
+#dialog.nautic-logbook-layout #dialogContent{z-index:102}
+#dialog.nautic-logbook-layout .logbook-stage{inset:0;pointer-events:none}
+#dialog.nautic-logbook-layout .logbook-stage.logbook-interacting{pointer-events:auto}
+#dialog.nautic-logbook-layout .logbook-object{width:calc(min(23vw,17dvh) * var(--logbook-scale,1));pointer-events:auto}
+#dialog.nautic-logbook-layout .logbook-reserve{height:13%;width:25%}
+.logbook-resize-handle{display:none;position:absolute;left:0;bottom:0;width:28px;height:28px;border:1px solid #e6c287;border-radius:50%;background:#342419dd;color:#ffdf9a;touch-action:none;cursor:nesw-resize;place-items:center;box-shadow:0 2px 6px #0007;font:bold 20px/1 system-ui,sans-serif}
+.logbook-resize-handle::after{content:'↙';pointer-events:none}
+.logbook-selected .logbook-resize-handle{display:grid}
+@media(orientation:landscape){#dialog.nautic-logbook-layout .logbook-object{width:calc(min(23vw,16dvh) * var(--logbook-scale,1))}}
