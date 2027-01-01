@@ -79,6 +79,13 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
   assert.equal(monitor.takeRecords().length,0,'unchanged live data is not re-written');
  }
  monitor.disconnect();w.NauticCatalog.setLanguage('fr');
+ // SAFETY/SAV #31: the narrow portrait band has six columns and a single
+ // row, including when central expansion is active. The replay button is
+ // no longer laid across the journal's icon/label.
+ const dashboardCSS=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
+ assert.match(dashboardCSS,/@media\(orientation:portrait\) and \(max-width:480px\)\{\s*#app \.left\{grid-template-columns:repeat\(6,minmax\(0,1fr\)\)!important;grid-template-rows:minmax\(0,1fr\)!important/);
+ assert.doesNotMatch(dashboardCSS,/#app \.left\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important;grid-template-rows:repeat\(2/);
+ assert.match(dashboardCSS,/#app \.left>#logCard #postcardLiveTest\{position:static;transform:none;[^}]*height:44px;min-height:44px/);
  // Verify the actual CSS track formulas, at ordinary and larger spacing.
  const layout=w.NauticCentralLayout,evalTrack=(form,height)=>{
   const m=form.match(/^calc\(([\d.]+)% ([+-]) ([\d.]+)px\)$/);

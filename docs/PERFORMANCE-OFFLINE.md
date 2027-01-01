@@ -132,3 +132,9 @@ Ne pas monopoliser le réseau navire ni le démarrage : téléchargements segmen
 | AIS, météo, VNF/EuRIS, échanges communautaires | Historiques et archives distingués des flux ; matériel caméra/sonde par réseau local. | Maintenir sources et alertes, afficher âge/indisponibilité ; pas de substitution par données anciennes. |
 
 Priorité suivante : conservation progressive des commerces/services déjà consultés, puis reprise des archives cartographiques et itinéraires consultés. Aucun enrichissement de ces domaines n'est annoncé comme réalisé dans ce lot. Sources : référentiel postal https://www.data.gouv.fr/datasets/base-officielle-des-codes-postaux ; catalogue projet https://github.com/LyonAiles/CheersBoat-/blob/race-catalog/catalog.json ; conditions cartographiques https://openfreemap.org/terms/.
+
+## 01/01/2027 — accueil, enveloppe horaire solaire
+- Remplacer l'axe des dates par l'amplitude des heures locales de l'année : lever le plus précoce en bas à gauche, coucher le plus tardif en bas à droite. Enveloppe en cloche, deux repères positionnés à leurs heures réelles du jour. Les flancs représentent visuellement les plages saisonnières de lever/coucher ; la hauteur n'est pas une mesure de rayonnement. Pas de mois, ni de légende additionnelle.
+- Gradient sombre hors des heures éclairées aujourd'hui, ambre aux transitions, jaune au centre. Cas polaires et jour passant minuit traités séparément. Calcul local et mémo de position inchangés. Validation du rendu Android à la prochaine MAJ.
+
+- SAV #31 : six commandes principales du tableau de bord sur une seule rangée en portrait étroit, comme sur tablette. Bandeau de 94 à 118 px, carte bénéficiaire de l'espace libéré ; quantités/autonomie du carburant réparties sur plusieurs petites lignes, lancement du journal animé empilé sous le journal (44 px). Les actions, numéros et réglages restent inchangés. Vérification visuelle sur appareil nécessaire.
