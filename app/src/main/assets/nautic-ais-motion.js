@@ -130,7 +130,7 @@
  }
  // Display-only mooring estimate: the measured point, tracks and safety
  // calculations are never changed. Work in a small local metric plane.
- function mooredPlacement(p,geometries,{accuracy,beam,length,heading,referenceHeading,stationary}={}){
+ function mooredPlacement(p,geometries,{accuracy,beam,length,heading,referenceHeading,stationary,allowAligned=false}={}){
   if(!stationary||!C.valid(p)||!Number.isFinite(accuracy)||accuracy<.5||accuracy>15||!Number.isFinite(beam)||beam<.5||beam>25||!Number.isFinite(length)||length<beam||length>150)return null;
   const scale=111195,lonScale=scale*Math.cos(rad(p.lat));if(lonScale<10000)return null;
   const local=c=>[(c[0]-p.lon)*lonScale,(c[1]-p.lat)*scale];
@@ -148,23 +148,27 @@
    return true;
   };
   const known=Number.isFinite(heading);
-  if(inWater([0,0])&&known&&fits([0,0],heading))return null;
+  if(!allowAligned&&inWater([0,0])&&known&&fits([0,0],heading))return null;
   // Do not relocate a point in the middle of a body of water: candidate
   // shoreline segments must lie within the reported accuracy radius.
   const edges=[];
   for(const poly of polygons)for(const ring of poly)for(let i=1;i<ring.length;i++){
    const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l<.5)continue;
    const t=Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dy)/(l*l))),x=a[0]+t*dx,y=a[1]+t*dy,d=Math.hypot(x,y);
-   if(d<=accuracy)edges.push({x,y,d,dx:dx/l,dy:dy/l,course:(Math.atan2(dx,dy)*180/Math.PI+360)%360});
+   if(d<=Math.max(accuracy,allowAligned?beam/2+3:0))edges.push({x,y,d,dx:dx/l,dy:dy/l,course:(Math.atan2(dx,dy)*180/Math.PI+360)%360});
   }
   edges.sort((a,b)=>a.d-b.d);let best=null;
   for(const e of edges.slice(0,8)){
+   const sides=[-1,1].filter(side=>inWater([e.x+side*e.dy*.35,e.y-side*e.dx*.35]));
+   if(sides.length!==1)continue; // a tile seam joining two water polygons is not a bank
    let course=known?heading:e.course;
    if(!known&&Number.isFinite(referenceHeading)&&angle(course+180,referenceHeading)<angle(course,referenceHeading))course=(course+180)%360;
-   if(inWater([0,0])&&fits([0,0],course))return null;
-   for(const side of [-1,1]){
+   if(inWater([0,0])&&fits([0,0],course)){
+    if(allowAligned&&e.d<=beam/2+3&&Math.min(angle(course,e.course),angle(course,e.course+180))<=25)return {lat:p.lat,lon:p.lon,shift:0,course,estimated:true};
+    return null;
+   }
+   for(const side of sides){
     // Confirm which side is water before trying to fit the hull.
-    if(!inWater([e.x+side*e.dy*.35,e.y-side*e.dx*.35]))continue;
     for(let d=Math.max(.5,beam/2+.25);d<=accuracy+e.d;d+=.5){
      const x=e.x+side*e.dy*d,y=e.y-side*e.dx*d,shift=Math.hypot(x,y);
      if(shift>accuracy+.001||best&&shift>=best.shift)continue;
@@ -174,6 +178,41 @@
    }
   }
   return best&&best.shift>=.25?best:null;
+ }
+ // The lock is only a display hypothesis; never mutate received positions.
+ // A single bad fix must neither move the boat nor revoke the mooring.
+ function mooringMemory({limit=64,retention=300000,threshold=20,maxAge=120000}={}){
+  const entries=new Map();
+  function prune(now){for(const [id,e] of entries)if(now-e.seen>retention)entries.delete(id);}
+  function update(id,fix,find,now=Date.now()){
+   const stamp=fix?.time;
+   if(!C.valid(fix)||!Number.isFinite(stamp)||stamp>now+5000||now-stamp>maxAge)return null;
+   let e=entries.get(id);
+   if(e&&now-e.seen>retention){entries.delete(id);e=null;}
+   if(e?.placement){
+    if(stamp>e.seen){
+     e.seen=stamp;
+     const d=C.distance(e.placement,fix);
+     if(d<threshold)e.outside=null;
+     else if((Number.isFinite(fix.accuracy)&&fix.accuracy>0&&fix.accuracy<=20)||Number.isFinite(fix.speed)&&fix.speed>=1.5){
+      const course=bearing(e.placement,fix);
+      if(e.outside&&stamp-e.outside.time>=1000&&angle(course,e.outside.course)<=60){
+       entries.set(id,{seen:stamp,releasedUntil:stamp+15000});return null;
+      }
+      if(!e.outside||angle(course,e.outside.course)>60)e.outside={time:stamp,course};
+     }else e.outside=null;
+    }
+    return {...e.placement,shift:C.distance(e.placement,fix),moored:true};
+   }
+   if(e&&stamp<=e.releasedUntil)return null;
+   const candidate=find?.();
+   if(!C.valid(candidate)||!Number.isFinite(candidate.course))return null;
+   if(entries.size>=limit&&!entries.has(id)){prune(now);if(entries.size>=limit)return null;}
+   const placement={lat:candidate.lat,lon:candidate.lon,course:candidate.course,estimated:true};
+   entries.set(id,{placement,seen:stamp,outside:null});
+   return {...placement,shift:C.distance(placement,fix),moored:true};
+  }
+  return {update,prune};
  }
  function rearTrace(r,prediction,now,maxBudget=150){const age=Math.max(0,(now-(r.receivedAt??now))/1000),forward=prediction?.path?.reduce((sum,p,i,a)=>sum+(i?C.distance(a[i-1],p):0),0)||0,budget=Math.min(maxBudget,Math.max(0,150-forward));if(age>=60||budget<1)return [];
   const history=[...(r.history||[]),r.previous].filter(C.valid),points=[];for(const p of history)if(!points.length||C.distance(points.at(-1),p)>.1)points.push({lat:p.lat,lon:p.lon});points.push({lat:r.lat,lon:r.lon});
@@ -196,5 +235,5 @@
   prune(now){for(const [id,s]of states)if(now-s.seen>300000)states.delete(id);},
   clear(){states.clear();}
  };}
- const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,hullProjection,hullCourse,measure,visualMeasure,visualProjection,shoreDistance,mooredPlacement,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
+ const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,hullProjection,hullCourse,measure,visualMeasure,visualProjection,shoreDistance,mooredPlacement,mooringMemory,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
 })(globalThis);

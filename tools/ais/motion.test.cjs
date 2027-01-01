@@ -91,3 +91,48 @@ assert.equal(M.mooredPlacement(moor,[{type:'Polygon',coordinates:[rect(2,-100,5,
 assert.equal(M.mooredPlacement(moor,[{type:'Polygon',coordinates:[rect(-30,-100,30,100)]}],fit),null,'open water already plausible');
 assert.equal(M.mooredPlacement(moor,[{type:'Polygon',coordinates:[rect(2,-100,30,100),rect(2.1,-15,29,15)]}],fit),null,'island or hole blocks adjustment');
 console.log('PASS stationary near-bank graphical estimate respects accuracy, dimensions, heading, raw data and polygon holes');
+
+// A berth is a temporary illustration, not a repeatedly inferred raw position.
+const latch=M.mooringMemory(),t0=Date.now(),berth={...adjusted},fixAt=(x,y,time,accuracy=8,speed=0)=>{const [lon,lat]=xy(x,y);return {lat,lon,time,accuracy,speed};};
+let searches=0;const locate=()=>{searches++;return berth;};
+const locked=latch.update('own',fixAt(0,0,t0),locate,t0);
+assert.ok(locked.moored);assert.equal(searches,1);
+for(const [x,y,t] of [[-5,0,1000],[1,8,2000],[-8,-10,3000],[0,0,4000]]){
+ const q=latch.update('own',fixAt(x,y,t0+t),locate,t0+t);
+ assert.equal(q.lon,locked.lon);assert.equal(q.lat,locked.lat);assert.equal(q.course,locked.course);
+}
+assert.equal(searches,1,'no repeated shoreline search after mooring');
+const drift=fixAt(0,28,t0+5000);
+assert.ok(latch.update('own',drift,locate,t0+5000).moored);
+assert.ok(latch.update('own',drift,locate,t0+6500).moored,'same fix replay is not a departure');
+assert.ok(latch.update('own',fixAt(0,-29,t0+7000),locate,t0+7000).moored,'opposed jump not coherent');
+assert.ok(latch.update('own',fixAt(0,2,t0+8000),locate,t0+8000).moored,'return inside threshold resets candidate');
+assert.ok(latch.update('own',fixAt(0,35,t0+9000,35),locate,t0+9000).moored,'uncertain fix cannot release');
+assert.ok(latch.update('own',fixAt(4,26,t0+10000,7,2),locate,t0+10000).moored);
+assert.equal(latch.update('own',fixAt(4,31,t0+12000,7,3),locate,t0+12000),null,'two coherent independent GPS positions beyond 20m release mooring');
+assert.equal(latch.update('own',fixAt(4,31,t0+12000),locate,t0+13000),null,'no immediate relatch');
+assert.equal(searches,1);
+assert.ok(latch.update('ais-other',fixAt(0,0,t0+13000),locate,t0+13000).moored,'separate vessel ID');
+assert.equal(latch.update('ais-other',fixAt(0,0,t0+13000),locate,t0+500000),null,'expired AIS fix not represented as current');
+const already=fixAt(5,0,t0);
+const aligned=M.mooredPlacement(already,[shore],{...fit,heading:0,allowAligned:true});
+assert.ok(aligned&&aligned.shift===0,'already well aligned and close to bank can also be held');
+assert.equal(M.mooredPlacement(fixAt(15,0,t0),[shore],{...fit,heading:0,allowAligned:true}),null,'no mooring guess far from bank');
+console.log('PASS stable mooring memory, coherent distinct fixes, threshold, freshness, per-vessel lock and already aligned boat');
+{
+ const fs=require('node:fs'),vm=require('node:vm');const source=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
+ const ctx={window:{NauticAISMotion:M},vector:{},Date:{now:()=>t0+12000}};
+ vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf(' const dockCache=new WeakMap();'),source.indexOf(' function paintAISMarkers(){')),ctx);
+ let count=0;ctx.chartMooring=()=>{count++;return berth;};
+ const ais=(x,y,time,stable=true)=>({...fixAt(x,y,time),id:'227123456',stationary:stable,dockDistance:2000,dockTime:time,dockAccuracy:stable?8:null,dockFixAccuracy:8,dockSpeed:stable?0:3});
+ const first=ais(0,0,t0),display=ctx.dockAISPoint(first);assert.ok(display.moored);assert.equal(count,1);
+ const next=ais(-3,6,t0+2000,false),held=ctx.dockAISPoint(next);
+ assert.equal(held.lon,display.lon);assert.equal(held.lat,display.lat);assert.equal(held.stationary,true);
+ assert.equal(held.rawPoint.lon,next.lon);assert.equal(held.rawPoint.lat,next.lat);assert.equal(next.stationary,false);
+ assert.equal(count,1);
+ assert.ok(ctx.dockAISPoint(ais(4,28,t0+5000,false)).moored);
+ assert.equal(ctx.dockAISPoint(ais(4,35,t0+7000,false)).moored,undefined);
+ assert.equal(ctx.dockAISPoint({...ais(0,0,t0+8000),remote:true}).moored,undefined);
+ assert.equal(ctx.dockAISPoint({...ais(0,0,t0+8000),raceSailboat:true}).moored,undefined);
+}
+console.log('PASS AIS display bridge preserves received coordinates, holds the individual mooring and excludes remote/race vessels');

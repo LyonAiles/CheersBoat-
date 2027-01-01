@@ -182,3 +182,20 @@ assert.equal(updates[0].p.cargo3D.length,13.4);
 context.heading=null;vm.runInContext('positionBoat()',context);assert.equal(updates.at(-1).p.hullCourse,null);
 context.latest={...fix,t:Date.now()-40000};vm.runInContext('positionBoat()',context);assert.equal(boat.hidden,true);assert.equal(updates.at(-1),null);
 console.log('PASS actual GPS display bridge, stationary/unknown heading, stale-fix invalidation');
+
+// Integrate the actual own-boat display bridge, with a moving camera/GPS fix.
+const moorMotion=require('../../app/src/main/assets/nautic-ais-motion.js'),moorCore=require('../../app/src/main/assets/nautic-ais-core.js');
+let clock=Date.now(),shoreSearches=0;
+const origin={lat:47,lon:2},dock={...moorMotion.advance(origin,90,4),course:0};
+const ownBoat={hidden:true,dataset:{},style:{setProperty(k,v){this[k]=v}}},badge={dataset:{}};
+const pos=(x,acc=8)=>({...moorMotion.advance(origin,90,x),acc,t:clock,speed:0});
+const dockEngine={...engine,project:([lon,lat])=>({x:150+(lon-origin.lon)*75000,y:400+(lat-origin.lat)*100000})};
+const lockedCtx={...context,window:{...context.window,NauticAISMotion:moorMotion},Date:{now:()=>clock},vector:dockEngine,latest:pos(0),stableFix:pos(0),speed:0,heading:50,chartDistance:moorCore.distance,chartMooring:()=>{shoreSearches++;return dock;},mooringLabel:()=> '≈ Amarré',$:id=>id==='mapBoat'?ownBoat:id==='mapGps'?badge:fallback};
+vm.createContext(lockedCtx);vm.runInContext(ownCode+'\npositionBoat();',lockedCtx);
+assert.equal(ownBoat.dataset.moored,'true');assert.equal(shoreSearches,1);
+const savedX=ownBoat.style.left,savedY=ownBoat.style.top;
+clock+=2000;lockedCtx.latest=lockedCtx.stableFix=pos(-7);vm.runInContext('positionBoat()',lockedCtx);
+assert.equal(ownBoat.style.left,savedX);assert.equal(ownBoat.style.top,savedY);assert.equal(shoreSearches,1);
+clock+=2000;lockedCtx.latest=lockedCtx.stableFix=pos(30);vm.runInContext('positionBoat()',lockedCtx);assert.equal(ownBoat.dataset.moored,'true');
+clock+=2000;lockedCtx.latest=lockedCtx.stableFix=pos(34);vm.runInContext('positionBoat()',lockedCtx);assert.equal(ownBoat.dataset.moored,undefined);
+console.log('PASS actual docked own vessel remains at the cartographic berth through GPS drift and releases on confirmed displacement');
