@@ -1,4 +1,4 @@
-/* Annual solar clock envelope, offline. Two markers give today's local times. */
+/* Seasonal solar clock envelope calculated from the year, entirely offline. */
 (function(root){
  const api=root.NauticDayNight,doc=root.document;if(!api||!doc)return;
  const key='cheersboat-solar-position-v1',W=360,H=64,pad=5;
@@ -6,10 +6,10 @@
  const same=(a,b)=>a&&b&&a.lat===b.lat&&a.lon===b.lon;
  const clock=t=>!Number.isFinite(t)?'—':String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
  // The axis is elapsed solar minutes on either side of local solar noon.
- // The annual maximum half-day determines both ends; legal time never
- // changes the geometry, even when the device switches clocks.
- function geometry(year){
-  const halves=year.map(v=>v?.halfDayMinutes).filter(Number.isFinite);
+ // Both ends use the longest half-day in the currently selected civil-time
+ // period. The centre and every position remain solar, never wall-clock based.
+ function geometry(period){
+  const halves=period.map(v=>v?.halfDayMinutes).filter(Number.isFinite);
   const extent=Math.max(1,...halves),inner=halves.length?Math.min(...halves):0;
   const min=-extent,max=extent,range=2*extent;
   const fraction=t=>Math.max(0,Math.min(1,(t-min)/range)),x=t=>pad+(W-2*pad)*fraction(t);
@@ -27,16 +27,26 @@
   const d=times.map((t,i)=>(i?'L':'M')+x(t).toFixed(2)+' '+y(t).toFixed(2)).join(' ');
   return {d,area:d+' L'+(W-pad)+' '+(H-pad)+' L'+pad+' '+(H-pad)+' Z',min,max,x,y,fraction};
  }
- // Show the season of the device's civil time without using it for the plot.
+ // Select real event times from dates using this offset. The seasonal
+ // extremes need not occur on the same date (e.g. June sunrise vs sunset).
+ function seasonalScale(year,offset){
+  const matching=year.filter(v=>Number.isFinite(v?.solarNoonMs)&&new Date(v.solarNoonMs).getTimezoneOffset()===offset);
+  const period=matching.length?matching:year;
+  const normal=period.filter(v=>Number.isFinite(v?.rise)&&Number.isFinite(v?.set));
+  // There is no ordinary clock-hour endpoint if daylight lasts all day
+  // or crosses civil midnight. Don't invent a seasonal hour in those cases.
+  const comparable=normal.length&&!period.some(v=>v?.state==='day')&&!normal.some(v=>v.rise>=v.set);
+  return {plot:geometry(period),earliest:comparable?Math.min(...normal.map(v=>v.rise)):null,latest:comparable?Math.max(...normal.map(v=>v.set)):null};
+ }
+ // Show the season of the device's civil time.
  function timeMode(date){
   const offsets=Array.from({length:12},(_,i)=>new Date(date.getFullYear(),i,15,12).getTimezoneOffset());
   const standard=Math.max(...offsets);
   return Math.min(...offsets)===standard?'Heure locale':date.getTimezoneOffset()<standard?"Heure d’été":"Heure d’hiver";
  }
- // This is the scale in today's legal time regime, not the clock offset
- // which happened to be in force at a solstice months away.
- function scaleClock(noonMs,relativeMinutes,offset){
-  const minutes=Math.round(noonMs/60000+relativeMinutes)-offset;
+ // Convert the actual solar noon instant for the accessibility summary.
+ function noonClock(noonMs){
+  const minutes=Math.round(noonMs/60000)-new Date(noonMs).getTimezoneOffset();
   return clock((minutes%1440+1440)%1440);
  }
  // Show actual sunshine for today, with an amber dawn/dusk and a yellow
@@ -55,7 +65,7 @@
   intro.append(el);
   const select=s=>el.querySelector(s),rise=select('.solar-rise'),set=select('.solar-set'),current=select('.solar-current'),note=select('.solar-note'),svg=select('svg'),bounds=select('.solar-extremes'),gradient=select('linearGradient'),cursor=select('.solar-clock-cursor');
   const tr=s=>root.NauticCatalog?.uiText(s)||s;
-  let remembered=null,latest=null,visible=false,timer=0,yearKey='',renderKey='',year=[],plot=null,todayValue=null;
+  let remembered=null,latest=null,visible=false,timer=0,yearKey='',renderKey='',year=[],seasonalPlots=new Map(),plot=null,todayValue=null;
   try{const saved=JSON.parse(root.localStorage.getItem(key));if(api.validFix(saved))remembered=grid(saved);}catch(_){}
   function fresh(now){return latest&&now-latest.sourceTime<=30000&&latest.sourceTime<=now+5000;}
   function updateClock(now){
@@ -63,7 +73,7 @@
    const elapsed=(now.getTime()-todayValue.solarNoonMs)/60000;
    // Also handle a solar day that crosses midnight in the device's time zone.
    const minute=((elapsed+720)%1440+1440)%1440-720;
-   // Outside the annual solar interval there is no honest cursor position.
+   // Outside the seasonal solar interval there is no honest cursor position.
    cursor.style.display=minute<plot.min||minute>plot.max?'none':'';
    cursor.setAttribute('transform','translate('+plot.x(minute).toFixed(2)+' '+plot.y(minute).toFixed(2)+')');
   }
@@ -80,15 +90,18 @@
     el.setAttribute('aria-label',note.textContent);return;
    }
    if(annualKey!==yearKey){
-    year=api.solarYear(now.getFullYear(),fix);yearKey=annualKey;
-    plot=geometry(year);
-    select('.solar-area').setAttribute('d',plot.area);
+    year=api.solarYear(now.getFullYear(),fix);yearKey=annualKey;seasonalPlots.clear();plot=null;
+   }
+   const value=year[today];if(!value)return;
+   let season=seasonalPlots.get(offset);
+   if(!season){season=seasonalScale(year,offset);seasonalPlots.set(offset,season);}
+   if(plot!==season.plot){
+    plot=season.plot;select('.solar-area').setAttribute('d',plot.area);
     const noon=select('[data-point=noon]');noon.setAttribute('cx',plot.x(0));noon.setAttribute('cy',plot.y(0));
    }
-   const value=year[today];if(!value||!plot)return;
    todayValue=value;svg.style.display='block';bounds.hidden=false;updateClock(now);
-   select('.solar-earliest').textContent=scaleClock(value.solarNoonMs,plot.min,offset);
-   select('.solar-latest').textContent=scaleClock(value.solarNoonMs,plot.max,offset);
+   select('.solar-earliest').textContent=clock(season.earliest);
+   select('.solar-latest').textContent=clock(season.latest);
    const mode=tr(timeMode(now));select('.solar-time-mode').textContent=mode;
    current.hidden=value.state!=='normal';
    let riseX=0,setX=0;
@@ -115,7 +128,7 @@
    const polar=value.state==='day'?tr('Jour polaire'):value.state==='night'?tr('Nuit polaire'):'';
    note.textContent=[polar,isFresh?'':tr('Dernière position GPS · heures estimées')].filter(Boolean).join(' · ');
    note.hidden=!note.textContent;
-   el.setAttribute('aria-label',[tr('Lever')+' / '+tr('Coucher'),localDate,tr('Lever')+' '+clock(value.rise),tr('Coucher')+' '+clock(value.set),tr('Midi solaire')+' '+scaleClock(value.solarNoonMs,0,new Date(value.solarNoonMs).getTimezoneOffset()),mode,note.textContent||tr('Heures locales estimées')].join(' · '));
+   el.setAttribute('aria-label',[tr('Lever')+' / '+tr('Coucher'),localDate,tr('Lever')+' '+clock(value.rise),tr('Coucher')+' '+clock(value.set),tr('Midi solaire')+' '+noonClock(value.solarNoonMs),mode,note.textContent||tr('Heures locales estimées')].join(' · '));
   }
   function tick(){timer=0;if(!visible)return;refresh();timer=root.setTimeout(tick,Math.max(100,60000-Date.now()%60000));}
   root.addEventListener('nauticgpsfix',e=>{

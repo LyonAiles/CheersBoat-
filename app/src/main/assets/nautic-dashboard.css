@@ -1400,6 +1400,7 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 #mapWrap #nauticWelcomeSolar svg .solar-point{fill:#fff4d7;stroke:#e6c77e;stroke-width:1.2px;vector-effect:non-scaling-stroke}
 #mapWrap #nauticWelcomeSolar svg .solar-noon{fill:#fff4d7;stroke:none}
 #mapWrap #nauticWelcomeSolar .solar-extremes{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:0 1.4%;font-size:.87em;color:#bedce2;font-variant-numeric:tabular-nums}
+#mapWrap #nauticWelcomeSolar .solar-earliest{text-align:left}
 #mapWrap #nauticWelcomeSolar .solar-time-mode{text-align:center}
 #mapWrap #nauticWelcomeSolar .solar-latest{text-align:right}
 #mapWrap #nauticWelcomeSolar .solar-note{font-size:.87em;color:#bedce2;margin-top:2px}
