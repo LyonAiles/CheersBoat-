@@ -20,6 +20,9 @@ try{
  api.setTransparency(0,'green');assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);assert.equal(api.getTransparency(),50);assert.equal(api.getTransparency('light'),40);
  assert.ok(host.classList.contains('nautic-water-only'));assert.ok(!calls.some(c=>c[0]==='building'));
  api.detach(map);assert.equal(host.classList.contains('nautic-water-only'),false);assert.equal(api.attach(map,host),true);assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);
+ api.setOverview(true);assert.equal(host.classList.contains('nautic-water-only'),false,'no SVG mask during globe exploration');assert.equal(api.getTransparency(),50);
+ api.setOverview(false);assert.equal(host.classList.contains('nautic-water-only'),true,'detailed view restores remembered settings');
+
 
  // Individual palette colours preserve the underlying expression structure,
  // never modify Nautic overlays, and remain independent across styles.

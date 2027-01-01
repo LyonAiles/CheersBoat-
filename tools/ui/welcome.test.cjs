@@ -144,3 +144,9 @@ vm.createContext(readCameraContext);vm.runInContext(vector.slice(vector.indexOf(
 assert.equal(readCameraContext.rememberedChartView(),null);readCameraContext.rememberChartView();assert.equal(readCameraContext.rememberedChartView().center.lat,47.59);assert.equal(readCameraContext.rememberedChartView().zoom,16);
 readCameraContext.saved='{"lat":999,"lon":2,"zoom":16}';assert.equal(readCameraContext.rememberedChartView(),null);
 console.log('PASS remembered chart view is bounded and separate from live GPS');
+
+// Clicking Map after coming home from a race must exit its context.
+f=fixture();f.preload();f.w.nauticStartupChartState('ready');f.w.nauticOpenWelcome();let raceReturns=0;
+f.w.nauticReturnFromRace=()=>{raceReturns++;return true;};
+f.w.document.getElementById('nauticWelcomeMap').click();assert.equal(raceReturns,1);
+f.dom.window.close();console.log('PASS welcome Map exits race context');

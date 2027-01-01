@@ -75,8 +75,15 @@ try{
  const oldView={center:{lat:47.2,lng:-1.5},zoom:11,bearing:43,pitch:55};let startedView=null,detached=false,removed=false;
  const oldVector={getCenter:()=>oldView.center,getZoom:()=>oldView.zoom,getBearing:()=>oldView.bearing,getPitch:()=>oldView.pitch,remove:()=>{removed=true},getLayer:()=>null};
  const styleTest={chartPack:null,vectorLocal:false,localNotice:{hidden:true},vectorSatellite:false,chartProjection:()=>styleTest.options.mapProjection,globeOverviewPending:false,startupGlobe:false,applyGlobe(){},syncGlobeOverlays(){},options:{},vector:oldVector,vectorPalette:'liberty',palette:v=>['liberty','bright','positron','dark','fiord'].includes(v)?v:'liberty',lastQuery:0,signButton:{},signs:[],navigationMapEngine:v=>v,request:0,failed:false,active:true,host:{style:{}},$:()=>({style:{}}),window:{nauticWaterOnly:{detach:m=>{assert.equal(m,oldVector);detached=true}}},start:view=>{startedView=view},lastCamera:null,lastRender:'',renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){}};
- vm.createContext(styleTest);vm.runInContext(s.slice(s.indexOf(' function signsEnabled()'),s.indexOf(' function mapWorks()')),styleTest);vm.runInContext(s.slice(s.indexOf(' function settings(next,preferOnline=false)'),s.indexOf(' window.nauticApplyNavigation=settings;')),styleTest);
+ styleTest.flightHighProjection=false;vm.createContext(styleTest);vm.runInContext(s.slice(s.indexOf(' function desiredChartPalette('),s.indexOf(' function flushDeferredPalette(')),styleTest);vm.runInContext(s.slice(s.indexOf(' function signsEnabled()'),s.indexOf(' function mapWorks()')),styleTest);vm.runInContext(s.slice(s.indexOf(' function settings(next,preferOnline=false)'),s.indexOf(' window.nauticApplyNavigation=settings;')),styleTest);
  styleTest.settings({mapEngine:'vector',mapPalette:'liberty'});assert.equal(startedView,null,'unchanged palette does not reload the map');
+ styleTest.window.nauticDayNightMode=()=> 'auto';oldView.zoom=2;
+ styleTest.settings({mapEngine:'vector',mapProjection:'globe',mapPalette:'dark'});
+ assert.equal(startedView,null,'global solar mask handles night: no style reload');
+ styleTest.window.nauticDayNightMode=()=> 'dark';
+ assert.equal(styleTest.desiredChartPalette(), 'dark','manual palette remains available');
+ oldView.zoom=11;delete styleTest.window.nauticDayNightMode;
+
  styleTest.pendingStart=styleTest.request||1;styleTest.request=styleTest.pendingStart;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.equal(startedView,null,'palette arriving while installing layers cannot replace the map');styleTest.pendingStart=0;styleTest.paletteDeferred=false;
  styleTest.chartFlightActive=true;styleTest.paletteDeferred=false;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.equal(startedView,null);assert.equal(styleTest.paletteDeferred,true);styleTest.chartFlightActive=false;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.ok(detached&&removed);assert.equal(startedView.center,oldView.center);assert.equal(startedView.zoom,11);assert.equal(startedView.bearing,43);assert.equal(startedView.pitch,55);
  styleTest.vector=oldVector;styleTest.vectorPalette='liberty';styleTest.vectorSatellite=false;startedView=null;styleTest.settings({mapEngine:'vector',mapPalette:'liberty',mapSatellite:true});assert.equal(startedView.zoom,11);assert.equal(startedView.pitch,55);

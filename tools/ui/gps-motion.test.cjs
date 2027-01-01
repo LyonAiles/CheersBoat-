@@ -83,3 +83,20 @@ assert.equal(routeCtx.displayed.length,0);assert.equal(routeCtx.selection,null);
 assert.equal(request.keepNavigationView,true);assert.ok(actions.includes('render-trip'));
 assert.match(vectorSource,/if\(exactEnd&&routeState\.trip&&!request\.keepNavigationView\)fitTrip\(\)/);
 console.log('PASS 1045 restores active or pending routing, preserves distance and history and closes optional displays');
+
+// An empty race is still an active race. Return directly to local navigation
+// rather than starting another distant animation or restoring no-chart mode.
+{
+ const events=[];let inRace=true;
+ const raceCtx={racePreviousEngine:'none',state:{mapEngine:'vector'},latest:{lat:48,lon:2},resumeNavigationAtGps:direct=>events.push(['gps',direct]),window:{
+  NauticRace:{active:()=>inRace},nauticAISResumeNavigation:keep=>{events.push(['ais',keep]);inRace=false;},
+  nauticCancelCameraFlight:()=>events.push('cancel'),nauticWelcomeReturnMap:()=>events.push('map'),
+  nauticRefreshDayNightAtLocation:p=>events.push(['palette',p.lat]),nauticApplyNavigation:s=>events.push(['engine',s.mapEngine])
+ }};
+ vm.createContext(raceCtx);
+ vm.runInContext(ext.slice(ext.indexOf('window.nauticReturnFromRace='),ext.indexOf('// Retry the selected chart')),raceCtx);
+ assert.equal(raceCtx.window.nauticReturnFromRace(),true);
+ assert.equal(raceCtx.racePreviousEngine,null);assert.deepEqual(events,[['ais',true],'cancel','map',['gps',true],['palette',48],['engine','vector']]);
+ assert.equal(raceCtx.window.nauticReturnFromRace(),false);
+ console.log('PASS empty race exits directly to GPS and retains selected chart');
+}

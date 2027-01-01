@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{JSDOM}=require('jsdom');
 const path='app/src/main/assets/nautic-race.js',R=require('../../'+path),now=Date.parse('2026-12-26T08:00:00Z');
 const candidate={id:'test-race',title:'Test Race',source:'https://example.org/race',start:'2026-12-26',end:'2027-01-10',score:92};
 assert.ok(R.catalogue({version:1,races:[candidate]},now).some(r=>r.id==='test-race'&&!r.fleet));
@@ -25,6 +25,16 @@ assert.equal(finalRows.get('FIRSTLIGHT').finished,true);assert.equal(finalRows.g
 const retained=R.officialFleet({...tracker,asOf:new Date(now+7*3600000).toISOString(),boats:[{...tracker.boats[0],positionAsOf:new Date(now).toISOString()}]},tracker.race,now+7*3600000);
 assert.equal(retained.get('FIRSTLIGHT').time,now);
 assert.equal(R.officialFleet(tracker,tracker.race,now+7*3600000).get('FIRSTLIGHT').time,officialRows.get('FIRSTLIGHT').time);
+// A zero-position feed must not be interpreted as a finished race.
+{
+ const src=fs.readFileSync(path,'utf8'),official=new Map(),entrants=[{name:'A'},{name:'B'}];
+ const ctx={roster:()=>entrants,official,normalize:s=>s,phase:'Aucune position reçue',Date:{now:()=>now}};
+ vm.createContext(ctx);vm.runInContext(src.slice(src.indexOf(' function racePhase()'),src.indexOf(' function notify(force=false)')),ctx);
+ assert.equal(ctx.racePhase(),'Aucune position reçue');
+ official.set('A',{finished:true});assert.equal(ctx.racePhase(),'Aucune position reçue');
+ official.set('B',{position:true,time:now});assert.equal(ctx.racePhase(),'Positions officielles et AIS');
+ official.set('B',{retired:true});assert.equal(ctx.racePhase(),'Course terminée');
+}
 const feature=(id,seen,msg_type='StandardClassBPositionReport',xy=[151.5,-34])=>({id,geometry:{type:'Point',coordinates:xy},properties:{mmsi:id,seen,msg_type,sog:4.5,cog:120}});
 const response={type:'FeatureCollection',features:[
  feature(503180620,'2026-12-26T07:59:00Z'),feature(503204210,'2026-12-26T06:00:00Z','StaticDataReport'),

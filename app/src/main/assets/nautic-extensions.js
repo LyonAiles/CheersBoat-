@@ -166,6 +166,7 @@ if(map)map.on('zoomend',()=>updateRecenterIcon());
 updateRecenterIcon();
 recenter.onclick=()=>{
  window.nauticCloseAISPopups?.();
+ if(window.nauticReturnFromRace?.())return;
  if(!map||!latest)return;
  const zoom=map.getZoom()>=14?11:16;
  gpsFollowTarget={...latest};smoothCenter={lat:latest.lat,lon:latest.lon};
@@ -262,6 +263,20 @@ window.nauticPrepareRaceChart=()=>{
 window.nauticRestoreRaceChart=()=>{
  if(racePreviousEngine===null)return;
  state.mapEngine=racePreviousEngine;racePreviousEngine=null;window.nauticApplyNavigation?.(state);
+};
+// Explicit return from the race is not another long globe flight. Keep a
+// usable chart, cancel the old animation, restore GPS and refresh local AIS.
+window.nauticReturnFromRace=()=>{
+ if(window.NauticRace?.active?.()!==true)return false;
+ window.nauticAISResumeNavigation?.(true);
+ if(window.NauticRace?.active?.())window.nauticLeaveRaceForTravel?.();
+ racePreviousEngine=null;
+ window.nauticCancelCameraFlight?.();
+ window.nauticWelcomeReturnMap?.();
+ resumeNavigationAtGps(true);
+ window.nauticRefreshDayNightAtLocation?.(latest);
+ window.nauticApplyNavigation?.(state);
+ return true;
 };
 // Retry the selected chart without changing saved preferences.
 window.nauticRetryStartupMap=()=>{

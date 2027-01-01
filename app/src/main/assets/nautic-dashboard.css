@@ -70,13 +70,11 @@
 #app .right{grid-template-rows:repeat(3,minmax(0,1fr))!important}
 @media(orientation:landscape){#app .left{grid-template-rows:repeat(6,minmax(0,1fr))!important}}
 @media(orientation:portrait){
- #app .left{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important}
+ #app .left{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(0,1fr))!important}
  #app .right{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important}
  #app .center{grid-template-rows:minmax(0,1fr) clamp(98px,14dvh,142px)!important}
 }
-@media(orientation:portrait) and (max-width:480px){
- #app .left{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important;column-gap:min(3px,var(--nautic-button-gap,6px))!important}
-}
+
 @media(orientation:landscape) and (max-height:600px){
  #app .left>#fuelCard{padding:2px 4px!important}
  #app .left>#fuelCard h3{font-size:12px!important}
@@ -1400,7 +1398,10 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 #mapWrap #nauticWelcomeSolar svg .solar-today{stroke:#f9e9bd;stroke-width:1px;vector-effect:non-scaling-stroke;stroke-dasharray:2 2;opacity:.65}
 #mapWrap #nauticWelcomeSolar svg .solar-clock-cursor{fill:#fff4d7;stroke:none}
 #mapWrap #nauticWelcomeSolar svg .solar-point{fill:#fff4d7;stroke:#e6c77e;stroke-width:1.2px;vector-effect:non-scaling-stroke}
-#mapWrap #nauticWelcomeSolar .solar-extremes{display:flex;justify-content:space-between;margin:0 1.4%;font-size:.87em;color:#bedce2;font-variant-numeric:tabular-nums}
+#mapWrap #nauticWelcomeSolar svg .solar-noon{fill:#fff4d7;stroke:none}
+#mapWrap #nauticWelcomeSolar .solar-extremes{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:0 1.4%;font-size:.87em;color:#bedce2;font-variant-numeric:tabular-nums}
+#mapWrap #nauticWelcomeSolar .solar-time-mode{text-align:center}
+#mapWrap #nauticWelcomeSolar .solar-latest{text-align:right}
 #mapWrap #nauticWelcomeSolar .solar-note{font-size:.87em;color:#bedce2;margin-top:2px}
 @media (max-height:760px){
  #mapWrap #nauticWelcomeSolar svg{height:clamp(28px,6vh,42px)}
@@ -1421,25 +1422,37 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 
 
 
-/* SAV #31: six dashboard tiles in one horizontal row, including narrow phones.
-   Stack the journal replay control rather than shrinking either touch target. */
-@media(orientation:portrait) and (max-width:480px){
- #app .layout{grid-template-rows:clamp(94px,12dvh,118px) minmax(0,3.10fr) minmax(0,.5fr) minmax(0,.5fr)!important}
+/* The controls themselves are landscape-shaped, not six tall tiles.
+   Keep the ordered 3 × 2 layout until the six tiles can really fit. */
+@media(orientation:portrait){
+ #app{--nautic-upper-height:calc(2 * clamp(48px,16vw,64px) + 4px)}
+ #app .layout{grid-template-rows:var(--nautic-upper-height) minmax(0,3.10fr) minmax(0,.5fr) minmax(0,.5fr)!important}
  #app.nautic-central-expanded .layout{
-  grid-template-rows:clamp(94px,calc(var(--nautic-central-single) * .75),118px) minmax(0,1fr)
+  grid-template-rows:var(--nautic-upper-height) minmax(0,1fr)
    max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))
    max(min(60px,var(--nautic-central-lower-base)),var(--nautic-central-lower))!important;
  }
+ #app .left{row-gap:4px!important;column-gap:min(5px,var(--nautic-button-gap,6px))!important}
  #app .left>.card{min-width:0!important;padding:2px!important}
  #app .left>.dashboard-symbol .dashboard-symbol-icon,
- #app .left>#nauticCallsSlot #dashboardPhone{font-size:clamp(25px,7vw,34px)!important}
- #app .left>#fuelCard{padding:2px!important;gap:1px!important}
- #app .left>#fuelCard h3{font-size:15px!important}
- #app .left>#fuelCard .fuelrow{flex-direction:column;align-items:center;gap:0;font-size:8px!important;line-height:1!important;white-space:nowrap;margin:0!important}
- #app .left>#fuelCard p{font-size:8px!important;line-height:1.04!important;letter-spacing:-.3px!important;overflow-wrap:anywhere}
- #app .left>#logCard:has(#postcardLiveTest:not([hidden])){padding:0!important}
- #app .left>#logCard h3:has(#postcardLiveTest:not([hidden])){padding-left:0!important;align-self:stretch!important;justify-content:center!important;gap:0!important;height:100%;grid-template-rows:minmax(21px,1fr) minmax(18px,auto) 44px}
+ #app .left>#nauticCallsSlot #dashboardPhone{font-size:clamp(24px,7vw,34px)!important}
+ #app .left>#fuelCard{padding:2px 4px!important;gap:0!important}
+ #app .left>#fuelCard h3{font-size:12px!important}
+ #app .left>#fuelCard .fuelbar{height:3px!important}
+ #app .left>#fuelCard .fuelrow{flex-direction:row;align-items:center;gap:2px;font-size:9px!important;line-height:1!important;white-space:nowrap;margin:0!important}
+ #app .left>#fuelCard p{font-size:8px!important;line-height:1.04!important;letter-spacing:-.3px!important}
+ #app .left>#logCard h3:has(#postcardLiveTest:not([hidden])){padding-left:clamp(36px,37%,52px)!important;gap:0!important}
  #app .left>#logCard .dashboard-log-caption{font-size:9px!important;line-height:1!important}
- #app .left>#logCard .dashboard-symbol-icon{font-size:21px!important}
- #app .left>#logCard #postcardLiveTest{position:static;transform:none;align-self:end;width:min(44px,100%);height:44px;min-height:44px;min-width:0;margin:0;padding:5px;border-radius:7px}
+ #app .left>#logCard .dashboard-symbol-icon{font-size:20px!important}
+ #app .left>#logCard #postcardLiveTest{width:clamp(34px,36%,46px);height:min(44px,90%);min-height:0;min-width:0}
+}
+@media(orientation:portrait) and (min-width:720px){
+ #app{--nautic-upper-height:clamp(64px,12vw,100px)}
+ #app .left{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important}
+ #app .left>#fuelCard h3{font-size:16px!important}
+ #app .left>#fuelCard p{font-size:10px!important}
+}
+@media(orientation:landscape){
+ #app .left{container-type:inline-size}
+ #app .left>.card{max-height:85cqw!important;align-self:stretch}
 }

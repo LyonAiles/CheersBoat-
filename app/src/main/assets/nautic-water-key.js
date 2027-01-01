@@ -73,14 +73,14 @@
  const doc=root.document;if(!doc)return;
  const clampPercent=value=>Math.max(0,Math.min(100,Math.round(Number(value)||0)));
  const getTransparency=(kind='water')=>{if(!groups[kind])return 0;const v=root.localStorage.getItem(groups[kind].setting);return v===null?(kind==='water'&&root.localStorage.getItem(LEGACY)==='true'?50:0):clampPercent(v);};
- let attached=null,host=null,saved=[],filter=null,matrices={},changing=false,solarAlpha=0,shadowMatrix=null,shadowChannels=[];
+ let attached=null,host=null,saved=[],filter=null,matrices={},changing=false,solarAlpha=0,shadowMatrix=null,shadowChannels=[],overview=false;
  let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map();
  const storageKey=id=>'nautic-map-palette-colors-'+id;
  function defaults(id){return id==='dark'?{'#0c0c0c':30}:{};}
  function values(id=paletteId){try{return {...defaults(id),...(JSON.parse(root.localStorage.getItem(storageKey(id))||'{}')||{})};}catch(_){return defaults(id);}}
  function restoreCustom(){for(const item of customApplied.values()){try{if(attached?.getLayer(item.id))attached.setPaintProperty(item.id,item.prop,item.original);}catch(_){}}customApplied.clear();customLayers.clear();}
  function repaintColors(){
-  if(!attached)return;
+  if(!attached||overview)return;
   const v=values();customLayers.clear();
   for(const layer of originalLayers){if(/^nautic[-_]/i.test(layer.id))continue;
    for(const prop of colorProperties(layer)){
@@ -122,7 +122,7 @@
   saved=keep;makeFilter();
  }
  function apply(kind){
-  if(changing||!attached||!host||!support())return false;
+  if(changing||!attached||!host||overview||!support())return false;
   const kinds=kind?[kind]:Object.keys(groups);
   changing=true;
   try{
@@ -140,12 +140,15 @@
   }catch(_){restore();return false;}finally{changing=false;}
  }
  root.nauticWaterOnly={
-  attach(map,mapHost,id='liberty'){if(attached===map)return apply();solarAlpha=0;if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));colorRows=paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
-  detach(map){if(attached!==map)return;if(saved.length)restore();restoreCustom();attached=null;host=null;paletteId=null;originalLayers=[];colorRows=[];notifyPalette();},
+  attach(map,mapHost,id='liberty',world=false){if(attached===map)return apply();solarAlpha=0;if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;overview=world===true;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));colorRows=paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
+  detach(map){if(attached!==map)return;if(saved.length)restore();restoreCustom();attached=null;host=null;paletteId=null;overview=false;originalLayers=[];colorRows=[];notifyPalette();},
   paletteColors(id){return id===paletteId?colorRows.map(c=>({...c,percent:clampPercent(values(id)[c.key])})):[];},
   setColorTransparency(id,key,value){if(id!==paletteId||!colorRows.some(c=>c.key===key))return false;const v=values(id),percent=clampPercent(value);if(percent||Object.prototype.hasOwnProperty.call(defaults(id),key))v[key]=percent;else delete v[key];root.localStorage.setItem(storageKey(id),JSON.stringify(v));updatePalette();return true;},
   resetColors(id){if(id!==paletteId)return false;root.localStorage.removeItem(storageKey(id));updatePalette();notifyPalette();return true;},
   getTransparency,
+  // The planet is already shaded by the solar layer. Avoid the expensive
+  // full-canvas SVG filter in overview; restore all remembered colours on approach.
+  setOverview(value){value=!!value;if(!attached||overview===value)return;overview=value;if(value){if(saved.length)restore();restoreCustom();}else{repaintColors();apply();}},
   setSolarShadow(alpha){const next=Math.round(Math.max(0,Math.min(.5,Number(alpha)||0))*100)/100;if(next===solarAlpha)return;const had=solarAlpha>.015;solarAlpha=next;if(!saved.some(s=>s.kind==='water'))return;if(had!==(next>.015)){makeFilter();return;}if(shadowChannels.length)shadowChannels.forEach((el,i)=>el.setAttribute('tableValues',tableFor(shadedWater(next)[i],3)));},
   setTransparency(value,kind='water'){if(!groups[kind])return false;const percent=clampPercent(value);root.localStorage.setItem(groups[kind].setting,String(percent));if(!percent){if(saved.some(s=>s.kind===kind))restore(kind);return false;}if(!matrices[kind])return apply(kind);matrices[kind].setAttribute('values',alphaValues(1-percent/100));if(kind==='water')shadowMatrix?.setAttribute('values',alphaValues(1-percent/100));return true;},
   active:()=>saved.length>0

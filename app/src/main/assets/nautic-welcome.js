@@ -131,7 +131,7 @@
  function refreshRaces(){root.NauticRace?.renderWelcome?.(races);}
  function returnMap(){
   stopAuto();holding=false;
-  try{preload();if(state==='none')root.nauticWelcomeReturnMap?.();}catch(e){console.warn('Carte :',e);state='failed';}
+  try{preload();root.nauticReturnFromRace?.();if(state==='none')root.nauticWelcomeReturnMap?.();}catch(e){console.warn('Carte :',e);state='failed';}
   render();waitForChart();
  }
  root.nauticOpenWelcome=()=>{
