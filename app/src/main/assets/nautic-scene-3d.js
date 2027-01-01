@@ -236,8 +236,9 @@
     const sig=JSON.stringify(sky);if(sig!==original.skySig){safe(()=>engine.setSky(sky));original.skySig=sig;}}
    if(s.enabled('vegetation')){addLayer('vegetation',green,'fill',{'fill-color':'#477b43','fill-opacity':.22},{filter:['in',['coalesce',['get','class'],''],['literal',['wood','forest','grass','park','scrub']]]});addLayer('banks',water,'line',{'line-color':'#748d65','line-width':['interpolate',['linear'],['zoom'],11,.5,16,2],'line-opacity':.65});}
    visible(layerId('vegetation'),s.enabled('vegetation'));visible(layerId('banks'),s.enabled('vegetation'));
-   if(s.enabled('water')&&water){if(!engine.hasImage?.(texture))safe(()=>engine.addImage(texture,image()));addLayer('water',water,'fill',{'fill-pattern':texture,'fill-opacity':levels.water/100});if(engine.getLayer(layerId('water')))safe(()=>engine.setPaintProperty(layerId('water'),'fill-opacity',levels.water/100));if(!waterTimer)waterTimer=setInterval(waterTick,250);}
-   else{clearInterval(waterTimer);waterTimer=0;}visible(layerId('water'),s.enabled('water'));
+   const animatedWater=s.enabled('water')&&!root.nauticWaterOnly?.waterActive?.();
+   if(animatedWater&&water){if(!engine.hasImage?.(texture))safe(()=>engine.addImage(texture,image()));addLayer('water',water,'fill',{'fill-pattern':texture,'fill-opacity':levels.water/100});if(engine.getLayer(layerId('water')))safe(()=>engine.setPaintProperty(layerId('water'),'fill-opacity',levels.water/100));if(!waterTimer)waterTimer=setInterval(waterTick,250);}
+   else{clearInterval(waterTimer);waterTimer=0;}visible(layerId('water'),animatedWater);
    refreshSatellite(false);root.dispatchEvent(new Event('nautic-scene-change'));engine.triggerRepaint?.();
   }finally{applying=false;}
  }
@@ -274,6 +275,7 @@
   map.on('remove',()=>{if(map!==engine)return;stopPerformance();clearTimeout(restoreTimer);clearInterval(waterTimer);clearInterval(solarTimer);waterTimer=solarTimer=0;engine=null;original=null;box.hidden=true;syncSatControls();master.remove();move=false;flight=false;s.motion(false);doc.documentElement.classList.remove('nautic-scene-suspended','nautic-scene-shadows');});apply();
  }
  let lastPaletteMode=null;root.addEventListener('nautic-palette-mode',e=>{if(lastPaletteMode===e.detail)return;lastPaletteMode=e.detail;if(engine&&satelliteViews.has(engine))refreshSatellite(false);});
+ root.addEventListener('nautic-water-transparency-change',()=>{if(engine&&s.master&&s.values.water)apply();});
  root.addEventListener('nauticflightpriority',()=>{const was=s.suspended;flight=!!root.nauticFlightPriority;s.motion(move||flight);if(was!==s.suspended)apply();});
  root.NauticScene3D={attach,prepareSatellite,prepareRaster,enabled:k=>s.enabled(k),suspended:()=>s.suspended,sunVector,
   satelliteLighting:map=>satelliteViews.has(map)?{time:satelliteDate().getTime(),mode:satelliteSettings.provider==='raw'||forcedSatelliteDayNight(satelliteSettings)?'day':satelliteSettings.solarMode,darkness:satelliteSettings.darkness}:null,

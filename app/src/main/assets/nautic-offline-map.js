@@ -9,10 +9,10 @@
   for(const key of Object.keys(names))sources['local-'+key]={type:'geojson',data:data[key],maxzoom:6,attribution:'Made with Natural Earth · 1:110m'};
   const text=(id,source,minzoom,maxzoom,size)=>({id,type:'symbol',source,minzoom,maxzoom,layout:{'text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':size,'text-offset':[0,0.8],'text-anchor':'top'},paint:{'text-color':label,'text-halo-color':land,'text-halo-width':1}});
   return {version:8,name:'CheersBoat – Natural Earth 1:110m',glyphs:'cheersboat-glyph://local/{fontstack}/{range}.pbf',sources,layers:[
-   {id:'background',type:'background',paint:{'background-color':water}},
+   {id:'background',metadata:{'nautic:water':true},type:'background',paint:{'background-color':water}},
    {id:'local-land',type:'fill',source:'local-countries',paint:{'fill-color':land,'fill-outline-color':outline}},
-   {id:'local-lakes',type:'fill',source:'local-lakes',paint:{'fill-color':water}},
-   {id:'local-rivers',type:'line',source:'local-rivers',paint:{'line-color':water,'line-width':1.4}},
+   {id:'local-lakes',metadata:{'nautic:water':true},type:'fill',source:'local-lakes',paint:{'fill-color':water}},
+   {id:'local-rivers',metadata:{'nautic:water':true},type:'line',source:'local-rivers',paint:{'line-color':water,'line-width':1.4}},
    {id:'local-city-points',type:'circle',source:'local-cities',minzoom:2,maxzoom:9,paint:{'circle-radius':2.2,'circle-color':label}},
    text('local-country-names','local-countryLabels',1,5,12),
    text('local-city-names','local-cities',3,9,11)
@@ -45,7 +45,7 @@
   if(!engine?.getLayer?.(overviewPrefix+'background')||overviewPalettes.get(engine)===palette)return;
   const [water,land,outline]=palettes[palette]||palettes.liberty;
   const colors={'background':{'background-color':water},'local-land':{'fill-color':land,'fill-outline-color':outline},'local-lakes':{'fill-color':water},'local-rivers':{'line-color':water}};
-  for(const [id,paint] of Object.entries(colors))for(const [prop,value] of Object.entries(paint))if(engine.getLayer(overviewPrefix+id))engine.setPaintProperty(overviewPrefix+id,prop,value);
+  for(const [id,paint] of Object.entries(colors))for(const [prop,value] of Object.entries(paint))if(engine.getLayer(overviewPrefix+id)&&!root.nauticWaterOnly?.updateWaterPaint?.(engine,overviewPrefix+id,prop,value))engine.setPaintProperty(overviewPrefix+id,prop,value);
   overviewPalettes.set(engine,palette);
  }
  if(typeof module!=='undefined'){module.exports={style,overviewStyle,installOverview,updateOverviewPalette};return;}

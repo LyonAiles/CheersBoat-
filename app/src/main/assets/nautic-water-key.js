@@ -5,7 +5,15 @@
  const groups={water:{rgb:RGB,key:KEY,setting:SETTING},green:{rgb:[197,220,174],key:'#c5dcae',setting:'nautic-map-green-transparency'},light:{rgb:[246,241,225],key:'#f6f1e1',setting:'nautic-map-light-transparency'}};
  const tableFor=(value,tolerance=1)=>Array.from({length:256},(_,i)=>Math.abs(i-value)<=tolerance?'1':'0').join(' ');
  const shadedWater=alpha=>RGB.map((v,i)=>Math.round(v*(1-alpha)+[6,21,44][i]*alpha));
- const isWater=l=>!!l&&!/^nautic[-_]/i.test(l.id||'')&&((l.type==='fill'&&(l['source-layer']==='water'||(!l['source-layer']&&/^water(?:$|[_-])/i.test(l.id||''))))||(l.type==='line'&&(l['source-layer']==='waterway'||l['source-layer']==='water'||(!l['source-layer']&&/^water(?:way)?(?:$|[_-])/i.test(l.id||'')))));
+ function isWater(l){
+  if(!l)return false;
+  // Explicit local ocean/lake/river geometry is water even on a world overlay.
+  if(l.metadata?.['nautic:water']===true)return ['background','fill','line'].includes(l.type);
+  if(/^nautic[-_]/i.test(l.id||''))return false;
+  const source=l['source-layer'],id=l.id||'';
+  return l.type==='fill'&&(source==='water'||!source&&/^water(?:$|[_-])/i.test(id))||
+   l.type==='line'&&(source==='waterway'||source==='water'||!source&&/^water(?:way)?(?:$|[_-])/i.test(id));
+ }
  const alphaValues=opacity=>{const t=1-Math.max(0,Math.min(1,Number(opacity)));return '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  '+[t,t,t,0,-2*t].join(' ');};
  function parseColor(value){
   if(typeof value!=='string')return null;
@@ -74,13 +82,14 @@
  const clampPercent=value=>Math.max(0,Math.min(100,Math.round(Number(value)||0)));
  const getTransparency=(kind='water')=>{if(!groups[kind])return 0;const v=root.localStorage.getItem(groups[kind].setting);return v===null?(kind==='water'?(root.localStorage.getItem(LEGACY)==='true'?50:60):0):clampPercent(v);};
  let attached=null,host=null,saved=[],filter=null,matrices={},changing=false,solarAlpha=0,shadowMatrix=null,shadowChannels=[],overview=false;
- let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map();
+ let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map(),imageMode=false,waterWasActive=false;
+ const imageLayer=l=>l.id==='nautic-raster-chart'||l.id==='nautic-satellite';
  const storageKey=id=>'nautic-map-palette-colors-'+id;
  function defaults(id){return id==='dark'?{'#0c0c0c':30}:{};}
  function values(id=paletteId){try{return {...defaults(id),...(JSON.parse(root.localStorage.getItem(storageKey(id))||'{}')||{})};}catch(_){return defaults(id);}}
  function restoreCustom(){for(const item of customApplied.values()){try{if(attached?.getLayer(item.id))attached.setPaintProperty(item.id,item.prop,item.original);}catch(_){}}customApplied.clear();customLayers.clear();}
  function repaintColors(){
-  if(!attached||overview)return;
+  if(!attached||overview||imageMode)return;
   const v=values();customLayers.clear();
   for(const layer of originalLayers){if(/^nautic[-_]/i.test(layer.id))continue;
    for(const prop of colorProperties(layer)){
@@ -116,9 +125,11 @@
    make('feComposite',{in:input,in2:'waterNightMask',operator:'out',result:'waterNightRemainder'},filter);
   }
   host?.classList.toggle('nautic-water-only',saved.length>0);
+  const waterActive=saved.some(s=>s.kind==='water');
+  if(waterActive!==waterWasActive){waterWasActive=waterActive;root.dispatchEvent?.(new root.Event('nautic-water-transparency-change'));}
  }
  function restore(kind){
-  const keep=[];for(const item of saved){if(kind&&item.kind!==kind){keep.push(item);continue;}try{if(attached?.getLayer(item.id)){attached.setPaintProperty(item.id,item.colorProp,item.color??null);attached.setPaintProperty(item.id,item.opacityProp,item.opacity??null);for(const [prop,value] of item.extras||[])attached.setPaintProperty(item.id,prop,value??null);}}catch(_){}}
+  const keep=[];for(const item of saved){if(kind&&item.kind!==kind){keep.push(item);continue;}try{if(attached?.getLayer(item.id)){if(item.maskLayer){attached.removeLayer(item.id);continue;}attached.setPaintProperty(item.id,item.colorProp,item.color??null);attached.setPaintProperty(item.id,item.opacityProp,item.opacity??null);for(const [prop,value] of item.extras||[])attached.setPaintProperty(item.id,prop,value??null);}}catch(_){}}
   saved=keep;makeFilter();
  }
  function apply(kind){
@@ -127,29 +138,53 @@
   changing=true;
   try{
    for(const k of kinds){
-    if(!getTransparency(k)||saved.some(s=>s.kind===k))continue;
-    for(const l of (attached.getStyle()?.layers||[]).filter(l=>(k==='water'||!customLayers.has(l.id))&&groupFor(l)===k)){
+    if(!getTransparency(k)||saved.some(s=>s.kind===k)||imageMode&&k!=='water')continue;
+    const layers=attached.getStyle()?.layers||[],rasterIndex=imageMode?layers.findIndex(imageLayer):-1;
+    const anchor=rasterIndex>=0?layers[rasterIndex+1]?.id:undefined;
+    for(const l of layers.filter(l=>(k==='water'||!customLayers.has(l.id))&&groupFor(l)===k)){
+     // Raster imagery provides no water class. Reuse the underlying vector
+     // geometries, over the image but below seamarks and navigation labels.
+     // No extra tile source, colour guessing or photographic land masking.
+     if(imageMode&&(l.type==='background'||!l.source||l.id.startsWith('nautic-world-')||l.layout?.visibility==='none'))continue;
+     if(imageMode&&layers.indexOf(l)<rasterIndex){
+      const clone=JSON.parse(JSON.stringify(l));clone.id='nautic-water-image-mask-'+l.id;
+      delete clone.metadata;
+      clone.paint={...clone.paint,[l.type+'-color']:KEY,[l.type+'-opacity']:1};
+      delete clone.paint[l.type+'-pattern'];delete clone.paint['line-gradient'];
+      if(l.type==='fill')clone.paint['fill-outline-color']=KEY;
+      attached.addLayer(clone,anchor);saved.push({kind:k,id:clone.id,maskLayer:true});continue;
+     }
      const colorProp=l.type+'-color',opacityProp=l.type+'-opacity',extras=[];
      if(k==='water'){for(const prop of [l.type+'-pattern',l.type==='fill'?'fill-outline-color':'line-gradient'])if(l.paint?.[prop]!==undefined)extras.push([prop,l.paint[prop]]);}
      saved.push({kind:k,id:l.id,colorProp,opacityProp,color:l.paint?.[colorProp],opacity:l.paint?.[opacityProp],extras});
      for(const [prop] of extras)attached.setPaintProperty(l.id,prop,prop==='fill-outline-color'?groups[k].key:null);
-     attached.setPaintProperty(l.id,colorProp,groups[k].key);attached.setPaintProperty(l.id,opacityProp,1);
+     attached.setPaintProperty(l.id,colorProp,groups[k].key);attached.setPaintProperty(l.id,opacityProp,l.id.startsWith('nautic-world-')?(l.paint?.[opacityProp]??1):1);
     }
    }
    if(saved.length)makeFilter();return kind?saved.some(s=>s.kind===kind):saved.length>0;
   }catch(_){restore();return false;}finally{changing=false;}
  }
  root.nauticWaterOnly={
-  attach(map,mapHost,id='liberty',world=false){if(attached===map)return apply();solarAlpha=0;if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;overview=world===true;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));colorRows=paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
-  detach(map){if(attached!==map)return;if(saved.length)restore();restoreCustom();attached=null;host=null;paletteId=null;overview=false;originalLayers=[];colorRows=[];notifyPalette();},
+  attach(map,mapHost,id='liberty',world=false){if(attached===map)return apply();solarAlpha=0;if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;overview=world===true;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));imageMode=originalLayers.some(imageLayer);colorRows=imageMode?[]:paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
+  detach(map){if(attached!==map)return;if(saved.length)restore();restoreCustom();attached=null;host=null;paletteId=null;overview=false;imageMode=false;originalLayers=[];colorRows=[];notifyPalette();},
   paletteColors(id){return id===paletteId?colorRows.map(c=>({...c,percent:clampPercent(values(id)[c.key])})):[];},
   setColorTransparency(id,key,value){if(id!==paletteId||!colorRows.some(c=>c.key===key))return false;const v=values(id),percent=clampPercent(value);if(percent||Object.prototype.hasOwnProperty.call(defaults(id),key))v[key]=percent;else delete v[key];root.localStorage.setItem(storageKey(id),JSON.stringify(v));updatePalette();return true;},
   resetColors(id){if(id!==paletteId)return false;root.localStorage.removeItem(storageKey(id));updatePalette();notifyPalette();return true;},
   getTransparency,
-  // The planet is already shaded by the solar layer. Avoid the expensive
-  // full-canvas SVG filter in overview; restore all remembered colours on approach.
+  waterActive:()=>saved.some(s=>s.kind==='water'),
+  // A palette update to the local globe must update the original colour,
+  // never overwrite the reserved water key while the slider is active.
+  updateWaterPaint(map,id,prop,value){
+   if(map!==attached)return false;
+   const layer=originalLayers.find(l=>l.id===id);if(!isWater(layer)||prop!==layer.type+'-color')return false;
+   layer.paint[prop]=value;
+   const entry=saved.find(item=>item.kind==='water'&&item.id===id&&item.colorProp===prop);
+   if(!entry)return false;entry.color=value;return true;
+  },
+  // Retain an explicit isolation control for tests; normal camera movement
+  // never invokes it, so the common water slider remains active.
   setOverview(value){value=!!value;if(!attached||overview===value)return;overview=value;if(value){if(saved.length)restore();restoreCustom();}else{repaintColors();apply();}},
-  setSolarShadow(alpha){const next=Math.round(Math.max(0,Math.min(.5,Number(alpha)||0))*100)/100;if(next===solarAlpha)return;const had=solarAlpha>.015;solarAlpha=next;if(!saved.some(s=>s.kind==='water'))return;if(had!==(next>.015)){makeFilter();return;}if(shadowChannels.length)shadowChannels.forEach((el,i)=>el.setAttribute('tableValues',tableFor(shadedWater(next)[i],3)));},
+  setSolarShadow(alpha){const next=Math.round(Math.max(0,Math.min(.9,Number(alpha)||0))*100)/100;if(next===solarAlpha)return;const had=solarAlpha>.015;solarAlpha=next;if(!saved.some(s=>s.kind==='water'))return;if(had!==(next>.015)){makeFilter();return;}if(shadowChannels.length)shadowChannels.forEach((el,i)=>el.setAttribute('tableValues',tableFor(shadedWater(next)[i],3)));},
   setTransparency(value,kind='water'){if(!groups[kind])return false;const percent=clampPercent(value);root.localStorage.setItem(groups[kind].setting,String(percent));if(!percent){if(saved.some(s=>s.kind===kind))restore(kind);return false;}if(!matrices[kind])return apply(kind);matrices[kind].setAttribute('values',alphaValues(1-percent/100));if(kind==='water')shadowMatrix?.setAttribute('values',alphaValues(1-percent/100));return true;},
   isOverview:()=>attached?overview:null,
   active:()=>saved.length>0

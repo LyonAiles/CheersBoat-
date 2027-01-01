@@ -5,7 +5,7 @@ try{
  const map={getStyle:()=>({layers}),getLayer:id=>layers.find(l=>l.id===id),setPaintProperty:(id,k,v)=>{calls.push([id,k,v]);}};
  w.eval(fs.readFileSync('app/src/main/assets/nautic-water-key.js','utf8'));const api=w.nauticWaterOnly;
  assert.equal(api.getTransparency(),60,'default selective water opacity');
- assert.equal(api.attach(map,host,'liberty',true),false,'world remains opaque by default');assert.equal(calls.length,0);assert.equal(api.isOverview(),true);
+ assert.equal(api.attach(map,host,'liberty',true),false,'filter suspended on globe flight');assert.equal(calls.length,0);assert.equal(api.isOverview(),true);
  api.setOverview(false);assert.equal(api.isOverview(),false);assert.equal(api.active(),true,'nearby chart restores water transparency');
  assert.equal(api.setTransparency(60),true);assert.ok(host.classList.contains('nautic-water-only'));assert.deepEqual(calls,[['water','fill-color',C.KEY],['water','fill-opacity',1],['water-pattern','fill-pattern',null],['water-pattern','fill-color',C.KEY],['water-pattern','fill-opacity',1]]);
  const mat=w.document.querySelector('feColorMatrix');assert.equal(mat.getAttribute('values'),C.alphaValues(.4));assert.equal(api.getTransparency(),60);w.document.documentElement.style.setProperty('--nautic-chart-opacity','1');assert.equal(mat.getAttribute('values'),C.alphaValues(.4),'general chart opacity does not change water setting');api.setTransparency(100);assert.equal(mat.getAttribute('values'),C.alphaValues(0));assert.equal(w.document.querySelector('feComposite').getAttribute('operator'),'out');
@@ -22,7 +22,7 @@ try{
  api.setTransparency(0,'green');assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);assert.equal(api.getTransparency(),50);assert.equal(api.getTransparency('light'),40);
  assert.ok(host.classList.contains('nautic-water-only'));assert.ok(!calls.some(c=>c[0]==='building'));
  api.detach(map);assert.equal(host.classList.contains('nautic-water-only'),false);assert.equal(api.attach(map,host),true);assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);
- api.setOverview(true);assert.equal(api.isOverview(),true);assert.equal(host.classList.contains('nautic-water-only'),false,'no SVG mask during globe exploration');assert.equal(api.getTransparency(),50);
+ api.setOverview(true);assert.equal(api.isOverview(),true);assert.equal(host.classList.contains('nautic-water-only'),false,'no SVG mask during high altitude flight');assert.equal(api.getTransparency(),50);
  api.setOverview(false);assert.equal(host.classList.contains('nautic-water-only'),true,'detailed view restores remembered settings');
 
 
@@ -67,15 +67,63 @@ try{
  const dk={getStyle:()=>({layers:darkWater}),getLayer:id=>darkWater.find(l=>l.id===id),setPaintProperty:(id,k,v)=>calls.push([id,k,v])};
  api.attach(dk,host,'dark');api.setColorTransparency('dark','#304050',25);calls.length=0;api.setTransparency(60);assert.ok(calls.some(c=>c[0]==='ocean'&&c[1]==='fill-color'&&c[2]===C.KEY));assert.ok(calls.some(c=>c[0]==='river'&&c[1]==='line-color'&&c[2]===C.KEY));assert.ok(!calls.some(c=>c[0]==='land'));
  api.setSolarShadow(.35);assert.equal(w.document.querySelectorAll('feColorMatrix').length,2);assert.ok(w.document.querySelector('feComponentTransfer[result="waterNightChannels"]'));api.setTransparency(75);assert.equal(w.document.querySelector('feColorMatrix[result="waterNightMask"]').getAttribute('values'),C.alphaValues(.25));api.setSolarShadow(0);assert.equal(w.document.querySelectorAll('feColorMatrix').length,1);api.detach(dk);
+ // A map mock with real layer mutations, so palette changes, raster
+ // stacking and removal are checked together.
+ function mutableMap(layers){
+  return {getStyle:()=>({layers}),getLayer:id=>layers.find(l=>l.id===id),
+   setPaintProperty(id,p,v){const l=this.getLayer(id);l.paint??={};if(v===null)delete l.paint[p];else l.paint[p]=v;},
+   addLayer(l,before){assert.ok(!this.getLayer(l.id));const index=before?layers.findIndex(x=>x.id===before):layers.length;assert.ok(index>=0);layers.splice(index,0,l);},
+   removeLayer(id){const index=layers.findIndex(x=>x.id===id);assert.ok(index>=0);layers.splice(index,1);}};
+ }
+ const offline=require('../../app/src/main/assets/nautic-offline-map.js');
+ const local=offline.style({},'liberty'),world=offline.overviewStyle({},'liberty');
+ const localLayers=[...local.layers,...world.layers],localMap=mutableMap(localLayers);
+ api.setTransparency(90);api.attach(localMap,host,'liberty');
+ assert.equal(api.getTransparency(),90);
+ for(const l of localLayers.filter(C.isWater))assert.equal(l.paint[l.type+'-color'],C.KEY,l.id);
+ assert.notEqual(localMap.getLayer('local-land').paint['fill-color'],C.KEY);
+ const fade=localMap.getLayer('nautic-world-background').paint['background-opacity'];
+ assert.deepEqual(fade,['interpolate',['linear'],['zoom'],4.5,1,6,0]);
+ assert.equal(api.updateWaterPaint(localMap,'nautic-world-background','background-color','#122b3b'),true);
+ assert.equal(localMap.getLayer('nautic-world-background').paint['background-color'],C.KEY);
+ assert.equal(w.document.querySelector('feColorMatrix').getAttribute('values'),C.alphaValues(1-90/100));
+ api.setTransparency(0);assert.equal(localMap.getLayer('nautic-world-background').paint['background-color'],'#122b3b');
+ api.setTransparency(90);api.detach(localMap);
+ assert.equal(localMap.getLayer('local-lakes').paint['fill-color'],'#a8cbdc');
+
+ for(const imageId of ['nautic-raster-chart','nautic-satellite']){
+  const imageLayers=[
+   {id:'land',type:'fill',source:'vector','source-layer':'landcover',paint:{'fill-color':'#304050'}},
+   {id:'lake',type:'fill',source:'vector','source-layer':'water',filter:['==',['get','class'],'lake'],paint:{'fill-color':'#304050'}},
+   {id:'stream',type:'line',source:'vector','source-layer':'waterway',paint:{'line-color':'#4689ab','line-width':2}},
+   {id:imageId,type:'raster',source:'image'},
+   {id:'nautic-raster-seamarks',type:'raster',source:'marks'},
+   {id:'labels',type:'symbol',source:'vector'},
+   {id:'river-label-line',type:'line',source:'vector','source-layer':'waterway',paint:{'line-color':'#46789a'}}
+  ],raster=mutableMap(imageLayers);
+  assert.equal(api.attach(raster,host,'dark'),true);
+  assert.equal(api.getTransparency(),90,'same value in every palette and imagery');
+  const ids=imageLayers.map(l=>l.id),lakeId='nautic-water-image-mask-lake',streamId='nautic-water-image-mask-stream';
+  assert.ok(ids.indexOf(lakeId)>ids.indexOf(imageId)&&ids.indexOf(streamId)<ids.indexOf('nautic-raster-seamarks'));
+  assert.equal(raster.getLayer(lakeId).paint['fill-color'],C.KEY);
+  assert.equal(raster.getLayer(streamId).paint['line-color'],C.KEY);
+  assert.equal(raster.getLayer('river-label-line').paint['line-color'],C.KEY);
+  assert.equal(JSON.stringify(raster.getLayer(lakeId).filter),JSON.stringify(['==',['get','class'],'lake']));
+  assert.equal(raster.getLayer('land').paint['fill-color'],'#304050');assert.equal(raster.getLayer('lake').paint['fill-color'],'#304050');
+  api.setOverview(true);assert.ok(!raster.getLayer(lakeId));assert.equal(api.getTransparency(),90);api.setOverview(false);assert.ok(raster.getLayer(lakeId));
+  api.setTransparency(0);assert.ok(!raster.getLayer(lakeId));assert.equal(raster.getLayer('river-label-line').paint['line-color'],'#46789a');api.setTransparency(90);api.detach(raster);assert.ok(!raster.getLayer(lakeId));
+ }
+ console.log('PASS common slider on local ocean, lakes, rivers, global palette, raster charts and satellite; marks restored at 0%');
  const vm=require('node:vm'),source=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
- const phases=[],flightCtx={window:{nauticFlightPriority:true,nauticWaterOnly:{setOverview:v=>phases.push(v),setSolarShadow(){} }},options:{globeNight:true},automaticSolarMask:()=>true};
- vm.createContext(flightCtx);vm.runInContext(source.slice(source.indexOf(' function waterOverviewAt('),source.indexOf(' function syncGlobeOverlays()')),flightCtx);
- assert.equal(flightCtx.waterOverviewAt(1.55,true),true);assert.equal(flightCtx.waterOverviewAt(11.9,true),true);assert.equal(flightCtx.waterOverviewAt(12,true),false);assert.equal(flightCtx.waterOverviewAt(19,true),false);
- assert.equal(flightCtx.waterOverviewAt(7,false),false);assert.equal(flightCtx.waterOverviewAt(5,false),true);
- flightCtx.syncWaterShadow({getZoom:()=>1.55,getProjection:()=>({type:'globe'})});
- flightCtx.syncWaterShadow({getZoom:()=>13,getProjection:()=>({type:'mercator'})});assert.deepEqual(phases,[true,false],'water key activates before flight finishes');
+ const phases=[],shades=[],flightCtx={window:{nauticFlightPriority:true,nauticWaterOnly:{setOverview:v=>phases.push(v),setSolarShadow:v=>shades.push(v)}},solarNightConfig:()=>({enabled:true,strength:.5})};
+ vm.createContext(flightCtx);vm.runInContext(source.slice(source.indexOf(' function syncWaterShadow('),source.indexOf(' function syncGlobeOverlays()')),flightCtx);
+ for(const zoom of [19,12,6,5.9,4,1.55,4,6,19])flightCtx.syncWaterShadow({getZoom:()=>zoom,isMoving:()=>true});
+ flightCtx.window.nauticFlightPriority=false;flightCtx.syncWaterShadow({getZoom:()=>1.55,isMoving:()=>true});flightCtx.syncWaterShadow({getZoom:()=>1.55,isMoving:()=>false});
+ assert.deepEqual(phases,[],'no transparency suspension during flight or manual globe movement');
+ assert.equal(shades[0],0);assert.ok(shades[5]>.4);assert.equal(shades[8],0);
+ assert.ok(source.includes('nauticWaterOnly?.attach(vector,host,vectorPalette);'));
  const I=require('../../app/src/main/assets/nautic-work-icons.js');
  assert.equal(I.size(10),14);assert.ok(I.size(19)>=35);assert.ok(I.size(22)>=I.size(20));assert.ok(I.size(24)>=I.size(22));assert.ok(I.size(19,200)>I.size(19,120));
- console.log('PASS larger signs and early water transparency on approach');
+ console.log('PASS larger signs and uninterrupted water transparency at every flight altitude');
  console.log('PASS water opacity independent of chart opacity, persistent 0–100%, restoration, water-only fill eligibility');
 }finally{dom.window.close();}
