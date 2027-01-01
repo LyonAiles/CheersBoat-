@@ -102,3 +102,33 @@ Comparer 3 ouvertures complètes par scénario sur le smartphone et la tablette 
 - À la demande de Lionel, rétablissement du réseau en priorité à l'ouverture, avec fin une seule fois de l'ancienne isolation locale. Les autres choix de diagnostic et les prochains tests explicites restent respectés. Sur Android, la capacité Internet de la route réseau par défaut prime sur le simple indicateur WebView ; elle n'est pas une garantie d'accès au serveur.
 - Sur le fond de secours, « Réessayer Internet » reste utilisable même si le réseau est déclaré hors ligne. Resélectionner un fond vectoriel, globe, satellite ou raster dans Cartes lance également une vraie tentative réseau si la carte reste locale, absente ou archivée. Limite de 14 s pour cette tentative volontaire, puis repli local. Pas de relance en boucle ni de modification des connexions caméra/sondeur.
 - Archives persistantes et cache HTTP conservés sans changement. Le fond mondial de secours reste disponible en l'absence de route ou après échec ; pas d'extension de la couverture hors ligne dans ce lot. Tests JavaScript ciblés réussis ; validation Android de la nouvelle indication de route et essai réel Internet/Wi-Fi local à faire à la prochaine MAJ.
+
+## 01/01/2027 — principe transversal : autonomie locale maximale
+
+Appliquer l'approche à chaque fonction, pas seulement à la carte. Avant une intégration réseau, classer ses données selon leur durée de validité :
+
+| Nature | Stratégie |
+| --- | --- |
+| Calcul déterministe (soleil, conversions, géométrie, etc.) | Calcul local sans appel réseau, sur les entrées utiles. |
+| Référentiel stable (symboles, langues, définitions, données géographiques fixes) | Embarquer si compact, sinon organiser par paquets locaux ; source, version et licence identifiées. |
+| Référentiel lentement évolutif (ouvrages, coordonnées, services, gabarits) | Conserver localement, afficher la date de validité quand elle importe, actualiser les seuls changements lorsque le réseau le permet. |
+| Flux périssable (AIS, vent, météo, avis de navigation, état d'une caméra) | Acquérir les données réelles par leur source, conserver séparément les historiques autorisés et signaler explicitement l'âge ou l'indisponibilité ; ne jamais simuler leur fraîcheur. |
+
+Ne pas monopoliser le réseau navire ni le démarrage : téléchargements segmentés, encadrés par la licence et le budget de stockage, réutilisation et déduplication, imports atomiques et index calculés à l'avance lorsque pertinent. Les paquets incomplets ne remplacent pas les versions valides. Aucune purge automatique des archives validées hors contraintes légales, de confidentialité ou choix explicite de l'utilisateur ; signaler la capacité avant saturation. La cartographie détaillée en ligne reste provisoirement prioritaire jusqu'à couverture locale suffisante. À chaque fonctionnalité, vérifier le repli hors ligne et la fluidité, sans modifier la continuité des instruments de sécurité.
+
+## 01/01/2027 — inventaire fonctionnel et premiers référentiels supplémentaires
+
+| Domaine | Local déjà disponible / nouveau | Prochaine étape ou limite |
+| --- | --- | --- |
+| Communes françaises | Nouveau catalogue postal La Poste, centres indicatifs, noms, INSEE, codes postaux ; recherche à la demande sur thread de travail. Licence Ouverte 2.0 ; date d'import conservée. | Import au build contrôlé (30 000 communes minimum), secours API Géo si absent ou inconnu. Extension internationale par sources ouvertes. Ne pas confondre centroïde avec position navigable. |
+| Régates | Nouveau instantané du catalogue projet du 01/01/2027 : 14 événements 2027, 25 noms Transatlantic. Dernier catalogue téléchargé conservé, fraîcheur de six heures entre redémarrages. Logo local de secours. | Calendrier et inscrits susceptibles d'évoluer ; positions, classement et nouvelles restent datés et actualisés en ligne. |
+| Cartographie | Bibliothèques, monde simplifié, archives volontaires et stockage persistant ; réseau détaillé prioritaire. | Reprise et réutilisation des lots, extension progressive ; conditions OpenFreeMap (3 000 tuiles / 50 Mo par téléchargement volontaire, pas de moissonnage massif). Pas de mise en cache généralisée Esri/relief/seamarks sans droits vérifiés. |
+| Voies, ouvrages, panneaux, gabarits, PK | EuRIS, données régionales, géométrie des voies et SQLite persistant, signes IdF ; calculs locaux. | Compléter par paquets régionaux licites, indexer à l'import ; conserver l'origine et l'âge. Les 99 références photographiques externes CEVNI demandent une vérification individuelle de réutilisation avant intégration. |
+| Services et commerces | Recherche cartographique et données temporaires en mémoire ; interprétation locale des horaires. | Archiver progressivement les résultats régionaux OSM autorisés avec attribution/date ; ne pas annoncer un horaire ou une ouverture inconnus. Priorité suivante. |
+| Itinéraires à pied/route | Calcul distant OSRM ; résultats temporaires. | Conserver les itinéraires déjà calculés (origine, destination, profil/date) puis étudier un moteur local et des paquets régionaux. |
+| Marée, courant, stations | Références portuaires et données mémorisées, calculs locaux lorsqu'applicables. | Embarquer les métadonnées fixes et les prédictions autorisées par période ; distinguer prédiction et mesure, gérer validité et licences SHOM. |
+| Soleil, langue, conversions, pictos, modèles, aides | Calcul annuel solaire sur appareil, traductions, modèles et ressources internes. | Poursuivre la couverture des langues et signalétiques dans chaque lot. |
+| SOS et journal | GPS local, journal et historiques locaux. | Adresse SOS calculée via géocodage distant lorsqu'accessible ; jamais une ancienne adresse présentée comme celle du moment. Étudier un index local distinct. |
+| AIS, météo, VNF/EuRIS, échanges communautaires | Historiques et archives distingués des flux ; matériel caméra/sonde par réseau local. | Maintenir sources et alertes, afficher âge/indisponibilité ; pas de substitution par données anciennes. |
+
+Priorité suivante : conservation progressive des commerces/services déjà consultés, puis reprise des archives cartographiques et itinéraires consultés. Aucun enrichissement de ces domaines n'est annoncé comme réalisé dans ce lot. Sources : référentiel postal https://www.data.gouv.fr/datasets/base-officielle-des-codes-postaux ; catalogue projet https://github.com/LyonAiles/CheersBoat-/blob/race-catalog/catalog.json ; conditions cartographiques https://openfreemap.org/terms/.

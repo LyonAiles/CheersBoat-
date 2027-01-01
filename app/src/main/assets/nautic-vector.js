@@ -1303,7 +1303,8 @@
    const row=document.createElement('p');row.className='city-result-row';
    row.append(result,' ',plan);if(!cityDeparture){const start=document.createElement('button');start.type='button';start.textContent='Choisir comme départ';start.onclick=()=>{cityRequest++;pendingCityDeparture={lat,lon,name:city.nom};focusCity();showDestination(tripSummary());};row.append(' ',start);}target.append(row);count++;
   }
-  $('cityStatus').textContent=data.failed?'Recherche de ville indisponible':count?'':'Aucune commune trouvée';
+  const localLabel=window.NauticCatalog?.uiText?.('La Poste · centres indicatifs')||'La Poste · centres indicatifs';
+  $('cityStatus').textContent=data.failed?'Recherche de ville indisponible':data.local?(count?'':(window.NauticCatalog?.uiText?.('Aucune commune trouvée')||'Aucune commune trouvée')+' · ')+localLabel+(data.catalogDate?' · '+data.catalogDate:''):count?'':'Aucune commune trouvée';
  };
  function editClosure(closure,index=null){
   modal('Fermeture du tronçon','<p>Reporte la date annoncée dans l’avis de navigation si elle est connue.</p>'+

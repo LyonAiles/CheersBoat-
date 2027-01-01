@@ -137,6 +137,13 @@ jobs:
           javac -d "$RUNNER_TEMP/compass-check" app/src/main/java/fr/nautic/test/CompassNorth.java tools/ui/java/CompassNorthCheck.java
           java -cp "$RUNNER_TEMP/compass-check" fr.nautic.test.CompassNorthCheck
 
+      - name: Vérifier la recherche locale de communes
+        run: |
+          python3 tools/offline/cities.test.py
+          mkdir -p "$RUNNER_TEMP/cities-check"
+          javac -d "$RUNNER_TEMP/cities-check" app/src/main/java/fr/nautic/test/LocalCityCatalogue.java tools/ui/java/LocalCityCatalogueCheck.java
+          java -cp "$RUNNER_TEMP/cities-check" fr.nautic.test.LocalCityCatalogueCheck
+
       - name: Préparer Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -164,6 +171,22 @@ jobs:
           tar -xzf "$RUNNER_TEMP/maplibre-gl-5.6.1.tgz" -C "$RUNNER_TEMP/maplibre"
           cp "$RUNNER_TEMP/maplibre/package/dist/maplibre-gl.js" "$RUNNER_TEMP/maplibre/package/dist/maplibre-gl.css" app/src/main/assets/maplibre/
           cp "$RUNNER_TEMP/maplibre/package"/LICENSE* app/src/main/assets/maplibre/
+
+      - name: Embarquer les communes françaises hors ligne
+        run: |
+          set -e
+          out=app/src/main/assets/offline-cities/fr-communes.tsv
+          for source in \
+            'https://data.laposte.fr/data-fair/api/v1/datasets/laposte-hexasmal/metadata-attachments/base-officielle-codes-postaux.csv' \
+            'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/laposte_hexasmal/exports/csv?use_labels=false'; do
+            if curl --fail --location --silent --show-error --connect-timeout 10 --max-time 60 --max-filesize 15000000 "$source" --output "$RUNNER_TEMP/communes.csv" && \
+              python3 tools/offline/build-cities.py "$RUNNER_TEMP/communes.csv" "$out"; then
+              break
+            fi
+          done
+          if [ ! -s "$out" ]; then
+            echo "::warning::Référentiel La Poste indisponible à la compilation ; recherche réseau conservée."
+          fi
 
       - name: Compiler APK de mise à jour signé
         run: |

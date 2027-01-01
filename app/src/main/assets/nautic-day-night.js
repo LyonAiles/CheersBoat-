@@ -29,11 +29,11 @@
   let noon=noonGuess+Math.round((localNoon-noonGuess)/dayMs)*dayMs;
   let terms=solarTerms(new Date(noon));noon-=terms.eq*60000;terms=solarTerms(new Date(noon));
   const lat=fix.lat*rad,base=Math.sin(lat)*Math.sin(terms.decl),amp=Math.cos(lat)*Math.cos(terms.decl),horizon=Math.sin(-.833*rad);
-  if(base-amp>=horizon)return {rise:null,set:null,state:'day'};
-  if(base+amp<=horizon)return {rise:null,set:null,state:'night'};
+  if(base-amp>=horizon)return {rise:null,set:null,state:'day',nightMinutes:0};
+  if(base+amp<=horizon)return {rise:null,set:null,state:'night',nightMinutes:1440};
   const delta=Math.acos(Math.max(-1,Math.min(1,(horizon-base)/amp)))/rad*4*60000;
   const minute=ms=>{const d=new Date(Math.round(ms/60000)*60000);return d.getHours()*60+d.getMinutes();};
-  return {rise:minute(noon-delta),set:minute(noon+delta),state:'normal'};
+  return {rise:minute(noon-delta),set:minute(noon+delta),state:'normal',nightMinutes:1440-2*delta/60000};
  }
  function solarYear(year,fix){
   if(!validFix(fix)||!Number.isInteger(year))return [];

@@ -663,8 +663,18 @@ public class MainActivity extends Activity {
     org.json.JSONObject result=new org.json.JSONObject();
     try{
      result.put("request",request);
-     try{result.put("cities",new org.json.JSONArray(NauticNotices.searchCity(name)));}
-     catch(Exception e){result.put("failed",true);}
+     // The complete compact postal reference lives in the APK; only unknown
+     // names or a missing asset fall back to the existing online search.
+     LocalCityCatalogue.Result local=null;
+     try{local=LocalCityCatalogue.search(getAssets().open(LocalCityCatalogue.ASSET),name);}catch(Exception ignored){}
+     if(local!=null&&!local.cities.isEmpty()){
+      org.json.JSONArray cities=new org.json.JSONArray();
+      for(LocalCityCatalogue.City city:local.cities)cities.put(new org.json.JSONObject().put("nom",city.name).put("codeDepartement",city.department).put("centre",new org.json.JSONObject().put("coordinates",new org.json.JSONArray().put(city.lon).put(city.lat))));
+      result.put("cities",cities).put("local",true).put("catalogDate",local.date);
+     }else{
+      try{result.put("cities",new org.json.JSONArray(NauticNotices.searchCity(name)));}
+      catch(Exception e){if(local!=null)result.put("cities",new org.json.JSONArray()).put("local",true).put("catalogDate",local.date);else result.put("failed",true);}
+     }
      if(!isDestroyed())js("nauticCitySearchResult",result.toString());
     }catch(org.json.JSONException ignored){}
    },"nautic-map-city").start();

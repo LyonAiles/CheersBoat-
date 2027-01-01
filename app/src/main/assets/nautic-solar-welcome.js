@@ -1,25 +1,28 @@
-/* Annual daylight chart. Offline, using only existing navigation GPS fixes. */
+/* Annual night-duration curve, offline. The day marker shows actual local clock times. */
 (function(root){
  const api=root.NauticDayNight,doc=root.document;if(!api||!doc)return;
- const key='cheersboat-solar-position-v1',W=360,H=42,pad=3;
+ const key='cheersboat-solar-position-v1',W=360,H=64,pad=5;
  const grid=p=>({lat:Math.round(p.lat*20)/20,lon:Math.round(p.lon*20)/20});
  const same=(a,b)=>a&&b&&a.lat===b.lat&&a.lon===b.lon;
- const x=(i,n)=>pad+(W-2*pad)*i/(n-1),y=t=>pad+(H-2*pad)*(1-t/1440);
+ const x=(i,n)=>pad+(W-2*pad)*i/(n-1);
  const clock=t=>t===null?'—':String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
- function path(year,key){
-  let d='',prior=null;
-  year.forEach((value,i)=>{const t=value[key];if(t===null){prior=null;return;}
-   // A midnight crossing or a polar interval is not a continuous clock-time segment.
-   d+=(prior===null||Math.abs(t-prior)>720?'M':'L')+x(i,year.length).toFixed(2)+' '+y(t).toFixed(2)+' ';prior=t;
-  });return d;
+ // Scale to the actual regional annual range, but avoid magnifying a near-flat
+ // equatorial year into a fictitious seasonal swing. Clock changes do not affect
+ // astronomical night duration.
+ function geometry(year){
+  const values=year.map(v=>v.nightMinutes),min=Math.min(...values),max=Math.max(...values);
+  const mid=(min+max)/2,range=Math.max(max-min,90),upper=mid+range/2;
+  const y=t=>pad+(H-2*pad)*(upper-t)/range;
+  const d=year.map((v,i)=>(i?'L':'M')+x(i,year.length).toFixed(2)+' '+y(v.nightMinutes).toFixed(2)).join(' ');
+  return {d,area:d+' L'+(W-pad)+' '+(H-pad)+' L'+pad+' '+(H-pad)+' Z',y};
  }
  root.NauticSolarWelcome={mount(intro){
   const el=doc.createElement('section');el.id='nauticWelcomeSolar';el.setAttribute('data-no-i18n','');el.setAttribute('role','img');
-  el.innerHTML='<div class="solar-top"><span class="solar-rise"></span><span class="solar-date"></span><span class="solar-set"></span></div><svg viewBox="0 0 360 42" preserveAspectRatio="none" aria-hidden="true"><path class="solar-hour-guide" d="M3 21H357"/><path class="solar-set" data-curve="set"/><path class="solar-rise" data-curve="rise"/><line class="solar-today" y1="2" y2="40"/><circle class="solar-rise" data-point="rise" r="1.8"/><circle class="solar-set" data-point="set" r="1.8"/></svg><div class="solar-months"></div><div class="solar-note"></div>';
+  el.innerHTML='<div class="solar-current"><span class="solar-rise"></span><span class="solar-set"></span></div><svg viewBox="0 0 360 64" preserveAspectRatio="none" aria-hidden="true"><path class="solar-area"/><path class="solar-curve" data-curve="night"/><line class="solar-today" y1="0"/><circle class="solar-point" data-point="today" r="3.3"/></svg><div class="solar-note" hidden></div>';
   intro.prepend(el);
-  const select=s=>el.querySelector(s),rise=select('.solar-top .solar-rise'),set=select('.solar-top .solar-set'),dateEl=select('.solar-date'),note=select('.solar-note'),svg=select('svg'),months=select('.solar-months');
+  const select=s=>el.querySelector(s),rise=select('.solar-rise'),set=select('.solar-set'),current=select('.solar-current'),note=select('.solar-note'),svg=select('svg');
   const tr=s=>root.NauticCatalog?.uiText(s)||s;
-  let remembered=null,latest=null,visible=false,timer=0,yearKey='',renderKey='',year=[];
+  let remembered=null,latest=null,visible=false,timer=0,yearKey='',renderKey='',year=[],plot=null;
   try{const saved=JSON.parse(root.localStorage.getItem(key));if(api.validFix(saved))remembered=grid(saved);}catch(_){}
   function fresh(now){return latest&&now-latest.sourceTime<=30000&&latest.sourceTime<=now+5000;}
   function refresh(){
@@ -29,30 +32,28 @@
    const annualKey=fix?[now.getFullYear(),fix.lat,fix.lon,zone].join(':'):'';
    const nextKey=[annualKey,today,language,isFresh].join('|');if(nextKey===renderKey)return;renderKey=nextKey;
    const localDate=new Intl.DateTimeFormat(language,{day:'numeric',month:'short'}).format(now);
-   dateEl.textContent=localDate;
    if(!fix){
-    rise.textContent='↑ '+tr('Lever')+' —';set.textContent='↓ '+tr('Coucher')+' —';note.textContent=tr('Soleil : attente GPS');svg.style.display='none';months.hidden=true;
+    current.hidden=true;note.hidden=false;note.textContent=tr('Soleil : attente GPS');svg.style.display='none';
     el.setAttribute('aria-label',note.textContent);return;
    }
    if(annualKey!==yearKey){
     year=api.solarYear(now.getFullYear(),fix);yearKey=annualKey;
-    for(const field of ['rise','set'])select('[data-curve="'+field+'"]').setAttribute('d',path(year,field));
+    plot=geometry(year);
+    select('[data-curve="night"]').setAttribute('d',plot.d);
+    select('.solar-area').setAttribute('d',plot.area);
    }
-   const value=year[today];if(!value)return;
-   svg.style.display='block';months.hidden=false;
-   const px=x(today,year.length),line=select('.solar-today');
-   line.setAttribute('x1',px);line.setAttribute('x2',px);
-   for(const field of ['rise','set']){
-    const point=select('[data-point="'+field+'"]'),t=value[field];point.style.display=t===null?'none':'';
-    if(t!==null){point.setAttribute('cx',px);point.setAttribute('cy',y(t));}
-   }
-   rise.textContent='↑ '+tr('Lever')+' '+clock(value.rise);set.textContent='↓ '+tr('Coucher')+' '+clock(value.set);
-   // Month labels are independent of the path and use the application's language.
-   const formatMonth=new Intl.DateTimeFormat(language,{month:'short'});
-   months.replaceChildren(...[0,3,6,9,11].map(m=>{const span=doc.createElement('span');const month=new Date(now.getFullYear(),m,1,12);span.textContent=formatMonth.format(month);span.style.left=(100*x(api.solarDayIndex(month),year.length)/W)+'%';return span;}));
+   const value=year[today];if(!value||!plot)return;
+   svg.style.display='block';current.hidden=false;
+   const px=x(today,year.length),py=plot.y(value.nightMinutes),line=select('.solar-today'),point=select('[data-point="today"]');
+   line.setAttribute('x1',px);line.setAttribute('x2',px);line.setAttribute('y2',py);
+   point.setAttribute('cx',px);point.setAttribute('cy',py);
+   el.style.setProperty('--solar-x',(100*px/W)+'%');
+   rise.textContent='↑ '+clock(value.rise);set.textContent='↓ '+clock(value.set);
+   // No month scale or repeated caption. Only current hours and exceptional statuses.
    const polar=value.state==='day'?tr('Jour polaire'):value.state==='night'?tr('Nuit polaire'):'';
-   note.textContent=[polar,isFresh?tr('Heures locales estimées'):tr('Dernière position GPS · heures estimées')].filter(Boolean).join(' · ');
-   el.setAttribute('aria-label',[localDate,rise.textContent,set.textContent,note.textContent].join(' · '));
+   note.textContent=[polar,isFresh?'':tr('Dernière position GPS · heures estimées')].filter(Boolean).join(' · ');
+   note.hidden=!note.textContent;
+   el.setAttribute('aria-label',[tr('Durée de la nuit'),localDate,tr('Lever')+' '+clock(value.rise),tr('Coucher')+' '+clock(value.set),note.textContent||tr('Heures locales estimées')].join(' · '));
   }
   function tick(){timer=0;if(!visible)return;refresh();timer=root.setTimeout(tick,60000);}
   root.addEventListener('nauticgpsfix',e=>{

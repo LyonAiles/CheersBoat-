@@ -52,6 +52,8 @@ w.nauticVectorAIS=(geo,points)=>{frame={geo,points};return true};w.nauticAISOver
 response.features[0].properties.type=36;response.features[0].properties.length=12;response.features[0].properties.beam=4;
 w.fetch=async (url)=>{if(url.includes("race-catalog/news.json"))return {ok:false,status:404};if(url.includes("race-catalog/catalog.json")){catalogCalls++;return {ok:true,json:async()=>({version:1,races:[candidate]})};}assert.ok([R.url,...R.areaUrls].includes(url));calls++;return {ok:true,status:200,json:async()=>url===R.url?response:{type:'FeatureCollection',features:url===R.areaUrls[0]?[named]:[]}};};
 for(const n of ['nautic-ais-core','nautic-ais-motion','nautic-ais-journal','nautic-cargo-3d','nautic-ais','nautic-race'])w.eval(fs.readFileSync('app/src/main/assets/'+n+'.js','utf8'));
+assert.ok(w.NauticRace.catalogue().some(r=>r.id==='rorc-caribbean-600-2027'),'calendar embedded before any network response');
+assert.ok(w.NauticRace.catalogue().find(r=>r.id==='rorc-ima-transatlantic-race-2027').fleet.length===25);
 const wait=()=>new Promise(r=>setTimeout(r,350));
 await wait();assert.equal(catalogCalls,1);assert.equal(d.getElementById('nauticRaceDialog'),null);
 const btn=d.querySelector('[data-race-id="sydney-hobart-2026"]'),img=btn.querySelector('img');assert.equal(img.src,R.logo);assert.equal(img.hidden,true);img.onload();assert.equal(img.hidden,false);img.onerror();assert.equal(img.hidden,true);assert.equal(d.querySelector('#mapRaceRecenter img'),null);assert.equal(d.querySelector('[data-race-id="test-race"]').disabled,true);
