@@ -25,6 +25,23 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
   w.openLog();await wait();assert.ok(get('dialogContent').textContent.includes(expected[5]));assert.ok(get('dialogContent').textContent.includes(expected[6]));assert.equal(get('recordBtn').textContent,expected[7]);
   get('recordBtn').click();await wait();assert.equal(get('recordBtn').textContent,expected[8]);get('recordBtn').click();await wait();
  }
+ // The temporary full-screen desk has 16 numbered, inert, movable objects.
+ load('nautic-logbook-layout.js');w.nauticOpenLogbook();await wait();
+ const stage=get('nauticLogbookStage'),objects=[...stage.querySelectorAll('.logbook-object')];
+ assert.ok(get('dialog').classList.contains('nautic-logbook-layout'));assert.equal(objects.length,16);
+ assert.equal(get('recordBtn'),null,'no accidental tool commands on the movable desk');
+ assert.equal(new Set(objects.map(o=>o.dataset.number)).size,16);
+ stage.getBoundingClientRect=()=>({left:0,top:0,width:400,height:500});
+ const item=objects[0];
+ Object.defineProperty(item,'offsetWidth',{value:80});Object.defineProperty(item,'offsetHeight',{value:80});
+ item.getBoundingClientRect=()=>({left:14,top:17.5,width:80,height:80});
+ function dragEvent(el,type,x,y){const e=new w.MouseEvent(type,{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y});Object.defineProperties(e,{pointerId:{value:1},isPrimary:{value:true}});el.dispatchEvent(e);}
+ dragEvent(item,'pointerdown',54,57.5);dragEvent(item,'pointermove',350,462);dragEvent(item,'pointerup',350,462);
+ let layout=JSON.parse(w.localStorage.getItem('cheersboat-journal-layout-v1'));assert.equal(layout[0].pile,true);
+ w.nauticOpenLogbook();await wait();assert.ok(get('nauticLogbookStage').querySelector('[data-number="01"]').classList.contains('logbook-piled'));
+ const recovered=get('nauticLogbookStage').querySelector('[data-number="01"]');
+ recovered.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true,cancelable:true}));
+ layout=JSON.parse(w.localStorage.getItem('cheersboat-journal-layout-v1'));assert.equal(layout[0].pile,false);
  const dialled=[];w.nativeCall=(name,...args)=>{if(name==='directContactCall'){dialled.push(args);return true;}return false;};w.dialog.close=()=>w.dialog.removeAttribute('open');
  w.openEmergency('contacts');d.querySelector('[data-recent="0"]').click();get('emAction').click();assert.equal(dialled[0][0],'0100000000');assert.equal(dialled[0][1],false);assert.equal(w.dialog.open,false);
  w.openEmergency('contacts');d.querySelector('[data-recent="0"]').click();get('emSpeakerAction').click();assert.equal(dialled[1][0],'0100000000');assert.equal(dialled[1][1],true);assert.equal(w.dialog.open,false);

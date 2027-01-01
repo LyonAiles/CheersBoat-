@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
  private WebView web;
  private boolean phoneObserverAttached,phoneActivityResumed;
  private PhoneVoiceController phoneVoice;
+ private CallTouchGuard callTouchGuard;
  private void voiceState(boolean enabled,String status){
   if(web==null||isDestroyed())return;
   try{js("nauticPhoneVoiceState",new JSONObject().put("enabled",enabled).put("status",NauticLanguage.text(this,status)).toString());}catch(Exception ignored){}
@@ -229,6 +230,7 @@ public class MainActivity extends Activity {
 
  private long lastTouchSignal;
  @Override public boolean dispatchTouchEvent(MotionEvent event){
+  if(callTouchGuard!=null&&callTouchGuard.consume(event))return true;
   long now=android.os.SystemClock.uptimeMillis();
   if(web!=null&&(event.getActionMasked()!=MotionEvent.ACTION_MOVE||now-lastTouchSignal>200)){
    lastTouchSignal=now;js("nauticUserActivity",Integer.toString(event.getActionMasked()));
@@ -251,12 +253,13 @@ public class MainActivity extends Activity {
  private MapResourceCache chartResourceCache;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
- @Override protected void onPause(){updates.pause();if(phoneVoice!=null)phoneVoice.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);DailyWaterSampler.paused();ResourceMonitor.foreground(this,false);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
+ @Override protected void onPause(){updates.pause();if(callTouchGuard!=null)callTouchGuard.pause();if(phoneVoice!=null)phoneVoice.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);DailyWaterSampler.paused();ResourceMonitor.foreground(this,false);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   startupActivityAt=android.os.SystemClock.elapsedRealtime();
   super.onCreate(state);
   phoneVoice=new PhoneVoiceController(this,this::voiceCrewCall,this::voiceState);
+  callTouchGuard=new CallTouchGuard(this,event->super.dispatchTouchEvent(event));
   WatchService.clearLegacyAlerts(this);
   SavScreenshot.prune(this);
   OperationLog.add(this,0,"APP","OPEN");
@@ -1147,7 +1150,7 @@ public class MainActivity extends Activity {
   });}
  }
  @Override protected void onResume(){
-  super.onResume();ResourceMonitor.foreground(this,true);phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();DailyWaterSampler.foreground(this,sonarPhone);WatchService.foreground(this);WaterDailyReceiver.cancelLegacy(this);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
+  super.onResume();if(callTouchGuard!=null)callTouchGuard.resume();ResourceMonitor.foreground(this,true);phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();DailyWaterSampler.foreground(this,sonarPhone);WatchService.foreground(this);WaterDailyReceiver.cancelLegacy(this);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");refreshDashboardPhone();
   updates.resume();if(phoneVoice!=null)phoneVoice.resume();
@@ -1277,7 +1280,7 @@ public class MainActivity extends Activity {
     r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
  }
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){if(phoneVoice!=null)phoneVoice.close();if(postcardReplayCache!=null)postcardReplayCache.close();if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(!WatchService.running())DualWifiSonar.release();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){if(callTouchGuard!=null)callTouchGuard.pause();if(phoneVoice!=null)phoneVoice.close();if(postcardReplayCache!=null)postcardReplayCache.close();if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(!WatchService.running())DualWifiSonar.release();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
   super.onWindowFocusChanged(hasFocus);if(phoneVoice!=null)phoneVoice.focus(hasFocus);if(hasFocus)NauticFullscreen.applyDashboard(this);
  }

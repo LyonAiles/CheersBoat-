@@ -15,6 +15,7 @@ public class NauticDialActivity extends Activity {
  private EditText number;private LinearLayout dial;private NauticPhonePanel calls;
  private boolean showingCalls,observing;
  private PhoneVoiceController phoneVoice;
+ private CallTouchGuard callTouchGuard;
  private TextView voiceStatus;
  private final Runnable callObserver=()->{if(showingCalls){NauticInCallService s=NauticInCallService.instance();if(s==null||s.dashboardCall()==null)closePhoneScreen();}};
  private static final int CALL_PERMISSION=411;
@@ -23,7 +24,7 @@ public class NauticDialActivity extends Activity {
  private void closePhoneScreen(){if(this instanceof NauticCallScreenActivity&&isTaskRoot())finishAndRemoveTask();else finish();}
  private Button dialButton(String text,int color){Button b=new Button(this);b.setText(text);NauticPhoneTheme.style(b,color,18);return b;}
  @Override public void onCreate(Bundle state){
-  super.onCreate(state);
+  super.onCreate(state);callTouchGuard=new CallTouchGuard(this,event->super.dispatchTouchEvent(event));
   getWindow().setStatusBarColor(NauticPhoneTheme.INK);getWindow().setNavigationBarColor(NauticPhoneTheme.INK);
   getWindow().getDecorView().setSystemUiVisibility(0);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackground(NauticPhoneTheme.background());setContentView(scroll);
@@ -51,9 +52,10 @@ public class NauticDialActivity extends Activity {
   if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(forCall);setTurnScreenOn(forCall);}else if(forCall)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
   if(!forCall&&i.getData()!=null&&"tel".equals(i.getData().getScheme()))number.setText(i.getData().getSchemeSpecificPart());if(forCall&&observing)callObserver.run();
  }
- @Override protected void onResume(){super.onResume();if(phoneVoice!=null)phoneVoice.resume();}
- @Override protected void onPause(){if(phoneVoice!=null)phoneVoice.pause();super.onPause();}
- @Override protected void onDestroy(){if(phoneVoice!=null)phoneVoice.close();super.onDestroy();}
+ @Override protected void onResume(){super.onResume();if(callTouchGuard!=null)callTouchGuard.resume();if(phoneVoice!=null)phoneVoice.resume();}
+ @Override protected void onPause(){if(callTouchGuard!=null)callTouchGuard.pause();if(phoneVoice!=null)phoneVoice.pause();super.onPause();}
+ @Override protected void onDestroy(){if(callTouchGuard!=null)callTouchGuard.pause();if(phoneVoice!=null)phoneVoice.close();super.onDestroy();}
+ @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){return callTouchGuard!=null&&callTouchGuard.consume(event)||super.dispatchTouchEvent(event);}
  @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(phoneVoice!=null)phoneVoice.focus(focused);}
  @Override protected void onStart(){super.onStart();if(!observing){observing=true;NauticInCallService.subscribe(callObserver);}}
  @Override protected void onStop(){if(observing){observing=false;NauticInCallService.unsubscribe(callObserver);}super.onStop();}
