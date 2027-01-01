@@ -1487,8 +1487,31 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 #dialog.nautic-logbook-layout .logbook-stage{inset:0;pointer-events:none}
 #dialog.nautic-logbook-layout .logbook-stage.logbook-interacting{pointer-events:auto}
 #dialog.nautic-logbook-layout .logbook-object{width:calc(min(23vw,17dvh) * var(--logbook-scale,1));pointer-events:auto}
-#dialog.nautic-logbook-layout .logbook-reserve{height:13%;width:25%}
-.logbook-resize-handle{display:none;position:absolute;left:0;bottom:0;width:28px;height:28px;border:1px solid #e6c287;border-radius:50%;background:#342419dd;color:#ffdf9a;touch-action:none;cursor:nesw-resize;place-items:center;box-shadow:0 2px 6px #0007;font:bold 20px/1 system-ui,sans-serif}
-.logbook-resize-handle::after{content:'↙';pointer-events:none}
-.logbook-selected .logbook-resize-handle{display:grid}
 @media(orientation:landscape){#dialog.nautic-logbook-layout .logbook-object{width:calc(min(23vw,16dvh) * var(--logbook-scale,1))}}
+
+/* No desk labels, resize handles or visible storage zone. */
+#dialog.nautic-logbook-layout .logbook-fixed{cursor:pointer}
+#dialog.nautic-logbook-layout::after{content:'';position:absolute;inset:0;background:rgba(15,9,5,.65);pointer-events:none;z-index:110;transition:opacity .45s}
+#dialog.nautic-logbook-layout.logbook-lamp-on::after{background:radial-gradient(ellipse 85% 50% at var(--lamp-x,30%) var(--lamp-y,35%),#ffc46a19 0%,#ffb74b09 35%,#170b0463 80%,#150b06ae 150%)}
+#dialog.nautic-logbook-layout .logbook-object[data-number="11"]::before{content:'';position:absolute;left:45.8%;top:46%;width:7.8%;height:16%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse,#97806a 10%,#a28a74 35%,#76716399 66%,transparent 76%)}
+#dialog.nautic-logbook-layout.logbook-lamp-on .logbook-object[data-number="11"]::before{background:radial-gradient(ellipse at 50% 70%,#fff5b4 0%,#ffe8a0 33%,#ffac4e77 58%,transparent 76%);animation:logbook-flame 1.8s ease-in-out infinite alternate;transform-origin:center 85%;box-shadow:0 0 .45em #ffc56980}
+@keyframes logbook-flame{0%,100%{transform:scale(.88,.96);opacity:.7}40%{transform:scale(1.05,1.08);opacity:1}72%{transform:scale(.93,.88);opacity:.87}}
+@media(prefers-reduced-motion:reduce){#dialog.nautic-logbook-layout.logbook-lamp-on .logbook-object[data-number="11"]::before{animation:none}}
+#dialog.nautic-logbook-layout .logbook-folio{position:absolute;z-index:100;left:5%;right:5%;top:29%;bottom:3%;pointer-events:auto;touch-action:pan-y;user-select:text;-webkit-user-select:text;font:clamp(12px,3.8vw,19px)/1.4 Georgia,'Times New Roman',serif;color:#44301e;overflow:hidden;padding:0;box-sizing:border-box}
+#dialog.nautic-logbook-layout .logbook-open-book{background:url('journal-open.webp') center/100% 100% no-repeat;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8%;padding:3% 6% 4%;overflow:visible;font-size:clamp(10px,3vw,16px);filter:drop-shadow(0 8px 8px #170e08a0);box-shadow:0 4px 0 -2px #63503c,0 7px 0 -4px #332015}
+.logbook-book-page{min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:.45em;scrollbar-width:none;overflow-wrap:anywhere}
+.logbook-folio h3{margin:.25em 0 .45em;color:#573420;line-height:1.15;font:italic bold 1.24em Georgia,serif;text-align:center}
+.logbook-ink-date{font-style:italic;opacity:.85;font-size:.83em;text-align:center;margin:.3em 0}
+.logbook-line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.15em .4em;border-bottom:1px solid #73552a33;padding:.35em 0;overflow-wrap:anywhere}
+.logbook-open-book .logbook-line{display:block}
+.logbook-open-book .logbook-line strong{display:block}
+.logbook-handwriting{flex:1;min-height:6em;resize:none!important;width:100%;padding:.2em 0!important;box-sizing:border-box;background:transparent!important;color:#49301f!important;border:0!important;border-radius:0!important;outline:none!important;box-shadow:none!important;font:italic 1em/1.6 Georgia,serif!important;caret-color:#49301f;touch-action:auto}
+.logbook-archive{display:flex;flex-direction:column;gap:.25em}
+#dialog.nautic-logbook-layout .logbook-date-leaf{min-height:0;background:transparent;color:#654125;border:0;border-bottom:1px solid #74512955;border-radius:0;font:italic .9em Georgia,serif;padding:.4em 0;box-shadow:none}
+.logbook-parchment{height:100%;box-sizing:border-box;overflow:auto;padding:8% 8%;border:5px solid #906437;border-radius:9px 18px 12px 8px;background:radial-gradient(ellipse at 50% 40%,#f0dfb6,#dbc28d 68%,#b78d55);box-shadow:inset 0 0 25px #8153299e,0 8px 12px #160c08aa}
+.logbook-clock{text-align:center;font-size:2.1em;font-variant-numeric:tabular-nums}
+@media(orientation:landscape){#dialog.nautic-logbook-layout .logbook-folio{left:22%;right:22%;top:20%;bottom:2%;font-size:clamp(11px,2.5vh,16px)}#dialog.nautic-logbook-layout .logbook-open-book{padding:3% 5% 4%}}
+
+#dialog.nautic-logbook-layout .logbook-book-hidden{visibility:hidden!important;pointer-events:none!important}
+#dialog.nautic-logbook-layout .logbook-clasp{position:absolute;right:-2.7%;top:46%;width:10%;height:13%;min-height:0;padding:0;border:1px solid #6d4d32;border-radius:4px 35% 35% 4px;box-shadow:2px 3px 4px #26180b88,inset 0 0 0 2px #a67c4d55;background:linear-gradient(130deg,#6e422b,#3e281b 50%,#775339);cursor:pointer}
+#dialog.nautic-logbook-layout .logbook-clasp::after{content:'';position:absolute;right:17%;top:29%;height:42%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 25%,#f0d7a1,#a37a3f 45%,#634322 80%);box-shadow:0 1px 3px #24170c}

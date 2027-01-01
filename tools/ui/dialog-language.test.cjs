@@ -25,39 +25,53 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
   w.openLog();await wait();assert.ok(get('dialogContent').textContent.includes(expected[5]));assert.ok(get('dialogContent').textContent.includes(expected[6]));assert.equal(get('recordBtn').textContent,expected[7]);
   get('recordBtn').click();await wait();assert.equal(get('recordBtn').textContent,expected[8]);get('recordBtn').click();await wait();
  }
- // The temporary full-screen desk has 16 numbered, inert, movable objects.
+ // The full-screen desk preserves arranged sizes but has no handles or numbering.
  load('nautic-logbook-layout.js');w.nauticOpenLogbook();await wait();
- const stage=get('nauticLogbookStage'),objects=[...stage.querySelectorAll('.logbook-object')];
+ let stage=get('nauticLogbookStage'),objects=[...stage.querySelectorAll('.logbook-object')];
  assert.ok(get('dialog').classList.contains('nautic-logbook-layout'));assert.equal(objects.length,16);
  assert.equal(get('recordBtn'),null,'no accidental tool commands on the movable desk');
  assert.equal(new Set(objects.map(o=>o.dataset.number)).size,16);
- stage.getBoundingClientRect=()=>({left:0,top:0,width:400,height:500});
- const item=objects[0];
- Object.defineProperty(item,'offsetWidth',{value:80});Object.defineProperty(item,'offsetHeight',{value:80});
- item.getBoundingClientRect=()=>({left:14,top:17.5,width:80,height:80});
+ assert.equal(stage.querySelector('.logbook-resize-handle,.logbook-reserve'),null);
+ assert.ok(get('dialog').classList.contains('logbook-lamp-off'));
+ const storageKey='cheersboat-journal-layout-v1';
+ const layout=()=>JSON.parse(w.localStorage.getItem(storageKey));
+ const getItem=id=>stage.querySelector('[data-number="'+String(id).padStart(2,'0')+'"]');
+ const measure=()=>{stage.getBoundingClientRect=()=>({left:0,top:0,width:400,height:500});};
+ measure();
  function dragEvent(el,type,x,y,id=1){const e=new w.MouseEvent(type,{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y});Object.defineProperties(e,{pointerId:{value:id},isPrimary:{value:id===1},pointerType:{value:'touch'}});el.dispatchEvent(e);}
- dragEvent(item,'pointerdown',54,57.5);dragEvent(item,'pointermove',350,462);dragEvent(item,'pointerup',350,462);
- let layout=JSON.parse(w.localStorage.getItem('cheersboat-journal-layout-v1'));assert.equal(layout[0].pile,true);
- w.nauticOpenLogbook();await wait();assert.ok(get('nauticLogbookStage').querySelector('[data-number="01"]').classList.contains('logbook-piled'));
- const recovered=get('nauticLogbookStage').querySelector('[data-number="01"]');
- recovered.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true,cancelable:true}));
- layout=JSON.parse(w.localStorage.getItem('cheersboat-journal-layout-v1'));assert.equal(layout[0].pile,false);
- // Keep the 0.4.615 layout in its original physical place; allow new moves on the wall.
- const legacy=w.NauticLogbookLayout.restore(JSON.stringify([{id:1,x:.4,y:.5,z:1,pile:false}]))[0];
- assert.equal(legacy.y,.63);assert.equal(legacy.scale,1);
- const full=get('nauticLogbookStage');full.getBoundingClientRect=()=>({left:0,top:0,width:400,height:500});
+ function keyboard(el,key){el.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));}
+ const item=getItem(2);
+ item.getBoundingClientRect=()=>({left:80,top:265,width:60,height:60});
+ const original=Number(item.style.getPropertyValue('--logbook-scale'));
+ dragEvent(item,'pointerdown',110,295);dragEvent(item,'pointermove',350,462);dragEvent(item,'pointerup',350,462);
+ assert.equal(layout()[1].pile,true);
+ assert.ok(Number(item.style.getPropertyValue('--logbook-scale'))>original,'nearer objects appear slightly bigger');
+ assert.equal(stage.querySelector('.logbook-folio'),null,'drag must not open');
+ const savedScale=Number(item.style.getPropertyValue('--logbook-scale'));
+ w.nauticOpenLogbook();await wait();stage=get('nauticLogbookStage');measure();
+ const recovered=getItem(2);assert.ok(recovered.classList.contains('logbook-piled'));
+ assert.equal(Number(recovered.style.getPropertyValue('--logbook-scale')),savedScale,'no cumulative scaling after reopen');
+ keyboard(recovered,'ArrowUp');assert.equal(layout()[1].pile,false);
  recovered.getBoundingClientRect=()=>({left:80,top:210,width:80,height:80});
  dragEvent(recovered,'pointerdown',120,250);dragEvent(recovered,'pointermove',125,50);dragEvent(recovered,'pointerup',125,50);
- layout=JSON.parse(w.localStorage.getItem('cheersboat-journal-layout-v1'));assert.ok(layout[0].y<.26);
- // Pinch from the object onto the surrounding desk: resize and remember it.
- dragEvent(recovered,'pointerdown',100,50);dragEvent(full,'pointerdown',140,50,2);
- dragEvent(full,'pointermove',80,50);dragEvent(full,'pointermove',160,50,2);
- dragEvent(full,'pointerup',160,50,2);dragEvent(full,'pointerup',80,50);
- layout=JSON.parse(w.localStorage.getItem('cheersboat-journal-layout-v1'));assert.ok(Math.abs(layout[0].scale-2)<.01);
- w.nauticOpenLogbook();await wait();
- const resized=get('nauticLogbookStage').querySelector('[data-number="01"]');assert.equal(resized.style.getPropertyValue('--logbook-scale'),'2');
- resized.dispatchEvent(new w.KeyboardEvent('keydown',{key:'-',bubbles:true,cancelable:true}));layout=JSON.parse(w.localStorage.getItem('cheersboat-journal-layout-v1'));assert.ok(layout[0].scale<2);
+ assert.ok(layout()[1].y<.26);assert.ok(Number(recovered.style.getPropertyValue('--logbook-scale'))<original);
+ const before=layout()[1];
+ dragEvent(recovered,'pointerdown',100,50);dragEvent(stage,'pointerdown',140,50,2);
+ dragEvent(stage,'pointermove',80,50);dragEvent(stage,'pointermove',160,50,2);
+ dragEvent(stage,'pointerup',160,50,2);dragEvent(stage,'pointerup',80,50);
+ keyboard(recovered,'-');assert.deepEqual(layout()[1],before);
+ for(const id of [3,12,14]){const fixed=getItem(id),before=layout()[id-1];assert.ok(fixed.classList.contains('logbook-fixed'));dragEvent(fixed,'pointerdown',100,50);dragEvent(fixed,'pointermove',180,190);dragEvent(fixed,'pointerup',180,190);keyboard(fixed,'ArrowLeft');assert.deepEqual(layout()[id-1],before);}
+ const legacy=w.NauticLogbookLayout.restore(JSON.stringify([{id:1,x:.4,y:.5,z:1,pile:false}]))[0];
+ assert.equal(legacy.y,.63);assert.equal(legacy.scale,1);
+ keyboard(getItem(11),'Enter');assert.ok(get('dialog').classList.contains('logbook-lamp-on'));
+ keyboard(getItem(8),'Enter');const book=stage.querySelector('.logbook-open-book');assert.ok(book);assert.ok(getItem(8).classList.contains('logbook-book-hidden'));
+ const entry=book.querySelector('textarea');entry.value='Test local';entry.dispatchEvent(new w.Event('input'));
+ book.querySelector('.logbook-clasp').click();assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.equal(stage.querySelector('.logbook-open-book'),null);
+ keyboard(getItem(8),'Enter');assert.equal(stage.querySelector('textarea').value,'Test local');
+ get('dialog').dispatchEvent(new w.Event('close'));assert.equal(stage.querySelector('.logbook-open-book'),null);assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.ok(get('dialog').classList.contains('logbook-lamp-off'));
+ keyboard(getItem(12),'Enter');assert.ok(stage.querySelector('.logbook-folio').textContent.includes('Veille de bord'));
  const css=fs.readFileSync(assets+'nautic-dashboard.css','utf8');assert.match(css,/html\.nautic-screen-insets #dialog\.nautic-logbook-layout\s*\{[^}]*max-height:none!important/);
+ assert.ok(!fs.readFileSync(assets+'style.css','utf8').includes('.logbook-object::after{content:attr(data-number)'));
 
  const dialled=[];w.nativeCall=(name,...args)=>{if(name==='directContactCall'){dialled.push(args);return true;}return false;};w.dialog.close=()=>w.dialog.removeAttribute('open');
  w.openEmergency('contacts');d.querySelector('[data-recent="0"]').click();get('emAction').click();assert.equal(dialled[0][0],'0100000000');assert.equal(dialled[0][1],false);assert.equal(w.dialog.open,false);
