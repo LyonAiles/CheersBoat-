@@ -2,7 +2,7 @@
   "version": 1,
   "race": "sydney-hobart-2026",
   "source": "https://www.rolexsydneyhobart.com/race/2026/results/",
-  "asOf": "2026-12-31T21:10:00+00:00",
+  "asOf": "2027-01-01T01:50:00+00:00",
   "leaders": [
     "Tribeca LOYAL",
     "InfoTrack",
@@ -503,10 +503,10 @@
     {
       "name": "Titoki (DH)",
       "rank": 81,
-      "lat": -43.21666666666667,
-      "lon": 148.15,
-      "speed": 6.1,
-      "course": 239.0
+      "lat": -43.15,
+      "lon": 147.63333333333333,
+      "speed": 3.9,
+      "course": 318.0
     },
     {
       "name": "Abracadabra",
