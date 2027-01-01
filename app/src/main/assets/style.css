@@ -392,3 +392,6 @@ body > #clock{width:auto!important;min-width:76px!important;height:32px!importan
 .logbook-ink{background:radial-gradient(ellipse at 30% 20%,#b4a07c,#342c26 60%);color:#e9d9b3}
 .nautic-logbook-tools small{color:#e3c18a;font-size:11px;letter-spacing:.04em}
 @media(orientation:landscape){#dialog.nautic-logbook-dialog{background-size:cover;background-position:center 25%}#dialog.nautic-logbook-dialog .dialogTop{height:clamp(72px,18dvh,120px)}#dialog.nautic-logbook-dialog #dialogContent{height:calc(100% - clamp(72px,18dvh,120px))}.nautic-logbook-desk{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:1050px}.nautic-logbook-tools{align-self:start}}
+
+.logbook-instrument::before{content:attr(data-instrument)}
+.logbook-number::before{content:attr(data-number)}
