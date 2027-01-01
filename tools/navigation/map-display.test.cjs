@@ -19,7 +19,7 @@ assert.equal(vm.runInContext('navigationMapEngine("unexpected")',context),'vecto
 assert.equal(vm.runInContext('clampMapPitch(80)',context),80);
 assert.equal(vm.runInContext('clampMapPitch(95)',context),80);
 assert.equal(vm.runInContext('clampMapPitch(80,MAX_CLASSIC_PITCH)',context),45);
-vm.runInContext(vector.slice(vector.indexOf(' function settings(next)'),vector.indexOf(' window.nauticApplyNavigation=settings;')),context);
+vm.runInContext(vector.slice(vector.indexOf(' function settings(next,preferOnline=false)'),vector.indexOf(' window.nauticApplyNavigation=settings;')),context);
 context.settings({});assert.equal(starts,0);assert.equal(clears,1);
 context.settings({mapEngine:'vector'});assert.equal(starts,1);assert.equal(restores,0);
 context.vector={remove:()=>removed++};context.active=true;

@@ -79,7 +79,7 @@ const dailySchedule=fs.readFileSync("app/src/main/java/fr/nautic/test/DailyWater
 assert.match(dailySchedule,/Calendar.MINUTE,Integer.parseInt\(configured.substring\(3,5\)\)/);
 assert.match(dailySource,/DailyWaterSchedule.inStartWindow\(now,start\)/); // No catch-up hours after scheduled time.
 assert.match(dailySource,/DailyWaterSchedule.plan\(now,readingTime\(settings\(c\)\),rapid\(c\),prefs\(c\).getString\("attemptedSlot"/);
-assert.match(dailySource,/day=slot.day;dayStart=now;measuredSeconds=0/);
+assert.match(dailySource,/day=slot\.day;dayStart=now;stationDeadline=start\+DailyWaterSchedule\.START_GRACE;measuredSeconds=0/);
 assert.match(dailySource,/DailyWaterSchedule.windowFinished\(windowElapsed,SystemClock.elapsedRealtime\(\)\)/);
 assert.match(dailySource,/MAIN.postDelayed\(WINDOW_END,DailyWaterSchedule.WINDOW\)/);
 assert.doesNotMatch(dailySource,/phaseTime|phase==3|En attente de la mesure suivante/);

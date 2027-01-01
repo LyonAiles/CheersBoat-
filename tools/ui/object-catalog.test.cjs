@@ -38,8 +38,8 @@ const dom=new JSDOM('<div id="app"><button id="mapLayers">Carte</button></div><d
  d.querySelector('[data-help-object="mapWaterOnly"]').click();
  assert.ok(d.getElementById('nauticHelpTitle').textContent.includes('Transparence'));
  d.querySelector('[data-help-locate="mapWaterOnly"]').click();
- await new Promise(resolve=>setTimeout(resolve,350));
- assert.equal(d.querySelector('.nautic-locate-marker').textContent,'1001');
+ const deadline=Date.now()+2000;while(!d.querySelector('.nautic-locate-marker')&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,25));
+ assert.equal(d.querySelector('.nautic-locate-marker')?.textContent,'1001');
  assert.equal(get('mapWaterOnly').value,'35');assert.equal(clickCount,0);assert.equal(get('nauticHelpDialog').open,false);
  get('dialog').close();
  assert.equal(c.setLanguage('en'),true);assert.equal(w.localStorage.getItem('nautic-language'),'en');assert.equal(d.documentElement.lang,'en');

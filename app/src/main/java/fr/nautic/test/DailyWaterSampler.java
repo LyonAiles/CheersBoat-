@@ -71,7 +71,13 @@ final class DailyWaterSampler {
  }
  static String protectionInfo(Context c){
   JSONObject info=new JSONObject();try{
-   double depth=lastDepth(c);boolean active=enabled(c);info.put("depth",DepthProtectionPolicy.real(depth)?depth:JSONObject.NULL)
+   double depth=lastDepth(c);boolean active=enabled(c);android.content.SharedPreferences p=prefs(c);
+   info.put("depth",DepthProtectionPolicy.real(depth)?depth:JSONObject.NULL)
+    .put("depthAt",p.getLong("lastRealDepthAt",0))
+    .put("lastAttemptAt",p.getLong("lastScheduledAttemptAt",0))
+    .put("lastAttemptResult",!dailyActive&&!p.getString("inProgressSlot","").isEmpty()?"Relevé interrompu par Android":p.getString("lastScheduledAttemptResult",""))
+    .put("lastValidatedAt",p.getLong("lastTrendAt",0))
+    .put("backgroundAllowed",WatchService.prefs(c).getBoolean("allowed",true))
     .put("enabled",active).put("forced",DepthProtectionPolicy.band(depth)>0).put("rapid",rapid(c))
     .put("nextAt",active?planned(c,System.currentTimeMillis()).at:0).put("thresholdCm",threshold(c));
   }catch(Exception ignored){}return info.toString();
@@ -88,7 +94,7 @@ final class DailyWaterSampler {
   });
  }
  private static boolean selectedBief(JSONObject s){JSONObject loc=s.optJSONObject("boatLocation");return loc==null||"chatillon".equals(loc.optString("mode","chatillon"));}
- static String status(){return status;}
+ static String status(Context c){if(dailyActive)return status;android.content.SharedPreferences p=prefs(c);return !p.getString("inProgressSlot","").isEmpty()?"Relevé interrompu par Android":p.getString("lastStatus",status);}
  static int measuredSeconds(){return measuredSeconds;}
  static boolean active(){return dailyActive;}
  static boolean isForeground(){return foreground;}
@@ -138,7 +144,7 @@ final class DailyWaterSampler {
  private static void fail(String reason){
   report(reason);
   if(dailyActive&&app!=null&&!dueSlot.isEmpty()){
-   prefs(app).edit().putString("attemptedSlot",dueSlot).putString("lastStatus",reason).remove("inProgressSlot").apply();
+   prefs(app).edit().putString("attemptedSlot",dueSlot).putString("lastStatus",reason).putString("lastScheduledAttemptResult",reason).remove("inProgressSlot").apply();
    notice(app,dueDay,Double.NaN,"Échec du relevé : "+reason);
   }
   scheduleNext(System.currentTimeMillis());abort();
@@ -146,7 +152,10 @@ final class DailyWaterSampler {
  private static void due(String slot,String date){
   if(slot.equals(dueSlot)&&dailyActive)return;
   dueSlot=slot;dueDay=date;dailyActive=true;
-  prefs(app).edit().putString("inProgressSlot",slot).apply();report("Relevé quotidien en cours");
+  android.content.SharedPreferences p=prefs(app);
+  android.content.SharedPreferences.Editor attempt=p.edit().putString("inProgressSlot",slot).putString("lastScheduledAttemptResult","Relevé quotidien en cours");
+  if(!slot.equals(p.getString("lastScheduledAttemptSlot","")))attempt.putString("lastScheduledAttemptSlot",slot).putLong("lastScheduledAttemptAt",System.currentTimeMillis());
+  attempt.apply();report("Relevé quotidien en cours");
  }
  static void foreground(Context c,SonarPhoneLink sonar){app=c.getApplicationContext();foreground=true;if(sonar!=null)link=sonar;ensureTick();}
  static void paused(){foreground=false;ensureTick();}
@@ -282,7 +291,7 @@ final class DailyWaterSampler {
     String message=String.format(Locale.FRANCE,"Profondeur relevée : %.3f m",stable);report(message);
     notice(app,day,stable,"Relevé de surveillance enregistré");
    }
-   prefs(app).edit().remove("inProgressSlot").apply();abort();
+   prefs(app).edit().putString("lastScheduledAttemptResult","Mesure réelle validée").remove("inProgressSlot").apply();abort();
 
   }
  }

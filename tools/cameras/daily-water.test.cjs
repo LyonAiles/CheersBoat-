@@ -59,3 +59,18 @@ async function scenario(mode,source,locked=false,placeholder=false){
  }finally{dom.window.close();}
 }
 (async()=>{for(const mode of ['chatillon','gps','saved'])for(const source of ['test','carried','sondeur','empty'])await scenario(mode,source);await scenario('chatillon','sondeur',true);await scenario('saved','empty',true);await scenario('chatillon','carried',false,true);console.log('PASS: only actual sonar/manual rows; no simulated RPC, placeholders or dots; password UI and local/shared isolation');})().catch(e=>{console.error(e);process.exit(1);});
+
+// A real depth and its recorded timestamp are distinct from the latest
+// attempt (possibly failed), validated observation and future planned slot.
+{
+ const source=require('node:fs').readFileSync('app/src/main/assets/nautic-extensions.js','utf8');
+ const vm=require('node:vm'),assert=require('node:assert/strict'),context={};
+ vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function depthProtectionText('),source.indexOf('function settingsDialog(sounderSection=false)')),context);
+ const at=1798797600000;
+ const text=context.depthProtectionText({depth:2.1,depthAt:at,lastValidatedAt:at,lastAttemptAt:at+7200000,lastAttemptResult:'GPS indisponible',enabled:true,rapid:false,forced:true,nextAt:at+14400000,backgroundAllowed:false});
+ for(const label of ['Dernière profondeur réelle','Dernier relevé validé','Dernière tentative','GPS indisponible','Prochain créneau prévu','Veille en arrière-plan désactivée'])assert.ok(text.includes(label),label);
+ assert.match(context.depthProtectionText({depth:null,enabled:false}),/Aucune profondeur réelle mémorisée/);
+ assert.match(context.depthProtectionText({depth:2.1,enabled:true}),/Date inconnue/);
+ assert.doesNotMatch(context.depthProtectionText({depth:2.1,depthAt:at,enabled:false,nextAt:at+7200000}),/Prochain créneau prévu/);
+ console.log('PASS saved actual depth date, separate failed attempt and planned observation, background permission warning');
+}

@@ -444,9 +444,9 @@ function mapDialog(){
  get('mapSignCoverage').onclick=()=>{if(!window.nauticShowSignCoverage?.())alert('Active les panneaux et zoome sur la zone.');};
  const gear=get('mapLocalSettings'),local=get('mapLocalOptions');gear.onclick=()=>{local.hidden=!local.hidden;gear.setAttribute('aria-expanded',String(!local.hidden));window.nauticNumberObjects?.();};
  get('chooseNoMap').onclick=()=>{window.nauticCloseRace?.();racePreviousEngine=null;state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
- get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);window.nauticExitChartArchive?.();dialog.close();};
- get('chooseSatelliteMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=true;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);window.nauticExitChartArchive?.();dialog.close();};
- get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state);window.nauticExitChartArchive?.();window.nauticShowGlobe?.();dialog.close();};
+ get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state,true);dialog.close();};
+ get('chooseSatelliteMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=true;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state,true);dialog.close();};
+ get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state,true);window.nauticShowGlobe?.();dialog.close();};
  get('mapGlobeNight').onchange=e=>{state.globeNight=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapGlobeGrid').onchange=e=>{state.globeGrid=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapPaletteChoice').onchange=e=>{dayNight.select(e.target.value);updateDayNight();};
@@ -466,7 +466,7 @@ function mapDialog(){
  transparency.onchange=()=>persist();
  const pitchInput=get('mapPitch'),pitchValue=get('mapPitchValue');
  dialog.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{
-  racePreviousEngine=null;state.map=b.dataset.map;state.mapRaster=b.dataset.map;state.mapEngine='vector';state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state);window.nauticExitChartArchive?.();
+  racePreviousEngine=null;state.map=b.dataset.map;state.mapRaster=b.dataset.map;state.mapEngine='vector';state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state,true);
   pitchInput.max=pitchLimit();pitchInput.value=clampMapPitch(mapPitch,pitchLimit());
   pitchValue.textContent=pitchInput.value+'°';
   dialog.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
@@ -878,6 +878,20 @@ document.addEventListener('pointercancel',()=>{if(dragging){dragging.el.classLis
 
 applyAppearance();
 
+// Keep the last actual echo, last attempt and next planned slot distinct.
+function depthProtectionText(protection,tx=value=>value){
+ const parts=[],validDate=at=>Number.isFinite(at)&&at>0;
+ const date=at=>new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+ if(Number.isFinite(protection.depth)){
+  parts.push(tx('Dernière profondeur réelle')+' : '+protection.depth.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:3})+' m ('+(validDate(protection.depthAt)?date(protection.depthAt):tx('Date inconnue'))+')');
+ }else parts.push(tx('Aucune profondeur réelle mémorisée'));
+ parts.push(tx(protection.enabled?(protection.rapid?'Toutes les 2 heures':protection.forced?'Quotidien · obligatoire':'Quotidien'):'Surveillance désactivée'));
+ if(validDate(protection.lastValidatedAt))parts.push(tx('Dernier relevé validé')+' : '+date(protection.lastValidatedAt));
+ if(validDate(protection.lastAttemptAt))parts.push(tx('Dernière tentative')+' : '+date(protection.lastAttemptAt)+(protection.lastAttemptResult?' · '+tx(protection.lastAttemptResult):''));
+ if(protection.enabled&&validDate(protection.nextAt))parts.push(tx('Prochain créneau prévu')+' : '+date(protection.nextAt));
+ if(protection.enabled&&protection.backgroundAllowed===false)parts.push(tx('Veille en arrière-plan désactivée'));
+ return parts.join(' · ');
+}
 function settingsDialog(sounderSection=false){
  openModal(tr('Paramètres','Settings'),`<p class="muted">Fenêtre redimensionnable selon l’appareil.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option><option value="it">Italiano</option><option value="es">Español</option><option value="de">Deutsch</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide CheersBoat")}</button></div><h3>Diagnostic des ressources</h3>
  <button type="button" id="settingStartupDiagnostic">${window.NauticCatalog?.uiText("Diagnostic de démarrage")||"Diagnostic de démarrage"}</button>
@@ -929,7 +943,7 @@ function settingsDialog(sounderSection=false){
  <label>Base partagée de navigation (adresse HTTPS, facultative)<input type="url" id="settingNavigationBase" value="${esc(native?.readSetting('nautic-data-base-url')||'')}" placeholder="https://…/navigation"></label>
  <p class="muted">Les lots sont conservés sur cet appareil. Sans base partagée configurée : recherche externe, une zone à la fois. Les informations VNF actuelles restent à revérifier.</p>
  <label>Moteur de carte<select class="nautic-select" id="settingMapEngine"><option value="none" ${state.mapEngine==='none'?'selected':''}>Aucun fond de carte</option><option value="vector" ${state.mapEngine==='vector'?'selected':''}>MapLibre · libellés horizontaux</option><option value="legacy" ${state.mapEngine==='legacy'?'selected':''}>Carte classique · retour arrière</option></select></label>
- <p class="muted">MapLibre utilise le fond vectoriel OpenFreeMap. Si le chargement ou WebGL échoue, aucun autre fond n’est imposé. Les réglages classiques sont conservés.</p>
+ <p class="muted">MapLibre utilise le fond vectoriel OpenFreeMap en priorité. En cas d’échec, le fond mondial local reste disponible. Choisir à nouveau un fond détaillé ou toucher le bouton Internet pour réessayer.</p>
  <label class="settingRow"><input type="checkbox" id="settingWaterwayWorks" ${state.waterwayWorks===false?'':'checked'}><span>Afficher les ouvrages fluviaux OpenStreetMap</span></label>
  <label>Taille des pictogrammes : <output id="settingWorkSizeValue">${Number(state.waterwayIconSize)||120}%</output><input type="range" id="settingWaterwayIconSize" min="50" max="200" step="5" value="${Number(state.waterwayIconSize)||120}"></label>
  <p>Ouvrages à positionner :</p>${[['lock','Écluses'],['port','Ports et marinas'],['halt','Haltes et amarrages'],['bridge','Ponts'],['dam','Barrages'],['weir','Seuils'],['tunnel','Tunnels'],['slipway','Cales de mise à l’eau'],['notice','Panneaux de navigation']].map(([type,label])=>`<label class="settingRow"><input type="checkbox" data-waterway-type="${type}" ${state.waterwayTypes?.[type]===false?'':'checked'}><span>${label}</span></label>`).join('')}
@@ -1011,11 +1025,7 @@ function settingsDialog(sounderSection=false){
   const value=native?.dailyWaterStatus?.();if(value&&dailyStatus)dailyStatus.textContent=tx(value);
   const protection=JSON.parse(native?.dailyWaterProtectionInfo?.()||'{}'),protectionStatus=get('settingDailyWaterProtection');
   if(protectionStatus&&typeof protection.enabled==='boolean'){
-   const parts=[];
-   if(Number.isFinite(protection.depth))parts.push(tx('Dernière profondeur réelle')+' : '+protection.depth.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:3})+' m');
-   parts.push(tx(protection.enabled?(protection.rapid?'Toutes les 2 heures':protection.forced?'Quotidien · obligatoire':'Quotidien'):'Surveillance désactivée'));
-   if(protection.enabled&&protection.nextAt>0)parts.push(tx('Prochain relevé')+' : '+new Date(protection.nextAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}));
-   protectionStatus.textContent=parts.join(' · ');
+   protectionStatus.textContent=depthProtectionText(protection,tx);
   }
   const permissions=JSON.parse(native?.dailyWaterPermissions?.()||'{}');
   if(typeof permissions.exact==='boolean'&&typeof permissions.notifications==='boolean'){

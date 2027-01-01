@@ -14,9 +14,9 @@ c.gpsFollowTarget={lat:5,lon:6};c.refreshDisplayGps(6000);assert.equal(c.window.
 c.refreshDisplayGps(6001);assert.equal(c.window.nauticMapDisplayFix.lat,5);
 assert.equal(c.window.nauticSetGpsRefresh(0),false);assert.equal(memory.get('nautic-map-gps-refresh-ms'),'5000');
 const moves=[];let zoom=16,bearing=0;
-Object.assign(c,{positionBoat(){},active:true,vector:{isMoving:()=>false,getBearing:()=>bearing,jumpTo:value=>{moves.push(value);bearing=value.bearing}},smoothCenter:{lat:47,lon:2},stableFix:null,latest:null,map:{getZoom:()=>zoom},heading:120,userMapRotation:0,wrap:{clientHeight:300},mapPitch:20,W:{distance:()=>0},lastCamera:null});
+Object.assign(c,{positionBoat(){},active:true,chartFlightActive:false,vector:{isMoving:()=>false,getBearing:()=>bearing,jumpTo:value=>{moves.push(value);bearing=value.bearing}},smoothCenter:{lat:47,lon:2},stableFix:null,latest:null,map:{getZoom:()=>zoom},heading:120,userMapRotation:0,wrap:{clientHeight:300},mapPitch:20,W:{distance:()=>0},lastCamera:null});
 c.window.nauticMapFreePan=false;c.window.nauticMapInteracting=false;
-vm.runInContext(vec.slice(vec.indexOf(' let lastLegacyZoom=null;function sync('),vec.indexOf('\n function settings(next)')),c);
+vm.runInContext(vec.slice(vec.indexOf(' let lastLegacyZoom=null;function sync('),vec.indexOf('\n function settings(next,preferOnline=false)')),c);
 c.sync();assert.equal(moves.at(-1).bearing,120);assert.equal(moves.at(-1).zoom,16);
 zoom=5;c.heading=200;c.sync();assert.equal(moves.at(-1).bearing,200);assert.equal(moves.at(-1).zoom,5);
 c.window.nauticMapFreePan=true;c.heading=270;const before=moves.length;c.sync();assert.equal(moves.length,before,'distant exploration freezes bearing');nearGps=true;c.sync();assert.equal(moves.at(-1).bearing,270);assert.equal(north,270);assert(!('center' in moves.at(-1)),'exploration does not force recentring');

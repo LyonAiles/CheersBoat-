@@ -34,8 +34,8 @@
  const doc=root.document;
  function read(k,fallback){try{return JSON.parse(root.localStorage.getItem(k)||'null')??fallback;}catch(_){return fallback;}}
  let saved=read(configKey,{});if(!saved||typeof saved!=='object')saved={};
- // End the temporary local-world-only experiment once; later isolation choices remain respected.
- try{if(!root.localStorage.getItem('cheersboat-globe-archive-v1')){saved.local=false;root.localStorage.setItem(configKey,JSON.stringify(saved));root.localStorage.setItem('cheersboat-globe-archive-v1','1');}}catch(_){}
+ // Reset the old local-world-only experiment once when restoring Internet-first charts. Later diagnostic choices remain respected.
+ try{if(!root.localStorage.getItem('cheersboat-globe-archive-v1')||!root.localStorage.getItem('cheersboat-network-chart-v1')){saved.local=false;root.localStorage.setItem(configKey,JSON.stringify(saved));root.localStorage.setItem('cheersboat-globe-archive-v1','1');root.localStorage.setItem('cheersboat-network-chart-v1','1');}}catch(_){}
 
  const config=Object.fromEntries(Object.keys(switches).map(k=>[k,saved[k]===true]));
  let nativeOffset=null;try{const elapsed=root.NauticAndroid?.startupActivityElapsed?.();if(Number.isFinite(elapsed))nativeOffset=Math.max(0,elapsed-root.performance.now());}catch(_){}
@@ -65,7 +65,7 @@
  function stage(id,value){if(stopped||lastStage[id]===value)return;lastStage[id]=value;const action=operationStates[id]?.[value];if(!action)return;const name=id==='cameras'?'camera':id;if(id==='ais'&&value==='connecting')record.begin('aisConnection');if(id==='ais'&&action!=='begin')record.end('aisConnection',action==='end'?'terminé':action);if(action==='begin')record.begin(name);else{if(action!=='end'&&!record.has(name))record.begin(name);record.end(name,action==='end'?'terminé':action);}change();}
  // Only time the synchronous part of each operation: do not count Promise/network waits.
  function measure(label,fn){if(stopped)return fn();const at=root.performance.now();try{return fn();}finally{const ms=root.performance.now()-at,row=syncMeasures.get(label)||{label,calls:0,totalMs:0,maxMs:0,maxAt:at};row.calls++;row.totalMs+=ms;if(ms>row.maxMs){row.maxMs=ms;row.maxAt=at;}syncMeasures.set(label,row);}}
- const api={measure,begin(id){if(!stopped){record.begin(id);change();}},end(id,state){if(!stopped){record.end(id,state);change();}},stage,vectorStart(){if(!stopped)vectorPhases.start();},vectorMark(label){if(!stopped)vectorPhases.mark(label);},scriptDone(name){const at=performance.now();scripts.push({name,ms:Math.round(at-previousScript)});previousScript=at;},isolated:id=>config[id]===true,work(id,ms){if(!stopped)record.work(id,ms);},snapshot,show(){mount();panel.hidden=false;render();}};
+ const api={measure,begin(id){if(!stopped){record.begin(id);change();}},end(id,state){if(!stopped){record.end(id,state);change();}},stage,vectorStart(){if(!stopped)vectorPhases.start();},vectorMark(label){if(!stopped)vectorPhases.mark(label);},scriptDone(name){const at=performance.now();scripts.push({name,ms:Math.round(at-previousScript)});previousScript=at;},isolated:id=>config[id]===true,resumeNetwork(){config.local=false;saved={...saved,local:false};try{root.localStorage.setItem(configKey,JSON.stringify(saved));}catch(_){}const input=panel?.querySelector('[data-isolation=local]');if(input)input.checked=false;change();},work(id,ms){if(!stopped)record.work(id,ms);},snapshot,show(){mount();panel.hidden=false;render();}};
  root.NauticStartupDiagnostics=api;
  const tr=value=>root.NauticCatalog?.uiText?.(value)||value;
  const fmt=ms=>(ms/1000).toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1})+' s';
@@ -123,7 +123,7 @@
   row.append(title,copy,close);copyStatus=doc.createElement('small');copyStatus.setAttribute('role','status');copyStatus.setAttribute('aria-live','polite');header.append(row,copyStatus);panel.append(header);
   body=doc.createElement('div');panel.append(body);
   const isolation=doc.createElement('details'),isolationTitle=doc.createElement('summary');isolationTitle.textContent=tr('Isoler au prochain démarrage');isolation.append(isolationTitle);
-  for(const [id,label] of Object.entries(switches)){const line=doc.createElement('label'),input=doc.createElement('input');line.style.display='block';input.type='checkbox';input.checked=saved[id]===true;input.onchange=()=>{saved={...saved,[id]:input.checked};try{root.localStorage.setItem(configKey,JSON.stringify(saved));}catch(_){}};line.append(input,doc.createTextNode(' '+tr(label)));isolation.append(line);}
+  for(const [id,label] of Object.entries(switches)){const line=doc.createElement('label'),input=doc.createElement('input');line.style.display='block';input.type='checkbox';input.dataset.isolation=id;input.checked=saved[id]===true;input.onchange=()=>{saved={...saved,[id]:input.checked};try{root.localStorage.setItem(configKey,JSON.stringify(saved));}catch(_){}};line.append(input,doc.createTextNode(' '+tr(label)));isolation.append(line);}
   const reset=doc.createElement('button');reset.type='button';reset.textContent=tr('Réactiver tout au prochain démarrage');reset.onclick=()=>{saved={};try{root.localStorage.removeItem(configKey);}catch(_){}for(const input of isolation.querySelectorAll('input'))input.checked=false;};isolation.append(reset);
   const help=doc.createElement('small');help.textContent=tr('Tests visuels séparés ou combinés. GPS, AIS réel, mesures et alarmes ne sont pas coupés.');isolation.append(help);panel.append(isolation);
   doc.body.append(panel);render();

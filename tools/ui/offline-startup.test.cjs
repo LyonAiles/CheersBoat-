@@ -25,7 +25,17 @@ const blocks=summarizeBlocks(entries,7500,[{at:0,state:'visible'},{at:1000,state
 assert.equal(blocks.count,3);assert.equal(blocks.before,1);assert.equal(blocks.crossing,1);assert.equal(blocks.after,1);assert.equal(blocks.max,23500);assert.deepEqual(blocks.longest,{startMs:500,endMs:24000,phase:'crossing',state:'changeant'});assert.equal(summarizeBlocks(entries,null).unknown,3);
 
 const vector=fs.readFileSync(base+'nautic-vector.js','utf8');
-assert.match(vector,/forceLocal\|\|diagnostic\?\.isolated\('local'\)\|\|navigator\.onLine===false/);
+const routing={native:{chartInternetRoute:()=>1},navigator:{onLine:false},window:{NauticOfflineMap:{}},diagnostic:{isolated:()=>false}};
+vm.createContext(routing);vm.runInContext(vector.slice(vector.indexOf(' function chartNetworkOffline()'),vector.indexOf(' let chartPack=')),routing);
+assert.equal(routing.chartUsesLocal(null),false,'Android Internet route wins over stale WebView offline flag');
+routing.native.chartInternetRoute=()=>0;assert.equal(routing.chartUsesLocal(null),true,'known loss of route uses local map immediately');
+assert.equal(routing.chartUsesLocal(null,false,true),false,'explicit retry tests actual Internet despite route hint');
+assert.equal(routing.chartUsesLocal(null,true,true),true,'failed explicit attempt still falls back locally');
+routing.native.chartInternetRoute=()=>-1;assert.equal(routing.chartUsesLocal(null),true,'WebView flag is fallback when Android route is unknown');
+routing.navigator.onLine=true;routing.diagnostic.isolated=()=>true;
+assert.equal(routing.chartUsesLocal(null),true,'deliberate startup isolation is preserved');
+assert.equal(routing.chartUsesLocal(null,false,true),false,'explicit choice leaves isolation');
+assert.equal(routing.chartUsesLocal({id:'archive'},true,false),false,'archive playback remains independent');
 assert.match(vector,/switchTo\(where,true\)/);
 assert.match(vector,/if\(local\|\|diagnostic\?\.isolated\('scene'\)\)return/);
 assert.match(vector,/Fond local schématique · pas pour navigation/);assert.match(vector,/workRegions.length&&!diagnostic\?\.isolated\?\.\('legacyImport'\)/);
@@ -36,7 +46,13 @@ const dom=new JSDOM('<body></body>',{url:'https://test.cheersboat.invalid',runSc
 const w=dom.window,frames=[];w.requestAnimationFrame=fn=>{frames.push(fn);return frames.length;};
 let copied='';
 w.NauticAndroid={copyStartupDiagnostic:text=>{copied=text;return true;},startupActivityElapsed:()=>1200,startupChartCacheStats:()=>'{"requests":4,"cache":3,"network":2,"errors":0,"headerMs":90}'};
+w.localStorage.setItem('cheersboat-globe-archive-v1','1');
+w.localStorage.setItem('cheersboat-startup-isolation-v1',JSON.stringify({local:true}));
 w.eval(fs.readFileSync(base+'nautic-startup-diagnostics.js','utf8'));
+assert.equal(w.NauticStartupDiagnostics.isolated('local'),false);
+
+assert.equal(JSON.parse(w.localStorage.getItem('cheersboat-startup-isolation-v1')).local,false);
+
 const d=w.NauticStartupDiagnostics;assert.equal(d.measure('Lecture locale test',()=>7),7);assert.throws(()=>d.measure('Lecture locale test',()=>{throw Error('test');}),/test/);assert.equal(d.snapshot().syncMeasures[0].calls,2);d.vectorStart();d.vectorMark('Décodage des voies EuRIS');d.scriptDone('nautic-vector.js');d.begin('chart');d.stage('ais','gps');d.stage('ais','connecting');d.stage('ais','active');d.end('chart');
 assert.equal(w.document.getElementById('cheersboatStartupDiagnostic'),null);
 w.dispatchEvent(new w.Event('nauticstartupmap'));
@@ -53,6 +69,8 @@ w.dispatchEvent(new w.Event('nauticstartupmap'));assert.equal(panel.hidden,true,
 w.dispatchEvent(new w.Event('pagehide'));assert.equal(panel.hidden,true);d.show();assert.equal(panel.hidden,false);assert.equal(checks[0].checked,true,'reopening must preserve the next-launch setting');
 panel.querySelector('[data-section="vector"]').open=true;panel.querySelector('#cheersboatCopyDiagnostic').click();assert.equal(panel.querySelector('[data-section="vector"]').open,true,'copy must preserve open sections');assert.match(copied,/Historique \(1\)/);
 
+d.resumeNetwork();assert.equal(JSON.parse(w.localStorage.getItem('cheersboat-startup-isolation-v1')).local,false);
+assert.equal(checks[0].checked,false);
 const history=JSON.parse(w.localStorage.getItem('cheersboat-startup-reports-v1'));assert.equal(history.length,1);assert.equal(history[0].config.local,false);assert.equal(history[0].cache.requests,4);assert.equal(history[0].vector.phases[0].label,'Décodage des voies EuRIS');assert.ok(history[0].vector.remainingMs>=0);assert.ok(history[0].duration>=0);
 dom.window.close();
 console.log('PASS report is available only on demand; measurement and local history remain active');

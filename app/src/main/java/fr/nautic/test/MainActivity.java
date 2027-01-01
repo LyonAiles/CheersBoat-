@@ -495,6 +495,18 @@ public class MainActivity extends Activity {
   @JavascriptInterface public long startupActivityElapsed(){return Math.max(0,android.os.SystemClock.elapsedRealtime()-startupActivityAt);}
   @JavascriptInterface public String startChartArchive(String spec){return chartResourceCache==null?"Stockage indisponible.":chartResourceCache.startArchive(spec);}
   @JavascriptInterface public String listChartArchives(){return chartResourceCache==null?"[]":chartResourceCache.listArchives();}
+  // The WebView's online flag may not follow the real default Internet route
+  // (notably when a local sonar Wi-Fi coexists with mobile data).
+  @JavascriptInterface public int chartInternetRoute(){
+   try{
+    android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+    if(cm==null)return -1;
+    android.net.Network route=cm.getActiveNetwork();
+    if(route==null)return 0;
+    android.net.NetworkCapabilities caps=cm.getNetworkCapabilities(route);
+    return caps==null?-1:caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)?1:0;
+   }catch(Exception unavailable){return -1;}
+  }
   @JavascriptInterface public String startupChartCacheStats(){return chartResourceCache==null?"{}":chartResourceCache.stats();}
   // Called only by the explicit Copy all button in the startup report.
   @JavascriptInterface public boolean copyStartupDiagnostic(String text){
@@ -539,7 +551,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void requestNetworkDiagnostic(){
    new Thread(()->{String snapshot=NetworkDiagnostic.snapshot(getApplicationContext());if(!isDestroyed())js("nauticNetworkDiagnostic",snapshot);},"cheersboat-network-diagnostic").start();
   }
-  @JavascriptInterface public String dailyWaterStatus(){return DailyWaterSampler.status();}
+  @JavascriptInterface public String dailyWaterStatus(){return DailyWaterSampler.status(MainActivity.this);}
   @JavascriptInterface public boolean dailyWaterActive(){return DailyWaterSampler.active();}
   @JavascriptInterface public String dailyWaterProtectionInfo(){return DailyWaterSampler.protectionInfo(MainActivity.this);}
   @JavascriptInterface public int dailyWaterMeasuredSeconds(){return DailyWaterSampler.measuredSeconds();}
