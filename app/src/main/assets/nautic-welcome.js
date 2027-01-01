@@ -33,6 +33,7 @@
  const races=doc.createElement('div');races.id='nauticWelcomeRaces';races.setAttribute('aria-label','Régates');choices.append(races);
  const tidal=doc.createElement('div');tidal.id='nauticWelcomeTide';tidal.hidden=true;tidal.innerHTML='<div class="nautic-welcome-tide-track"><span class="nautic-welcome-tide-bubble"></span><span class="nautic-welcome-tide-label"></span></div>';intro.append(tidal);
  wrap.append(intro);
+ const solar=root.NauticSolarWelcome?.mount(intro);
  let watchdog=0,minimumTimer=0,preloaded=false,state='loading',holding=true,visible=true,autoOpen=true,savObserver=null;
  const shownAt=performance.now();
  const startupLog=phase=>{try{root.NauticAndroid?.logOperation?.(0,'STARTUP',phase+' '+Math.round(performance.now())+'ms');}catch(_){}};
@@ -111,6 +112,7 @@
  const preload=()=>{if(preloaded)return;preloaded=true;startupLog('CHART_BEGIN');root.NauticStartupDiagnostics?.begin('chart');root.nauticStartupPending=false;try{if(root.nauticPrepareStartupMap)root.nauticPrepareStartupMap();else root.nauticApplyNavigation?.();}catch(e){console.warn('Carte :',e);root.nauticStartupChartState?.('failed');}waitForChart();};
  function render(){
   if(!visible)return;
+  solar?.setVisible(holding);
   intro.classList.toggle('nautic-welcome-waiting',!holding);
   mapLabel.textContent=tr('Carte');share.title=tr('Partager l’application');share.querySelector('span').textContent=share.title;share.setAttribute('aria-label',share.title);
   if(!holding&&state==='ready'){

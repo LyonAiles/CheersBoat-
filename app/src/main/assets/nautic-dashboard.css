@@ -1406,3 +1406,25 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 
 #app #dashboardPhone .dashboard-phone-voice{position:absolute;top:3px;right:4px;font-size:clamp(10px,2.4vw,16px);line-height:1;pointer-events:none;color:#a6e9d8}
 #app #dashboardPhone .dashboard-phone-voice[hidden]{display:none}
+
+/* A narrow annual sunlight strip, only while the welcome is displayed. */
+#mapWrap #nauticWelcomeSolar{position:absolute;inset:clamp(4px,2%,12px) 0 auto;pointer-events:none;color:#c4e3ec;font:400 clamp(9px,2.1vw,12px)/1.15 system-ui;text-shadow:none}
+#mapWrap #nauticWelcomeSolar .solar-top{display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#mapWrap #nauticWelcomeSolar svg{display:block;width:100%;height:clamp(25px,7vh,46px);overflow:visible}
+#mapWrap #nauticWelcomeSolar .solar-rise{color:#ffe0a2}
+#mapWrap #nauticWelcomeSolar .solar-set{color:#a6e2fc}
+#mapWrap #nauticWelcomeSolar svg path{fill:none;stroke:currentColor;stroke-width:.8px;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+#mapWrap #nauticWelcomeSolar svg .solar-hour-guide{stroke:#d7edf22b;stroke-dasharray:2 4}
+#mapWrap #nauticWelcomeSolar svg .solar-today{stroke:#e2f5fcaa;stroke-width:.65px;vector-effect:non-scaling-stroke;stroke-dasharray:2 2}
+#mapWrap #nauticWelcomeSolar svg circle{fill:currentColor;stroke:none}
+#mapWrap #nauticWelcomeSolar .solar-months{position:relative;height:1.15em;color:#bad7dfb3;font-size:.88em}
+#mapWrap #nauticWelcomeSolar .solar-months span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#mapWrap #nauticWelcomeSolar .solar-months span:first-child{transform:none}
+#mapWrap #nauticWelcomeSolar .solar-months[hidden]{display:none}
+#mapWrap #nauticWelcomeSolar .solar-note{font-size:.87em;color:#bedce2b3;margin-top:2px}
+@media (orientation:landscape) and (max-height:500px){
+ #mapWrap #nauticWelcomeSolar{top:3px;font-size:9px}
+ #mapWrap #nauticWelcomeSolar svg{height:22px}
+ #mapWrap #nauticWelcomeShare img{height:23px;width:32px}
+ #mapWrap #nauticWelcomeShare{font-size:9px;bottom:calc(100% + 1px)}
+}

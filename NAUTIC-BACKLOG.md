@@ -321,3 +321,7 @@ Base 0.4.485, uniquement sélection A1–A6, B1–B5, C1–C5, F1–F3, G1. Aucu
 - Rétablir la priorité au réseau cartographique avec possibilité explicite de réessayer depuis le fond local ; conserver toutes les archives existantes. Voir docs/PERFORMANCE-OFFLINE.md.
 - Veille sondeur : afficher séparément la dernière profondeur réelle et sa date, le dernier relevé validé, la dernière tentative avec son résultat mémorisé et le prochain créneau prévisionnel. Signaler si la veille en arrière-plan est désautorisée. Les états d'échec restent lisibles après redémarrage. Ne pas modifier sans arbitrage les seuils, la cadence, l'immobilité GPS, la fenêtre de 30 secondes ni le comportement des alarmes.
 - Suite à arbitrer : cadence et éventuel essai supplémentaire après échec, coexistence des réseaux sonde/caméras/Internet, alimentation progressive de la cartothèque. Aucun ajout lourd à ce lot.
+
+## 1 janvier — accueil solaire
+- Recherche du sondeur non connecté validée sur l'appareil par Lionel.
+- En haut de l'accueil temporaire, courbes annuelles fines lever/coucher, repère vertical du jour et heures locales estimées. Calcul astronomique local, position GPS arrondie au 0,05° (une seule région mémorisée, aucune trace ni requête), calendrier bissextile et changement d'heure du téléphone. Sans position, attendre le GPS ; avec région mémorisée, l'indiquer. Sans lever/coucher aux pôles, les courbes s'interrompent. Pas d'incidence sur le déclenchement de la carte ou de la veille. Validation visuelle sur smartphone/tablette à faire.
