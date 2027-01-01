@@ -8,61 +8,18 @@
  const intro=doc.createElement('div');intro.id='nauticStartupIntro';
  intro.innerHTML='<div class="nautic-welcome-brand"><strong><span aria-hidden="true">⚓</span> CheersBoat</strong><small>Navigation · AIS · Sondeur · Caméras</small></div>';
  const share=doc.createElement('button');share.id='nauticWelcomeShare';share.type='button';share.innerHTML='<img src="models/voilier_profile.png" alt="" aria-hidden="true"><span>Partager l’application</span>';share.onclick=()=>root.NauticAndroid?.inviteFriend?.();intro.querySelector('.nautic-welcome-brand').append(share);
- const report=doc.createElement('div');report.id='nauticWelcomeResources';report.hidden=true;report.setAttribute('role','status');
- report.innerHTML='<div class="resource-title"></div><div class="resource-values"><span class="resource-cpu"></span><span class="resource-ram"></span></div><canvas width="288" height="66" hidden role="img"></canvas><div class="resource-note"></div>';
- intro.querySelector('.nautic-welcome-brand').append(report);
- let reportRequest=0,reportData=null;
- function requestReport(){
-  report.hidden=true;reportData=null;
-  try{root.NauticAndroid?.requestResourceReport?.(++reportRequest);}catch(_){}
- }
- function drawReport(){
-  if(!reportData||!visible||!holding)return;
-  const data=reportData,canvas=report.querySelector('canvas'),values=report.querySelector('.resource-values'),note=report.querySelector('.resource-note');
-  const period=tr(({1:'1 heure',24:'24 heures',168:'7 jours'})[data.hours]||'24 heures');
-  report.querySelector('.resource-title').textContent=tr('Ressources CheersBoat')+' · '+period;
-  const points=Array.isArray(data.points)?data.points.filter(p=>Array.isArray(p)&&Number.isInteger(p[0])&&p[0]>=0&&p[0]<48):[];
-  const valid=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
-  canvas.hidden=!points.length;values.hidden=!points.length;
-  if(!points.length){note.textContent=tr(data.error?'Diagnostic indisponible':'Historique en cours de constitution');report.hidden=false;return;}
-  const cpu=points.filter(p=>valid(p[1])),ram=points.filter(p=>valid(p[2]));
-  const peakCpu=Math.max(100,...cpu.map(p=>p[1])),peakRam=Math.max(1,...ram.map(p=>p[2]));
-  const number=n=>Math.round(n).toLocaleString();
-  values.querySelector('.resource-cpu').textContent='CPU · '+(cpu.length?number(cpu[cpu.length-1][1])+' %':'—');
-  values.querySelector('.resource-ram').textContent='RAM · '+(ram.length?number(ram[ram.length-1][2])+' '+tr('Mio'):'—');
-  const traffic=valid(data.bytes)?(data.bytes/1048576).toLocaleString(undefined,{maximumFractionDigits:2})+' '+tr('Mio'):'—';
-  note.textContent=tr('Réseau mesuré')+' : '+traffic;
-  canvas.setAttribute('aria-label',tr('CPU : pourcentage d’un cœur ; RAM : mémoire PSS du processus. Échelles distinctes.'));
-  const ctx=canvas.getContext('2d');
-  if(ctx){
-   ctx.clearRect(0,0,288,66);
-   // Each row has an independent zero-based scale; leave missing buckets blank.
-   const series=(index,max,top,color)=>{
-    ctx.strokeStyle='#688b9b';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(3,top+29);ctx.lineTo(285,top+29);ctx.stroke();
-    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;
-    let previous=null;
-    for(const p of points){
-     if(!valid(p[index])){previous=null;continue;}
-     const x=3+p[0]*282/47,y=top+28-p[index]/max*26;
-     if(previous&&p[0]===previous[0]+1){ctx.beginPath();ctx.moveTo(previous[1],previous[2]);ctx.lineTo(x,y);ctx.stroke();}
-     ctx.fillRect(x-1,y-1,2,2);previous=[p[0],x,y];
-    }
-   };
-   series(1,peakCpu,0,'#71e6e9');series(2,peakRam,33,'#f3c776');
-  }
-  report.hidden=false;
- }
- root.nauticResourceReport=raw=>{
-  try{
-   const data=JSON.parse(raw);
-   if(data.request!==reportRequest||!visible||!holding)return;
-   if(!data.show){report.hidden=true;return;}
-   reportData=data;drawReport();
-   if(!report.hidden&&data.count>0)root.NauticAndroid?.resourceReportShown?.();
-  }catch(_){}
- };
  const lower=doc.createElement('div');lower.id='nauticWelcomeLower';
- const loading=doc.createElement('small');loading.id='nauticStartupLoading';loading.setAttribute('role','status');lower.append(loading);
+ // Local preference: minimum visible time, not an extra delay after loading.
+ const minimumKey='cheersboat-welcome-minimum-v1',minimumChoices=[0,5,10,15,20,30];
+ let minimum=10;
+ try{const saved=root.localStorage.getItem(minimumKey);if(saved!==null&&minimumChoices.includes(Number(saved)))minimum=Number(saved);}catch(_){}
+ const row=doc.createElement('div');row.id='nauticWelcomeLoadingRow';lower.append(row);
+ const minimumLabel=doc.createElement('label');minimumLabel.id='nauticWelcomeMinimumLabel';
+ const minimumCaption=doc.createElement('span');minimumLabel.append(minimumCaption);
+ const minimumSelect=doc.createElement('select');minimumSelect.id='nauticWelcomeMinimum';
+ for(const seconds of minimumChoices){const option=doc.createElement('option');option.value=String(seconds);option.textContent=seconds+' s';minimumSelect.append(option);}
+ minimumSelect.value=String(minimum);minimumLabel.append(minimumSelect);
+ const loading=doc.createElement('small');loading.id='nauticStartupLoading';loading.setAttribute('role','status');row.append(loading,minimumLabel);
  const stages=doc.createElement('div');stages.id='nauticStartupStages';stages.setAttribute('role','status');
  stages.innerHTML='<div class="startup-stage-row"><span id="nauticStartupGps"></span><span id="nauticStartupAis"></span></div><div class="startup-stage-row"><span id="nauticStartupWeather"></span><span id="nauticStartupCameras"></span></div>';
  lower.append(stages);
@@ -76,14 +33,31 @@
  const races=doc.createElement('div');races.id='nauticWelcomeRaces';races.setAttribute('aria-label','Régates');choices.append(races);
  const tidal=doc.createElement('div');tidal.id='nauticWelcomeTide';tidal.hidden=true;tidal.innerHTML='<div class="nautic-welcome-tide-track"><span class="nautic-welcome-tide-bubble"></span><span class="nautic-welcome-tide-label"></span></div>';intro.append(tidal);
  wrap.append(intro);
- let watchdog=0,preloaded=false,state='loading',holding=true,visible=true,autoOpen=true,savObserver=null;
+ let watchdog=0,minimumTimer=0,preloaded=false,state='loading',holding=true,visible=true,autoOpen=true,savObserver=null;
+ const shownAt=performance.now();
  const startupLog=phase=>{try{root.NauticAndroid?.logOperation?.(0,'STARTUP',phase+' '+Math.round(performance.now())+'ms');}catch(_){}};
  startupLog('WELCOME');
  const stopWatchdog=()=>{clearTimeout(watchdog);watchdog=0;};
- function stopAuto(){autoOpen=false;savObserver?.disconnect();savObserver=null;}
- // The automatic startup cover follows actual chart readiness, never an arbitrary countdown.
+ function stopMinimum(){clearTimeout(minimumTimer);minimumTimer=0;root.NauticStartupDiagnostics?.end('welcomeMinimum');}
+ function stopAuto(){autoOpen=false;stopMinimum();savObserver?.disconnect();savObserver=null;}
+ // Open when the chart is ready AND the minimum reading time has elapsed.
+ // An explicit choice or a failure bypasses this optional reading time.
+ minimumSelect.onchange=()=>{
+  const seconds=Number(minimumSelect.value);if(!minimumChoices.includes(seconds))return;
+  minimum=seconds;
+  try{root.localStorage.setItem(minimumKey,String(minimum));}catch(_){}
+  completeAuto();
+ };
  function completeAuto(){
   if(!autoOpen||!visible||!['ready','failed'].includes(state))return;
+  clearTimeout(minimumTimer);minimumTimer=0;
+  const remaining=minimum*1000-(performance.now()-shownAt);
+  if(state==='ready'&&remaining>0){
+   root.NauticStartupDiagnostics?.begin('welcomeMinimum');
+   minimumTimer=setTimeout(completeAuto,Math.ceil(remaining));
+   return;
+  }
+  stopMinimum();
   const app=doc.getElementById('app');
   if(app?.classList.contains('nautic-sav-reveal')){
    if(!savObserver&&typeof root.MutationObserver==='function'){savObserver=new root.MutationObserver(completeAuto);savObserver.observe(app,{attributes:true,attributeFilter:['class']});}
@@ -150,6 +124,9 @@
   loading.textContent=tr(({failed:'Carte indisponible',ready:'Carte chargée',none:'Carte désactivée',loading:'Chargement de la carte…'})[state]);
   loading.dataset.state=state;
   displayStages();
+  minimumCaption.textContent=tr('Accueil min.');
+  minimumSelect.setAttribute('aria-label',tr('Durée minimale de l’accueil'));
+  minimumLabel.hidden=!holding;
   gallery.hidden=!holding;
   retry.hidden=holding||state!=='failed';retry.textContent=tr('Réessayer');
   if(!holding&&state==='failed'){root.NauticStartupDiagnostics?.end('chart','indisponible');root.NauticStartupDiagnostics?.finish(false);releaseCameras();}
@@ -166,7 +143,7 @@
   if(visible&&holding){refreshRaces();render();return;}
   visible=true;holding=true;root.nauticStartupChartHidden=true;
   if(!intro.isConnected)wrap.append(intro);
-  refreshRaces();render();requestReport();root.dispatchEvent(new Event('nauticwelcomeopen'));
+  refreshRaces();render();root.dispatchEvent(new Event('nauticwelcomeopen'));
  };
  // A race chosen before a map is loaded releases the cover only when the
  // selected chart is ready. A previously loaded map needs no reload.
@@ -176,6 +153,7 @@
   if(state===value)return;
   if(value==='ready'){root.NauticStartupDiagnostics?.end('chart');root.NauticStartupDiagnostics?.begin('welcome');}
   state=value;
+  if(value!=='ready')stopMinimum();
   if(value==='ready'||value==='failed')startupLog(value==='ready'?'CHART_READY':'CHART_FAILED');
   if(value==='none'){stopAuto();stopWatchdog();if(!visible){root.nauticOpenWelcome();return;}holding=true;}
   if(value==='ready'||value==='failed'){stopWatchdog();completeAuto();}
@@ -186,7 +164,7 @@
  mapButton.onclick=returnMap;
  // Keep the welcome accessible while a race is selected, or until a
  // navigation control explicitly requests the chart.
- root.addEventListener('nautic-language-change',()=>{render();if(visible&&holding){refreshRaces();drawReport();}});
+ root.addEventListener('nautic-language-change',()=>{render();if(visible&&holding)refreshRaces();});
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',preload,{once:true});else preload();
- refreshRaces();render();requestReport();
+ refreshRaces();render();
 })();

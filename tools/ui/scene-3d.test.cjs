@@ -9,6 +9,11 @@ const code=fs.readFileSync('app/src/main/assets/nautic-scene-3d.js','utf8'),core
  const utc0=new Date('2026-12-29T00:00:00Z'),utc12=new Date('2026-12-29T12:00:00Z'),fr={lat:47.4,lng:.7},au={lat:-33.86,lng:151.2};
  assert.equal(core.providerFor(core.satelliteDefaults,fr,14),'ign');assert.equal(core.providerFor(core.satelliteDefaults,fr,5),'esri');assert.equal(core.providerFor(core.satelliteDefaults,au,14),'esri');assert.equal(core.providerFor({...core.satelliteDefaults,provider:'esri'},fr,14),'esri');
  assert.ok(core.darknessAt(core.satelliteDefaults,fr,utc0)>.7);assert.equal(core.darknessAt(core.satelliteDefaults,au,utc0),0);assert.equal(core.darknessAt(core.satelliteDefaults,fr,utc12),0);
+ try{
+  global.nauticDayNightMode=()=> 'liberty';assert.equal(core.darknessAt(core.satelliteDefaults,fr,utc0),0,'manual day must override the geographic night');
+  global.nauticDayNightMode=()=> 'dark';assert.ok(core.darknessAt(core.satelliteDefaults,fr,utc12)>.7,'manual night must override daylight');
+  assert.equal(core.darknessAt({...core.satelliteDefaults,solarMode:'manual',hour:12},fr,utc0),0,'explicit satellite time remains independent');
+ }finally{delete global.nauticDayNightMode;}
  assert.equal(core.satelliteDate({...core.satelliteDefaults,solarMode:'manual',hour:6.5},utc0).toISOString(),'2026-12-29T06:30:00.000Z');
  assert.ok(core.satellitePaint(core.satelliteDefaults,.75)['raster-brightness-max']<.3);
  const raw={...core.satelliteDefaults,provider:'raw',brightness:25,contrast:70,opacity:50,solarMode:'manual',hour:0};assert.equal(core.providerFor(raw,fr,14),'esri');assert.equal(core.darknessAt(raw,fr,utc0),0);assert.deepEqual(core.satellitePaint(raw,.75),core.satellitePaint(core.satelliteDefaults,0));

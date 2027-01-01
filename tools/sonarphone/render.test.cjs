@@ -35,8 +35,12 @@ for(const phase of [0,.5,1.5,3.8,6]){
 assert.notEqual(deep.surface(105),deep.surface(315));
 for(const phase of [0,.5,1.5,3.8,6]){
  const wave=front.frontWaveGeometry(1.5,1.5,3,420,300,phase);
- for(let x=0;x<=420;x++)assert.ok(Math.abs(wave.surface(x)-150)<=300*.09*.28+1e-8,'gentler decorative undulations');
+ for(let x=0;x<=420;x++)assert.ok(Math.abs(wave.surface(x)-150)<=300*.09*.69+1e-8,'bounded irregular decorative terrain');
 }
+// Random-looking slopes include numerous local rises and hollows, rather than one sine.
+const profile=Array.from({length:65},(_,i)=>front.frontWaveGeometry(1.5,1.5,3,420,300,0).surface(i*420/64));
+let turns=0;for(let i=1;i<profile.length-1;i++)if((profile[i]-profile[i-1])*(profile[i+1]-profile[i])<0)turns++;
+assert.ok(turns>=6,'accidented ground has several independent asperities');assert.equal(profile[32],150,'the actual measured centre is invariant');
 assert.equal(shallow.y,200);
 assert.equal(front.frontWaveGeometry(3.1,2.9,3,420,300),null);
 assert.equal(front.frontWaveGeometry(null,2,3,420,300),null);

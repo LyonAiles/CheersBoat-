@@ -355,6 +355,7 @@
  // Keep the loaded chart available for a commanded flight; the previous
  // no-chart preference remains persisted by the navigation settings.
  root.nauticLeaveRaceForTravel=()=>close(true);
+ root.nauticRaceChartInterrupted=()=>{if(opened){fitted=false;landed=false;flightGeneration++;}};
  root.nauticRaceInitialView=()=>opened?{center:{lat:20,lng:5},zoom:1.55,pitch:0,bearing:0}:null;
  root.nauticRaceForeground=value=>{foreground=String(value)!=='false';if(!foreground)stopNews();else watchNews();if(!tracking)return;if(foreground){notify();refresh();}schedule();};
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stopNews();else watchNews();if(!tracking)return;if(!doc.hidden){notify();refresh();}schedule();});

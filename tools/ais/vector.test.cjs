@@ -77,6 +77,7 @@ try{
  const styleTest={chartPack:null,vectorLocal:false,localNotice:{hidden:true},vectorSatellite:false,chartProjection:()=>styleTest.options.mapProjection,globeOverviewPending:false,startupGlobe:false,applyGlobe(){},syncGlobeOverlays(){},options:{},vector:oldVector,vectorPalette:'liberty',palette:v=>['liberty','bright','positron','dark','fiord'].includes(v)?v:'liberty',lastQuery:0,signButton:{},signs:[],navigationMapEngine:v=>v,request:0,failed:false,active:true,host:{style:{}},$:()=>({style:{}}),window:{nauticWaterOnly:{detach:m=>{assert.equal(m,oldVector);detached=true}}},start:view=>{startedView=view},lastCamera:null,lastRender:'',renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){}};
  vm.createContext(styleTest);vm.runInContext(s.slice(s.indexOf(' function signsEnabled()'),s.indexOf(' function mapWorks()')),styleTest);vm.runInContext(s.slice(s.indexOf(' function settings(next)'),s.indexOf(' window.nauticApplyNavigation=settings;')),styleTest);
  styleTest.settings({mapEngine:'vector',mapPalette:'liberty'});assert.equal(startedView,null,'unchanged palette does not reload the map');
+ styleTest.pendingStart=styleTest.request||1;styleTest.request=styleTest.pendingStart;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.equal(startedView,null,'palette arriving while installing layers cannot replace the map');styleTest.pendingStart=0;styleTest.paletteDeferred=false;
  styleTest.chartFlightActive=true;styleTest.paletteDeferred=false;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.equal(startedView,null);assert.equal(styleTest.paletteDeferred,true);styleTest.chartFlightActive=false;styleTest.settings({mapEngine:'vector',mapPalette:'dark'});assert.ok(detached&&removed);assert.equal(startedView.center,oldView.center);assert.equal(startedView.zoom,11);assert.equal(startedView.bearing,43);assert.equal(startedView.pitch,55);
  styleTest.vector=oldVector;styleTest.vectorPalette='liberty';styleTest.vectorSatellite=false;startedView=null;styleTest.settings({mapEngine:'vector',mapPalette:'liberty',mapSatellite:true});assert.equal(startedView.zoom,11);assert.equal(startedView.pitch,55);
  assert.ok(s.includes("style='https://tiles.openfreemap.org/styles/'+vectorPalette"));
@@ -111,14 +112,14 @@ try{
  projectionTest.flyChartTo({center:[151,-34],zoom:9,pitch:78,bearing:0,padding:{top:0,bottom:0,left:0,right:0}},()=>arrivedAfter=true,true,true);
  assert.ok(changedHigh);assert.equal(arrivedAfter,false);assert.equal(vm.runInContext('chartProjection()',projectionTest),'globe');assert.equal(flightCamera.pitch,0);
  projectionTest.active=true;projectionTest.vector={...flightEngine};projectionTest.vectorPalette='liberty';queued();assert.equal(flightCamera.pitch,78);assert.equal(flightCamera.zoom,9);assert.ok(arrivedAfter);assert.equal(flightProjection,'mercator');delete projectionTest.window.nauticRefreshDayNightAtLocation;
- // Switch at the solar boundary rather than waiting until the destination.
+ // Cross the solar boundary visually, but replace the style only once above the destination.
  projectionTest.window.nauticPaletteForLocation=p=>p.lon<0?'liberty':'dark';
  const boundary=projectionTest.flightSolarCrossing({lat:0,lon:-20},{lat:0,lon:20});assert.ok(boundary.lon>0&&boundary.lon<1);
  assert.equal(projectionTest.flightSolarCrossing({lat:0,lon:10},{lat:0,lon:20}),null);
  const switches=[];flightCamera={center:[-20,0],zoom:1.55,pitch:0,bearing:0};
  projectionTest.window.nauticRefreshDayNightAtLocation=p=>{switches.push({lon:p.lon,zoom:flightCamera.zoom,pitch:flightCamera.pitch});};
  projectionTest.flyChartTo({center:[20,0],zoom:9,pitch:78,bearing:0,padding:{top:0,bottom:0,left:0,right:0}},null,true,true);
- assert.ok(switches[0].lon>0&&switches[0].lon<1);assert.ok(switches.every(p=>p.zoom===1.55&&p.pitch===0));assert.equal(flightCamera.pitch,78);
+ assert.equal(switches.length,1);assert.equal(switches[0].lon,20);assert.ok(switches.every(p=>p.zoom===1.55&&p.pitch===0));assert.equal(flightCamera.pitch,78);
  delete projectionTest.window.nauticRefreshDayNightAtLocation;delete projectionTest.window.nauticPaletteForLocation;
 
 
@@ -141,7 +142,7 @@ try{
  assert.equal(context.aisShipOnSurface(horizonEngine,{x:200,y:90},600),false);
  assert.equal(context.aisShipOnSurface(horizonEngine,{x:200,y:400},600),true);
  horizonEngine.transform={isPointOnMapSurface:()=>false};assert.equal(context.aisShipOnSurface(horizonEngine,{x:200,y:400},600),false);
- projectionTest.window.NauticScene3D={satelliteLighting:()=>({time:Date.parse('2026-12-27T00:00:00Z'),mode:'manual',darkness:75})};assert.equal(projectionTest.solarNightConfig(globeEngine).time,Date.parse('2026-12-27T00:00:00Z'));assert.equal(projectionTest.solarNightConfig(globeEngine).strength,.75);projectionTest.window.NauticScene3D.satelliteLighting=()=>({mode:'day',darkness:75});assert.equal(projectionTest.solarNightConfig(globeEngine).enabled,false);delete projectionTest.window.NauticScene3D;
+ projectionTest.window.nauticDayNightMode=()=> 'liberty';projectionTest.options.globeNight=true;assert.equal(projectionTest.solarNightConfig(globeEngine).enabled,false,'forced day must not have a night mask');projectionTest.window.nauticDayNightMode=()=> 'auto';assert.equal(projectionTest.solarNightConfig(globeEngine).enabled,globeEngine.getProjection().type==='globe');delete projectionTest.window.nauticDayNightMode;projectionTest.window.NauticScene3D={satelliteLighting:()=>({time:Date.parse('2026-12-27T00:00:00Z'),mode:'manual',darkness:75})};assert.equal(projectionTest.solarNightConfig(globeEngine).time,Date.parse('2026-12-27T00:00:00Z'));assert.equal(projectionTest.solarNightConfig(globeEngine).strength,.75);projectionTest.window.NauticScene3D.satelliteLighting=()=>({mode:'day',darkness:75});assert.equal(projectionTest.solarNightConfig(globeEngine).enabled,false);delete projectionTest.window.NauticScene3D;
  const night=projectionTest.solarNightGeo(Date.parse('2026-12-27T12:00:00Z'));assert.ok(night.features.length>10);const shadow=night.features.flatMap(f=>f.geometry.coordinates.flat());assert.ok(shadow.every(([x,y])=>Math.abs(x)<=180&&Math.abs(y)<=85.052));const noon=night.features.find(f=>f.geometry.coordinates[0][0][0]===0);assert.ok(noon.geometry.coordinates[0].every(p=>p[1]>50),'winter noon at Greenwich: northern polar night only');assert.equal(projectionTest.gridGeo().features.length,68);assert.equal(projectionTest.applyGlobe(globeEngine,'mercator'),true);assert.equal(projectionCalls.at(-1),'mercator');
 
  // Geographically distant vessels can project into exactly the same horizon

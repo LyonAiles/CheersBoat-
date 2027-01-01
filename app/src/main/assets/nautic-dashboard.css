@@ -1116,6 +1116,10 @@ html.nautic-welcome-only #mapWrap :is(#map,#nauticVectorMap,#mapFallback,#aisTak
 html.nautic-welcome-only #mapWrap :is(#map,#nauticVectorMap) *{visibility:hidden!important}
 
 #mapWrap #nauticWelcomeLower{position:absolute;left:0;right:0;top:calc(50% + clamp(31px,5vw,47px));bottom:3%;display:flex;flex-direction:column;align-items:stretch;gap:3px;overflow:auto;overscroll-behavior:contain;pointer-events:auto}
+#mapWrap #nauticWelcomeLoadingRow{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;min-width:0}
+#mapWrap #nauticWelcomeMinimumLabel{display:inline-flex;align-items:center;gap:3px;font:500 clamp(9px,2.1vw,12px)/1.2 system-ui;color:#b8d5df;text-shadow:none;white-space:nowrap}
+#mapWrap #nauticWelcomeMinimumLabel[hidden]{display:none!important}
+#mapWrap #nauticWelcomeMinimum{font:inherit;color:#d9eef5;background:#0a3548;border:1px solid #6b9aab70;border-radius:6px;min-height:28px;padding:2px 3px;pointer-events:auto}
 #mapWrap #nauticStartupIntro #nauticStartupLoading{display:block;color:#e3f7fd;text-align:center;font:600 clamp(11px,2.5vw,16px)/1.2 system-ui}
 #mapWrap #nauticStartupStages{display:flex;flex-direction:column;gap:1px;color:#c5dfe8;font:500 clamp(9px,2.25vw,13px)/1.2 system-ui;pointer-events:none}
 #mapWrap .startup-stage-row{display:flex;justify-content:center;flex-wrap:wrap;gap:1px 9px}
@@ -1393,17 +1397,6 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 #dailySonarProgress{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);z-index:5;width:max-content;max-width:126px;padding:3px 5px;border-radius:4px;background:#741925;color:#fff4f4;font:600 10px/1.2 system-ui;text-align:center;pointer-events:none}
 #dailySonarProgress[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){#app #mapWrap #nauticMapToolbar #sondeurToggle.daily-sonar-active{animation:none}}
-
-/* One static, compact diagnostic above the welcome logo (share action stays at right). */
-#mapWrap #nauticWelcomeResources{position:absolute;left:0;right:clamp(72px,25%,104px);bottom:calc(100% + 6px);display:flex;flex-direction:column;gap:2px;box-sizing:border-box;padding:4px 6px;border:1px solid #6b9aab70;border-radius:7px;background:#082a3bd9;color:#e3f7fd;text-align:left;text-shadow:none;font:10px/1.2 system-ui;overflow:hidden}
-#mapWrap #nauticWelcomeResources[hidden],#mapWrap #nauticWelcomeResources [hidden]{display:none!important}
-#mapWrap #nauticWelcomeResources .resource-title{font-weight:650;font-size:clamp(10px,2.4vw,14px)}
-#mapWrap #nauticWelcomeResources .resource-values{font-size:clamp(10px,2.3vw,13px);display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px}
-#mapWrap #nauticWelcomeResources .resource-cpu{color:#71e6e9}
-#mapWrap #nauticWelcomeResources .resource-ram{color:#f3c776}
-#mapWrap #nauticWelcomeResources canvas{display:block;width:100%;height:clamp(28px,6.6vh,52px)}
-#mapWrap #nauticWelcomeResources .resource-note{color:#b4d6e0}
-@media (max-height:500px){#mapWrap #nauticWelcomeResources{gap:1px;padding:2px 4px;font-size:9px}#mapWrap #nauticWelcomeResources canvas{height:25px}#mapWrap #nauticWelcomeResources .resource-title,#mapWrap #nauticWelcomeResources .resource-values{font-size:10px}}
 
 @media (max-height:500px){#mapWrap #nauticWelcomeLower{gap:2px;top:calc(50% + 30px)}#mapWrap #nauticStartupStages{font-size:9px}#mapWrap .nautic-welcome-choices{padding-top:1px}}
 

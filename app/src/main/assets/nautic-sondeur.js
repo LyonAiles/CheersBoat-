@@ -644,12 +644,18 @@
     const delta = Number.isFinite(previous) ? depth - previous : 0;
     const limit = Math.min(height * .09, y, height - y);
     const bend = Math.max(-limit*.65, Math.min(limit*.65, delta / max * height * .40));
-    // Broad, smooth visual undulations, anchored exactly at the real
-    // sample. Their amplitude vanishes near the measurement bounds.
-    const amplitude=limit*.28;
+    // A stable, irregular bed, not a periodic wave. Two scales of smoothly
+    // interpolated terrain produce unequal ridges and hollows. The centre
+    // remains anchored to the real echo, even as the decorative profile moves.
+    const hash=n=>{let v=n|0;v=Math.imul(v^(v>>>16),0x45d9f3b);v=Math.imul(v^(v>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/2147483648-1;};
+    const noise=x=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return hash(i)+(hash(i+1)-hash(i))*u;};
+    const terrain=t=>.74*noise(4.3*t+phase*.72+37.1)+.26*noise(13.7*t+phase*.48+83.6);
+    const anchor=terrain(0),amplitude=limit*.60;
     const surface=x=>{
       const t=(x-width/2)/(width/2);
-      return y-bend*t*t+amplitude*(Math.sin(Math.PI*t+phase)-Math.sin(phase))*.5;
+      const relief=amplitude*(terrain(t)-anchor)*.5;
+      const ripple=limit*.045*(Math.sin(Math.PI*t+phase)-Math.sin(phase));
+      return Math.max(0,Math.min(height,y-bend*t*t+relief+ripple));
     };
     return {y,bend,width,height,surface};
   }
@@ -699,7 +705,7 @@
     const tick=now=>{
       frontFrame=null;
       if(!frontMode()||plot.hidden||document.hidden||(!frontSpeed()&&!frontMotion)){frontLast=0;return;}
-      if(now-frontLast>=32||!frontMoving()){frontDistance+=frontSpeed()*Math.min(.25,(now-frontLast)/1000);frontLast=now;drawFront();}
+      if(now-frontLast>=48||frontMoving()&&now-frontLast>=32||!frontSpeed()&&!frontMoving()){frontDistance+=frontSpeed()*Math.min(.25,(now-frontLast)/1000);frontLast=now;drawFront();}
       if(frontSpeed()||frontMoving())frontFrame=requestAnimationFrame(tick);else frontLast=0;
     };
     frontFrame=requestAnimationFrame(tick);
@@ -722,9 +728,10 @@
     const visual=frontTarget(depth,delta),g=frontWaveGeometry(visual.depth,visual.depth-visual.delta,settings.max,w,h,frontDistance*.045);
     if(!g||g.y>=h)return;
     const surface=g.surface;
-    const trace=()=>{ctx.beginPath();ctx.moveTo(0,surface(0));for(let i=1;i<=64;i++){const x=w*i/64;ctx.lineTo(x,surface(x));}};
+    const profile=Array.from({length:65},(_,i)=>surface(w*i/64));
+    const trace=()=>{ctx.beginPath();ctx.moveTo(0,profile[0]);for(let i=1;i<=64;i++)ctx.lineTo(w*i/64,profile[i]);};
     trace();ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();
-    const gradient=ctx.createLinearGradient(0,Math.min(...Array.from({length:65},(_,i)=>surface(w*i/64))),0,h);
+    const gradient=ctx.createLinearGradient(0,Math.min(...profile),0,h);
     gradient.addColorStop(0,'#999da0');gradient.addColorStop(.31,'#64686a');gradient.addColorStop(.70,'#27292b');gradient.addColorStop(1,'#000000');
     ctx.fillStyle=gradient;ctx.fill();
     // Decorative details advect along the ground towards the viewer. They

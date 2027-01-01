@@ -1,7 +1,7 @@
 /* Independent wall-clock spans (can overlap), saved locally only. */
 (function(root){
  const key='cheersboat-startup-reports-v1',configKey='cheersboat-startup-isolation-v1';
- const labels={ui:'Interface (DOM)',chart:'Carte · total',library:'Bibliothèque MapLibre',world:'Données mondiales locales',online:'Fond en ligne · premier rendu',base:'Fond local · premier rendu',overlays:'Couches et pictogrammes carte',gps:'GPS · première position',ais:'AIS · initialisation et attente',aisConnection:'AIS · connexion au flux',weather:'Météo · requête',camera:'Caméra · première image',welcome:'Attente accueil après carte',scene:'Initialisation effets 3D',firstFrame:'Délai après signal avant première image estimée'};
+ const labels={ui:'Interface (DOM)',chart:'Carte · total',library:'Bibliothèque MapLibre',world:'Données mondiales locales',online:'Fond en ligne · premier rendu',base:'Fond local · premier rendu',overlays:'Couches et pictogrammes carte',gps:'GPS · première position',ais:'AIS · initialisation et attente',aisConnection:'AIS · connexion au flux',weather:'Météo · requête',camera:'Caméra · première image',welcome:'Attente accueil après carte',welcomeMinimum:'Dont attente volontaire de lecture',scene:'Initialisation effets 3D',firstFrame:'Délai après signal avant première image estimée'};
  const switches={local:'Fond mondial local (sans détail Internet)',scene:'Sans relief et effets 3D',models:'Sans modèles 3D des bateaux',sky:'Sans ciel météo (prévisions conservées)',legacyImport:'Sans réimport des archives d’ouvrages (test)'};
  function recorder(now,options){
   const spans={},config={...options},work={};let visible=null;

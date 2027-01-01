@@ -255,6 +255,7 @@ window.nauticWelcomeReturnMap=()=>{
 // Race opened from the welcome screen requires a chart but must not overwrite
 // the remembered no-chart preference unless the user explicitly chooses one.
 window.nauticPrepareRaceChart=()=>{
+ window.nauticExitChartArchive?.();
  if(navigationMapEngine(state.mapEngine)==='none'){racePreviousEngine=state.mapEngine;state.mapEngine='vector';}
  window.nauticApplyNavigation?.(state);
 };
@@ -323,7 +324,7 @@ function renderPaletteColors(){
  }
 }
 window.addEventListener('nautic-palette-colors-change',renderPaletteColors);
-function paletteLocation(){const view=window.nauticWeatherMapLocation?.();return view?.manual&&Number.isFinite(view.lat)&&Number.isFinite(view.lon)?view:latest;}
+function paletteLocation(){const pinned=window.nauticPaletteFlightLocation?.();if(pinned)return pinned;const view=window.nauticWeatherMapLocation?.();return view?.manual&&Number.isFinite(view.lat)&&Number.isFinite(view.lon)?view:latest;}
 function updateDayNight(point=paletteLocation()){
  const effective=dayNight.effective(new Date(),point);
  const previous=state.mapPalette;
@@ -881,8 +882,6 @@ function settingsDialog(sounderSection=false){
  openModal(tr('Paramètres','Settings'),`<p class="muted">Fenêtre redimensionnable selon l’appareil.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option><option value="it">Italiano</option><option value="es">Español</option><option value="de">Deutsch</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide CheersBoat")}</button></div><h3>Diagnostic des ressources</h3>
  <button type="button" id="settingStartupDiagnostic">${window.NauticCatalog?.uiText("Diagnostic de démarrage")||"Diagnostic de démarrage"}</button>
  <label>Fréquence de mesure<select class="nautic-select" id="settingResourceSample"><option value="0">Désactivée</option><option value="30">30 secondes</option><option value="60">1 minute</option><option value="300">5 minutes</option></select></label>
- <label>Période du graphique<select class="nautic-select" id="settingResourceHours"><option value="1">1 heure</option><option value="24">24 heures</option><option value="168">7 jours</option></select></label>
- <label>Diagnostic à l’accueil<select class="nautic-select" id="settingResourceCadence"><option value="always">À chaque ouverture</option><option value="daily">Une fois par jour</option><option value="weekly">Une fois par semaine</option><option value="never">Jamais</option></select></label>
  <p class="muted">CPU : pourcentage d’un cœur ; RAM : mémoire PSS du processus. Échelles distinctes. Le réseau est mesuré pendant les périodes actives. Les mesures restent sur cet appareil.</p>
  <h3>Hauteur d’eau automatique</h3>
  <label>Correction de hauteur d’eau (cm)<input id="settingDailyWaterOffset" type="text" inputmode="decimal" placeholder="Ex. 25" value="${esc(state.dailyWaterOffsetCm??'')}"></label>
@@ -1088,8 +1087,6 @@ function settingsDialog(sounderSection=false){
  const locale=window.NauticCatalog;
  get('settingStartupDiagnostic').onclick=()=>{dialog.close();window.NauticStartupDiagnostics?.show?.();};
  get('settingResourceSample').value=String([0,30,60,300].includes(Number(state.resourceSampleSeconds??60))?Number(state.resourceSampleSeconds??60):60);
- get('settingResourceHours').value=String([1,24,168].includes(Number(state.resourceReportHours))?Number(state.resourceReportHours):24);
- get('settingResourceCadence').value=['always','daily','weekly','never'].includes(state.resourceReportCadence)?state.resourceReportCadence:'always';
  get('settingLanguage').value=locale?.language()||'fr';
  get('settingLanguage').onchange=e=>{
   locale?.setLanguage(e.target.value);
@@ -1170,8 +1167,6 @@ function settingsDialog(sounderSection=false){
   }
   const previous=JSON.stringify(state), previousCfg=JSON.stringify(cfg);
   state.resourceSampleSeconds=Number(get('settingResourceSample').value);
-  state.resourceReportHours=Number(get('settingResourceHours').value);
-  state.resourceReportCadence=get('settingResourceCadence').value;
   state.callMode=callMode;
   state.sipDomain=sipDomain;
   state.sipEmergency=get('settingSipEmergency').checked;

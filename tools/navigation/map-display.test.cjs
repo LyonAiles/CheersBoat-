@@ -6,8 +6,8 @@ let tileRequests=0,starts=0,clears=0,restores=0,removed=0;
 const pane={style:{}},leaflet={setView(){return this},on(){return this},dragging:{enable(){}}};
 const L={map:()=>leaflet,control:{zoom:()=>({addTo(){}})},tileLayer:()=>{tileRequests++;return {addTo(){}}},polyline:()=>({addTo:()=>({})})};
 const context={window:{L,nauticClearChart:()=>clears++,nauticRestoreLegacy:()=>restores++},L,
- $:()=>pane,map:null,routeLine:null,points:[],layoutNavigationMap(){},rotateMap(){},enableMapRotation(){},
- options:{},read:()=>({}),lastQuery:0,signButton:{},signs:[],request:0,failed:false,active:false,host:{style:{}},
+ $:()=>pane,map:null,cachedStartupChart:()=>null,routeLine:null,points:[],layoutNavigationMap(){},rotateMap(){},enableMapRotation(){},
+ options:{},chartPack:null,localNotice:{},diagnostic:null,directResumeView:null,globeOverviewPending:false,paletteDeferred:false,read:()=>({}),lastQuery:0,signButton:{},signs:[],request:0,failed:false,active:false,host:{style:{}},
  signsEnabled:()=>false,signIndicatorNearGps:()=>false,vector:null,start:()=>starts++,renderWorks(){},paintWalkRoute(){},paintFerryRoutes(){},lastRender:'',cancelChartFlight(){}};
 vm.createContext(context);
 vm.runInContext(app.slice(app.indexOf('const MAX_VECTOR_PITCH='),app.indexOf('let mapPitch=')),context);
