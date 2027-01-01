@@ -124,7 +124,10 @@
   }
  }
 
- function state(){const values=Object.fromEntries(keys.map(k=>[k,!['atmosphere','shadows','wake'].includes(k)]));let master=false,auto=false,moving=false;return {values,get master(){return master;},get auto(){return auto;},get moving(){return moving;},get suspended(){return master&&auto&&moving;},set(k,v){if(keys.includes(k))values[k]=!!v;else if(k==='auto')auto=!!v;else if(k==='master')master=!!v;},motion(v){moving=!!v;},enabled(k){return master&&!this.suspended&&values[k]===true;}};}
+ function state(){const values=Object.fromEntries(keys.map(k=>[k,!['atmosphere','shadows','wake'].includes(k)]));let master=false,auto=false,moving=false,limited=false;return {values,get limited(){return limited;},limit(v){limited=!!v;},get master(){return master;},get auto(){return auto;},get moving(){return moving;},get suspended(){return limited||master&&auto&&moving;},set(k,v){if(keys.includes(k))values[k]=!!v;else if(k==='auto')auto=!!v;else if(k==='master')master=!!v;},motion(v){moving=!!v;},enabled(k){return master&&!this.suspended&&values[k]===true;}};}
+ // A visible foreground frame window is an estimate, not a hardware benchmark.
+ // Ignore single spikes: require both low mean cadence and recurring long frames.
+ function frameWindow(intervals){const elapsed=intervals.reduce((sum,n)=>sum+n,0),fps=elapsed>0?intervals.length*1000/elapsed:0,long=intervals.filter(n=>n>50).length;return {fps,slow:intervals.length>=5&&elapsed>=1500&&fps<18&&long/intervals.length>=.4};}
  // Approximate solar position in local east/north/up coordinates, then rotate
  // into the model's local +Z bow/+X port axes. Night retains a small fill light.
  function sunVector(date,lat,lon,course=0){
@@ -134,11 +137,12 @@
   const east=-Math.cos(decl)*Math.sin(ha),north=Math.cos(phi)*Math.sin(decl)-Math.sin(phi)*Math.cos(decl)*Math.cos(ha),up=Math.sin(phi)*Math.sin(decl)+Math.cos(phi)*Math.cos(decl)*Math.cos(ha);
   return {direction:[-east*Math.cos(a)+north*Math.sin(a),Math.max(.05,up),east*Math.sin(a)+north*Math.cos(a)],intensity:clamp(.18+Math.max(0,up)*.82,.18,1),altitude:Math.asin(clamp(up,-1,1))/r};
  }
- if(typeof module!=='undefined'){module.exports={state,sunVector,keys,defaultLevels,satellitePaint,satelliteRole,chartOverlay,prepareRaster,prepareSatellite,applySatellite,satelliteDefaults,providerFor,inFrance,satelliteDate,darknessAt,satelliteError};return;}
+ if(typeof module!=='undefined'){module.exports={state,frameWindow,sunVector,keys,defaultLevels,satellitePaint,satelliteRole,chartOverlay,prepareRaster,prepareSatellite,applySatellite,satelliteDefaults,providerFor,inFrance,satelliteDate,darknessAt,satelliteError};return;}
  const doc=root.document,wrap=doc?.getElementById('mapWrap');if(!wrap)return;
  const s=state(),id=k=>'nauticScene'+k[0].toUpperCase()+k.slice(1),tr=x=>root.NauticCatalog?.uiText(x)??x;
  const captions={terrain:'Relief 3D',buildings:'Bâtiments 3D',atmosphere:'Brume / horizon',water:'Eau animée',sun:'Lumière solaire',shadows:'Ombres des bateaux',vegetation:'Berges / végétation',wake:'Sillage visuel',auto:'Alléger hors GPS'};
  let engine=null,original=null,restoreTimer=0,waterTimer=0,solarTimer=0,applying=false,terrainFailed=false,phase=0,open=false,flight=false,move=false;
+ let performanceTimer=0,performanceFrame=0,slowWindows=0,lastMeasuredFps=null;
  const levels={...defaultLevels};
  const master=doc.createElement('button');master.id='nauticSceneMaster';master.type='button';master.textContent='3D';master.setAttribute('aria-pressed','false');
  const box=doc.createElement('div');box.id='nauticScenePalette';box.hidden=true;
@@ -187,7 +191,7 @@
  }
  const status=doc.createElement('small');status.id='nauticSceneStatus';status.setAttribute('role','status');panel.append(status);box.append(toggle,panel);wrap.append(box);
  function labels(){master.title=tr('Vue 3D');master.setAttribute('aria-label',master.title);toggle.textContent=tr('Palette 3D');for(const [k,b]of buttons)b.textContent=tr(captions[k]);for(const [k,r]of ranges)r.setAttribute('aria-label',tr(captions[k]));syncSatControls();}
- master.onclick=e=>{e.stopPropagation();s.set('master',!s.master);terrainFailed=false;if(!s.master){open=false;panel.hidden=true;toggle.setAttribute('aria-expanded','false');}apply();};
+ master.onclick=e=>{e.stopPropagation();if(s.limited){s.limit(false);slowWindows=0;lastMeasuredFps=null;apply();return;}s.set('master',!s.master);terrainFailed=false;if(!s.master){open=false;panel.hidden=true;toggle.setAttribute('aria-expanded','false');}apply();};
  toggle.onclick=()=>{if(!s.master)return;open=!open;panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)syncSatControls();};labels();root.addEventListener('nautic-language-change',labels);
  const safe=fn=>{try{return fn();}catch(_){return false;}};
  const layerId=k=>'nautic-scene-'+k,dem='nautic-terrain-dem',texture='nautic-scene-wave-texture';
@@ -209,9 +213,9 @@
  function apply(){
   if(applying)return;applying=true;
   try{
-   master.setAttribute('aria-pressed',String(s.master));box.hidden=!engine||!s.master;
+   master.setAttribute('aria-pressed',String(s.master&&!s.limited));master.textContent=s.limited?'3D · éco':'3D';master.title=s.limited?'Effets 3D suspendus ('+Math.round(lastMeasuredFps||0)+' images/s estimées). Toucher pour réessayer.':tr('Vue 3D');master.setAttribute('aria-label',master.title);box.hidden=!engine||!s.master;
    for(const [k,b]of buttons){const on=k==='auto'?s.auto:s.values[k];b.setAttribute('aria-pressed',String(on));b.dataset.suspended=String(k!=='auto'&&on&&s.suspended);}
-   status.textContent=tr(s.suspended?'3D suspendue pendant le déplacement':satelliteViews.get(engine)?.failed?'Images satellite indisponibles · fond vectoriel conservé':terrainFailed?'Relief indisponible · réessayer':'Réglages temporaires');
+   status.textContent=tr(s.limited?'3D et modèles allégés · fluidité mesurée faible · toucher 3D pour réessayer':s.suspended?'3D suspendue pendant le déplacement':satelliteViews.get(engine)?.failed?'Images satellite indisponibles · fond vectoriel conservé':terrainFailed?'Relief indisponible · réessayer':'Réglages temporaires');
    doc.documentElement.classList.toggle('nautic-scene-suspended',s.suspended);doc.documentElement.classList.toggle('nautic-scene-shadows',s.enabled('shadows'));
    if(!engine||!original)return;
    const layers=original.layers,building=findLayer(layers,'building','fill'),water=findLayer(layers,'water','fill'),green=findLayer(layers,'landcover','fill')||findLayer(layers,'landuse','fill');
@@ -232,15 +236,36 @@
   }finally{applying=false;}
  }
  function motion(next){if(move===next)return;const was=s.suspended;move=next;s.motion(move||flight);if(was!==s.suspended)apply();}
+ function stopPerformance(){clearInterval(performanceTimer);performanceTimer=0;if(performanceFrame)root.cancelAnimationFrame?.(performanceFrame);performanceFrame=0;slowWindows=0;}
+ function watchPerformance(map){
+  stopPerformance();
+  if(!root.requestAnimationFrame)return;
+  const eligible=()=>engine===map&&!doc.hidden&&!root.nauticStartupChartHidden&&!flight&&!move&&!map.isMoving?.()&&map.areTilesLoaded?.()!==false&&!s.limited;
+  performanceTimer=setInterval(()=>{
+   if(!eligible()||performanceFrame){slowWindows=0;return;}
+   let first=null,last=null;const intervals=[];
+   const sample=at=>{
+    performanceFrame=0;if(!eligible()){slowWindows=0;return;}
+    if(first===null)first=at;
+    if(last!==null&&at>last)intervals.push(at-last);
+    last=at;
+    if(at-first<1800){performanceFrame=root.requestAnimationFrame(sample);return;}
+    const measurement=frameWindow(intervals);lastMeasuredFps=measurement.fps;
+    slowWindows=measurement.slow?slowWindows+1:0;
+    if(slowWindows>=2){s.limit(true);apply();}
+   };
+   performanceFrame=root.requestAnimationFrame(sample);
+  },8000);
+ }
  function attach(map){
-  clearTimeout(restoreTimer);clearInterval(waterTimer);clearInterval(solarTimer);waterTimer=0;engine=map;move=false;flight=!!root.nauticFlightPriority;s.motion(flight);terrainFailed=false;
+  clearTimeout(restoreTimer);clearInterval(waterTimer);clearInterval(solarTimer);waterTimer=0;engine=map;watchPerformance(map);move=false;flight=!!root.nauticFlightPriority;s.motion(flight);terrainFailed=false;
   const style=map.getStyle(),layers=JSON.parse(JSON.stringify(style.layers||[])),extrusions=layers.filter(l=>l.type==='fill-extrusion'&&!/^nautic[-_]/.test(l.id));original={layers:layers.slice(),extrusions,hadVisibleBuildings:extrusions.some(l=>l.layout?.visibility!=='none'),sky:style.sky,skySig:JSON.stringify(style.sky)};
   const control={onAdd(){const group=doc.createElement('div');group.className='maplibregl-ctrl maplibregl-ctrl-group nautic-scene-master-control';group.append(master);return group;},onRemove(){master.parentElement?.remove();}};
   if(map.addControl)map.addControl(control,'bottom-right');else wrap.append(master);
   box.hidden=!s.master;syncSatControls();if(satelliteViews.has(map)){refreshSatellite();solarTimer=setInterval(()=>{if(engine===map&&!doc.hidden)refreshSatellite();},60000);}map.on('pitchend',()=>{if(engine===map)syncSatControls();});map.on('movestart',e=>{if(map!==engine||applying||e.nauticGPS===true)return;clearTimeout(restoreTimer);motion(true);});
   map.on('moveend',e=>{if(map===engine)refreshSatellite(false);if(map!==engine||applying||e.nauticGPS===true)return;clearTimeout(restoreTimer);restoreTimer=setTimeout(()=>{if(engine===map&&!map.isMoving?.())motion(false);},260);});
   map.on('sourcedata',e=>{if(map===engine&&e.sourceId===satelliteSource&&e.isSourceLoaded&&satelliteViews.get(map)?.failed){satelliteViews.get(map).failed=false;status.textContent=tr('Réglages temporaires');}});map.on('error',e=>{if(map===engine&&satelliteViews.has(map)&&(satelliteError(map,e)||e.sourceId===ignSource)){refreshSatellite(false);if(satelliteViews.get(map)?.failed)status.textContent='Images satellite indisponibles · fond vectoriel conservé';}if(map!==engine||e.sourceId!==dem&&e.source?.id!==dem&&e.tile?.sourceId!==dem)return;terrainFailed=true;setTimeout(()=>{if(map===engine)apply();},0);});
-  map.on('remove',()=>{if(map!==engine)return;clearTimeout(restoreTimer);clearInterval(waterTimer);clearInterval(solarTimer);waterTimer=solarTimer=0;engine=null;original=null;box.hidden=true;syncSatControls();master.remove();move=false;flight=false;s.motion(false);doc.documentElement.classList.remove('nautic-scene-suspended','nautic-scene-shadows');});apply();
+  map.on('remove',()=>{if(map!==engine)return;stopPerformance();clearTimeout(restoreTimer);clearInterval(waterTimer);clearInterval(solarTimer);waterTimer=solarTimer=0;engine=null;original=null;box.hidden=true;syncSatControls();master.remove();move=false;flight=false;s.motion(false);doc.documentElement.classList.remove('nautic-scene-suspended','nautic-scene-shadows');});apply();
  }
  root.addEventListener('nauticflightpriority',()=>{const was=s.suspended;flight=!!root.nauticFlightPriority;s.motion(move||flight);if(was!==s.suspended)apply();});
  root.NauticScene3D={attach,prepareSatellite,prepareRaster,enabled:k=>s.enabled(k),suspended:()=>s.suspended,sunVector,

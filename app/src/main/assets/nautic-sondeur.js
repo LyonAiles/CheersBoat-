@@ -451,6 +451,21 @@
   const cautionSound = new Audio('prudencefond2.mp3');
   const alertSound = new Audio('alertefond.mp3');
   let activeThresholdSound = null;
+  // Confirm sound on two distinct consecutive received echoes; never hide
+  // a raw shallow reading, alter its record, or confirm from a held digit.
+  let previousThresholdEcho=null, confirmedSoundDepth=null;
+  function resetDepthConfirmation(){previousThresholdEcho=null;confirmedSoundDepth=null;}
+  function confirmDepth(entry){
+    if(entry.missing||!Number.isFinite(entry.depth)){resetDepthConfirmation();return null;}
+    const previous=previousThresholdEcho;
+    if(previous&&entry.time<=previous.time){if(entry.time<previous.time)resetDepthConfirmation();else if(entry.depth>previous.depth){previousThresholdEcho=entry;confirmedSoundDepth=null;}return null;}
+    previousThresholdEcho=entry;
+    const adjacent=previous&&entry.simulated===previous.simulated&&entry.time-previous.time<=Math.max(1500,(estimatedPeriod()||500)*2.5);
+    // Both depths must cross the same threshold: use the deeper of the pair.
+    confirmedSoundDepth=adjacent?Math.max(previous.depth,entry.depth):null;
+    return confirmedSoundDepth;
+  }
+
   for (const sound of [cautionSound, alertSound]) {
     sound.preload = 'auto';
     sound.loop = false;
@@ -464,13 +479,15 @@
     // quietDemo still excludes every simulated reading from saved/navigation alerts.
     if (document.hidden || depth === undefined || dailyPlot&&!sonarRequested) {
       for (const sound of [cautionSound, alertSound]) { sound.pause(); sound.currentTime = 0; }
-      activeThresholdSound = null;
+      activeThresholdSound = null;resetDepthConfirmation();
       return;
     }
-    // One complete sound at a time, including while play() is pending.
-    if (activeThresholdSound || !Number.isFinite(depth)) return;
+    if (!Number.isFinite(depth)) return;
     const sound = depth < settings.alert ? alertSound : depth < settings.caution ? cautionSound : null;
     if (!sound) return;
+    // Never let a long precaution message mask a newly confirmed critical alarm.
+    if(activeThresholdSound===cautionSound&&sound===alertSound){cautionSound.pause();cautionSound.currentTime=0;activeThresholdSound=null;}
+    if(activeThresholdSound)return;
     activeThresholdSound = sound;
     sound.currentTime = 0;
     sound.play().catch(() => { if (activeThresholdSound === sound) activeThresholdSound = null; });
@@ -900,15 +917,16 @@
       if (history.length > historyLimit) history.shift();
     }
     if (entry.simulated && depth >= settings.caution) autoSuppressed = false;
+    const confirmed=entry.simulated?(entry.missing?null:entry.depth):confirmDepth(entry);
     if (receivingBatch) {
-      if (!entry.missing && (batchAlertDepth === null || entry.depth < batchAlertDepth)) batchAlertDepth = entry.depth;
+      if (Number.isFinite(confirmed) && (batchAlertDepth === null || confirmed < batchAlertDepth)) batchAlertDepth = confirmed;
       return true;
     }
     if (wasVisible && settings.demo === 'relief' && settings.liveSmooth && !entry.simulated && previous) reliefProgress = 0;
-    if(window.nauticFlightPriority){updateSound(entry.missing ? null : entry.depth);return true;}
+    if(window.nauticFlightPriority){updateSound(confirmed);return true;}
     refreshView();
     if (wasVisible && !plot.hidden && previous) animateScroll(entry.time - previous.time);
-    updateSound(entry.missing ? null : entry.depth);
+    updateSound(confirmed);
     return true;
   }
 
@@ -1078,7 +1096,8 @@
       }
       saveSettings();
       refreshView();
-      if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
+      if (key==='alert'||key==='caution')resetDepthConfirmation();
+      if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(confirmedSoundDepth);
     });
   }
 
@@ -1222,7 +1241,7 @@
       // Network discovery survives the Android Wi-Fi selection dialog.
       clearTimeout(missingTimer); cancelGraphAnimation(); updateSound();
     }
-    else if (!replay && (timer !== null || get('sondeurTitle').dataset.live)) updateSound(history.at(-1)?.missing ? null : history.at(-1)?.depth);
+    else resetDepthConfirmation();
   });
   function startQuietDemo() {
     if(dailyPlot)return;

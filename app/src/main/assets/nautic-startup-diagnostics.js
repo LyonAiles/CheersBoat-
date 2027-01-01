@@ -136,7 +136,7 @@
   root.requestAnimationFrame(()=>root.requestAnimationFrame(()=>{if(!stopped){record.end('firstFrame');change();}}));
  }
  function finish(success){
-  if(completed){if(success){markVisible();render();}return;}completed=true;if(success)markVisible();measure('Affichage du rapport',mount);
+  if(completed){if(success){markVisible();render();}return;}completed=true;if(success)markVisible();
   // Allow asynchronous AIS, weather and camera spans to settle; do not hold up the map.
   saveTimer=setTimeout(persist,25000);
  }

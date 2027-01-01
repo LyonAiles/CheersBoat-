@@ -1,4 +1,14 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
+// Confirmations need distinct echo timestamps, the same source, and no reception gap.
+const vm=require('node:vm');
+const source=fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8');
+const gate={estimatedPeriod:()=>500};vm.createContext(gate);
+vm.runInContext(source.slice(source.indexOf('  let previousThresholdEcho='),source.indexOf('  for (const sound of'))+'\nthis.confirm=confirmDepth;this.reset=resetDepthConfirmation;',gate);
+const echo=(time,depth,simulated=false)=>({time,depth,simulated,missing:depth===null});
+assert.equal(gate.confirm(echo(1000,1.1)),null);assert.equal(gate.confirm(echo(1000,1.1)),null);assert.equal(gate.confirm(echo(1300,1.2)),1.2);
+assert.equal(gate.confirm(echo(1500,null)),null);assert.equal(gate.confirm(echo(1700,1.1)),null);
+assert.equal(gate.confirm(echo(5000,1.2)),null);assert.equal(gate.confirm(echo(5200,1.1,true)),null);
+gate.reset();assert.equal(gate.confirm(echo(1000,1.1)),null);assert.equal(gate.confirm(echo(1200,2.1)),2.1);assert.equal(gate.confirm(echo(1400,1.2)),2.1);
 (async()=>{
  const dom=new JSDOM('<div id="mapWrap"></div>',{url:'https://nautic.test/',runScripts:'outside-only',pretendToBeVisual:true});
  try{
@@ -31,9 +41,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
   assert.equal(bars.children[4].style.width,'2px','direct mode does not squeeze arrivals into subpixel columns');
   assert.equal(get('sondeurLiveSmooth').checked,false,'no interpolated delay in direct mode');
   const total=()=>sounds.reduce((n,a)=>n+a.plays,0);
-  assert.equal(total(),1,'one threshold sound for the first batch, alert takes priority');
+  assert.equal(total(),0,'one isolated shallow echo cannot trigger a threshold sound');
   send([{depth:1.1,time:1005},{depth:1.1,time:1006}]);await tick();
-  assert.equal(total(),1,'new frames do not overlap or restart a sound');
+  assert.equal(total(),1,'two distinct consecutive shallow echoes confirm a sound');
   sounds.find(a=>a.plays).dispatchEvent(new w.Event('ended'));
   send([{depth:1.1,time:1007}]);await tick();assert.equal(total(),2,'sound can trigger after completion');
   send([{depth:null,time:1008},{depth:null,time:1009}]);await tick();

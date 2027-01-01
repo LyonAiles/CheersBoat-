@@ -46,14 +46,14 @@ final class ChartArchive {
    if(!finite(lat)||Math.abs(lat)>90||!finite(lon)||!finite(zoom)||zoom<0||zoom>24||!finite(bearing)||!finite(pitch)||pitch<0||pitch>85||!view.getString("palette").matches("liberty|bright|positron|dark|fiord"))return "Vue invalide.";
    String id=UUID.randomUUID().toString();File dir=new File(root,id);
    if(!dir.mkdirs())return "Stockage local indisponible.";
-   JSONObject manifest=new JSONObject().put("id",id).put("date",System.currentTimeMillis()).put("view",view).put("expected",urls.size()).put("count",0).put("bytes",0).put("status","downloading");
+   JSONObject manifest=new JSONObject().put("id",id).put("date",System.currentTimeMillis()).put("view",view).put("expected",urls.size()).put("count",0).put("processed",0).put("bytes",0).put("status","downloading");
    write(new File(dir,"manifest.json"),manifest);busy=true;
    new Thread(()->download(client,dir,manifest,urls),"CheersBoat-chart-archive").start();
    return "OK";
   }catch(Exception e){busy=false;return "Impossible de préparer l’enregistrement.";}
  }}
  private void download(OkHttpClient shared,File dir,JSONObject manifest,Set<String> urls){
-  int count=0;long bytes=0,consumed=0;
+  int count=0,processed=0;long bytes=0,consumed=0;
   try{
    OkHttpClient client=shared.newBuilder().followRedirects(false).followSslRedirects(false).build();
    for(String url:urls){
@@ -71,12 +71,10 @@ final class ChartArchive {
      if(!complete||!temp.renameTo(body))continue;
      JSONObject info=new JSONObject().put("url",url).put("type",response.header("Content-Type","application/octet-stream")).put("encoding",response.header("Content-Encoding",""));
      try{write(new File(dir,key+".json"),info);}catch(Exception e){body.delete();throw e;}count++;bytes+=size;
-     manifest.put("count",count).put("bytes",bytes);
-     write(new File(dir,"manifest.json"),manifest);
-    }catch(Exception ignored){}finally{temp.delete();}
+    }catch(Exception ignored){}finally{temp.delete();processed++;try{manifest.put("count",count).put("processed",processed).put("bytes",bytes);write(new File(dir,"manifest.json"),manifest);}catch(Exception ignored){}}
    }
   }catch(Exception ignored){}finally{
-   try{manifest.put("status",count==urls.size()?"complete":"partial").put("count",count).put("bytes",bytes);write(new File(dir,"manifest.json"),manifest);}catch(Exception ignored){}
+   try{manifest.put("status",count==urls.size()?"complete":"partial").put("count",count).put("processed",processed).put("bytes",bytes);write(new File(dir,"manifest.json"),manifest);}catch(Exception ignored){}
    busy=false;
   }
  }

@@ -379,6 +379,21 @@ window.nauticLandRouteView=active=>temporaryFlatView('land',active);
 window.nauticShopsAreaView=active=>temporaryFlatView('shops',active);
 window.nauticReturnShopGps=()=>{window.nauticEndMapInteraction?.();return resumeNavigationAtGps();};
 
+let chartArchiveProgressTimer=0;
+function watchChartArchiveProgress(){
+ if(chartArchiveProgressTimer)return;
+ const output=document.createElement('output');output.className='nautic-chart-archive-progress';output.setAttribute('role','status');output.setAttribute('aria-live','polite');get('mapWrap').append(output);
+ const refresh=()=>{
+  let packs;try{packs=JSON.parse(native?.listChartArchives?.()||'[]');}catch(_){packs=[];}
+  const current=packs.find(p=>p.status==='downloading'),latest=current||packs[0];
+  if(!latest){clearInterval(chartArchiveProgressTimer);chartArchiveProgressTimer=0;output.remove();return;}
+  const pct=Math.min(100,Math.round((latest.processed??latest.count)/Math.max(1,latest.expected)*100));
+  const next=current?'Carte locale · '+pct+' % · '+(latest.bytes/1e6).toFixed(1)+' Mo':latest.status==='complete'?'Carte locale enregistrée · '+(latest.bytes/1e6).toFixed(1)+' Mo':'Enregistrement partiel · '+latest.count+'/'+latest.expected;
+  if(output.textContent!==next)output.textContent=next;
+  if(!current){clearInterval(chartArchiveProgressTimer);chartArchiveProgressTimer=0;setTimeout(()=>output.remove(),5000);}
+ };
+ chartArchiveProgressTimer=setInterval(refresh,2000);refresh();
+}
 function mapDialog(){
  const pitchLimit=chartPitchLimit;
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
@@ -389,7 +404,7 @@ function mapDialog(){
  <fieldset><legend>Carte locale · OpenFreeMap</legend>
  <p class="muted">Enregistre les ressources des vues vectorielles consultées depuis l’ouverture de la carte (3 000 ressources, 50 Mo maximum par enregistrement). Les archives restent sur cet appareil. Couverture limitée, pas une carte nautique homologuée.</p>
  <button type="button" id="saveChartArchive">Conserver les vues consultées</button>
- <output id="chartArchiveMessage" aria-live="polite"></output>
+ <output id="chartArchiveMessage" aria-live="polite"></output><div id="chartArchiveProgressBox" hidden><progress id="chartArchiveProgress" max="100" value="0" style="width:100%" aria-label="Progression de l’archivage"></progress><p id="chartArchiveProgressText" role="status" class="muted"></p></div><p id="chartArchiveTotal" class="muted"></p>
  <label>Archives locales <select id="chartArchiveList"><option value="">Aucune archive</option></select></label>
  <button type="button" id="openChartArchive" disabled>Ouvrir la vue enregistrée</button>
  </fieldset>
@@ -408,6 +423,12 @@ function mapDialog(){
  const archiveList=get('chartArchiveList'),archiveMessage=get('chartArchiveMessage'),archiveOpen=get('openChartArchive');
  let packs=[];
  const refreshArchives=()=>{try{packs=JSON.parse(native?.listChartArchives?.()||'[]');if(!Array.isArray(packs))packs=[];}catch(_){packs=[];}
+  const current=packs.find(p=>p.status==='downloading'),latest=current||packs[0],progressBox=get('chartArchiveProgressBox');
+  progressBox.hidden=!latest;
+  if(latest){const processed=Math.max(0,Number(latest.processed??latest.count)||0),expected=Math.max(1,Number(latest.expected)||1),pct=Math.min(100,Math.round(processed/expected*100));get('chartArchiveProgress').value=pct;get('chartArchiveProgressText').textContent=(current?'En cours':latest.status==='complete'?'Terminé':'Incomplet')+' · '+pct+' % examinés · '+latest.count+'/'+latest.expected+' ressources conservées · '+(latest.bytes/1e6).toFixed(2)+' Mo';}
+  const total=packs.reduce((acc,p)=>acc+(Number(p.bytes)||0),0),resources=packs.reduce((acc,p)=>acc+(Number(p.count)||0),0);
+  get('chartArchiveTotal').textContent=packs.length+' archive(s) · '+resources+' ressources stockées · '+(total/1e6).toFixed(2)+' Mo (doublons possibles)';
+  get('saveChartArchive').disabled=!!current;
   const selected=archiveList.value;archiveList.replaceChildren();
   if(!packs.length)archiveList.add(new Option('Aucune archive',''));
   for(const entry of packs){const stateLabel=entry.status==='complete'?'enregistrée':entry.status==='downloading'?'en cours':'incomplète';const date=new Date(entry.date).toLocaleString();const option=new Option(date+' · '+stateLabel+' · '+entry.count+'/'+entry.expected+' · '+(entry.bytes/1e6).toFixed(1)+' Mo',entry.id);option.disabled=entry.status!=='complete';archiveList.add(option);}
@@ -415,7 +436,7 @@ function mapDialog(){
   archiveOpen.disabled=!packs.some(p=>p.id===archiveList.value&&p.status==='complete');
  };
  archiveList.onchange=()=>{archiveOpen.disabled=!packs.some(p=>p.id===archiveList.value&&p.status==='complete');};
- get('saveChartArchive').onclick=()=>{const result=window.nauticSaveChartArchive?.()||'Carte indisponible.';archiveMessage.textContent=result==='OK'?'Enregistrement en arrière-plan. Les ressources déjà conservées ne sont pas supprimées.':result;refreshArchives();};
+ get('saveChartArchive').onclick=()=>{const result=window.nauticSaveChartArchive?.()||'Carte indisponible.';archiveMessage.textContent=result==='OK'?'Enregistrement en arrière-plan. Les ressources déjà conservées ne sont pas supprimées.':result;if(result==='OK')watchChartArchiveProgress();refreshArchives();};
  archiveOpen.onclick=()=>{const selected=packs.find(p=>p.id===archiveList.value&&p.status==='complete');if(!selected)return;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection=selected.view.projection==='mercator'?'mercator':'globe';persist();window.nauticApplyNavigation?.(state);if(window.nauticOpenChartArchive?.(selected))dialog.close();else archiveMessage.textContent='Impossible d’ouvrir cette archive.';};
  refreshArchives();const archiveTimer=setInterval(()=>{if(!archiveList.isConnected||!dialog.open){clearInterval(archiveTimer);return;}refreshArchives();},1500);
  get('mapWorkSettings').onclick=()=>settingsDialog('settingWaterwayWorks');

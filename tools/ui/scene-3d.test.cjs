@@ -2,6 +2,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
 const code=fs.readFileSync('app/src/main/assets/nautic-scene-3d.js','utf8'),core=require('../../app/src/main/assets/nautic-scene-3d.js');
 (async()=>{
  const s=core.state();assert.equal(s.master,false);assert.equal(s.values.atmosphere,false);assert.equal(s.values.shadows,false);assert.equal(s.values.wake,false);assert.equal(s.values.terrain,true);assert.deepEqual(core.defaultLevels,{terrain:100,atmosphere:0,water:10});assert.ok(core.keys.every(k=>!s.enabled(k)));s.set('master',true);for(const key of core.keys)s.set(key,true);
+ assert.equal(core.frameWindow(Array(30).fill(60)).slow,true);assert.equal(core.frameWindow(Array(110).fill(16)).slow,false);assert.equal(core.frameWindow([16,1800]).slow,false);
+ s.limit(true);assert.ok(core.keys.every(k=>!s.enabled(k)));assert.equal(s.suspended,true);s.limit(false);assert.ok(core.keys.every(k=>s.enabled(k)));
  s.motion(true);assert.ok(core.keys.every(k=>s.enabled(k)));s.set('auto',true);assert.ok(core.keys.every(k=>!s.enabled(k)));s.motion(false);assert.ok(core.keys.every(k=>s.enabled(k)));
  const day=core.sunVector(new Date('2026-06-22T12:00:00Z'),47,0,90),night=core.sunVector(new Date('2026-06-22T00:00:00Z'),47,0,90);assert.ok(day.intensity>night.intensity);assert.ok(day.direction.every(Number.isFinite));
  const utc0=new Date('2026-12-29T00:00:00Z'),utc12=new Date('2026-12-29T12:00:00Z'),fr={lat:47.4,lng:.7},au={lat:-33.86,lng:151.2};

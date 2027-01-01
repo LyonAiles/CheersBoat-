@@ -13,5 +13,5 @@ get('sondeurTitle').dataset.live='1';send({state:'LOST',enabled:true});assert.eq
 send({state:'LIVE',enabled:true,sample:true,depth:999});assert.equal(samples.length,3);
 send({state:'LIVE',enabled:false,sample:true,depth:2});assert.equal(samples.length,3);
 send({state:'OFF',enabled:false});assert.equal(get('sondeurPlay').hidden,true);assert.equal(samples.at(-1),null);assert.equal(c.lastArrival,null);
-assert(src.includes('updateSound(entry.missing ? null : entry.depth)'),'missing values do not sound the previous shallow reading');
+assert(src.includes('if(entry.missing||!Number.isFinite(entry.depth)){resetDepthConfirmation();return null;}'),'missing values reset confirmation; no previous shallow reading sounds');
 console.log('PASS: connect controls, live sample delivery, invalid values, disconnect and stale-reading sound suppression');

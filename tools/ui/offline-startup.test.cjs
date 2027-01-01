@@ -40,6 +40,8 @@ w.eval(fs.readFileSync(base+'nautic-startup-diagnostics.js','utf8'));
 const d=w.NauticStartupDiagnostics;assert.equal(d.measure('Lecture locale test',()=>7),7);assert.throws(()=>d.measure('Lecture locale test',()=>{throw Error('test');}),/test/);assert.equal(d.snapshot().syncMeasures[0].calls,2);d.vectorStart();d.vectorMark('Décodage des voies EuRIS');d.scriptDone('nautic-vector.js');d.begin('chart');d.stage('ais','gps');d.stage('ais','connecting');d.stage('ais','active');d.end('chart');
 assert.equal(w.document.getElementById('cheersboatStartupDiagnostic'),null);
 w.dispatchEvent(new w.Event('nauticstartupmap'));
+assert.equal(w.document.getElementById('cheersboatStartupDiagnostic'),null,'no automatic report at opening');
+d.show();
 const panel=w.document.getElementById('cheersboatStartupDiagnostic');
 assert.equal(panel.hidden,false);assert.match(panel.textContent,/Ouverture signalée/);assert.equal(d.snapshot().rows.find(row=>row.id==='firstFrame').state,'en cours');frames.shift()();frames.shift()();assert.equal(d.snapshot().rows.find(row=>row.id==='firstFrame').state,'terminé');assert.match(panel.textContent,/AIS · connexion au flux/);assert.match(panel.textContent,/4 requêtes/);assert.match(panel.textContent,/Carte · détail du script/);assert.match(panel.textContent,/Décodage des voies EuRIS : \d+ ms/);assert.match(panel.textContent,/nautic-vector.js : \d+ ms/);
 const checks=panel.querySelectorAll('input');assert.equal(checks.length,5);checks[0].checked=true;checks[0].dispatchEvent(new w.Event('change'));assert.equal(d.isolated('local'),false,'test isolation applies next launch only');assert.equal(JSON.parse(w.localStorage.getItem('cheersboat-startup-isolation-v1')).local,true);
@@ -53,7 +55,7 @@ panel.querySelector('[data-section="vector"]').open=true;panel.querySelector('#c
 
 const history=JSON.parse(w.localStorage.getItem('cheersboat-startup-reports-v1'));assert.equal(history.length,1);assert.equal(history[0].config.local,false);assert.equal(history[0].cache.requests,4);assert.equal(history[0].vector.phases[0].label,'Décodage des voies EuRIS');assert.ok(history[0].vector.remainingMs>=0);assert.ok(history[0].duration>=0);
 dom.window.close();
-console.log('PASS report appears after chart visibility, preserves timing configuration, cache metrics and local history');
+console.log('PASS report is available only on demand; measurement and local history remain active');
 
 
 // Read all fresh work lots once, rebuild their combined graph once, preserve all saved lots.
