@@ -2,7 +2,7 @@
   "version": 1,
   "race": "sydney-hobart-2026",
   "source": "https://www.rolexsydneyhobart.com/race/2026/results/",
-  "asOf": "2027-01-01T01:50:00+00:00",
+  "asOf": "2027-01-01T06:30:00+00:00",
   "leaders": [
     "Tribeca LOYAL",
     "InfoTrack",
@@ -503,14 +503,12 @@
     {
       "name": "Titoki (DH)",
       "rank": 81,
-      "lat": -43.15,
-      "lon": 147.63333333333333,
-      "speed": 3.9,
-      "course": 318.0
+      "finished": true,
+      "finishRank": 81
     },
     {
       "name": "Abracadabra",
-      "retired": true
+      "rank": null
     },
     {
       "name": "Brittany Double (DH)",
