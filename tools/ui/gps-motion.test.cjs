@@ -60,7 +60,8 @@ vm.createContext(env);vm.runInContext(ext.slice(ext.indexOf('window.nauticResume
 env.window.nauticResumeNavigation();assert.equal(state.mapEngine,'legacy');assert.equal(state.mapPitch,65);assert.ok(actions.some(x=>Array.isArray(x)&&x[0]==='pitch'&&x[1]===80));assert.ok(actions.some(x=>Array.isArray(x)&&x[0]==='chart'&&x[1]==='legacy'));assert.ok(actions.includes('gps'));assert.equal(switches.works,true);assert.equal(switches.alerts,false,'1045 must not restore suspended cartographic sounder alerts');assert.equal(switches.shops,false,'1045 hides base map commerce');assert.ok(actions.some(x=>Array.isArray(x)&&x[0]==='nautic-shops'&&x[1]===false),'1045 disables CheersBoat shop searches');
 console.log('PASS navigation resume after manual exploration, fixed zoom, hidden chart, safety display gates and no GPS guard');
 
-// Reprise closes non-navigation displays and retains a current or pending journey.
+// Reprise closes non-navigation displays and retains a validated journey.
+env.window.NauticAndroid={cancelDailyWaterForNavigation:()=>actions.push('cancel-daily')};env.window.nauticCancelPostcardLive=()=>actions.push('cancel-postcard');
 env.window.nauticCloseNavigationCameras=active=>actions.push(['cameras',active]);
 env.window.nauticSondeurResumeNavigation=()=>actions.push('sonar-map');
 env.window.nauticHideSavNumbers=()=>actions.push('hide-numbers');
@@ -69,20 +70,31 @@ env.window.nauticCancelChartExploration=()=>true;
 env.window.nauticResumeNavigation();
 assert.ok(actions.some(x=>Array.isArray(x)&&x[0]==='cameras'&&x[1]===true));
 assert.ok(actions.includes('sonar-map')&&actions.includes('hide-numbers')&&actions.includes('cancel-location'));
+// A secondary view must not block Reprise if its cleanup fails.
+const cameraCleanup=env.window.nauticCloseNavigationCameras,sonarCleanup=env.window.nauticSondeurResumeNavigation;
+let warnings=0;env.console={warn:()=>warnings++};
+env.window.nauticCloseNavigationCameras=()=>{throw Error('secondary camera');};
+env.window.nauticSondeurResumeNavigation=()=>{actions.push('sonar-first');sonarCleanup();};
+const actionStart=actions.length;
+env.window.nauticResumeNavigation();
+assert.equal(warnings,1);assert.ok(actions.slice(actionStart).includes('gps'));
+assert.ok(actions.slice(actionStart).indexOf('sonar-first')<actions.slice(actionStart).indexOf('gps'),'foreground sonar released before navigation');assert.ok(actions.slice(actionStart).includes('cancel-daily')&&actions.slice(actionStart).includes('cancel-postcard'));
+env.window.nauticCloseNavigationCameras=cameraCleanup;env.window.nauticSondeurResumeNavigation=sonarCleanup;
+
 env.window.nauticCancelChartExploration=()=>false;
 env.window.nauticResumeNavigation();assert.deepEqual(actions.filter(x=>Array.isArray(x)&&x[0]==='cameras').at(-1),['cameras',false]);
 env.window.nauticLandRoute={resumeNavigation:()=>true};
 const beforeLand=actions.filter(x=>Array.isArray(x)&&x[0]==='pitch').length;env.window.nauticResumeNavigation();assert.equal(actions.filter(x=>Array.isArray(x)&&x[0]==='pitch').length,beforeLand,'land guidance keeps a flat view');assert.deepEqual(actions.filter(x=>Array.isArray(x)&&x[0]==='cameras').at(-1),['cameras',true]);
 const vectorSource=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
 const activeTrip={trip:{total:6000},covered:1700},archive={selected:['saved'],trips:[{id:'saved'}]},request={};
-const routeCtx={window:{},vector:null,map:null,clearTimeout:()=>{},workMoveTimer:null,selectedWorkPoint:{},selectedMapPoint:{},lastWorksCompute:1,lastCamera:{},selection:{},displayed:[{trip:{}}],routeState:activeTrip,tripRequest:request,destinationInfoDismissed:true,archive,renderTrip:()=>actions.push('render-trip')};
+const routeCtx={window:{},vector:null,map:null,clearTimeout:()=>{},workMoveTimer:null,selectedWorkPoint:{},selectedMapPoint:{},lastWorksCompute:1,lastCamera:{},selection:{},displayed:[{trip:{}}],cityRequest:1,cityDeparture:{},routeState:activeTrip,tripRequest:request,destinationInfoDismissed:true,archive,renderTrip:()=>actions.push('render-trip')};
 vm.createContext(routeCtx);vm.runInContext(vectorSource.slice(vectorSource.indexOf('window.nauticCancelChartExploration='),vectorSource.indexOf('window.nauticResetVectorView=')),routeCtx);
 assert.equal(routeCtx.window.nauticCancelChartExploration(),true);
 assert.equal(routeCtx.routeState,activeTrip);assert.equal(activeTrip.covered,1700);assert.equal(routeCtx.archive,archive);
 assert.equal(routeCtx.displayed.length,0);assert.equal(routeCtx.selection,null);assert.equal(routeCtx.destinationInfoDismissed,false);
-assert.equal(request.keepNavigationView,true);assert.ok(actions.includes('render-trip'));
+assert.equal(routeCtx.tripRequest,null);assert.equal(routeCtx.cityRequest,2);assert.ok(actions.includes('render-trip'));
 assert.match(vectorSource,/if\(exactEnd&&routeState\.trip&&!request\.keepNavigationView\)fitTrip\(\)/);
-console.log('PASS 1045 restores active or pending routing, preserves distance and history and closes optional displays');
+console.log('PASS 1045 restores validated routing and cancels pending requests, preserves distance and history and closes optional displays');
 
 // An empty race is still an active race. Return directly to local navigation
 // rather than starting another distant animation or restoring no-chart mode.

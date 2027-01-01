@@ -128,6 +128,53 @@
   for(const polygon of polygons){if(!polygon[0]||!inside(polygon[0])||polygon.slice(1).some(inside))continue;let distance=Infinity;for(const ring of polygon)for(let i=1;i<ring.length;i++)distance=Math.min(distance,project(p,{lon:ring[i-1][0],lat:ring[i-1][1]},{lon:ring[i][0],lat:ring[i][1]}).d);if(Number.isFinite(distance))best=best===null?distance:Math.max(best,distance);}
   return best;
  }
+ // Display-only mooring estimate: the measured point, tracks and safety
+ // calculations are never changed. Work in a small local metric plane.
+ function mooredPlacement(p,geometries,{accuracy,beam,length,heading,referenceHeading,stationary}={}){
+  if(!stationary||!C.valid(p)||!Number.isFinite(accuracy)||accuracy<.5||accuracy>15||!Number.isFinite(beam)||beam<.5||beam>25||!Number.isFinite(length)||length<beam||length>150)return null;
+  const scale=111195,lonScale=scale*Math.cos(rad(p.lat));if(lonScale<10000)return null;
+  const local=c=>[(c[0]-p.lon)*lonScale,(c[1]-p.lat)*scale];
+  const polygons=[];let total=0;
+  for(const geo of geometries||[]){for(const poly of geo?.type==='Polygon'?[geo.coordinates]:geo?.type==='MultiPolygon'?geo.coordinates:[]){
+   if(!poly?.[0]?.length)continue;total+=poly.reduce((n,r)=>n+r.length,0);if(total>4000)return null;
+   polygons.push(poly.map(r=>r.map(local)));
+  }}
+  if(!polygons.length)return null;
+  const inRing=(q,ring)=>{let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;};
+  const inWater=q=>polygons.some(poly=>inRing(q,poly[0])&&!poly.slice(1).some(r=>inRing(q,r)));
+  const fits=(q,course)=>{
+   const h=rad(course),along=[Math.sin(h),Math.cos(h)],side=[Math.cos(h),-Math.sin(h)],l=length/2,b=beam/2+.25;
+   for(const a of [-l,0,l])for(const w of [-b,0,b])if(!inWater([q[0]+a*along[0]+w*side[0],q[1]+a*along[1]+w*side[1]]))return false;
+   return true;
+  };
+  const known=Number.isFinite(heading);
+  if(inWater([0,0])&&known&&fits([0,0],heading))return null;
+  // Do not relocate a point in the middle of a body of water: candidate
+  // shoreline segments must lie within the reported accuracy radius.
+  const edges=[];
+  for(const poly of polygons)for(const ring of poly)for(let i=1;i<ring.length;i++){
+   const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l<.5)continue;
+   const t=Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dy)/(l*l))),x=a[0]+t*dx,y=a[1]+t*dy,d=Math.hypot(x,y);
+   if(d<=accuracy)edges.push({x,y,d,dx:dx/l,dy:dy/l,course:(Math.atan2(dx,dy)*180/Math.PI+360)%360});
+  }
+  edges.sort((a,b)=>a.d-b.d);let best=null;
+  for(const e of edges.slice(0,8)){
+   let course=known?heading:e.course;
+   if(!known&&Number.isFinite(referenceHeading)&&angle(course+180,referenceHeading)<angle(course,referenceHeading))course=(course+180)%360;
+   if(inWater([0,0])&&fits([0,0],course))return null;
+   for(const side of [-1,1]){
+    // Confirm which side is water before trying to fit the hull.
+    if(!inWater([e.x+side*e.dy*.35,e.y-side*e.dx*.35]))continue;
+    for(let d=Math.max(.5,beam/2+.25);d<=accuracy+e.d;d+=.5){
+     const x=e.x+side*e.dy*d,y=e.y-side*e.dx*d,shift=Math.hypot(x,y);
+     if(shift>accuracy+.001||best&&shift>=best.shift)continue;
+     // Entire sampled hull must be cartographic water, including both ends.
+     if(fits([x,y],course)){best={lat:p.lat+y/scale,lon:p.lon+x/lonScale,shift,course,estimated:true};break;}
+    }
+   }
+  }
+  return best&&best.shift>=.25?best:null;
+ }
  function rearTrace(r,prediction,now,maxBudget=150){const age=Math.max(0,(now-(r.receivedAt??now))/1000),forward=prediction?.path?.reduce((sum,p,i,a)=>sum+(i?C.distance(a[i-1],p):0),0)||0,budget=Math.min(maxBudget,Math.max(0,150-forward));if(age>=60||budget<1)return [];
   const history=[...(r.history||[]),r.previous].filter(C.valid),points=[];for(const p of history)if(!points.length||C.distance(points.at(-1),p)>.1)points.push({lat:p.lat,lon:p.lon});points.push({lat:r.lat,lon:r.lon});
   let remaining=budget;const tail=[points.at(-1)];for(let i=points.length-2;i>=0&&remaining>.1;i--){const a=points[i],b=tail[0],d=C.distance(a,b);if(d<=remaining){tail.unshift(a);remaining-=d;}else{const t=remaining/d;tail.unshift({lat:b.lat+(a.lat-b.lat)*t,lon:b.lon+(a.lon-b.lon)*t});remaining=0;}}
@@ -149,5 +196,5 @@
   prune(now){for(const [id,s]of states)if(now-s.seen>300000)states.delete(id);},
   clear(){states.clear();}
  };}
- const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,hullProjection,hullCourse,measure,visualMeasure,visualProjection,shoreDistance,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
+ const api={angle,bearing,project,network,snap,trace,at,motion,predict,encounter,approaching,closestPassage,rearApproach,approachGate,advance,hullProjection,hullCourse,measure,visualMeasure,visualProjection,shoreDistance,mooredPlacement,rearTrace};if(typeof module!=='undefined')module.exports=api;else root.NauticAISMotion=api;
 })(globalThis);

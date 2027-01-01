@@ -136,6 +136,21 @@ final class DailyWaterSampler {
  static String status(Context c){if(dailyActive)return status;android.content.SharedPreferences p=prefs(c);return !p.getString("inProgressSlot","").isEmpty()?"Relevé interrompu par Android":p.getString("lastStatus",status);}
  static int measuredSeconds(){return measuredSeconds;}
  static boolean active(){return dailyActive;}
+ // Explicit navigation resume cancels the present optional reading/retry only.
+ // Preserve accepted measurements, queued publication, and future safety slots.
+ static void cancelForNavigation(Context context){
+  MAIN.post(()->{
+   app=context.getApplicationContext();
+   if(!dailyActive)return;
+   android.content.SharedPreferences.Editor edit=prefs(app).edit().remove("inProgressSlot")
+    .putString("lastScheduledAttemptResult","Relevé interrompu par Reprise");
+   if(dailyActive&&!dueSlot.isEmpty())edit.putString("attemptedSlot",dueSlot);
+   if(retryPending(app))edit.putLong("retryAt",DailyWaterSchedule.retryAt(System.currentTimeMillis()));
+   edit.apply();report("Relevé interrompu par Reprise");abort();
+   scheduleNext(System.currentTimeMillis());
+  });
+ }
+
  static boolean isForeground(){return foreground;}
  static void settingsChanged(){MAIN.post(()->{if(foreground||background)ensureTick();});}
  static void clockAlarm(Context context,Runnable finished){

@@ -553,6 +553,7 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public String dailyWaterStatus(){return DailyWaterSampler.status(MainActivity.this);}
   @JavascriptInterface public boolean dailyWaterActive(){return DailyWaterSampler.active();}
+  @JavascriptInterface public void cancelDailyWaterForNavigation(){DailyWaterSampler.cancelForNavigation(MainActivity.this);}
   @JavascriptInterface public String dailyWaterProtectionInfo(){return DailyWaterSampler.protectionInfo(MainActivity.this);}
   @JavascriptInterface public int dailyWaterMeasuredSeconds(){return DailyWaterSampler.measuredSeconds();}
   @JavascriptInterface public String dailyWaterPermissions(){

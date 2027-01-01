@@ -290,32 +290,36 @@ window.nauticRetryStartupMap=()=>{
 };
 // Explicit navigation restart: restore the chart without overwriting its appearance or route.
 window.nauticResumeNavigation=()=>{
- window.nauticAcknowledgeResume?.();
- window.nauticReleaseStartup?.();
- window.nauticAISResumeNavigation?.();
- window.nauticEndMapInteraction?.();
- const fluvial=window.nauticCancelChartExploration?.();
- const terrestrial=window.nauticLandRoute?.resumeNavigation?.();
- // The two commerce systems stay independent, except for this explicit navigation reset.
- window.nauticShops?.setEnabled?.(false,{recenter:false});
- if(window.NauticChartLayers?.enabled('shops')===true)window.NauticChartLayers.set('shops',false);
- // Close images and exploration, not navigation data or safety monitoring.
- window.nauticCloseNavigationCameras?.(fluvial===true||terrestrial===true);
- if(window.nauticSondeurResumeNavigation)window.nauticSondeurResumeNavigation();
- else window.nauticSondeurMenu?.(false);
- window.nauticHideSavNumbers?.();
- window.nauticCancelLocatedObject?.();
- if(typeof editingLayout!=='undefined'&&editingLayout){dragging?.el?.classList.remove('nautic-dragging');stopLayoutEdit();}
+ // Release the foreground first. A failed secondary panel must never prevent
+ // the explicit return to the chart and reliable GPS fix.
+ const step=fn=>{try{return fn();}catch(error){console.warn('Reprise :',error);return undefined;}};
+ step(()=>window.nauticAcknowledgeResume?.());
+ step(()=>window.NauticAndroid?.cancelDailyWaterForNavigation?.());
+ step(()=>window.nauticCancelPostcardLive?.());
+ step(()=>window.nauticSondeurResumeNavigation?window.nauticSondeurResumeNavigation():window.nauticSondeurMenu?.(false));
+ step(()=>window.nauticReleaseStartup?.());
+ step(()=>window.nauticAISResumeNavigation?.());
+ step(()=>window.nauticEndMapInteraction?.());
+ const fluvial=step(()=>window.nauticCancelChartExploration?.());
+ const terrestrial=step(()=>window.nauticLandRoute?.resumeNavigation?.());
+ // The two commerce systems stay independent, except for this reset.
+ step(()=>window.nauticShops?.setEnabled?.(false,{recenter:false}));
+ step(()=>{if(window.NauticChartLayers?.enabled('shops')===true)window.NauticChartLayers.set('shops',false);});
+ // Close views without changing saved route or safety monitoring.
+ step(()=>window.nauticCloseNavigationCameras?.(fluvial===true||terrestrial===true));
+ step(()=>window.nauticHideSavNumbers?.());
+ step(()=>window.nauticCancelLocatedObject?.());
+ step(()=>{if(typeof editingLayout!=='undefined'&&editingLayout){dragging?.el?.classList.remove('nautic-dragging');stopLayoutEdit();}});
  const current=navigationMapEngine(state.mapEngine);
  if(current==='none'){
   state.mapEngine=state.lastMapEngine==='legacy'&&layerDefs[state.map]?'legacy':'vector';
-  window.nauticChartSelection(state.mapEngine);persist();
+  step(()=>window.nauticChartSelection(state.mapEngine));step(()=>persist());
  }
- if(!terrestrial)setChartPitch(MAX_VECTOR_PITCH);
+ if(!terrestrial)step(()=>setChartPitch(MAX_VECTOR_PITCH));
  resumeNavigationAtGps(true);
- if(current==='none'||window.nauticVectorStatus?.().failed||current==='legacy'&&!chosenLayer){if(state.mapEngine==='legacy'&&!layerDefs[state.map])state.map='osm';window.nauticApplyNavigation?.(state);}
+ if(current==='none'||window.nauticVectorStatus?.()?.failed||current==='legacy'&&!chosenLayer){if(state.mapEngine==='legacy'&&!layerDefs[state.map])state.map='osm';window.nauticApplyNavigation?.(state);}
  // Re-enable waterways without touching detailed safety settings.
- if(window.NauticChartLayers?.enabled('works')===false)window.NauticChartLayers.set('works',true);
+ step(()=>{if(window.NauticChartLayers?.enabled('works')===false)window.NauticChartLayers.set('works',true);});
 };
 function mapTransparency(value){
  const percent=Number.isFinite(value)?Math.min(80,Math.max(0,value)):50;

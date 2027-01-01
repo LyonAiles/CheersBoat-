@@ -236,7 +236,7 @@
   // A single automatic choice on opening; a previously saved demo choice is ignored.
   window.nauticSondeurSourceMode=()=>quietDemo?'demo':'live';
   let sonarEnabled = !document.getElementById('app')?.classList.contains('hide-sondeurToggle');
-  let manualPlot = false, dailyPlot = false, plotOrientation = null;
+  let manualPlot = false, dailyMeasurement = false, plotOrientation = null;
   let sonarRequested = false, currentReading = null;
   window.nauticSondeurRunning = () => sonarRequested;
   let autoSuppressed = false;
@@ -267,17 +267,16 @@
   get('sondeurWifiHelp').onclick=()=>{dualButton.onclick();};
   get('sondeurDemoExplicit').onclick=()=>{closeGeneralSettings();if(quietDemo)stopSondeCompletely();else if(sonarEnabled&&!dualWifiWaiting)startQuietDemo();};
   window.nauticSonarDualWifiResult=state=>{
-    if(state==='PENDING'){dualWifiWaiting=true;manualPlot=true;connectionNotice='Connexion Android au Wi-Fi SonarPhone…';refreshView();return;}
+    if(state==='PENDING'){if(!dualWifiWaiting)return;manualPlot=true;connectionNotice='Connexion Android au Wi-Fi SonarPhone…';refreshView();return;}
     const waiting=dualWifiWaiting;dualWifiWaiting=false;
     if(state==='CONNECTED'){
-      if(quietDemo)stopSondeCompletely();
-      if(waiting||!sonarRequested){manualPlot=true;plotOrientation='horizontal';connectionNotice='';openAutomaticSonde();}
+      if(waiting){if(quietDemo)stopSondeCompletely();manualPlot=true;plotOrientation='horizontal';connectionNotice='';openAutomaticSonde();}
       return;
     }
-    if(state==='DISCONNECTED'||state==='OFF'){stopSondeCompletely();return;}
+    if(state==='DISCONNECTED'||state==='OFF'){if(waiting||sonarRequested)stopSondeCompletely();return;}
     if(state==='CANCEL'){if(waiting&&!sonarRequested){connectionNotice='';manualPlot=false;refreshView();}return;}
     const reasons={UNSUPPORTED:'Double Wi-Fi non pris en charge par Android',PRIMARY_REQUIRED:'Connecter le point d’accès Wi-Fi',PERMISSION:'Autoriser la localisation précise',LOCATION_OFF:'Activer la localisation Android',ADDRESS_MISSING:'Wi-Fi sondeur sans adresse IP compatible',TIMEOUT:'Android n’a pas confirmé le second Wi-Fi',PRIMARY_LOST:'Le point d’accès a été déconnecté',LOST:'Second Wi-Fi perdu',INVALID:'Nom ou mot de passe Wi-Fi invalide',FAILED:'Connexion Wi-Fi refusée ou indisponible'};
-    if(waiting||sonarRequested){cancelInitialProbe();connectionNotice=reasons[state]||'Connexion Wi-Fi non établie';manualPlot=true;refreshView();}
+    if(waiting||sonarRequested){cancelInitialProbe();connectionNotice=reasons[state]||'Connexion Wi-Fi non établie';if(waiting)manualPlot=true;refreshView();}
   };
   function cancelInitialProbe(){if(initialProbe!==null){clearTimeout(initialProbe);initialProbe=null;}}
   function nativeRecognizedSonde(){
@@ -338,7 +337,7 @@
     while (recordings.length && recordings[0].time < time - oneHour) recordings.shift();
     const simulated = !get('sondeurTitle').dataset.live;
     const missing = depth === null;
-    const previous = missing&&(quietDemo||dailyPlot&&!sonarRequested) ? history.findLast(entry => entry.simulated === simulated && !entry.missing && Number.isFinite(entry.depth)) : null;
+    const previous = missing&&(quietDemo||dailyMeasurement&&!sonarRequested) ? history.findLast(entry => entry.simulated === simulated && !entry.missing && Number.isFinite(entry.depth)) : null;
     // Never resurrect an archived depth after the user resets the display.
     const heldDepth = missing ? previous?.depth ?? (!simulated ? lastLiveDepth : null) : null;
     if(!simulated&&!missing)lastLiveDepth=depth;
@@ -346,7 +345,7 @@
     if (missing && Number.isFinite(heldDepth)) entry.heldDepth = heldDepth;
     if (asperity) entry.asperity = asperity;
     // Explicit demonstration is transient and never enters the navigation log.
-    if (quietDemo||dailyPlot&&!sonarRequested) return entry;
+    if (quietDemo||dailyMeasurement&&!sonarRequested) return entry;
     if (!simulated) window.NauticSounderArchive?.record({...entry,caution:settings.caution,alert:settings.alert},window.nauticSounderRouteContext);
     recordings.push(entry);
     if (time - lastSave >= 5000) scheduleRecordingsSave();
@@ -479,7 +478,7 @@
   function updateSound(depth) {
     // The explicitly launched fictitious demonstration may audition threshold sounds.
     // quietDemo still excludes every simulated reading from saved/navigation alerts.
-    if (document.hidden || depth === undefined || dailyPlot&&!sonarRequested) {
+    if (document.hidden || depth === undefined || dailyMeasurement&&!sonarRequested) {
       for (const sound of [cautionSound, alertSound]) { sound.pause(); sound.currentTime = 0; }
       activeThresholdSound = null;resetDepthConfirmation();
       return;
@@ -921,7 +920,7 @@
     const previous = history.at(-1);
     const wasVisible = !plot.hidden;
     // Each received reading advances time, even at rest or without a GPS fix.
-    if (entry.simulated || manualPlot || dailyPlot) {
+    if (entry.simulated || manualPlot || dailyMeasurement) {
       history.push(entry);
       if (history.length > historyLimit) history.shift();
     }
@@ -1146,7 +1145,15 @@
   for(const heading of settingsPanel.querySelectorAll('h3'))if(['Profil graphique CheersBoat','Vue et cadence'].includes(heading.textContent))heading.hidden=true;
   get('sondeurDemoStart').hidden=true;
   // No swipe, tap or double tap can alter the imposed graphical profile.
+  function syncSondeVisibility(){
+    plot.hidden = !sonarEnabled || !manualPlot;
+    mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
+    const deployed=!plot.hidden,changed=map.classList.contains('sondeur-deployed')!==deployed;
+    map.classList.toggle('sondeur-deployed',deployed);if(changed)window.dispatchEvent(new Event('nautic-sondeur-menu'));
+    toggle.setAttribute('aria-expanded', String(!plot.hidden));
+  }
   function refreshView() {
+    syncSondeVisibility();
     inputs.alert.max = settings.caution;
     inputs.caution.min = settings.alert;
     const current = replay ? history.at(-1) : currentReading || history.at(-1);
@@ -1154,7 +1161,7 @@
     const notice=get('sondeurConnectionNotice');
     notice.hidden=quietDemo||!connectionNotice;setText(get('sondeurConnectionMessage'),connectionNotice);get('sondeurWifiHelp').hidden=dualWifiWaiting||!connectionNotice||typeof window.NauticAndroid?.openSonarDualWifi!=='function';
     setText(get('sondeurDemoExplicit'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
-    setText(get('sondeurTitle'),quietDemo?'DÉMO · FICTIF':dailyPlot?'Relevé quotidien':initialProbe!==null?'Recherche sonde…':'Sonde');setText(get('sondeurDemoStart'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
+    setText(get('sondeurTitle'),quietDemo?'DÉMO · FICTIF':dailyMeasurement?'Relevé quotidien':initialProbe!==null?'Recherche sonde…':'Sonde');setText(get('sondeurDemoStart'),quietDemo?'Arrêter la démonstration':'Démonstration sans sonde');
     playButton.hidden = true;
     playButton.title = quietDemo ? (timer !== null ? 'Mettre la simulation en pause' : 'Démarrer ou reprendre la simulation') : 'Démonstration sans sonde';
     get('sondeurSimulationRate').closest('label').hidden = true;
@@ -1163,13 +1170,8 @@
     const lastValid = history.findLast(entry => !entry.missing && Number.isFinite(entry.depth))?.depth;
     if (!currentReading && Number.isFinite(lastValid)) lastDisplayedDepth = lastValid;
     const shownDepth = Number.isFinite(latest) ? latest : lastDisplayedDepth;
-    plot.hidden = !sonarEnabled || (!manualPlot&&!dailyPlot);
-    mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
-    const deployed=!plot.hidden,changed=map.classList.contains('sondeur-deployed')!==deployed;
-    map.classList.toggle('sondeur-deployed',deployed);if(changed)window.dispatchEvent(new Event('nautic-sondeur-menu'));
-    toggle.setAttribute('aria-expanded', String(!plot.hidden));
     toggle.dataset.source=quietDemo?'demo':'live';
-    const measurementsVisible=sonarEnabled&&(sonarRequested||quietDemo||dailyPlot);
+    const measurementsVisible=sonarEnabled&&(sonarRequested||quietDemo||dailyMeasurement);
     depthOutput.hidden=!measurementsVisible||plot.hidden;
     waterTemperature.hidden=!measurementsVisible;
     depthOutput.dataset.demo=quietDemo?'true':'false';
@@ -1235,20 +1237,24 @@
     refreshView();window.dispatchEvent(new Event('nautic-sondeur-menu'));
   }
   window.nauticSondeurResumeNavigation=()=>{
+    // Free the chart before closing dialogs or processing replay/connection state.
+    manualPlot=false;plotOrientation=null;autoSuppressed=true;if(replay)replay.manualPlot=false;
+    syncSondeVisibility();depthOutput.hidden=true;replayBar.hidden=true;
     window.nauticSondeurMenu(false);
     clearTimeout(holdTimer);
+    if(deviceDialog.open)deviceDialog.close();
     if(quietDemo||dualWifiWaiting||initialProbe!==null){stopSondeCompletely();return;}
-    endReplay();replayBar.hidden=true;manualPlot=false;autoSuppressed=true;
+    endReplay();replayBar.hidden=true;
     refreshView();
   };
   toggle.onclick = () => {
     if (suppressSondeClick) {suppressSondeClick = false;return;}
-    if (!sonarEnabled || dailyPlot&&!sonarRequested) return;
+    if (!sonarEnabled) return;
     window.nauticSondeurMenu(false);
     if(quietDemo||dualWifiWaiting){stopSondeCompletely();return;}
-    if (!sonarRequested) {
+    if (!sonarRequested&&!dailyMeasurement) {
       resetSondeDisplay(true);manualPlot = true;plotOrientation='horizontal';openAutomaticSonde();
-    } else if(initialProbe!==null||connectionNotice) {stopSondeCompletely();return;}
+    } else if(sonarRequested&&(initialProbe!==null||connectionNotice)) {stopSondeCompletely();return;}
     else if(!manualPlot){resetStaleSondeDisplay();manualPlot=true;plotOrientation='horizontal';}
     else if(!frontMode()){resetStaleSondeDisplay();plotOrientation='front';}
     else {resetStaleSondeDisplay();manualPlot=false;plotOrientation=null;}
@@ -1272,7 +1278,7 @@
     else resetDepthConfirmation();
   });
   function startQuietDemo() {
-    if(dailyPlot)return;
+    if(dailyMeasurement)return;
     // Only a deliberate user action can start the fictitious profile.
     stopSondeCompletely();quietDemo=true;manualPlot=true;autoSuppressed=false;next=0;
     replayBar.hidden = true;
@@ -1305,9 +1311,9 @@
   // Sensor adapter entry point. Distance is expressed in metres below the transducer.
   window.nauticSondeur = {
     addReading(depth, receivedTime) {
-      if (!sonarEnabled || (!sonarRequested&&!dailyPlot)) return false;
+      if (!sonarEnabled || (!sonarRequested&&!dailyMeasurement)) return false;
       if (depth !== null && (!Number.isFinite(depth) || depth < 0)) return false;
-      cancelInitialProbe();if(!dailyPlot||sonarRequested||depth!==null)connectionNotice='';
+      cancelInitialProbe();if(!dailyMeasurement||sonarRequested||depth!==null)connectionNotice='';
       if (!get('sondeurTitle').dataset.live) {
         stop();
         history.length = 0;
@@ -1387,32 +1393,33 @@
   const sonarLabels = {OFF:'Liaison arrêtée', PAUSED:'Liaison en pause · CheersBoat en arrière-plan', WIFI:'Connecter le téléphone au Wi-Fi SonarPhone', SEARCH:'Recherche du SP200A…', WAIT:'SP200A reconnu · attente des mesures…', BUSY:'SP200A reconnu · occupé', MASTER:'Initialiser le mode Maître dans l’application SonarPhone, puis réessayer', LIVE:'SP200A · réception active', NO_ECHO:'SP200A connecté · sans écho exploitable', LOST:'Mesures interrompues · reconnexion…', RETRY:'Liaison indisponible · nouvelle tentative…', FORMAT:'Réponse reçue · format non reconnu', OPTIONS:'Réglages refusés · vérifier les valeurs'};
   window.nauticSonarPhoneEvent = value => {
     let event; try { event = JSON.parse(value); } catch (_) { return; }
-    // Native scheduled events open the genuine echo display for the window.
-    // They never switch the user's manual navigation preference on or start a demo.
-    if(event.source==='sonarphone'&&event.daily===true&&!dailyPlot){
+    // Scheduled acquisition stays independent of foreground display. Only an
+    // explicit Sonde click may deploy the view, including during daily retries.
+    if(event.source==='sonarphone'&&event.daily===true&&!dailyMeasurement){
       if(quietDemo)stopSondeCompletely();
-      dailyPlot=true;
+      dailyMeasurement=true;
       if(!sonarRequested){
         endReplay();stop();history.length=0;currentReading=null;lastDisplayedDepth=null;lastLiveDepth=null;
         clearTimeout(missingTimer);lastArrival=null;lastSensorTime=null;intervals.length=0;
         delete get('sondeurTitle').dataset.live;connectionNotice=sonarLabels.SEARCH;
       }
       refreshView();
-    }else if(event.source==='sonarphone'&&event.daily===false&&dailyPlot){
-      dailyPlot=false;
+    }else if(event.source==='sonarphone'&&event.daily===false&&dailyMeasurement){
+      dailyMeasurement=false;
       if(!sonarRequested){
+        if(!replay){manualPlot=false;plotOrientation=null;}
         stop();clearTimeout(missingTimer);lastArrival=null;lastSensorTime=null;
         history.length=0;currentReading=null;lastDisplayedDepth=null;lastLiveDepth=null;connectionNotice='';
         delete get('sondeurTitle').dataset.live;
       }
       refreshView();
     }
-    if (!sonarRequested&&!dailyPlot) return;
+    if (!sonarRequested&&!dailyMeasurement) return;
     if(event.enabled&&event.state==='WIFI'){cancelInitialProbe();connectionNotice=sonarLabels.WIFI;refreshView();}
     if(event.enabled&&(['WAIT','MASTER','BUSY','LIVE','NO_ECHO','LOST','FORMAT'].includes(event.state)||event.sample===true||event.samples?.length)){
       const changed=initialProbe!==null||!!connectionNotice;cancelInitialProbe();connectionNotice='';if(changed){setText(get('sondeurTitle'),'Sonde');refreshView();}
     }
-    if(dailyPlot&&!sonarRequested){
+    if(dailyMeasurement&&!sonarRequested){
       const label=event.state==='LIVE'?'':sonarLabels[event.state]||'';
       if(connectionNotice!==label){connectionNotice=label;refreshView();}
     }

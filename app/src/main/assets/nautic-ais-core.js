@@ -181,6 +181,7 @@
   // Short reception intervals need a shorter visual reset, otherwise a live stream can suppress the ghost forever.
   const gap=previous?time-previous.time:0,quiet=gap>0&&gap<=5000?Math.max(500,gap/4):3000;
   return {...meta,...p,receivedAt:changed||!previous?now:previous.receivedAt,history:changed?[...(previous.history||[]),{lat:previous.lat,lon:previous.lon,time:previous.time}].slice(-8):previous?.history||[],resetUntil:changed?now+quiet:previous?.resetUntil||0,previous:previous&&time>previous.time?{lat:previous.lat,lon:previous.lon,time:previous.time,course:previous.course,speed:previous.speed}:previous?.previous,mmsi:String(event.mmsi),name,time,source:String(event.source||'inconnue'),synthesized:event.synthesized===true,
+   positionAccuracy:m.PositionAccuracy===true||m.PositionAccuracy===1?10:null,
    speed:Number.isFinite(m.Sog)&&m.Sog>=0&&m.Sog<102.3?m.Sog*1.852:null,
    course:Number.isFinite(m.Cog)&&m.Cog>=0&&m.Cog<360?m.Cog:null,
    heading:Number.isFinite(m.TrueHeading)&&m.TrueHeading>=0&&m.TrueHeading<360?m.TrueHeading:Number.isFinite(m.Heading)&&m.Heading>=0&&m.Heading<360?m.Heading:null};

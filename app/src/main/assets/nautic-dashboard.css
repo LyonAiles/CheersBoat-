@@ -1373,7 +1373,7 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 #app #mapWrap #nauticMapToolbar .chart-toolbar-slot:has(> #sondeurToggle){position:relative}
 #app #mapWrap #nauticMapToolbar #sondeurToggle.daily-sonar-active{background:#a4192c!important;border-color:#ffc1bf!important;animation:daily-sonar-pulse 1s step-end infinite}
 @keyframes daily-sonar-pulse{50%{filter:brightness(.5)}}
-#dailySonarProgress{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);z-index:5;width:max-content;max-width:126px;padding:3px 5px;border-radius:4px;background:#741925;color:#fff4f4;font:600 10px/1.2 system-ui;text-align:center;pointer-events:none}
+#dailySonarProgress{position:absolute;top:calc(100% + 3px);left:0;z-index:5;width:max-content;max-width:min(126px,65vw);padding:3px 5px;border-radius:4px;background:#741925;color:#fff4f4;font:600 10px/1.2 system-ui;text-align:center;pointer-events:none}
 #dailySonarProgress[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){#app #mapWrap #nauticMapToolbar #sondeurToggle.daily-sonar-active{animation:none}}
 
@@ -1381,7 +1381,7 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 
 #dialog :is(#settingDailyWaterPermissions,#settingDailyWaterAlarmPermission,#settingDailyWaterNotificationPermission)[hidden]{display:none!important}
 
-#dailySonarProgress[data-result=true]{background:#153743;max-width:175px}
+#dailySonarProgress[data-result=true]{background:#153743;max-width:min(175px,65vw)}
 
 #app #dashboardPhone .dashboard-phone-voice{position:absolute;top:3px;right:4px;font-size:clamp(10px,2.4vw,16px);line-height:1;pointer-events:none;color:#a6e9d8}
 #app #dashboardPhone .dashboard-phone-voice[hidden]{display:none}
@@ -1469,3 +1469,7 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 #mapWrap .nautic-race-finish-list{max-height:min(200px,28vh);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #mapWrap .nautic-race-finish :is(.nautic-race-finish-podium,.nautic-race-finish-list)[hidden]{display:none}
 #mapWrap .nautic-race-finish-legacy .nautic-race-finish{transform:translate(-50%,-100%)}
+
+/* A dock placement is an illustration, not a received GPS/AIS coordinate. */
+#mapGps[data-dock-shift]::after{content:' · ≈ ' attr(data-dock-shift) ' m';color:#ffdc91}
+.nautic-ais-map-marker[data-dock-shift]::after{content:'≈';position:absolute;top:0;right:0;font:700 12px/1 system-ui;color:#ffdc91;text-shadow:0 1px 3px #000;pointer-events:none}

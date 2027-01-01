@@ -1435,7 +1435,7 @@
   pendingCityDeparture=null;destinationInfoDismissed=false;
   if(accessProfile.enabled)accessStatus.hidden=false;
   displayed=[];
-  const request={};
+  const request={previousRoute:tripRequest?.previousRoute??(routeState?.trip?routeState:null)};
   tripRequest=request;
   if(!keepExisting)routeState={start,end,trip:null,closures:[],covered:0,exactEnd};
   renderTrip();
@@ -1564,6 +1564,33 @@
   const distance=Number.isFinite(transform?.cameraToCenterDistance)?transform.cameraToCenterDistance:height*1.5;
   const horizon=centreY-distance/Math.tan(pitch*Math.PI/180);
   return q.y>=Math.max(0,horizon+Math.max(4,height*.015));
+ }
+ const dockCache=new WeakMap();
+ function chartMooring(engine,p,options,key){
+  const M=window.NauticAISMotion;
+  if(!M?.mooredPlacement||!engine?.queryRenderedFeatures||window.nauticFlightPriority||!options.stationary||!Number.isFinite(options.accuracy)||options.accuracy>15||options.accuracy<.5||!Number.isFinite(options.beam)||!Number.isFinite(options.length)||engine.getZoom()<16)return null;
+  try{
+   const center=engine.project([p.lon,p.lat]);
+   if(!Number.isFinite(center.x)||!Number.isFinite(center.y)||center.x<-30||center.y<-30||center.x>host.clientWidth+30||center.y>host.clientHeight+30)return null;
+   let cache=dockCache.get(engine);if(!cache){cache=new Map();dockCache.set(engine,cache);}
+   const signature=[p.lat,p.lon,options.accuracy,options.beam,options.length,options.heading,options.referenceHeading,Math.floor(engine.getZoom())].join('|'),now=Date.now(),old=cache.get(key);
+   if(old?.signature===signature&&now-old.at<3000)return old.value;
+   const layers=(engine.getStyle()?.layers||[]).filter(l=>l.type==='fill'&&l['source-layer']==='water'&&!/^nautic[-_]/i.test(l.id)&&l.layout?.visibility!=='none').map(l=>l.id);
+   let value=null;
+   if(layers.length){
+    const radius=Math.min(100,options.accuracy+options.length/2+options.beam/2+2),xy=[center,...[0,45,90,135,180,225,270,315].map(h=>{const q=M.advance(p,h,radius);return engine.project([q.lon,q.lat]);})].filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.y));
+    const bounds=[[Math.min(...xy.map(q=>q.x))-2,Math.min(...xy.map(q=>q.y))-2],[Math.max(...xy.map(q=>q.x))+2,Math.max(...xy.map(q=>q.y))+2]];
+    const features=engine.queryRenderedFeatures(bounds,{layers});
+    value=M.mooredPlacement(p,features.map(f=>f.geometry),options);
+   }
+   if(cache.size>=128&&!cache.has(key))cache.delete(cache.keys().next().value);
+   cache.set(key,{signature,at:now,value});return value;
+  }catch(_){return null;}
+ }
+ function dockAISPoint(p){
+  if(!p.stationary||p.ghost||p.raceSailboat||p.community||!Number.isFinite(p.dockAccuracy))return p;
+  const v=chartMooring(vector,p,{stationary:true,accuracy:p.dockAccuracy,beam:p.dockBeam,length:p.dockLength,heading:p.hullCourse},p.id);
+  return v?{...p,lat:v.lat,lon:v.lon,hullCourse:v.course,dockShift:v.shift,rawPoint:{lat:p.lat,lon:p.lon}}:p;
  }
  function paintAISMarkers(){
   if(!active||!vector||window.nauticStartupChartHidden||window.nauticFlightPriority&&!window.nauticOrbitVisible)return;
@@ -1780,8 +1807,9 @@
     }
    }
    aisTrailData=raceNative?{...geo,features:(geo.features||[]).filter(f=>!f.properties?.raceTrace)}:geo;aisTrailCamera=null;paintAISTrails();
+   points=points.map(dockAISPoint);
    const ids=new Set(points.map(p=>p.id));for(const [id,m]of aisMarkers)if(!ids.has(id)){m.getElement()._nauticOpenPopup?.remove();m.remove();aisMarkers.delete(id);}
-   for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const q=marker.getLngLat();if(window.nauticSelectAISPoint?.({lat:q.lat,lon:q.lng}))return;aisPopup(marker);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);const el=marker.getElement();el.title=p.label;if(p.cargo3D&&!p.raceSailboat&&!p.ghost){const lang=window.NauticCatalog?.language?.()||'fr',notices={fr:['Cap inconnu · orientation indicative','Gabarit indicatif'],en:['Unknown heading · illustrative orientation','Illustrative dimensions'],nl:['Koers onbekend · indicatieve oriëntatie','Indicatieve afmetingen']}[lang]||['Cap inconnu · orientation indicative','Gabarit indicatif'];if(!Number.isFinite(p.hullCourse))el.title+='\n'+notices[0];if(p.cargo3D.illustrativeSize)el.title+='\n'+notices[1];}el.style.zIndex=p.ghost?'5':p.raceLeader?String(30-p.estimatedRank):'10';}
+   for(const p of points){let marker=aisMarkers.get(p.id);if(!marker){const el=document.createElement('div');el.className='nautic-ais-map-marker';el.addEventListener('click',e=>{e.stopPropagation();const q=marker.getLngLat(),raw=marker._nauticRawPosition||{lat:q.lat,lon:q.lng};if(window.nauticSelectAISPoint?.(raw))return;aisPopup(marker);});marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(vector);aisMarkers.set(p.id,marker);}marker.setLngLat([p.lon,p.lat]);marker._nauticRawPosition=p.rawPoint||null;const el=marker.getElement();el.title=p.label;if(p.dockShift){el.dataset.dockShift=String(Math.round(p.dockShift));el.title+='\n≈ '+Math.round(p.dockShift)+' m · position graphique estimée';}else delete el.dataset.dockShift;if(p.cargo3D&&!p.raceSailboat&&!p.ghost){const lang=window.NauticCatalog?.language?.()||'fr',notices={fr:['Cap inconnu · orientation indicative','Gabarit indicatif'],en:['Unknown heading · illustrative orientation','Illustrative dimensions'],nl:['Koers onbekend · indicatieve oriëntatie','Indicatieve afmetingen']}[lang]||['Cap inconnu · orientation indicative','Gabarit indicatif'];if(!Number.isFinite(p.hullCourse))el.title+='\n'+notices[0];if(p.cargo3D.illustrativeSize)el.title+='\n'+notices[1];}el.style.zIndex=p.ghost?'5':p.raceLeader?String(30-p.estimatedRank):'10';}
    aisPoints=points;paintAISMarkers();
    return true;
   }catch(_){return false;}
@@ -1798,10 +1826,10 @@
     let profile={};try{profile=JSON.parse(localStorage.getItem('nautic-community-profile')||'{}')||{};}catch(_){}
     const m=cargo.ownDescriptor(profile),r=host.getBoundingClientRect(),w=wrap.getBoundingClientRect(),x=q.x+w.left-r.left,y=q.y+w.top-r.top;
     const mpp=40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**z),span=cargo.screenSpan(m,z,mpp,48);
-    const angle=Number.isFinite(heading)?heading-bearing:45;
+    const displayHeading=p.displayHeading??heading,angle=Number.isFinite(displayHeading)?displayHeading-bearing:45;
     if(x>=0&&y>=0&&x<=host.clientWidth&&y<=host.clientHeight){
      key=[x,y,angle,pitch,z,host.clientWidth,host.clientHeight,p.lat,p.lon,m.length,m.beam].map(v=>Math.round(v*1e7)/1e7).join('|');
-     candidate={p:{id:'local-gps-own-vessel',ownGps:true,lat:p.lat,lon:p.lon,hullCourse:Number.isFinite(heading)?heading:null,color:'#8ef6ff',cargo3D:m},svg,distance:0,span,screen:{x,y,width:host.clientWidth,height:host.clientHeight,angle,pitch}};
+     candidate={p:{id:'local-gps-own-vessel',ownGps:true,lat:p.lat,lon:p.lon,hullCourse:Number.isFinite(displayHeading)?displayHeading:null,color:'#8ef6ff',cargo3D:m},svg,distance:0,span,screen:{x,y,width:host.clientWidth,height:host.clientHeight,angle,pitch}};
     }
    }
   }
@@ -1814,16 +1842,23 @@
   const boat=$('mapBoat'),p=window.nauticMapDisplayFix||stableFix;
   if(!boat)return;
   const age=Date.now()-(latest?.t??NaN);
-  let q;
+  let q,renderP=p;const gpsBadge=$('mapGps');if(gpsBadge?.dataset){if(gpsBadge.dataset.dockShift)gpsBadge.removeAttribute?.('title');delete gpsBadge.dataset.dockShift;}
   try{
    if(window.nauticStartupChartHidden||wrap.classList.contains('nautic-no-chart')||!validPoint(p)||!validPoint(latest)||!Number.isFinite(latest.acc)||latest.acc<0||latest.acc>35||!Number.isFinite(age)||age<0||age>30000||(!active&&!mapPositioned)||!wrap.clientWidth||!wrap.clientHeight){boat.hidden=true;return;}
    if(!window.nauticMapFreePan)q={x:wrap.clientWidth/2,y:wrap.clientHeight*2/3};
    else if(active&&vector){const c=vector.getCenter();if(chartDistance(p,{lat:c.lat,lon:c.lng})>50000){boat.hidden=true;return;}q=vector.project([p.lon,p.lat]);}
    else if(map){const c=map.getCenter();if(chartDistance(p,{lat:c.lat,lon:c.lng})>50000){boat.hidden=true;return;}q=window.nauticClassicProject?.(p)||map.latLngToContainerPoint([p.lat,p.lon]);const r=$('map').getBoundingClientRect(),w=wrap.getBoundingClientRect();q={x:q.x+r.left-w.left,y:q.y+r.top-w.top};}
+   if(active&&vector&&Number.isFinite(latest.speed)&&latest.speed>=0&&latest.speed*3.6<=.7&&typeof speed!=="undefined"&&Number.isFinite(speed)&&speed<=.3&&window.NauticCargo3D?.ownDescriptor){
+    let profile={};try{profile=JSON.parse(localStorage.getItem('nautic-community-profile')||'{}')||{};}catch(_){}
+    const m=window.NauticCargo3D.ownDescriptor(profile),accuracy=Math.min(p.acc,latest.acc);
+    const v=chartMooring(vector,p,{stationary:true,accuracy,beam:m.beam,length:m.length,referenceHeading:heading},'own');
+    if(v&&chartDistance(latest,v)<=latest.acc&&q){const a=vector.project([p.lon,p.lat]),b=vector.project([v.lon,v.lat]);q={x:q.x+b.x-a.x,y:q.y+b.y-a.y};renderP={...p,lat:v.lat,lon:v.lon,displayHeading:v.course};if(gpsBadge?.dataset){gpsBadge.dataset.dockShift=String(Math.round(v.shift));gpsBadge.title="Position graphique estimée · GPS inchangé";}}
+   }
    if(!q||![q.x,q.y].every(Number.isFinite)||q.x<0||q.y<0||q.x>wrap.clientWidth||q.y>wrap.clientHeight){boat.hidden=true;return;}
-   const angle=active&&vector?(heading??0)-vector.getBearing():(heading??0)-(window.nauticClassicMapBearing?.()||0);
+   const drawHeading=renderP.displayHeading??heading;
+   const angle=active&&vector?(drawHeading??0)-vector.getBearing():(drawHeading??0)-(window.nauticClassicMapBearing?.()||0);
    boat.dataset.headingKnown=String(Number.isFinite(heading));boat.style.transform=`translate(-50%,-50%) rotate(${angle}deg)`;boat.style.setProperty('left',q.x+'px','important');boat.style.setProperty('top',q.y+'px','important');boat.hidden=false;
-  }catch(_){boat.hidden=true;}finally{try{syncOwn3D(boat,p,q);}catch(_){own3DKey='';window.NauticCargo3D?.updateOwn?.(vector,null);}}
+  }catch(_){boat.hidden=true;}finally{try{syncOwn3D(boat,renderP,q);}catch(_){own3DKey='';window.NauticCargo3D?.updateOwn?.(vector,null);}}
  }
 
  window.nauticPositionBoat=positionBoat;window.addEventListener('nauticmapfollow',()=>{steepLandingProjection=false;cancelStartupFlight();cancelChartFlight();selectedWorkPoint=null;lastWorksCompute=0;lastCamera=null;sync();updateWorks();});
@@ -2596,13 +2631,13 @@
   window.nauticCancelCameraFlight?.();vector?.stop?.();map?.stop?.();clearTimeout(workMoveTimer);
   selectedWorkPoint=null;selectedMapPoint=null;lastWorksCompute=0;lastCamera=null;
   const restore=!!(selection||pendingCityDeparture||displayed.length||routeState||tripRequest);
-  pendingCityDeparture=null;selection=null;displayed=[];
-  if(tripRequest)tripRequest.keepNavigationView=true;
-  if(routeState||tripRequest)destinationInfoDismissed=false;
+  pendingCityDeparture=null;selection=null;displayed=[];cityRequest++;cityDeparture=null;
+  if(tripRequest){routeState=routeState?.trip?routeState:tripRequest.previousRoute||null;tripRequest=null;}
+  if(routeState)destinationInfoDismissed=false;
   window.nauticCancelAISPointSelection?.();window.nauticCloseAISPopups?.();
   map?.closePopup?.();
   if(restore)renderTrip();
-  return !!(routeState?.trip||tripRequest);
+  return !!routeState?.trip;
  };
  function syncNavigationLandingZoom(z){if(map&&Number.isFinite(z)){map.setZoom(z,{animate:false});lastLegacyZoom=map.getZoom();}}
  window.nauticVectorZoom=()=>active&&vector?vector.getZoom():null;

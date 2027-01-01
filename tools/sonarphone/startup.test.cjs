@@ -26,14 +26,29 @@ try {
  dailyActive=false;w.document.dispatchEvent(new w.Event('visibilitychange'));
  assert.equal(get('dailySonarProgress').hidden,true);assert(!get('sondeurToggle').classList.contains('daily-sonar-active'));
  assert.deepEqual(calls,['ready'],'scheduled indicator never starts manual sonar or demo');
- // Physical scheduled data opens the plot without toggling the manual adapter.
- w.nauticSonarPhoneEvent(JSON.stringify({source:'sonarphone',daily:true,manualEnabled:false,enabled:true,state:'SEARCH',beam:8}));
- assert.equal(w.nauticSondeurRunning(),false);assert.equal(get('sondeurDepth').hidden,false);assert.equal(get('sondeurTitle').textContent,'Relevé quotidien');
- assert.deepEqual(calls,['ready'],'scheduled display is not another physical connection');
- w.nauticSonarPhoneEvent(JSON.stringify({source:'sonarphone',daily:true,manualEnabled:false,enabled:true,state:'LIVE',beam:8,sample:true,depth:2.1}));
- assert.equal(get('sondeurDepthValue').textContent,'2,10');assert.equal(w.nauticSondeurSourceMode(),'live');
- w.nauticSonarPhoneEvent(JSON.stringify({source:'sonarphone',daily:false,manualEnabled:false,enabled:false,state:'OFF',beam:8}));
- assert.equal(get('sondeurDepth').hidden,true);assert.equal(w.nauticSondeurRunning(),false);assert.deepEqual(calls,['ready']);
+ // Scheduled acquisition does not replace the chart. The user can consult
+ // it without starting a second adapter, then Reprise takes the foreground.
+ const dailyEvent=(event)=>w.nauticSonarPhoneEvent(JSON.stringify({source:'sonarphone',daily:true,manualEnabled:false,enabled:true,beam:8,...event}));
+ const dailyGraph=w.document.querySelector('.sondeur-plot'),isMapVisible=()=>dailyGraph.hidden&&!get('mapWrap').classList.contains('sondeur-deployed');
+ dailyEvent({state:'SEARCH'});
+ assert.equal(w.nauticSondeurRunning(),false);assert.equal(get('sondeurDepth').hidden,true);assert.equal(get('sondeurTitle').textContent,'Relevé quotidien');assert.ok(isMapVisible(),'scheduled discovery keeps map');
+ dailyEvent({state:'LIVE',sample:true,depth:2.1});
+ assert.equal(get('sondeurDepthValue').textContent,'2,10');assert.equal(w.nauticSondeurSourceMode(),'live');assert.ok(isMapVisible(),'scheduled real echoes do not open graph');
+ get('sondeurToggle').click();assert.ok(!dailyGraph.hidden);assert.equal(get('sondeurDepth').hidden,false);assert.equal(get('sondeurDepthValue').textContent,'2,10');
+ assert.deepEqual(calls,['ready'],'scheduled inspection is not another physical connection');
+ dailyActive=true;w.document.dispatchEvent(new w.Event('visibilitychange'));
+ w.nauticSondeurResumeNavigation();
+ assert.ok(isMapVisible(),'Reprise restores chart during daily acquisition');assert.ok(!get('dailySonarProgress').hidden,'background progress stays accessible');
+ dailyEvent({state:'LIVE',sample:true,depth:2.2});assert.equal(get('sondeurDepthValue').textContent,'2,20');assert.ok(isMapVisible(),'late echoes do not undo Reprise');
+ dailyEvent({state:'RETRY'});assert.ok(isMapVisible(),'unstable measurement and retry leave chart visible');
+ dailyEvent({daily:false,enabled:false,state:'OFF'});assert.ok(isMapVisible());assert.deepEqual(calls,['ready']);
+ dailyEvent({state:'SEARCH'});dailyEvent({state:'LIVE',sample:true,depth:2.3});assert.ok(isMapVisible(),'subsequent automatic attempt does not reopen graph');
+ get('sondeurToggle').click();assert.ok(!dailyGraph.hidden,'user can deliberately consult the retry');
+ dailyEvent({daily:false,enabled:false,state:'OFF'});dailyActive=false;w.document.dispatchEvent(new w.Event('visibilitychange'));assert.ok(isMapVisible(),'daily inspection ends on chart');
+ assert.equal(w.nauticSondeurRunning(),false);assert.deepEqual(calls,['ready']);
+ // An unsolicited delayed Android callback cannot claim the chart either.
+ w.nauticSonarDualWifiResult('PENDING');w.nauticSonarDualWifiResult('CONNECTED');
+ assert.ok(isMapVisible());assert.deepEqual(calls,['ready']);
  let dailyStatus='Recherche du SP200A…';w.NauticAndroid.dailyWaterStatus=()=>dailyStatus;
  w.NauticAndroid.dailyWaterMeasuredSeconds=()=>22;dailyActive=true;w.document.dispatchEvent(new w.Event('visibilitychange'));assert.match(get('dailySonarProgress').textContent,/Recherche du SP200A/);assert.match(get('dailySonarProgress').textContent,/22\/30 s/);
  dailyActive=false;dailyStatus='Sondeur introuvable sur le Wi-Fi';w.document.dispatchEvent(new w.Event('visibilitychange'));
@@ -239,7 +254,7 @@ try {
  w.nauticSondeurResumeNavigation();
  assert.equal(calls.filter(c=>c?.enabled!==undefined).length,connectionsBeforeResume,'1045 never disconnects the real sonar');
  assert.ok(w.document.querySelector('.sondeur-plot').hidden,'1045 hides the plot');
- assert.ok(get('sondeurDepth').hidden,'942 disappears on resume while live monitoring continues');
+ assert.ok(get('sondeurDepth').hidden,'942 disappears on resume while live monitoring continues');assert.ok(!get('sonarDeviceDialog').open,'Reprise also closes sonar settings');
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:2.1,beam:8,packets:2,delivered:2,temperature:18}));
  assert.match(w.document.querySelector('.sondeur-reading').textContent,/2,10/,'real depth updates behind the chart');
 

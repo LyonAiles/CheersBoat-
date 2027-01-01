@@ -74,3 +74,20 @@ assert.equal(M.hullCourse({speed:0,course:0},{moving:false,course:89}),null,'no 
 assert.equal(M.hullCourse({speed:6,course:90},{moving:false,course:null}),90);
 assert.equal(M.hullCourse({speed:6,course:90},{moving:true,course:94}),94);
 console.log('PASS ground-plane vessel axes, perspective size bounds and real heading preference');
+
+// Mooring adjustment stays inside documented uncertainty, with no raw mutation.
+const moor={lat:48,lon:2},xy=(x,y)=>[moor.lon+x/(111195*Math.cos(moor.lat*Math.PI/180)),moor.lat+y/111195];
+const rect=(x0,y0,x1,y1)=>[xy(x0,y0),xy(x1,y0),xy(x1,y1),xy(x0,y1),xy(x0,y0)];
+const shore={type:'Polygon',coordinates:[rect(2,-100,30,100)]},fit={accuracy:8,beam:4.3,length:13.4,stationary:true,referenceHeading:2};
+const adjusted=M.mooredPlacement(moor,[shore],fit);
+assert.ok(adjusted&&adjusted.shift>4&&adjusted.shift<=8);
+assert.ok(M.angle(adjusted.course,0)<1,'unknown heading follows nearby bank');
+assert.deepEqual(moor,{lat:48,lon:2});
+assert.equal(M.mooredPlacement(moor,[shore],{...fit,stationary:false}),null);
+assert.equal(M.mooredPlacement(moor,[shore],{...fit,accuracy:2}),null);
+assert.equal(M.mooredPlacement(moor,[shore],{...fit,accuracy:20}),null);
+assert.equal(M.mooredPlacement(moor,[shore],{...fit,heading:90}),null,'cannot fit measured perpendicular heading within uncertainty');
+assert.equal(M.mooredPlacement(moor,[{type:'Polygon',coordinates:[rect(2,-100,5,100)]}],fit),null,'narrow water cannot accommodate beam');
+assert.equal(M.mooredPlacement(moor,[{type:'Polygon',coordinates:[rect(-30,-100,30,100)]}],fit),null,'open water already plausible');
+assert.equal(M.mooredPlacement(moor,[{type:'Polygon',coordinates:[rect(2,-100,30,100),rect(2.1,-15,29,15)]}],fit),null,'island or hole blocks adjustment');
+console.log('PASS stationary near-bank graphical estimate respects accuracy, dimensions, heading, raw data and polygon holes');

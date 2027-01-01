@@ -129,6 +129,7 @@
  function videoList(){try{return JSON.parse(native()?.postcardVideoList?.()||'[]');}catch(_){return [];}}
  function release(){if(videoToken){try{native()?.postcardVideoAbort?.(videoToken);}catch(_){}videoToken=null;}}
  function close(){generation++;clearTimeout(pollTimer);controller?.abort();controller=null;release();if(panel)panel.hidden=true;if(button)button.hidden=false;if(overlay)overlay.hidden=true;}
+ root.nauticCancelPostcardLive=close;
  function showJournal(){
   close();const doc=root.document;
   root.modal(text('Cartes postales MP4'),'<div id="postcardVideoArchive" class="postcard-video-archive"></div><div class="dialogActions"><button id="postcardVideoNew" data-i18n>Nouvelle carte postale</button><button id="postcardVideoBack" data-i18n>Retour au journal</button></div>');
