@@ -196,6 +196,12 @@ assert.equal(ownBoat.dataset.moored,'true');assert.equal(shoreSearches,1);
 const savedX=ownBoat.style.left,savedY=ownBoat.style.top;
 clock+=2000;lockedCtx.latest=lockedCtx.stableFix=pos(-7);vm.runInContext('positionBoat()',lockedCtx);
 assert.equal(ownBoat.style.left,savedX);assert.equal(ownBoat.style.top,savedY);assert.equal(shoreSearches,1);
+// The orbit and any optional 3D scene suspension must not hide a valid hull.
+lockedCtx.window.nauticFlightPriority=true;lockedCtx.window.nauticOrbitVisible=true;lockedCtx.window.NauticScene3D={suspended:()=>true};
+lockedCtx.vector={...dockEngine,getCenter:()=>({lat:dock.lat,lng:dock.lon})};
+vm.runInContext('positionBoat()',lockedCtx);
+assert.equal(ownBoat.hidden,false);assert.equal(ownBoat.dataset.moored,'true');assert.equal(ownBoat.style.left,savedX);assert.ok(updates.at(-1)?.p.ownGps);
+lockedCtx.window.nauticFlightPriority=false;lockedCtx.window.nauticOrbitVisible=false;
 clock+=2000;lockedCtx.latest=lockedCtx.stableFix=pos(30);vm.runInContext('positionBoat()',lockedCtx);assert.equal(ownBoat.dataset.moored,'true');
 clock+=2000;lockedCtx.latest=lockedCtx.stableFix=pos(34);vm.runInContext('positionBoat()',lockedCtx);assert.equal(ownBoat.dataset.moored,undefined);
 console.log('PASS actual docked own vessel remains at the cartographic berth through GPS drift and releases on confirmed displacement');

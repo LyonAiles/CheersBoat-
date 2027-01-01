@@ -1476,3 +1476,4 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
 #mapBoat[data-moored] #mapBoatMooring,.nautic-ais-map-marker[data-moored-label]::after{position:absolute;white-space:nowrap;font:600 10px/13px system-ui;color:#ffdc91;background:#133e52d9;border-radius:4px;padding:1px 4px;pointer-events:none;text-shadow:0 1px 2px #000}
 #mapBoat[data-moored] #mapBoatMooring{display:block;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--moored-unrotate,0deg)) translateY(-42px)}
 .nautic-ais-map-marker[data-moored-label]::after{content:attr(data-moored-label);left:50%;top:0;transform:translate(-50%,-100%)}
+html.nautic-flight-priority.nautic-orbit-visible #mapWrap>#mapBoat:not([hidden]){display:block!important}

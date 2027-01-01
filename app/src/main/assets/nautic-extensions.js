@@ -40,6 +40,7 @@ const persist=()=>{try{
  return true;
 }catch(e){alert('Échec de mémorisation des paramètres : '+e.message);return false}};
 if(globeMigration&&persist()){try{localStorage.setItem('cheersboat-default-globe-v1','1');}catch(_){}}
+try{if(!localStorage.getItem('cheersboat-globe-satellite-v1')){if(state.mapEngine==='vector'&&state.mapProjection==='globe'&&!state.mapRaster){state.mapSatellite=true;persist();}localStorage.setItem('cheersboat-globe-satellite-v1','1');}}catch(_){}
 if(state.vehicleAlertsForBothWatches!==true){
  state.alertTypes={
   ...state.alertTypes,
@@ -422,7 +423,7 @@ function mapDialog(){
  const displayedPitch=clampMapPitch(mapPitch,pitchLimit());
  const displayedTransparency=mapTransparency(state.mapTransparency);
  const colorSettings=[['mapWaterOnly','water','Transparence de l’eau'],['mapGreenOnly','green','Transparence de la végétation'],['mapLightOnly','light','Transparence des zones claires']];
- openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><button type="button" id="chooseSatelliteMap" aria-pressed="${state.mapEngine==='vector'&&state.mapSatellite===true}">${tr("Satellite · MapLibre 3D","Satellite · MapLibre 3D","Satelliet · MapLibre 3D")}</button><button type="button" id="chooseGlobeMap">${tr("MapLibre · Globe","MapLibre · Globe","MapLibre · Wereldbol")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${(state.mapEngine==='legacy'&&state.map===k||state.mapEngine==='vector'&&state.mapRaster===k)}">${v.label}</button>`).join('')}</div>
+ openModal(tr('Choisir la carte','Choose chart','Kaart kiezen'),`<button type="button" id="chooseNoMap">${tr("Aucun fond de carte","No chart background")}</button><button type="button" id="chooseVectorMap">${tr("MapLibre · vectorielle · libellés horizontaux","MapLibre · vector chart · horizontal labels","MapLibre · vectorkaart · horizontale labels")}</button><button type="button" id="chooseSatelliteMap" aria-pressed="${state.mapEngine==='vector'&&state.mapProjection==='globe'&&!state.mapSatellite}">${tr("Globe vectoriel · sans satellite","Vector globe · without satellite","Vectorwereldbol · zonder satelliet")}</button><button type="button" id="chooseGlobeMap" aria-pressed="${state.mapEngine==='vector'&&state.mapProjection==='globe'&&state.mapSatellite===true}">${tr("Globe · Satellite et informations","Globe · Satellite and chart details","Wereldbol · Satelliet en kaartdetails")}</button><div class="choiceGrid">${Object.entries(layerDefs).map(([k,v])=>`<button data-map="${k}" aria-pressed="${(state.mapEngine==='legacy'&&state.map===k||state.mapEngine==='vector'&&state.mapRaster===k)}">${v.label}</button>`).join('')}</div>
  <p class="muted">Les boutons inférieurs commandent les informations ajoutées ; les inscriptions imprimées dans les fonds classiques restent visibles.</p>
  <fieldset><legend>Carte locale · OpenFreeMap</legend>
  <p class="muted">Enregistre les ressources des vues vectorielles consultées depuis l’ouverture de la carte (3 000 ressources, 50 Mo maximum par enregistrement). Les archives restent sur cet appareil. Couverture limitée, pas une carte nautique homologuée.</p>
@@ -467,8 +468,8 @@ function mapDialog(){
  const gear=get('mapLocalSettings'),local=get('mapLocalOptions');gear.onclick=()=>{local.hidden=!local.hidden;gear.setAttribute('aria-expanded',String(!local.hidden));window.nauticNumberObjects?.();};
  get('chooseNoMap').onclick=()=>{window.nauticCloseRace?.();racePreviousEngine=null;state.mapEngine='none';persist();window.nauticApplyNavigation?.(state);dialog.close();};
  get('chooseVectorMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state,true);dialog.close();};
- get('chooseSatelliteMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=true;state.mapProjection='mercator';persist();window.nauticApplyNavigation?.(state,true);dialog.close();};
- get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state,true);window.nauticShowGlobe?.();dialog.close();};
+ get('chooseSatelliteMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=false;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state,true);dialog.close();};
+ get('chooseGlobeMap').onclick=()=>{racePreviousEngine=null;state.mapEngine='vector';state.mapRaster=null;state.mapSatellite=true;state.mapProjection='globe';persist();window.nauticApplyNavigation?.(state,true);window.nauticShowGlobe?.();dialog.close();};
  get('mapGlobeNight').onchange=e=>{state.globeNight=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapGlobeGrid').onchange=e=>{state.globeGrid=e.target.checked;persist();window.nauticApplyNavigation?.(state);};
  get('mapPaletteChoice').onchange=e=>{dayNight.select(e.target.value);updateDayNight();};
