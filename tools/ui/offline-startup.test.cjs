@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const base='app/src/main/assets/';
-const {style}=require('../../app/src/main/assets/nautic-offline-map.js');
+const {style,overviewStyle,installOverview}=require('../../app/src/main/assets/nautic-offline-map.js');
 const {recorder,phaseRecorder,summarizeBlocks}=require('../../app/src/main/assets/nautic-startup-diagnostics.js');
 const sandbox={window:{}};vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(base+'offline-world/data.js','utf8'),sandbox);
@@ -15,6 +15,17 @@ for(const pal of ['liberty','bright','positron','dark','fiord']){
  for(const l of s.layers)if(l.source)assert.ok(s.sources[l.source]);
  assert.ok(!JSON.stringify(s).includes('https://'));assert.ok(s.sources['local-countries'].attribution.includes('Natural Earth'));
 }
+// The local globe has no network tile or glyph dependency and overlays
+// the detailed map without replacing the engine or losing the camera.
+const world=overviewStyle(data);
+assert.equal(Object.keys(world.sources).length,3);assert.equal(world.layers.length,4);
+assert.ok(world.layers.every(l=>l.maxzoom===6&&l.id.startsWith('nautic-world-')));
+assert.ok(world.layers.every(l=>l.type!=='symbol'&&!JSON.stringify(l).includes('http')));
+assert.equal(world.layers[0].paint['background-color'],'#a8cbdc');
+const existingLayers=new Map([['nautic-solar-night',{}]]),existingSources=new Map(),layersAdded=[];
+const engine={getSource:i=>existingSources.get(i),addSource:(i,s)=>existingSources.set(i,s),getLayer:i=>existingLayers.get(i),addLayer:(l,b)=>{layersAdded.push([l.id,b]);existingLayers.set(l.id,l);}};
+installOverview(engine,data,'liberty','nautic-solar-night');installOverview(engine,data,'liberty','nautic-solar-night');
+assert.equal(layersAdded.length,4);assert.ok(layersAdded.every(([,b])=>b==='nautic-solar-night'));
 for(const [range,glyph] of Object.entries(sandbox.window.CheersBoatWorldGlyphs)){assert.match(range,/^\d+-\d+$/);assert.ok(Buffer.from(glyph,'base64').length>100);}
 let now=0;const r=recorder(()=>now,{local:true});r.begin('ui',0);now=500;r.begin('chart');now=800;r.begin('ais');now=1200;r.end('ui');now=5800;r.end('ais');r.work('AIS',0.3);r.work('AIS',0.3);now=23500;r.end('chart');now=24000;r.visible();
 const snap=r.snapshot();assert.equal(snap.duration,24000);assert.deepEqual(snap.rows.map(({id,ms})=>[id,ms]),[['ui',1200],['chart',23000],['ais',5000]]);assert.equal(snap.work.AIS,1);assert.equal(snap.config.local,true);now=30000;r.end('ais','failed');assert.equal(r.snapshot().rows.find(x=>x.id==='ais').ms,5000);

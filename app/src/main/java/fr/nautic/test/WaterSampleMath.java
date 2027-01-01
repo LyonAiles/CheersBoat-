@@ -19,6 +19,13 @@ final class WaterSampleMath {
   if(sorted.get((int)Math.floor((n-1)*.9))-sorted.get((int)Math.floor((n-1)*.1))>.10)return Double.NaN;
   return median(sorted);
  }
+ // Inter-window consistency uses physical readings in integer millimetres.
+ // A 2 cm default (configurable protection threshold, bounded 1–5 cm).
+ static boolean coherent(double previous,double current,double thresholdCm){
+  if(!Double.isFinite(previous)||previous<=0||!Double.isFinite(current)||current<=0)return false;
+  double tolerance=Double.isFinite(thresholdCm)?Math.max(1,Math.min(5,thresholdCm)):2;
+  return Math.abs(Math.round(previous*1000)-Math.round(current*1000))<=Math.round(tolerance*10);
+ }
  static double corrected(List<Double> windows,double cm){
   if(windows.size()!=3||!Double.isFinite(cm))return Double.NaN;
   for(double value:windows)if(!Double.isFinite(value)||value<=0)return Double.NaN;

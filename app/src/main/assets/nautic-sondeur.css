@@ -254,3 +254,10 @@
 
 /* Keep the measured digits steady; distinguish held values with a separate status. */
 #sondeurDepth[data-reception-label]:not([data-reception-label=""])::after{content:attr(data-reception-label);display:block;position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 10px/1.2 system-ui;background:#082a3cdb;color:#ffd69c;padding:2px 5px;border-radius:4px}
+
+/* A sonar view owns the chart window. Keep the two toolbar rows and
+   the independent sonar panel; never show map markers through its backdrop.
+   Visibility rather than display preserves the MapLibre canvas dimensions. */
+#mapWrap.sondeur-deployed > :not(#nauticSondeur,#nauticMapToolbar,#nauticMapLowerToolbar){
+ visibility:hidden!important;opacity:0!important;pointer-events:none!important
+}

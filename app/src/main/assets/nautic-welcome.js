@@ -136,7 +136,7 @@
  }
  root.nauticOpenWelcome=()=>{
   // An explicitly reopened welcome/race gallery stays open until the user chooses.
-  stopAuto();stopWatchdog();
+  stopAuto();stopWatchdog();solar?.resetPreview?.();
   if(visible&&holding){refreshRaces();render();return;}
   visible=true;holding=true;root.nauticStartupChartHidden=true;
   if(!intro.isConnected)wrap.append(intro);

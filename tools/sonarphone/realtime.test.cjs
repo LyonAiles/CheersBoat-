@@ -103,9 +103,13 @@ gate.reset();assert.equal(gate.confirm(echo(1000,1.1)),null);assert.equal(gate.c
   get('sondeurToggle').click();assert.equal(connections.at(-1),true,'next click starts again');
   send([{depth:8,time:1060}]);await tick();
   assert.equal(bars.lastElementChild.style.minHeight,'3px','out-of-scale depths retain a visible minimum column');
-  await new Promise(resolve=>w.setTimeout(resolve,800));
+  await new Promise(resolve=>w.setTimeout(resolve,1400));
   assert(bars.children.length>=2,'missing frames create columns even before cadence can be estimated');
   assert.equal(bars.lastElementChild.dataset.heldDepth,'8');
+  get('sondeurToggle').click();assert.equal(get('sondeurDepthValue').textContent,'—','click clears a stuck depth without disconnecting the receiver');
+  send([{depth:null,time:1061}]);await tick();
+  assert.equal(get('sondeurDepthValue').textContent,'—','old archived depth cannot return after the display reset');
+  send([{depth:1.9,time:1062}]);await tick();assert.equal(get('sondeurDepthValue').textContent,'1,90','a fresh measurement returns immediately');
   assert.deepEqual(errors,[]);
   console.log('PASS: packet batches preserve duplicates, shallow peaks and order; rendering reuses actual bars, holds digits and smooths the frontal view');
  }finally{dom.window.close();}

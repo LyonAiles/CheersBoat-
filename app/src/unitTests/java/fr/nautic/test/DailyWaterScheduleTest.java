@@ -44,4 +44,13 @@ public class DailyWaterScheduleTest {
   assertEquals(at(30,18,0),DailyWaterSchedule.plan(at(30,17,59),"18:00",false,"").at);
   assertEquals(at(30,16,8),DailyWaterSchedule.plan(at(30,16,7),"18:08",true,"").at);
  }
+ @Test public void unstableReadingRearmsTenMinutesLaterWithoutReplacingOrdinarySlot(){
+  long now=at(30,18,0)+30000;
+  long retry=DailyWaterSchedule.retryAt(now);
+  assertEquals(at(30,18,11),retry);
+  DailyWaterSchedule.Slot normal=DailyWaterSchedule.plan(now,"18:00",true,"2026-12-30@18:00");
+  assertEquals(retry,DailyWaterSchedule.withRetry(normal,retry,"18:00","2026-12-30@18:00").at);
+  assertEquals(normal.at,DailyWaterSchedule.withRetry(normal,retry,"18:00","2026-12-30@18:11").at);
+  assertEquals(normal.at,DailyWaterSchedule.withRetry(normal,normal.at+60000,"18:00","").at);
+ }
 }

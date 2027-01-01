@@ -27,4 +27,13 @@ public class WaterSampleMathTest {
   assertTrue(Double.isNaN(WaterSampleMath.corrected(Arrays.asList(1.7,1.7),25)));
   assertTrue(Double.isNaN(WaterSampleMath.corrected(Arrays.asList(4.9,4.9,4.9),25)));
  }
+ @Test public void coherenceComparesIndependentWindowsInMillimetres(){
+  assertTrue(WaterSampleMath.coherent(2.10,2.08,2));
+  assertTrue(WaterSampleMath.coherent(2.10,2.12,2));
+  assertFalse(WaterSampleMath.coherent(2.10,2.07,2));
+  assertFalse(WaterSampleMath.coherent(Double.NaN,2.10,2));
+  assertFalse(WaterSampleMath.coherent(2.10,Double.NaN,2));
+  assertTrue(WaterSampleMath.coherent(2.10,2.11,.1));
+  assertFalse(WaterSampleMath.coherent(2.10,2.16,100));
+ }
 }

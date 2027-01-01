@@ -6,7 +6,7 @@ import java.util.TimeZone;
 
 /** A deliberate new time is a new slot. Never replay a slot hours after opening. */
 final class DailyWaterSchedule {
- static final long START_GRACE=90000L, WINDOW=30000L, RAPID_INTERVAL=2*60*60*1000L;
+ static final long START_GRACE=90000L, WINDOW=30000L, RAPID_INTERVAL=2*60*60*1000L, RETRY_INTERVAL=10*60*1000L;
  static String slot(String day,String time){return day+"@"+time;}
  static boolean inStartWindow(long now,long target){return now>=target&&now-target<=START_GRACE;}
  static boolean alreadyAttempted(String day,String time,String previous){return slot(day,time).equals(previous);}
@@ -42,6 +42,14 @@ final class DailyWaterSchedule {
   Slot candidate=new Slot(at,configured);
   if(candidate.key.equals(attemptedSlot))candidate=new Slot(following(at,rapid),configured);
   return candidate;
+ }
+ // Keep ordinary slots intact. An unstable observation schedules its own
+ // future slot, rounded up to a minute and never replayed hours later.
+ static long retryAt(long now){return Math.floorDiv(now+RETRY_INTERVAL+59999L,60000L)*60000L;}
+ static Slot withRetry(Slot normal,long retry,String configured,String attempted){
+  if(retry<=0)return normal;
+  Slot candidate=new Slot(retry,configured);
+  return retry<=normal.at&&!candidate.key.equals(attempted)?candidate:normal;
  }
  static long nextCheck(long now,long target,boolean attempted,boolean measuring){
   if(measuring||!attempted&&now>=target-120000&&now<=target+START_GRACE)return now+1000;

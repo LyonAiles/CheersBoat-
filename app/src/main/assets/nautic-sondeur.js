@@ -338,8 +338,10 @@
     while (recordings.length && recordings[0].time < time - oneHour) recordings.shift();
     const simulated = !get('sondeurTitle').dataset.live;
     const missing = depth === null;
-    const previous = missing ? (quietDemo||dailyPlot&&!sonarRequested ? history : recordings).findLast(entry => entry.simulated === simulated && !entry.missing && Number.isFinite(entry.depth)) : null;
-    const heldDepth = missing ? previous?.depth ?? (!simulated ? lastDisplayedDepth : null) : null;
+    const previous = missing&&(quietDemo||dailyPlot&&!sonarRequested) ? history.findLast(entry => entry.simulated === simulated && !entry.missing && Number.isFinite(entry.depth)) : null;
+    // Never resurrect an archived depth after the user resets the display.
+    const heldDepth = missing ? previous?.depth ?? (!simulated ? lastLiveDepth : null) : null;
+    if(!simulated&&!missing)lastLiveDepth=depth;
     const entry = {time, depth: missing ? (absent ? heldDepth : null) : depth, simulated, missing, absent};
     if (missing && Number.isFinite(heldDepth)) entry.heldDepth = heldDepth;
     if (asperity) entry.asperity = asperity;
@@ -445,7 +447,7 @@
   window.addEventListener('pagehide', persistRecordings);
   let next = 0;
   let timer = null;
-  let lastDisplayedDepth = null;
+  let lastDisplayedDepth = null,lastLiveDepth=null;
   const format = new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
   const cautionSound = new Audio('prudencefond2.mp3');
@@ -1200,10 +1202,29 @@
     refreshView();
   });
   let holdTimer = null, suppressSondeClick = false;
+  // Clear the transient display only on a user action; the route archive,
+  // scheduled native measurement and real-time alarms are not reset here.
+  function resetSondeDisplay(newSession=false) {
+    if(replay)endReplay();
+    cancelGraphAnimation();stopLiveScroll();stopFront();frontMotion=null;
+    if(liveRender!==null)cancelAnimationFrame(liveRender);liveRender=null;
+    history.length=0;currentReading=null;lastDisplayedDepth=null;lastLiveDepth=null;
+    waterTemperatureRaw=null;showWaterTemperature();delete waterTemperature.dataset.stale;waterTemperature.title='';
+    if(newSession){
+      clearTimeout(missingTimer);lastArrival=null;lastSensorTime=null;intervals.length=0;refreshTempo();
+      delete get('sondeurTitle').dataset.live;connectionNotice='';sonarMetrics={};
+    }
+  }
+  function resetStaleSondeDisplay(){
+    // A real, freshly received echo must remain visible during a view
+    // change. Only clear blocked/held values and obsolete temperature.
+    if(!currentReading||currentReading.missing||lastArrival===null)resetSondeDisplay();
+    else if(waterTemperature.dataset.stale==='true'){waterTemperatureRaw=null;showWaterTemperature();delete waterTemperature.dataset.stale;waterTemperature.title='';}
+  }
   function stopSondeCompletely() {
     cancelInitialProbe();connectionNotice='';
     if(dualWifiWaiting){dualWifiWaiting=false;window.NauticAndroid?.cancelSonarDualWifi?.();}
-    quietDemo=false;sonarRequested = false;manualPlot = false;plotOrientation=null;autoSuppressed = true;waterTemperatureRaw=null;showWaterTemperature();delete waterTemperature.dataset.stale;
+    quietDemo=false;sonarRequested = false;manualPlot = false;plotOrientation=null;autoSuppressed = true;resetSondeDisplay(true);
     endReplay();stop();clearTimeout(missingTimer);lastArrival = null;lastSensorTime = null;
     delete get('sondeurTitle').dataset.live;
     history.length = 0;currentReading = null;lastDisplayedDepth = null;
@@ -1226,11 +1247,11 @@
     window.nauticSondeurMenu(false);
     if(quietDemo||dualWifiWaiting){stopSondeCompletely();return;}
     if (!sonarRequested) {
-      manualPlot = true;plotOrientation='horizontal';openAutomaticSonde();
+      resetSondeDisplay(true);manualPlot = true;plotOrientation='horizontal';openAutomaticSonde();
     } else if(initialProbe!==null||connectionNotice) {stopSondeCompletely();return;}
-    else if(!manualPlot){manualPlot=true;plotOrientation='horizontal';}
-    else if(!frontMode()){plotOrientation='front';}
-    else {manualPlot=false;plotOrientation=null;}
+    else if(!manualPlot){resetStaleSondeDisplay();manualPlot=true;plotOrientation='horizontal';}
+    else if(!frontMode()){resetStaleSondeDisplay();plotOrientation='front';}
+    else {resetStaleSondeDisplay();manualPlot=false;plotOrientation=null;}
     autoSuppressed = !manualPlot;
     refreshView();
   };
@@ -1290,7 +1311,7 @@
       if (!get('sondeurTitle').dataset.live) {
         stop();
         history.length = 0;
-        lastDisplayedDepth = null;
+        lastDisplayedDepth = null;lastLiveDepth=null;
         next = 0;
         get('sondeurTitle').dataset.live = '1';
       }
@@ -1372,7 +1393,7 @@
       if(quietDemo)stopSondeCompletely();
       dailyPlot=true;
       if(!sonarRequested){
-        endReplay();stop();history.length=0;currentReading=null;lastDisplayedDepth=null;
+        endReplay();stop();history.length=0;currentReading=null;lastDisplayedDepth=null;lastLiveDepth=null;
         clearTimeout(missingTimer);lastArrival=null;lastSensorTime=null;intervals.length=0;
         delete get('sondeurTitle').dataset.live;connectionNotice=sonarLabels.SEARCH;
       }
@@ -1381,12 +1402,12 @@
       dailyPlot=false;
       if(!sonarRequested){
         stop();clearTimeout(missingTimer);lastArrival=null;lastSensorTime=null;
-        history.length=0;currentReading=null;lastDisplayedDepth=null;connectionNotice='';
+        history.length=0;currentReading=null;lastDisplayedDepth=null;lastLiveDepth=null;connectionNotice='';
         delete get('sondeurTitle').dataset.live;
       }
       refreshView();
     }
-    if (event.enabled && !sonarRequested&&!dailyPlot) return;
+    if (!sonarRequested&&!dailyPlot) return;
     if(event.enabled&&event.state==='WIFI'){cancelInitialProbe();connectionNotice=sonarLabels.WIFI;refreshView();}
     if(event.enabled&&(['WAIT','MASTER','BUSY','LIVE','NO_ECHO','LOST','FORMAT'].includes(event.state)||event.sample===true||event.samples?.length)){
       const changed=initialProbe!==null||!!connectionNotice;cancelInitialProbe();connectionNotice='';if(changed){setText(get('sondeurTitle'),'Sonde');refreshView();}

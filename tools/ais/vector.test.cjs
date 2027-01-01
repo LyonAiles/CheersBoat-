@@ -6,7 +6,7 @@ try{
  const context={window:{NauticAISCore:require('../../app/src/main/assets/nautic-ais-core.js'),NauticAISMotion:require('../../app/src/main/assets/nautic-ais-motion.js'),NauticAISTrails:require('../../app/src/main/assets/nautic-ais-trails.js')},document:dom.window.document,active:true,vector,host,fairways:[],data:null,maplibregl:{Marker:class{constructor(o){this.el=o.element;markers.push(this)}setLngLat(p){this.p=p;return this}getLngLat(){return this.p}addTo(){return this}getElement(){return this.el}remove(){this.removed=true}},Popup:class{constructor(options){this.options=options;this.el=dom.window.document.createElement('div');popups.push(this)}setLngLat(p){this.p=p;return this}setDOMContent(node){this.el.append(node);return this}addTo(){return this}getElement(){return this.el}on(name,fn){this[name+'Handler']=fn;return this}remove(){this.removed=true;this.closeHandler?.();return this}} }};
  const s=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8'),code=s.slice(s.indexOf(' const hiddenFlightLayers=new WeakMap();'),s.indexOf(' function positionBoat()'));
  vm.createContext(context);vm.runInContext(code,context);
- const isolatedLayers=[{id:'roads',type:'line'},{id:'nautic-route',type:'line'},{id:'nautic-signs',type:'symbol',layout:{visibility:'none'}},{id:'nautic-solar-night',type:'fill'},{id:'nautic-satellite',type:'raster'},{id:'nautic-satellite-ign',type:'raster'}],layerWrites=[];
+ const isolatedLayers=[{id:'roads',type:'line'},{id:'nautic-route',type:'line'},{id:'nautic-signs',type:'symbol',layout:{visibility:'none'}},{id:'nautic-solar-night',type:'fill'},{id:'nautic-world-local-land',type:'fill'},{id:'nautic-satellite',type:'raster'},{id:'nautic-satellite-ign',type:'raster'}],layerWrites=[];
  const isolationEngine={getStyle:()=>({layers:isolatedLayers}),getLayer:id=>isolatedLayers.find(l=>l.id===id),setLayoutProperty:(id,key,v)=>layerWrites.push([id,key,v])};
  context.isolateFlightLayers(isolationEngine,true);context.isolateFlightLayers(isolationEngine,true);
  assert.deepEqual(layerWrites,[['nautic-route','visibility','none']]);
@@ -80,6 +80,9 @@ try{
  styleTest.window.nauticDayNightMode=()=> 'auto';oldView.zoom=2;
  styleTest.settings({mapEngine:'vector',mapProjection:'globe',mapPalette:'dark'});
  assert.equal(startedView,null,'global solar mask handles night: no style reload');
+ styleTest.vectorPalette='dark';styleTest.settings({mapEngine:'vector',mapProjection:'globe',mapPalette:'liberty'});
+ assert.equal(startedView,null,'an existing dark detail map does not rebuild for the colored local globe');
+ styleTest.vectorPalette='liberty';styleTest.options.mapPalette='dark';
  styleTest.window.nauticDayNightMode=()=> 'dark';
  assert.equal(styleTest.desiredChartPalette(), 'dark','manual palette remains available');
  oldView.zoom=11;delete styleTest.window.nauticDayNightMode;

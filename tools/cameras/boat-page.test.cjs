@@ -78,7 +78,7 @@ assert.match(dailySource,/dailyWaterTime","18:00"/);
 const dailySchedule=fs.readFileSync("app/src/main/java/fr/nautic/test/DailyWaterSchedule.java","utf8");assert.match(dailySchedule,/Calendar.HOUR_OF_DAY,Integer.parseInt\(configured.substring\(0,2\)\)/);
 assert.match(dailySchedule,/Calendar.MINUTE,Integer.parseInt\(configured.substring\(3,5\)\)/);
 assert.match(dailySource,/DailyWaterSchedule.inStartWindow\(now,start\)/); // No catch-up hours after scheduled time.
-assert.match(dailySource,/DailyWaterSchedule.plan\(now,readingTime\(settings\(c\)\),rapid\(c\),prefs\(c\).getString\("attemptedSlot"/);
+assert.match(dailySource,/DailyWaterSchedule.plan\(now,configured,rapid\(c\),attempted\)/);
 assert.match(dailySource,/day=slot\.day;dayStart=now;stationDeadline=start\+DailyWaterSchedule\.START_GRACE;measuredSeconds=0/);
 assert.match(dailySource,/DailyWaterSchedule.windowFinished\(windowElapsed,SystemClock.elapsedRealtime\(\)\)/);
 assert.match(dailySource,/MAIN.postDelayed\(WINDOW_END,DailyWaterSchedule.WINDOW\)/);
@@ -157,3 +157,8 @@ assert.match(timedSql,/t.mesure_at>m.created_at/);
 assert.match(timedSql,/on conflict \(mesure_at\) do nothing/);
 assert.match(timedSql,/security_invoker = true/);
 console.log('PASS adaptive physical-depth protection, trend escalation and all validated intraday readings published');
+
+assert.match(dailySource,/DailyWaterSchedule.withRetry\(normal,retry,configured,attempted\)/);
+assert.match(dailySource,/boolean coherent=coherentWindow\(stable,reference\)/);
+assert.match(dailySource,/recordProtectionDepth\(stable,now\);\s*if\(!coherent\)\{[\s\S]*?retryLater/);
+assert.match(dailySource,/if\(validation.valid\(\)&&!Double.isFinite\(stable\).*\)\{/);

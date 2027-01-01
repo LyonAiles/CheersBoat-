@@ -61,8 +61,47 @@ final class DailyWaterSampler {
  static boolean enabled(Context c){return DepthProtectionPolicy.enabled(settings(c).optBoolean("dailyWaterEnabled",false),lastDepth(c));}
  private static boolean rapid(Context c){return DepthProtectionPolicy.rapid(lastDepth(c));}
  private static double threshold(Context c){return DepthProtectionPolicy.dropCm(settings(c).optDouble("dailyWaterDropCm",DepthProtectionPolicy.DEFAULT_DROP_CM));}
+ private static boolean retryPending(Context c){
+  return prefs(c).getLong("retryAt",0)>0&&readingTime(settings(c)).equals(prefs(c).getString("retryFor",""));
+ }
+ private static void clearRetry(Context c){
+  prefs(c).edit().remove("retryAt").remove("retryFor").remove("retryCandidate").remove("retryLat").remove("retryLon").apply();
+ }
  private static DailyWaterSchedule.Slot planned(Context c,long now){
-  return DailyWaterSchedule.plan(now,readingTime(settings(c)),rapid(c),prefs(c).getString("attemptedSlot",""));
+  android.content.SharedPreferences p=prefs(c);String configured=readingTime(settings(c)),attempted=p.getString("attemptedSlot","");
+  DailyWaterSchedule.Slot normal=DailyWaterSchedule.plan(now,configured,rapid(c),attempted);
+  if(!retryPending(c)){if(p.contains("retryAt"))clearRetry(c);return normal;}
+  long retry=p.getLong("retryAt",0);
+  // If Android missed a retry, schedule a new actual acquisition, not a
+  // fabricated backdated reading. Do not alter an in-progress attempt.
+  if(dayStart<0&&now-retry>DailyWaterSchedule.START_GRACE){retry=DailyWaterSchedule.retryAt(now);p.edit().putLong("retryAt",retry).apply();}
+  return DailyWaterSchedule.withRetry(normal,retry,configured,attempted);
+ }
+ private static double savedDouble(android.content.SharedPreferences p,String key){
+  try{return Double.parseDouble(p.getString(key,"NaN"));}catch(Exception ignored){return Double.NaN;}
+ }
+ private static boolean previousAtStation(android.content.SharedPreferences p,String latKey,String lonKey){
+  return StationaryGpsGate.near(savedDouble(p,latKey),savedDouble(p,lonKey),stationLat,stationLon);
+ }
+ // Independent of the safety alarms: a suspect jump must be confirmed by
+ // another stable physical window at the same mooring before publication.
+ private static double comparisonDepth(){
+  android.content.SharedPreferences p=prefs(app);
+  if(retryPending(app))return previousAtStation(p,"retryLat","retryLon")?savedDouble(p,"retryCandidate"):Double.NaN;
+  return previousAtStation(p,"lastTrendLat","lastTrendLon")?savedDouble(p,"lastTrendDepth"):Double.NaN;
+ }
+ private static boolean coherentWindow(double depth,double reference){
+  return !DepthProtectionPolicy.real(reference)?!retryPending(app):WaterSampleMath.coherent(reference,depth,threshold(app));
+ }
+ private static void retryLater(long now,String reason,double candidate){
+  android.content.SharedPreferences.Editor e=prefs(app).edit().putLong("retryAt",DailyWaterSchedule.retryAt(now))
+   .putString("retryFor",readingTime(settings(app))).putString("retryCandidate",Double.toString(candidate))
+   .putString("retryLat",Double.toString(stationLat)).putString("retryLon",Double.toString(stationLon))
+   .putString("attemptedSlot",dueSlot).remove("inProgressSlot");
+  String result=reason+" · nouvel essai prévu";
+  e.putString("lastScheduledAttemptResult",result).apply();report(result);
+  OperationLog.add(app,297,"DAILY_SENSOR","RETRY "+result);
+  abort();scheduleNext(now);
  }
  private static void scheduleNext(long now){
   if(app==null)return;
@@ -76,7 +115,7 @@ final class DailyWaterSampler {
     .put("depthAt",p.getLong("lastRealDepthAt",0))
     .put("lastAttemptAt",p.getLong("lastScheduledAttemptAt",0))
     .put("lastAttemptResult",!dailyActive&&!p.getString("inProgressSlot","").isEmpty()?"Relevé interrompu par Android":p.getString("lastScheduledAttemptResult",""))
-    .put("lastValidatedAt",p.getLong("lastTrendAt",0))
+    .put("lastValidatedAt",p.getLong("lastCoherentAt",p.getLong("lastTrendAt",0)))
     .put("backgroundAllowed",WatchService.prefs(c).getBoolean("allowed",true))
     .put("enabled",active).put("forced",DepthProtectionPolicy.band(depth)>0).put("rapid",rapid(c))
     .put("nextAt",active?planned(c,System.currentTimeMillis()).at:0).put("thresholdCm",threshold(c));
@@ -106,6 +145,9 @@ final class DailyWaterSampler {
   if(!enabled(app)||!foreground&&!background&&!WatchService.prefs(app).getBoolean("allowed",true)){armDate(0);finished.run();return;}
   // Distinguish an actually missed programmed alarm from merely opening the
   // application between two surveillance slots.
+  if(alarmAt>0&&now-alarmAt>DailyWaterSchedule.START_GRACE&&retryPending(app)&&alarmAt==prefs(app).getLong("retryAt",0)){
+   prefs(app).edit().putLong("retryAt",DailyWaterSchedule.retryAt(now)).apply();scheduleNext(now);finished.run();return;
+  }
   if(alarmAt>0&&now-alarmAt>DailyWaterSchedule.START_GRACE){
    DailyWaterSchedule.Slot missed=DailyWaterSchedule.plan(alarmAt,readingTime(settings(app)),rapid(app),"");
    if(dayStart<0&&!missed.key.equals(prefs(app).getString("attemptedSlot",""))){
@@ -142,6 +184,9 @@ final class DailyWaterSampler {
  }
  private static void report(String value){if(!value.equals(status)){status=value;if(app!=null){prefs(app).edit().putString("lastStatus",value).apply();OperationLog.add(app,297,"DAILY_WATER",value);}}}
  private static void fail(String reason){
+  if(dailyActive&&app!=null&&!dueSlot.isEmpty()&&enabled(app)&&retryPending(app)&&!reason.equals("Heure du relevé modifiée")){
+   retryLater(System.currentTimeMillis(),reason,Double.NaN);return;
+  }
   report(reason);
   if(dailyActive&&app!=null&&!dueSlot.isEmpty()){
    prefs(app).edit().putString("attemptedSlot",dueSlot).putString("lastStatus",reason).putString("lastScheduledAttemptResult",reason).remove("inProgressSlot").apply();
@@ -204,7 +249,7 @@ final class DailyWaterSampler {
   if(!foreground&&!background){sampleGps(false,System.currentTimeMillis());if(app!=null&&(!enabled(app)||!WatchService.prefs(app).getBoolean("allowed",true)))armDate(0);return;}
   if(app==null)return;
   long now=System.currentTimeMillis();sendPending(now);
-  if(!enabled(app)){sampleGps(false,now);armDate(0);if(dailyActive)fail("Relevé automatique désactivé");else if(!sending)WatchService.finishClockOnly();return;}
+  if(!enabled(app)){clearRetry(app);sampleGps(false,now);armDate(0);if(dailyActive)fail("Relevé automatique désactivé");else if(!sending)WatchService.finishClockOnly();return;}
   String configuredTime=readingTime(settings(app));
   if(dayStart<0){
    // A previous process may have died after storing the slot.
@@ -270,9 +315,22 @@ final class DailyWaterSampler {
    if(!failures.isEmpty()||!DepthProtectionPolicy.real(stable)){
     String reason=failures.isEmpty()?"Mesure instable":android.text.TextUtils.join(" ; ",failures);
     if(Double.isFinite(stable))reason+=String.format(Locale.FRANCE," · profondeur mesurée %.3f m (non publiée)",stable);
+    if(validation.valid()&&!Double.isFinite(stable)&&(!medians.isEmpty()||retryPending(app))){
+     retryLater(now,reason,Double.NaN);return;
+    }
     fail(reason);return;
    }
+   double reference=comparisonDepth();boolean coherent=coherentWindow(stable,reference);
+   if(!prefs(app).contains("lastCoherentAt"))prefs(app).edit().putLong("lastCoherentAt",prefs(app).getLong("lastTrendAt",0)).apply();
+   // A good real echo still drives protective depth and alarms immediately,
+   // even if the inter-window comparison requires a confirmation.
    recordProtectionDepth(stable,now);
+   if(!coherent){
+    String reason=DepthProtectionPolicy.real(reference)?String.format(Locale.FRANCE,"Écart entre relevés : %+.1f cm · confirmation nécessaire",(stable-reference)*100):"Mesure stable à confirmer";
+    retryLater(now,reason,stable);return;
+   }
+   clearRetry(app);
+   prefs(app).edit().putLong("lastCoherentAt",now).apply();
    scheduleNext(now); // New actual depth can shorten or lengthen the next interval.
    double height=WaterSampleMath.correctedSingle(stable,offset);
    // Every validated reading feeds the selected bief, with its actual acquisition timestamp.
