@@ -103,8 +103,8 @@ try{
  const projectionTest={chartPack:null,active:true,vector:globeEngine,window:{addEventListener(){}},wrap:{addEventListener(){}},clearTimeout(){}};
  vm.createContext(projectionTest);vm.runInContext(s.slice(s.indexOf(' let globeOverviewPending'),s.indexOf(' function library()')),projectionTest);
  assert.equal(projectionTest.window.nauticShowGlobe(),true);assert.equal(projectionCalls.at(-1),'globe');assert.equal(globeEngine.camera.zoom,1.55);assert.equal(projectionTest.window.nauticMapFreePan,true);
- const flightStages=[];let flightCamera={center:[151,-34],zoom:14,pitch:70,bearing:0},end,flightProjection='globe';
- const flightEngine={getCenter:()=>({lng:flightCamera.center[0],lat:flightCamera.center[1]}),getZoom:()=>flightCamera.zoom,getPitch:()=>flightCamera.pitch,getBearing:()=>flightCamera.bearing,getProjection:()=>({type:flightProjection}),setProjection:p=>{flightProjection=p.type;flightCamera={...flightCamera,pitch:0};},jumpTo:o=>{flightCamera={...flightCamera,...o};},once:(name,fn)=>end=fn,stop(){},easeTo:o=>{flightStages.push(o);flightCamera=o;const done=end;end=null;done?.();}};
+ const flightStages=[],orbitFlags=[];let flightCamera={center:[151,-34],zoom:14,pitch:70,bearing:0},end,flightProjection='globe';
+ const flightEngine={getCenter:()=>({lng:flightCamera.center[0],lat:flightCamera.center[1]}),getZoom:()=>flightCamera.zoom,getPitch:()=>flightCamera.pitch,getBearing:()=>flightCamera.bearing,getProjection:()=>({type:flightProjection}),setProjection:p=>{flightProjection=p.type;flightCamera={...flightCamera,pitch:0};},jumpTo:o=>{flightCamera={...flightCamera,...o};},once:(name,fn)=>end=fn,stop(){},easeTo:o=>{flightStages.push(o);orbitFlags.push(projectionTest.window.nauticOrbitVisible);flightCamera=o;const done=end;end=null;done?.();}};
  projectionTest.vector=flightEngine;projectionTest.options={mapProjection:'globe'};projectionTest.chartFlightActive=false;let arrived=false;let raceDepartures=0;projectionTest.window.nauticLeaveRaceForTravel=()=>raceDepartures++;
  assert.equal(projectionTest.flyChartTo({center:[-1,47],zoom:16,pitch:70,bearing:12,padding:{top:0,bottom:0,left:0,right:0}},()=>arrived=true),true);
  assert.equal(flightStages.length,1);assert.equal(flightStages[0].zoom,16);assert.equal(flightStages[0].pitch,70);assert.ok(arrived);assert.equal(raceDepartures,1);projectionTest.flyChartTo({center:[-1,47],zoom:16,pitch:70,bearing:12,padding:{top:0,bottom:0,left:0,right:0}},null,false,true);assert.equal(raceDepartures,1,'race fleet and individual race flights retain the fleet');
@@ -121,7 +121,7 @@ try{
  // Independent rotation is available outside races and retains the camera.
  delete projectionTest.window.NauticRace;const manualStart=flightStages.length;const manualBearing=flightCamera.bearing;
  assert.equal(projectionTest.window.nauticRotateChart(),true);
- assert.equal(flightStages.length,manualStart+4);assert.equal(projectionTest.window.nauticOrbitVisible,true,'1065 keeps the boat marker exemption during the orbit');
+ assert.equal(flightStages.length,manualStart+4);assert.ok(orbitFlags.slice(-4).every(Boolean),'1065 keeps boats visible throughout the four quarters');assert.equal(projectionTest.window.nauticOrbitVisible,false,'normal rendering resumes after the orbit');
  assert.deepEqual(flightStages.slice(-4).map(x=>x.bearing),[manualBearing+90,manualBearing+180,manualBearing+270,manualBearing+360]);
  assert.ok(flightStages.slice(-4).every(x=>x.zoom===16&&x.pitch===35));
  // A day/night style replacement occurs at globe altitude before descent.
