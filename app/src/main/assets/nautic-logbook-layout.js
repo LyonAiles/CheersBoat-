@@ -71,14 +71,39 @@
   });
   return turn;
  }
- // One user-initiated Android speech prompt at a time; ignore a late result
- // if its original page has closed. Never refocus the textarea on return.
+ // The microphone is a single explicit foreground session. Partial text is
+ // previewed in the strip, never saved; only a final result edits the note.
  let dictation=null,dictationSequence=0;
+ const speechText=fr=>root.NauticCatalog?.uiText?.(fr)||fr;
+ const speechStatus={starting:'Initialisation de la dictée…',listening:'Je t’écoute…',permission:'Autorisation du microphone nécessaire',processing:'Reconnaissance…',denied:'Autorisation du microphone refusée',unavailable:'Dictée indisponible',network:'Connexion indisponible',busy:'Microphone indisponible',timeout:'Dictée interrompue',error:'Dictée indisponible','no-match':'Aucune parole reconnue','local-unavailable':'Dictée locale indisponible · Internet possible'};
+ function setSpeechState(session,state,text=''){
+  const {button,status}=session;
+  status.textContent=state==='partial'?text:speechText(speechStatus[state]||'');
+  status.title=status.textContent;
+  const running=['starting','listening','permission','processing','partial'].includes(state);
+  button.setAttribute('aria-pressed',String(running));
+  button.disabled=state==='processing';
+  if(running)button.textContent=speechText('Terminer');
+  else if(state==='local-unavailable'){button.dataset.speechStandard='true';button.textContent=speechText('Service Android');}
+  else {delete button.dataset.speechStandard;button.textContent=speechText('Dicter');}
+  button.title=button.textContent;
+ }
+ function cancelSpeech(container){
+  if(!dictation||container&&!container.contains(dictation.entry))return;
+  const session=dictation;dictation=null;session.observer?.disconnect();
+  try{root.NauticAndroid?.logbookDictationCancel?.(session.token);}catch(_){}
+  setSpeechState(session,'cancelled');
+ }
  function receiveDictation(raw){
   let r;try{r=JSON.parse(raw);}catch(_){return false;}
   if(!dictation||r.token!==dictation.token)return false;
-  const {entry,button,start,end,value}=dictation;dictation=null;
-  button.disabled=false;if(!entry.isConnected||typeof r.text!=='string'||!r.text.trim())return false;
+  const session=dictation,{entry,start,end,value}=session;
+  if(!entry.isConnected){cancelSpeech();return false;}
+  const state=r.state||(typeof r.text==='string'&&r.text.trim()?'result':'cancelled');
+  setSpeechState(session,state,typeof r.text==='string'?r.text:'');
+  if(['starting','listening','permission','processing','partial'].includes(state))return true;
+  dictation=null;session.observer?.disconnect();
+  if(state!=='result'||typeof r.text!=='string'||!r.text.trim())return false;
   const unchanged=entry.value===value,a=unchanged?start:entry.value.length,b=unchanged?end:a;
   const prefix=a>0&&!/\s$/.test(entry.value.slice(0,a))?' ':'';
   entry.setRangeText(prefix+r.text.trim(),a,b,'end');
@@ -98,15 +123,16 @@
  if(root.document)root.nauticLogbookDictated=receiveDictation;
  function mount(stage,{snapshot=()=>({})}={}){
   if(!stage)return;
+  if(dictation)cancelSpeech();
   const layout=read(),doc=stage.ownerDocument,elements=new Map();
-  let active=null,panel=null,panelId=null,lit=false;
+  let active=null,panel=null,panelId=null,lit=false,openingTap=null;
   const dialog=stage.closest('dialog');
   // Keep the locally packaged cabin as a real image, independent of the
   // dialog's theme/background and of whichever folio is open.
   const cabin=doc.createElement('img');cabin.className='logbook-cabin-image';cabin.alt='';cabin.setAttribute('aria-hidden','true');cabin.draggable=false;cabin.src='journal-cabin.webp';stage.prepend(cabin);
   function setLamp(on){lit=on;dialog?.classList.toggle('logbook-lamp-on',on);dialog?.classList.toggle('logbook-lamp-off',!on);}
   setLamp(false);
-  function closePanel(){if(!panel)return false;panel.remove();panel=null;panelId=null;dialog?.classList.remove('logbook-history-open');const book=elements.get(8);book?.classList.remove('logbook-book-hidden');book?.removeAttribute('aria-hidden');if(book)book.tabIndex=0;return true;}
+  function closePanel(){if(!panel)return false;cancelSpeech(panel);panel.remove();panel=null;panelId=null;dialog?.classList.remove('logbook-history-open');const book=elements.get(8);book?.classList.remove('logbook-book-hidden');book?.removeAttribute('aria-hidden');if(book)book.tabIndex=0;return true;}
   dialog?.addEventListener('close',()=>{if(stage.isConnected){closePanel();setLamp(false);}},{once:true});
   function element(tag,text,cls,parent){const el=doc.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;if(parent)parent.append(el);return el;}
   function open(id,day=dateKey(new Date())){
@@ -131,7 +157,7 @@
     if([8,9,10].includes(id)){book.classList.add('logbook-book-hidden');book.setAttribute('aria-hidden','true');book.tabIndex=-1;}
     const clasp=element('button',undefined,'logbook-clasp',panel);clasp.type='button';clasp.setAttribute('aria-label','Refermer le livre');clasp.onclick=()=>closePanel();
     const spread=element('div',undefined,'logbook-spread',panel);
-    const pages=()=>{spread.replaceChildren();return [element('div',undefined,'logbook-book-page',spread),element('div',undefined,'logbook-book-page',spread)];};
+    const pages=()=>{cancelSpeech(spread);spread.replaceChildren();return [element('div',undefined,'logbook-book-page',spread),element('div',undefined,'logbook-book-page',spread)];};
     if([8,9,10].includes(id)){
      const today=dateKey(new Date()),notes=readNotes(),days=[...new Set([today,...Object.keys(notes).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&typeof notes[k]==='string'&&notes[k])])].sort().reverse();
      pageSwipe(panel,spread,days.length,index=>{
@@ -141,18 +167,32 @@
       right.classList.add('logbook-note-page');title(right,'Encre du bord');
       const entry=element('textarea',undefined,'logbook-handwriting',right);entry.setAttribute('aria-label','Note du '+currentDay);entry.value=typeof all[currentDay]==='string'?all[currentDay]:'';
       entry.addEventListener('input',()=>{try{const saved=readNotes();saved[currentDay]=entry.value;root.localStorage.setItem(notesKey,JSON.stringify(saved));entry.setCustomValidity('');}catch(_){entry.setCustomValidity('Enregistrement local indisponible');entry.reportValidity();}});
-      const button=element('button',root.NauticCatalog?.text('logbookDictate')||'Dicter','logbook-dictate',right);button.type='button';button.id='logbookDictate';button.title=button.textContent;
+      const strip=element('div',undefined,'logbook-dictation-strip',right);
+      const button=element('button',root.NauticCatalog?.text('logbookDictate')||'Dicter','logbook-dictate',strip);button.type='button';button.id='logbookDictate';button.title=button.textContent;button.setAttribute('aria-pressed','false');
+      const write=element('button',root.NauticCatalog?.text('logbookKeyboard')||'Écrire','logbook-write',strip);write.type='button';write.id='logbookKeyboard';write.title=write.textContent;
+      const status=element('span','','logbook-dictation-status',strip);status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('data-no-i18n','');
+      // Both the quill and a direct tap on the paper allow keyboard editing.
+      // Switching to the keyboard cancels any in-flight recognition so a late
+      // transcription cannot overwrite a manual edit.
+      entry.addEventListener('focus',()=>cancelSpeech(right));
+      write.onpointerdown=e=>e.preventDefault();
+      write.onclick=()=>{cancelSpeech(right);entry.focus({preventScroll:true});};
       const quill=element('span',undefined,'logbook-writing-quill',right);quill.hidden=true;quill.setAttribute('aria-hidden','true');
       const mirror=element('div',undefined,'logbook-caret-mirror',right);mirror.setAttribute('aria-hidden','true');mirror.append(doc.createTextNode(''));const caret=element('span',undefined,'',mirror);
       const updateQuill=()=>followWriting(entry,quill,mirror,caret);
       for(const event of ['input','keyup','click','select','scroll'])entry.addEventListener(event,updateQuill);
       button.onpointerdown=e=>e.preventDefault();
       button.onclick=()=>{
-       if(!root.NauticAndroid?.logbookDictate){root.alert?.(root.NauticCatalog?.uiText('Dictée indisponible')||'Dictée indisponible');return;}
-       if(dictation)return;
-       const token=String(Date.now())+'-'+(++dictationSequence);
-       dictation={token,entry,button,start:entry.selectionStart,end:entry.selectionEnd,value:entry.value};button.disabled=true;entry.blur();
-       try{root.NauticAndroid.logbookDictate(token,root.NauticCatalog?.language?.()||'fr');}catch(_){receiveDictation(JSON.stringify({token,text:''}));}
+       if(dictation?.entry===entry){try{root.NauticAndroid?.logbookDictationStop?.(dictation.token);}catch(_){cancelSpeech();}return;}
+       if(dictation)cancelSpeech();
+       const token=String(Date.now())+'-'+(++dictationSequence),allowStandard=button.dataset.speechStandard==='true';
+       // A second, clearly labelled click is the only way to allow an
+       // Android recognizer that may use the Internet.
+       if(allowStandard&&root.confirm&&!root.confirm(speechText('Ce service vocal Android peut utiliser Internet. Continuer ?')))return;
+       dictation={token,entry,button,status,start:entry.selectionStart,end:entry.selectionEnd,value:entry.value};entry.blur();setSpeechState(dictation,'starting');
+       if(root.MutationObserver){const session=dictation,content=stage.parentElement;if(content){session.observer=new root.MutationObserver(()=>{if(dictation===session&&!entry.isConnected)cancelSpeech();});session.observer.observe(content,{childList:true,subtree:true});}}
+       try{if(!root.NauticAndroid?.logbookDictate)throw Error('unavailable');root.NauticAndroid.logbookDictate(token,root.NauticCatalog?.language?.()||'fr',allowStandard);}
+       catch(_){receiveDictation(JSON.stringify({token,state:'unavailable',text:''}));}
       };
       // The pen may overhang its page, but its nib follows the visible caret.
       if(entry.value)updateQuill();
@@ -209,7 +249,17 @@
   function front(p){p.z=Math.max(...layout.map(v=>v.z))+1;p.pile=false;}
   function capture(id){try{stage.setPointerCapture(id);}catch(_){}}
   function release(id){try{if(stage.hasPointerCapture(id))stage.releasePointerCapture(id);}catch(_){}}
+  // Android WebView may deliver the compatibility click after pointerup has
+  // already inserted a folio above the object. Consume only that opening
+  // gesture's click, never a new deliberate tap or keyboard activation.
+  stage.addEventListener('click',e=>{
+   if(!openingTap||e.detail===0)return;
+   const previous=openingTap;openingTap=null;
+   if(Date.now()>previous.until||Math.hypot(e.clientX-previous.x,e.clientY-previous.y)>16)return;
+   e.preventDefault();e.stopImmediatePropagation();
+  },true);
   stage.addEventListener('pointerdown',e=>{
+   openingTap=null;
    if(active){if(e.pointerId!==active.id){active.multi=true;e.preventDefault();}return;}
    const el=e.target.closest?.('.logbook-object');if(!el||e.button!==0||e.isPrimary===false)return;
    const p=layout.find(v=>v.id===Number(el.dataset.number));if(!p)return;
@@ -228,7 +278,11 @@
    active=null;release(e.pointerId);stage.classList.remove('logbook-interacting');a.el.classList.remove('logbook-dragging');
    if(cancel||a.multi||!a.moved||fixed.has(p.id))Object.assign(p,a.before);
    else{const r=stage.getBoundingClientRect();p.pile=pileZone((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);store(layout);}
-   paint();if(!cancel&&!a.multi&&!a.moved&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<6)(panelId===p.id?closePanel():open(p.id));
+   paint();
+   if(!cancel&&!a.multi&&!a.moved&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<6){
+    openingTap={x:e.clientX,y:e.clientY,until:Date.now()+700};
+    if(panelId===p.id)closePanel();else open(p.id);
+   }
   }
   stage.addEventListener('pointerup',e=>finish(e));stage.addEventListener('pointercancel',e=>finish(e,true));stage.addEventListener('lostpointercapture',e=>finish(e,true));
   for(const p of layout){

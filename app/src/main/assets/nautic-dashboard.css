@@ -1612,8 +1612,19 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 /* The quill follows the active writing line without intercepting touch or
    preventing natural page overhang. Dictation never focuses the editor. */
 #dialog.nautic-logbook-layout .logbook-book-page.logbook-note-page{position:relative;overflow:visible}
-#dialog.nautic-logbook-layout .logbook-dictate{align-self:flex-end;min-height:33px;padding:4px 8px;margin:0;color:#563821;background:#e8d1a499;border:1px solid #9a794b66;border-radius:4px;box-shadow:none;font:italic .92em Georgia,serif;z-index:2}
-#dialog.nautic-logbook-layout .logbook-dictate::before{content:"🎙 ";font-style:normal}
+/* Use the cabin's real brass bell and feather quill in place of modern
+   microphone/keyboard icons. The caption identifies each action. */
+#dialog.nautic-logbook-layout .logbook-dictation-strip button{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1 1 0;min-width:0;min-height:44px;padding:1px 2px;margin:0;color:#563821;background:transparent;border:0;border-radius:5px;box-shadow:none;font:italic .82em/1.1 Georgia,serif;text-align:center;white-space:normal;overflow-wrap:anywhere;z-index:2}
+#dialog.nautic-logbook-layout .logbook-dictation-strip button::before{content:"";display:block;width:clamp(28px,9vw,44px);aspect-ratio:1;flex:none;background-image:url('journal-instruments.webp');background-size:400% 400%;background-repeat:no-repeat;filter:drop-shadow(0 1px 1px #593b2855)}
+#dialog.nautic-logbook-layout .logbook-dictate::before{background-position:100% 66.6667%}
+#dialog.nautic-logbook-layout .logbook-write::before{background-position:0% 66.6667%}
+#dialog.nautic-logbook-layout .logbook-dictation-strip button:focus-visible{outline:2px solid #79502c;outline-offset:1px}
 #dialog.nautic-logbook-layout .logbook-writing-quill{position:absolute;z-index:3;pointer-events:none;width:clamp(54px,21vw,110px);aspect-ratio:1;transform:translate(-5%,-94%);background:url('journal-instruments.webp') 0% 66.6667%/400% 400% no-repeat}
 #dialog.nautic-logbook-layout .logbook-writing-quill[hidden]{display:none}
 #dialog.nautic-logbook-layout .logbook-caret-mirror{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;box-sizing:border-box;height:auto;min-height:0}
+
+/* Inline microphone strip, never a full-screen Android keyboard or dictaphone. */
+#dialog.nautic-logbook-layout .logbook-dictation-strip{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:3px;flex-shrink:0;min-width:0;margin-top:3px}
+#dialog.nautic-logbook-layout .logbook-dictate[aria-pressed="true"]{color:#8e230d;background:#f2d5a566;box-shadow:inset 0 0 0 1px #9c452966}
+#dialog.nautic-logbook-layout .logbook-dictation-status{flex:1 1 100%;min-width:0;color:#6b3b20;font:italic .76em/1.2 Georgia,serif;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;max-height:2.4em}
+#dialog.nautic-logbook-layout .logbook-dictation-status:empty{display:none}

@@ -58,6 +58,15 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  measure();
  function dragEvent(el,type,x,y,id=1){const e=new w.MouseEvent(type,{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y});Object.defineProperties(e,{pointerId:{value:id},isPrimary:{value:id===1},pointerType:{value:'touch'}});el.dispatchEvent(e);}
  function keyboard(el,key){el.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));}
+ // A WebView compatibility click may land on the newly opened parchment
+ // after pointerup if the originating object lies under it.
+ const compass=getItem(1);
+ dragEvent(compass,'pointerdown',240,330);dragEvent(compass,'pointerup',240,330);
+ let parchment=stage.querySelector('.logbook-parchment');assert.ok(parchment);
+ const tapClick=target=>target.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,detail:1,clientX:240,clientY:330}));
+ tapClick(parchment);assert.equal(stage.querySelector('.logbook-parchment'),parchment,'opening touch must not close the new folio');
+ dragEvent(parchment,'pointerdown',240,330);dragEvent(parchment,'pointerup',240,330);tapClick(parchment);
+ assert.equal(stage.querySelector('.logbook-parchment'),null,'a second deliberate tap still closes it');
  const item=getItem(2);
  item.getBoundingClientRect=()=>({left:80,top:265,width:60,height:60});
  const original=Number(item.style.getPropertyValue('--logbook-scale'));
@@ -101,24 +110,52 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  w.localStorage.setItem('cheersboat-journal-notes-v1',JSON.stringify({'2001-02-03':'Note ancienne','2001-02-02':'Note précédente'}));
  keyboard(getItem(8),'Enter');const book=stage.querySelector('.logbook-open-book');assert.ok(book);assert.ok(getItem(8).classList.contains('logbook-book-hidden'));
  const entry=book.querySelector('textarea');entry.value='Test local';entry.dispatchEvent(new w.Event('input'));
- // Dictation is a dedicated native prompt, not the software keyboard or postcard.
- let speechRequest;w.NauticAndroid={logbookDictate:(token,lang)=>{speechRequest={token,lang};}};
- entry.setSelectionRange(entry.value.length,entry.value.length);entry.focus();
- book.querySelector('#logbookDictate').click();assert.ok(speechRequest);assert.notEqual(d.activeElement,entry);
+ // Inline native microphone, with no keyboard and no Google activity.
+ let speechRequest,stopped=null,cancelled=null,consent=false;
+ w.NauticAndroid={logbookDictate:(token,lang,allowStandard)=>{speechRequest={token,lang,allowStandard};},logbookDictationStop:token=>{stopped=token;},logbookDictationCancel:token=>{cancelled=token;}};
+ w.confirm=()=>consent;
+ const dictate=book.querySelector('#logbookDictate'),write=book.querySelector('#logbookKeyboard'),speechStatus=book.querySelector('.logbook-dictation-status');
+ const reply=(state,text='')=>w.nauticLogbookDictated(JSON.stringify({token:speechRequest.token,state,text}));
+ assert.ok(write);assert.equal(write.textContent,'Écrire');assert.notEqual(d.activeElement,entry,'opening the book does not summon the keyboard');
+ entry.setSelectionRange(entry.value.length,entry.value.length);write.click();assert.equal(d.activeElement,entry,'quill gives explicit access to the keyboard');
+ dictate.click();assert.ok(speechRequest);assert.equal(speechRequest.allowStandard,false);assert.notEqual(d.activeElement,entry);
+ assert.equal(dictate.getAttribute('aria-pressed'),'true');
+ assert.equal(reply('listening'),true);assert.ok(speechStatus.textContent.includes('écoute'));
+ assert.equal(reply('partial','pas encore validé'),true);assert.equal(speechStatus.textContent,'pas encore validé');assert.equal(entry.value,'Test local','partials must never modify the saved note');
+ dictate.click();assert.equal(stopped,speechRequest.token);
+ assert.equal(reply('processing'),true);assert.equal(dictate.disabled,true);
  assert.equal(w.nauticLogbookDictated(JSON.stringify({token:'stale',text:'wrong'})),false);
- assert.equal(w.nauticLogbookDictated(JSON.stringify({token:speechRequest.token,text:'dictée'})),true);
+ assert.equal(reply('result','dictée'),true);
  assert.equal(entry.value,'Test local dictée');assert.notEqual(d.activeElement,entry);
- assert.equal(book.querySelector('#logbookDictate').disabled,false);
+ assert.equal(dictate.disabled,false);assert.equal(dictate.getAttribute('aria-pressed'),'false');
  assert.equal(Object.values(JSON.parse(w.localStorage.getItem('cheersboat-journal-notes-v1'))).includes('Test local dictée'),true);
+ // The quill remains accessible during recognition; switching to manual
+ // writing rejects both a pending partial and a subsequent final callback.
+ dictate.click();reply('partial','brouillon ignoré');const interrupted=speechRequest.token;
+ write.click();assert.equal(cancelled,interrupted);assert.equal(d.activeElement,entry);
+ assert.equal(reply('result','ne pas insérer'),false);assert.equal(entry.value,'Test local dictée');
+ assert.equal(dictate.getAttribute('aria-pressed'),'false');
+ // Directly tapping the note is a second way to return to the keyboard.
+ dictate.click();const tapped=speechRequest.token;entry.focus();assert.equal(cancelled,tapped);assert.equal(d.activeElement,entry);
  entry.value='Test local';entry.dispatchEvent(new w.Event('input'));
  assert.ok(book.querySelector('.logbook-writing-quill'));
- delete w.NauticAndroid;
+ // An unavailable offline engine must not switch to a network-capable service
+ // before the user chooses the labelled fallback and explicitly confirms.
+ dictate.click();assert.equal(speechRequest.allowStandard,false);reply('local-unavailable');
+ assert.equal(dictate.textContent,'Service Android');assert.match(speechStatus.textContent,/Internet/);
+ const unavailableToken=speechRequest.token;dictate.click();assert.equal(speechRequest.token,unavailableToken,'declining consent never starts the standard recognition service');
+ consent=true;dictate.click();assert.equal(speechRequest.allowStandard,true);assert.notEqual(speechRequest.token,unavailableToken);reply('no-match');
+ assert.equal(entry.value,'Test local');assert.equal(dictate.disabled,false);
+ // Repeated dictation starts locally again; turn-page cancellation must reject
+ // delayed results, so no transcription spills into a different diary date.
+ dictate.click();assert.equal(speechRequest.allowStandard,false);const abandonedToken=speechRequest.token;
 
  assert.ok(book.classList.contains('logbook-history-book'));assert.ok(get('dialog').classList.contains('logbook-history-open'));
  assert.equal(book.querySelector('.logbook-date-leaf'),null,'no visible navigation buttons');
  assert.equal(book.dataset.page,'0');
  function turnPage(el,from,to,y=160){dragEvent(el,'pointerdown',from,y);dragEvent(el,'pointermove',to,y);dragEvent(el,'pointerup',to,y);}
  turnPage(book.querySelector('.logbook-book-page'),320,120);
+ assert.equal(cancelled,abandonedToken);assert.equal(w.nauticLogbookDictated(JSON.stringify({token:abandonedToken,state:'result',text:'wrong day'})),false);delete w.NauticAndroid;
  assert.equal(book.dataset.page,'1');assert.equal(book.querySelector('textarea').value,'Note ancienne');
  const older=book.querySelector('textarea');older.value='Note ancienne modifiée';older.dispatchEvent(new w.Event('input'));
  turnPage(book,320,120);assert.equal(book.dataset.page,'2');assert.equal(book.querySelector('textarea').value,'Note précédente');
@@ -156,6 +193,9 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  get('postcardScenarioBack').click();assert.ok(get('postcardVideoArchive').textContent.includes('Briare'));
  get('postcardVideoBack').click();assert.equal(stage.querySelector('.logbook-folio'),null);
  delete w.NauticAndroid;
+ const speechJava=fs.readFileSync('app/src/main/java/fr/nautic/test/LogbookSpeechController.java','utf8'),activity=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');
+ assert.match(speechJava,/SpeechRecognizer\.createOnDeviceSpeechRecognizer/);assert.match(speechJava,/SpeechRecognizer\.createSpeechRecognizer/);assert.match(speechJava,/EXTRA_PREFER_OFFLINE,true/);
+ assert.match(speechJava,/void pause\(\).*finish\("cancelled",""\)/);assert.match(activity,/logbookSpeech\.start\(token,language,allowStandard\)/);assert.doesNotMatch(activity,/startActivityForResult\(intent,LOGBOOK_DICTATION\)/);
  const css=fs.readFileSync(assets+'nautic-dashboard.css','utf8');assert.match(css,/logbook-history-book\{[^}]*inset:0;[^}]*background:#352319 url\('journal-history.webp'\) center\/100% 100%/);assert.match(css,/html\.nautic-screen-insets #dialog\.nautic-logbook-layout\s*\{[^}]*max-height:none!important/);
  assert.ok(!fs.readFileSync(assets+'style.css','utf8').includes('.logbook-object::after{content:attr(data-number)'));
 

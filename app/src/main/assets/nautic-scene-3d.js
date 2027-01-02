@@ -234,8 +234,12 @@
    if((!s.master||!s.values.terrain)&&engine.getSource(dem)&&engine.getTerrain?.()?.source!==dem)safe(()=>engine.removeSource(dem));
    if(engine.setSky){const sky=s.enabled('atmosphere')?{'sky-color':'#326d93','horizon-color':'#b9d1db','fog-color':'#a0b7bc','sky-horizon-blend':.65,'horizon-fog-blend':levels.atmosphere/100,'fog-ground-blend':levels.atmosphere/100,'atmosphere-blend':.5}:original.sky;
     const sig=JSON.stringify(sky);if(sig!==original.skySig){safe(()=>engine.setSky(sky));original.skySig=sig;}}
-   if(s.enabled('vegetation')){addLayer('vegetation',green,'fill',{'fill-color':'#477b43','fill-opacity':.22},{filter:['in',['coalesce',['get','class'],''],['literal',['wood','forest','grass','park','scrub']]]});addLayer('banks',water,'line',{'line-color':'#748d65','line-width':['interpolate',['linear'],['zoom'],11,.5,16,2],'line-opacity':.65});}
-   visible(layerId('vegetation'),s.enabled('vegetation'));visible(layerId('banks'),s.enabled('vegetation'));
+   // Natural vegetation is already in the satellite image. Only the optional
+   // bank outline, not painted land polygons, belongs above the photograph.
+   const vegetation=s.enabled('vegetation'),paintVegetation=vegetation&&!satelliteViews.has(engine);
+   if(paintVegetation)addLayer('vegetation',green,'fill',{'fill-color':'#477b43','fill-opacity':.22},{filter:['in',['coalesce',['get','class'],''],['literal',['wood','forest','grass','park','scrub']]]});
+   if(vegetation)addLayer('banks',water,'line',{'line-color':'#748d65','line-width':['interpolate',['linear'],['zoom'],11,.5,16,2],'line-opacity':.65});
+   visible(layerId('vegetation'),paintVegetation);visible(layerId('banks'),vegetation);
    const animatedWater=s.enabled('water')&&!root.nauticWaterOnly?.waterActive?.();
    if(animatedWater&&water){if(!engine.hasImage?.(texture))safe(()=>engine.addImage(texture,image()));addLayer('water',water,'fill',{'fill-pattern':texture,'fill-opacity':levels.water/100});if(engine.getLayer(layerId('water')))safe(()=>engine.setPaintProperty(layerId('water'),'fill-opacity',levels.water/100));if(!waterTimer)waterTimer=setInterval(waterTick,250);}
    else{clearInterval(waterTimer);waterTimer=0;}visible(layerId('water'),animatedWater);

@@ -219,7 +219,13 @@
       const p=x.p,m=p.cargo3D,f=m.family||'cargo',spec=MODELS[f],g=geometry(s,gl,x.asset)||geometry(s,gl,spec.low);
       if(!g)continue;
       const o=mercator.fromLngLat([p.lon,p.lat],0),worldX=o.x+Math.round(center-o.x);gl.bindVertexArray(g.vao);
-      gl.uniformMatrix4fv(s.uniforms.mvp,false,x.screen?raceMatrix(x.screen,m,x.span):mul(matrix,modelMatrix(o,illustrationCourse(p),m.length,m.beam,worldX,x.scale??1,f)));
+      // A GPS hull is anchored to a geographic course, not to the camera.
+      // Use the live bearing on each GL frame, including an orbit whose
+      // marker coordinates have not yet been refreshed. Unknown course remains
+      // explicitly unknown in the data; only the illustration uses 45° north-east.
+      const cameraBearing=p.ownGps&&x.screen?map.getBearing?.():null;
+      const screen=Number.isFinite(cameraBearing)?{...x.screen,angle:illustrationCourse(p)-cameraBearing,pitch:map.getPitch?.()??x.screen.pitch}:x.screen;
+      gl.uniformMatrix4fv(s.uniforms.mvp,false,screen?raceMatrix(screen,m,x.span):mul(matrix,modelMatrix(o,illustrationCourse(p),m.length,m.beam,worldX,x.scale??1,f)));
       gl.uniform3fv(s.uniforms.ais,rgb(p.color));gl.uniform3f(s.uniforms.inverseScale,spec.beam/m.beam,1/heightFactor(m),spec.length/m.length);
       const scene=root.NauticScene3D,sun=scene?.modelSun?scene.modelSun(p.lat,p.lon,illustrationCourse(p)):scene?.enabled('sun')?scene.sunVector(new Date(),p.lat,p.lon,illustrationCourse(p)):null;gl.uniform3fv(s.uniforms.sunDirection,sun?.direction||[-.4,.85,.35]);gl.uniform1f(s.uniforms.sunIntensity,sun?.intensity??1);gl.uniform1f(s.uniforms.nightGlow,sun?.glow??0);
       gl.uniform1f(s.uniforms.opacity,clamp(m.opacity??1,p.ghost?.04:.4,1));gl.drawArrays(gl.TRIANGLES,0,g.count);drawn.push(x);

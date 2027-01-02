@@ -28,7 +28,7 @@ final class PhoneVoiceController {
  private final Status statusListener;
  private final Handler handler=new Handler(Looper.getMainLooper());
  private SpeechRecognizer recognizer;
- private boolean resumed,focused,listening,terminal;
+ private boolean resumed,focused,listening,terminal,exclusive;
  private long lastCommand;
  private int generation,errors;
  private volatile String status="Commandes vocales désactivées";
@@ -43,7 +43,7 @@ final class PhoneVoiceController {
  private boolean available(){try{return Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(host);}catch(RuntimeException ignored){return false;}}
  private boolean permitted(){return host.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;}
  private boolean active(){
-  if(!resumed||!focused||host.isFinishing()||host.isDestroyed()||!enabled(host)||!permitted())return false;
+  if(exclusive||!resumed||!focused||host.isFinishing()||host.isDestroyed()||!enabled(host)||!permitted())return false;
   KeyguardManager lock=host.getSystemService(KeyguardManager.class);
   return lock==null||!lock.isDeviceLocked();
  }
@@ -76,6 +76,13 @@ final class PhoneVoiceController {
   focused=hasFocus;
   if(!hasFocus){stop();if(enabled(host))publish("Écoute suspendue");}
   else if(active()&&!terminal&&!listening)schedule(500);
+ }
+ // Hand the microphone to a user-initiated journal dictation without
+ // disabling or changing the saved telephone voice-command preference.
+ void exclusive(boolean held){
+  if(exclusive==held)return;exclusive=held;
+  if(held){stop();if(enabled(host))publish("Écoute suspendue");}
+  else if(active()&&!terminal){publish("Commandes vocales activées");schedule(650);}
  }
  void pause(){resumed=false;stop();if(enabled(host))publish("Écoute suspendue");}
  void close(){resumed=false;stop();}

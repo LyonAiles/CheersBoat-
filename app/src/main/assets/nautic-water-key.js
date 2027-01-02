@@ -90,8 +90,9 @@
  const clampPercent=value=>Math.max(0,Math.min(100,Math.round(Number(value)||0)));
  const getTransparency=(kind='water')=>{if(!groups[kind])return 0;const v=root.localStorage.getItem(groups[kind].setting);return v===null?(kind==='water'?(root.localStorage.getItem(LEGACY)==='true'?50:60):0):clampPercent(v);};
  let attached=null,host=null,saved=[],filter=null,matrices={},changing=false,solarAlpha=0,shadowMatrices={},shadowChannels={},overview=false;
- let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map(),imageMode=false,waterWasActive=false;
- const imageLayer=l=>['nautic-raster-chart','nautic-satellite','nautic-satellite-ign'].includes(l.id);
+ let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map(),imageMode=false,satelliteMode=false,waterWasActive=false;
+ const satelliteLayer=l=>['nautic-satellite','nautic-satellite-ign'].includes(l.id);
+ const imageLayer=l=>l.id==='nautic-raster-chart'||satelliteLayer(l);
  const storageKey=id=>'nautic-map-palette-colors-'+id;
  function defaults(id){return id==='dark'?{'#0c0c0c':30}:{};}
  function values(id=paletteId){try{return {...defaults(id),...(JSON.parse(root.localStorage.getItem(storageKey(id))||'{}')||{})};}catch(_){return defaults(id);}}
@@ -147,6 +148,10 @@
   changing=true;
   try{
    for(const k of kinds){
+    // The survey photograph already shows vegetation. An artificial green
+    // colour key over it obscures the actual shore, even at partial opacity.
+    // Keep the user's stored vector/raster-chart preference for other views.
+    if(satelliteMode&&k==='green')continue;
     if(!getTransparency(k)||saved.some(s=>s.kind===k))continue;
     const layers=attached.getStyle()?.layers||[],rasterIndex=imageMode?layers.reduce((last,l,i)=>imageLayer(l)?i:last,-1):-1;
     const priority={light:0,green:1,water:2},maskPrefix='nautic-'+k+'-image-mask-';
@@ -176,8 +181,8 @@
   }catch(_){restore();return false;}finally{changing=false;}
  }
  root.nauticWaterOnly={
-  attach(map,mapHost,id='liberty',world=false){if(attached===map)return apply();solarAlpha=0;if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;overview=world===true;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));imageMode=originalLayers.some(imageLayer);colorRows=imageMode?[]:paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
-  detach(map){if(attached!==map)return;if(saved.length)restore();restoreCustom();attached=null;host=null;paletteId=null;overview=false;imageMode=false;originalLayers=[];colorRows=[];notifyPalette();},
+  attach(map,mapHost,id='liberty',world=false){if(attached===map)return apply();solarAlpha=0;if(saved.length)restore();restoreCustom();attached=map;host=mapHost;paletteId=id;overview=world===true;originalLayers=JSON.parse(JSON.stringify(map.getStyle()?.layers||[]));imageMode=originalLayers.some(imageLayer);satelliteMode=originalLayers.some(satelliteLayer);colorRows=imageMode?[]:paletteEntries(originalLayers);repaintColors();const result=apply();notifyPalette();return result;},
+  detach(map){if(attached!==map)return;if(saved.length)restore();restoreCustom();attached=null;host=null;paletteId=null;overview=false;imageMode=false;satelliteMode=false;originalLayers=[];colorRows=[];notifyPalette();},
   paletteColors(id){return id===paletteId?colorRows.map(c=>({...c,percent:clampPercent(values(id)[c.key])})):[];},
   setColorTransparency(id,key,value){if(id!==paletteId||!colorRows.some(c=>c.key===key))return false;const v=values(id),percent=clampPercent(value);if(percent||Object.prototype.hasOwnProperty.call(defaults(id),key))v[key]=percent;else delete v[key];root.localStorage.setItem(storageKey(id),JSON.stringify(v));updatePalette();return true;},
   resetColors(id){if(id!==paletteId)return false;root.localStorage.removeItem(storageKey(id));updatePalette();notifyPalette();return true;},

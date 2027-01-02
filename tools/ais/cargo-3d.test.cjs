@@ -164,6 +164,13 @@ window.NauticCargo3D.updateOwn(ownMap,own);
 assert.equal(ownSvg.style.opacity,'','keep GPS fallback until successful draw');
 ownLayer.render(gl,{defaultProjectionData:{mainMatrix:I}});assert.equal(ownSvg.style.opacity,'0');
 window.NauticCargo3D.update(ownMap,[]);ownLayer.render(gl,{defaultProjectionData:{mainMatrix:I}});
+// Even a cached screen candidate must be rendered from the current viewpoint.
+let currentBearing=0,displayMatrix;ownMap.getBearing=()=>currentBearing;ownMap.getPitch=()=>70;
+gl.uniformMatrix4fv=(_loc,_transpose,m)=>{displayMatrix=Array.from(m);};
+window.NauticCargo3D.updateOwn(ownMap,{...own,screen:{x:150,y:300,width:300,height:600,angle:45,pitch:70}});
+const matrices=[];for(const b of [0,90,180,270,360]){currentBearing=b;ownLayer.render(gl,{defaultProjectionData:{mainMatrix:I}});matrices.push(displayMatrix);const expected=C.raceMatrix({x:150,y:300,width:300,height:600,angle:45-b,pitch:70},ownModel,48);assert.ok(displayMatrix.every((v,i)=>Math.abs(v-expected[i])<1e-6));}
+assert.notDeepEqual(matrices[0],matrices[1],'the hull shows another side after a camera quarter-turn');
+assert.ok(matrices[0].every((v,i)=>Math.abs(v-matrices[4][i])<1e-6),'same orientation after a full camera turn');
 assert.equal(ownSvg.style.opacity,'0','empty AIS reception does not remove own boat');
 window.NauticCargo3D.updateOwn(ownMap,null);assert.equal(ownSvg.style.opacity,'','invalidated GPS restores the fallback');
 ownLayer.onRemove(ownMap,gl);
@@ -180,6 +187,10 @@ vm.createContext(context);vm.runInContext(ownCode+'\npositionBoat();',context);
 assert.equal(boat.hidden,false);assert.equal(updates[0].screen.x,150);assert.equal(updates[0].screen.y,400);assert.equal(updates[0].screen.angle,30);
 assert.equal(updates[0].p.cargo3D.length,13.4);
 context.heading=null;vm.runInContext('positionBoat()',context);assert.equal(updates.at(-1).p.hullCourse,null);
+assert.equal(updates.at(-1).screen.angle,25,'unknown course uses a fixed geographic illustration, not a viewport angle');
+for(const bearing of [110,200,290,380]){engine.getBearing=()=>bearing;vm.runInContext('positionBoat()',context);assert.equal(updates.at(-1).screen.angle,45-bearing);assert.equal(updates.at(-1).p.hullCourse,null);}
+context.heading=50;engine.getBearing=()=>110;vm.runInContext('positionBoat()',context);assert.equal(updates.at(-1).screen.angle,-60,'known heading is independent of camera bearing');
+engine.getBearing=()=>20;
 context.latest={...fix,t:Date.now()-40000};vm.runInContext('positionBoat()',context);assert.equal(boat.hidden,true);assert.equal(updates.at(-1),null);
 console.log('PASS actual GPS display bridge, stationary/unknown heading, stale-fix invalidation');
 

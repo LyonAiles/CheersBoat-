@@ -113,13 +113,16 @@ try{
   assert.equal(JSON.stringify(raster.getLayer(lakeId).filter),JSON.stringify(['==',['get','class'],'lake']));
   assert.equal(raster.getLayer('land').paint['fill-color'],'#304050');assert.equal(raster.getLayer('lake').paint['fill-color'],'#304050');
   api.setTransparency(30,'green');api.setTransparency(40,'light');
-  assert.equal(raster.getLayer('nautic-green-image-mask-forest').paint['fill-color'],C.groups.green.key);
+  const aerial=imageId.startsWith('nautic-satellite');
+  assert.equal(api.getTransparency('green'),30,'keep saved setting even on aerial imagery');
+  if(aerial)assert.equal(raster.getLayer('nautic-green-image-mask-forest'),undefined,'no artificial vegetation over either satellite provider');
+  else assert.equal(raster.getLayer('nautic-green-image-mask-forest').paint['fill-color'],C.groups.green.key);
   assert.equal(raster.getLayer('nautic-light-image-mask-residential').paint['fill-color'],C.groups.light.key);
-  api.setSolarShadow(.35);assert.ok(w.document.querySelector('feColorMatrix[result="greenNightMask"]'));assert.ok(w.document.querySelector('feColorMatrix[result="lightNightMask"]'));api.setSolarShadow(0);
+  api.setSolarShadow(.35);assert.equal(!!w.document.querySelector('feColorMatrix[result="greenNightMask"]'),!aerial);assert.ok(w.document.querySelector('feColorMatrix[result="lightNightMask"]'));api.setSolarShadow(0);
   const stack=imageLayers.map(l=>l.id);
   assert.ok(stack.indexOf(imageId)<stack.indexOf('nautic-light-image-mask-residential'));
-  assert.ok(stack.indexOf('nautic-light-image-mask-residential')<stack.indexOf('nautic-green-image-mask-forest'));
-  assert.ok(stack.indexOf('nautic-green-image-mask-forest')<stack.indexOf(lakeId));
+  if(!aerial){assert.ok(stack.indexOf('nautic-light-image-mask-residential')<stack.indexOf('nautic-green-image-mask-forest'));assert.ok(stack.indexOf('nautic-green-image-mask-forest')<stack.indexOf(lakeId));}
+  else {assert.ok(stack.indexOf('nautic-light-image-mask-residential')<stack.indexOf(lakeId));api.detach(raster);api.attach(raster,host,'dark');assert.equal(raster.getLayer('nautic-green-image-mask-forest'),undefined,'saved green preference must not draw after style reload');}
   api.setTransparency(0,'green');api.setTransparency(0,'light');
 
   api.setOverview(true);assert.ok(!raster.getLayer(lakeId));assert.equal(api.getTransparency(),90);api.setOverview(false);assert.ok(raster.getLayer(lakeId));

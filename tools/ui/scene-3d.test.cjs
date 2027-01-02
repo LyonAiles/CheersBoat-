@@ -66,6 +66,8 @@ const code=fs.readFileSync('app/src/main/assets/nautic-scene-3d.js','utf8'),core
   assert.equal(d.getElementById('nauticSatelliteControls').hidden,false);
   assert.ok(base.findIndex(l=>l.id==='nautic-scene-buildings')>base.findIndex(l=>l.id==='nautic-satellite'));
   assert.ok(base.findIndex(l=>l.id==='nautic-scene-buildings')<base.findIndex(l=>l.id==='nautic-route'));
+  assert.equal(sat.getLayer('nautic-scene-vegetation'),undefined,'satellite uses actual vegetation, not a vector fill');
+  assert.ok(sat.getLayer('nautic-scene-banks'),'optional shoreline remains available');
   const adjust=(id,value)=>{const input=d.getElementById('nauticSatellite'+id);input.value=value;input.oninput();};
   adjust('Brightness',25);adjust('Contrast',-40);adjust('Saturation',50);adjust('Opacity',65);
   const paint=sat.getLayer('nautic-satellite').paint;

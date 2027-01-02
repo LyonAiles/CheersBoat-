@@ -1689,7 +1689,7 @@
     const m=p.cargo3D,mpp=40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**zoom);
     const span=Math.max(minSpan,cargo.raceSpan(m,zoom,mpp));
     const next=Number.isFinite(azimuth)?M.advance(p,azimuth,Math.max(20,mpp*4)):null,b2=next?vector.project([next.lon,next.lat]):null;
-    const angle=b2&&Math.hypot(b2.x-q.x,b2.y-q.y)>.1?Math.atan2(b2.x-q.x,-(b2.y-q.y))*180/Math.PI:45;
+    const angle=b2&&Math.hypot(b2.x-q.x,b2.y-q.y)>.1?Math.atan2(b2.x-q.x,-(b2.y-q.y))*180/Math.PI:cargo.illustrationCourse(p)-bearing;
     cargoCandidates.push({p,svg,distance:display.distance,span,screen:{x:q.x,y:q.y,width:host.clientWidth||bounds?.width,height:host.clientHeight||bounds?.height,angle,pitch:vector.getPitch()}});
     el.style.width=Math.max(28,Math.min(220,span+8))+'px';el.style.height=Math.max(32,Math.min(220,span+8))+'px';
    }else if((!flight||orbit)&&!underCompass&&svg&&!p.raceSailboat&&cargo?.eligible(p)&&(vector.getProjection?.()?.type!=='globe'||zoom>=6)){
@@ -1857,7 +1857,7 @@
     let profile={};try{profile=JSON.parse(localStorage.getItem('nautic-community-profile')||'{}')||{};}catch(_){}
     const m=cargo.ownDescriptor(profile),r=host.getBoundingClientRect(),w=wrap.getBoundingClientRect(),x=q.x+w.left-r.left,y=q.y+w.top-r.top;
     const mpp=40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**z),span=cargo.screenSpan(m,z,mpp,48);
-    const displayHeading=p.displayHeading??heading,angle=Number.isFinite(displayHeading)?displayHeading-bearing:45;
+    const displayHeading=p.displayHeading??heading,angle=cargo.illustrationCourse({hullCourse:displayHeading})-bearing;
     if(x>=0&&y>=0&&x<=host.clientWidth&&y<=host.clientHeight){
      key=[x,y,angle,pitch,z,host.clientWidth,host.clientHeight,p.lat,p.lon,m.length,m.beam].map(v=>Math.round(v*1e7)/1e7).join('|');
      candidate={p:{id:'local-gps-own-vessel',ownGps:true,lat:p.lat,lon:p.lon,hullCourse:Number.isFinite(displayHeading)?displayHeading:null,color:'#8ef6ff',cargo3D:m},svg,distance:0,span,screen:{x,y,width:host.clientWidth,height:host.clientHeight,angle,pitch}};

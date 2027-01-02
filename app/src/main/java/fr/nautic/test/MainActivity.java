@@ -42,11 +42,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
 public class MainActivity extends Activity {
- private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, LOGBOOK_DICTATION=206, GPS=100, CAMERA=101, CALLS=103, FAVORITE_CALL=104, CONTACT_CALL=105;
- private String captureToMove,logbookDictationToken;
+ private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, GPS=100, CAMERA=101, CALLS=103, FAVORITE_CALL=104, CONTACT_CALL=105;
+ private String captureToMove;
  private WebView web;
  private boolean phoneObserverAttached,phoneActivityResumed;
  private PhoneVoiceController phoneVoice;
+ private LogbookSpeechController logbookSpeech;
  private CallTouchGuard callTouchGuard;
  private void voiceState(boolean enabled,String status){
   if(web==null||isDestroyed())return;
@@ -253,12 +254,16 @@ public class MainActivity extends Activity {
  private MapResourceCache chartResourceCache;
  private android.content.BroadcastReceiver trematageReceiver;
  @Override protected void onStart(){super.onStart();trematageReceiver=TrematageAlerts.attach(this);}
- @Override protected void onPause(){updates.pause();if(callTouchGuard!=null)callTouchGuard.pause();if(phoneVoice!=null)phoneVoice.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);DailyWaterSampler.paused();ResourceMonitor.foreground(this,false);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
+ @Override protected void onPause(){updates.pause();if(callTouchGuard!=null)callTouchGuard.pause();if(phoneVoice!=null)phoneVoice.pause();if(logbookSpeech!=null)logbookSpeech.pause();if(raceCommentary!=null)raceCommentary.stop();phoneActivityResumed=false;NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();WatchService.background(this,sonarPhone);DailyWaterSampler.paused();ResourceMonitor.foreground(this,false);js("nauticAISForeground","false");js("nauticTidalForeground","false");mapManipulating=false;dashboardVisible=false;if(dashboardCameras!=null)dashboardCameras.suspend();js("nauticWaterForeground","false");super.onPause();}
  @Override protected void onStop(){dashboardVisible=false;if(trematageReceiver!=null){unregisterReceiver(trematageReceiver);trematageReceiver=null;}super.onStop();}
  @Override public void onCreate(Bundle state){
   startupActivityAt=android.os.SystemClock.elapsedRealtime();
   super.onCreate(state);
   phoneVoice=new PhoneVoiceController(this,this::voiceCrewCall,this::voiceState);
+  logbookSpeech=new LogbookSpeechController(this,(token,status,text)->{
+   if(web==null||isDestroyed())return;
+   try{js("nauticLogbookDictated",new JSONObject().put("token",token).put("state",status).put("text",text).toString());}catch(Exception ignored){}
+  },held->{if(phoneVoice!=null)phoneVoice.exclusive(held);});
   callTouchGuard=new CallTouchGuard(this,event->super.dispatchTouchEvent(event));
   WatchService.clearLegacyAlerts(this);
   SavScreenshot.prune(this);
@@ -891,19 +896,13 @@ public class MainActivity extends Activity {
    try{Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);startActivityForResult(intent,205);}
    catch(Exception e){toast(NauticLanguage.text(MainActivity.this,"Dictée indisponible"));}
   });}
-  @JavascriptInterface public void logbookDictate(String token,String language){runOnUiThread(()->{
-   if(token==null||token.length()>100||logbookDictationToken!=null)return;
-   logbookDictationToken=token;
-   try{
-    android.view.View focus=getCurrentFocus();
-    if(focus!=null)((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(focus.getWindowToken(),0);
-    Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-    intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-    intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-    if(language!=null&&language.matches("fr|en|nl|it|es|de"))intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,language);
-    startActivityForResult(intent,LOGBOOK_DICTATION);
-   }catch(Exception e){finishLogbookDictation("");toast(NauticLanguage.text(MainActivity.this,"Dictée indisponible"));}
+  @JavascriptInterface public void logbookDictate(String token,String language,boolean allowStandard){runOnUiThread(()->{
+   if(logbookSpeech==null)return;
+   try{android.view.View focus=getCurrentFocus();if(focus!=null)((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(focus.getWindowToken(),0);}catch(RuntimeException ignored){}
+   logbookSpeech.start(token,language,allowStandard);
   });}
+  @JavascriptInterface public void logbookDictationStop(String token){runOnUiThread(()->{if(logbookSpeech!=null)logbookSpeech.stop(token);});}
+  @JavascriptInterface public void logbookDictationCancel(String token){runOnUiThread(()->{if(logbookSpeech!=null)logbookSpeech.cancel(token);});}
   @JavascriptInterface public String postcardSamplePhoto(String path){
    if(!"bateau.jpg".equals(path)&&!"mon-bateau/img/rencontre-au-port.jpg".equals(path))return "";
    try(InputStream in=getAssets().open(path)){Bitmap b=BitmapFactory.decodeStream(in);if(b==null)return "";int w=b.getWidth(),h=b.getHeight();float scale=Math.min(1f,360f/Math.max(w,h));Bitmap thumb=Bitmap.createScaledBitmap(b,Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),true);if(thumb!=b)b.recycle();ByteArrayOutputStream out=new ByteArrayOutputStream();thumb.compress(Bitmap.CompressFormat.JPEG,80,out);thumb.recycle();return "data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);}catch(Exception e){return "";}
@@ -1166,7 +1165,7 @@ public class MainActivity extends Activity {
   super.onResume();if(callTouchGuard!=null)callTouchGuard.resume();ResourceMonitor.foreground(this,true);phoneActivityResumed=true;NauticInCallService.dashboardForeground(phoneObserverAttached);if(deviceCompass==null)deviceCompass=new DeviceCompass(this,sample->js("nauticDeviceHeading",sample));deviceCompass.start();DailyWaterSampler.foreground(this,sonarPhone);WatchService.foreground(this);WaterDailyReceiver.cancelLegacy(this);js("nauticAISForeground","true");js("nauticTidalForeground","true");js("nauticWatchReplay",WatchService.prefs(this).getString("events","[]"));if(sonarPhone!=null){sonarPhone.snapshot();sonarPhone.start();}dashboardVisible=true;js("nauticWaterForeground","true");
   if(dashboardCameras!=null)dashboardCameras.resume();
   js("nauticDashboardResume","");js("nauticPhoneRoleRefresh","");refreshDashboardPhone();
-  updates.resume();if(phoneVoice!=null)phoneVoice.resume();
+  updates.resume();if(phoneVoice!=null)phoneVoice.resume();if(logbookSpeech!=null)logbookSpeech.resume();
   String saved=getSharedPreferences("nautic_settings",MODE_PRIVATE).getString("nautic-v04","");
   if(!saved.isEmpty())js("nauticCameraAddressSync",saved);
  }
@@ -1230,17 +1229,8 @@ public class MainActivity extends Activity {
   boolean moved=source.delete();
   toast(moved?"Capture déplacée":"Capture copiée · original conservé");
  }
- private void finishLogbookDictation(String text){
-  String token=logbookDictationToken;logbookDictationToken=null;
-  if(token==null||isDestroyed()||web==null)return;
-  try{js("nauticLogbookDictated",new JSONObject().put("token",token).put("text",text==null?"":text).toString());}catch(Exception ignored){}
- }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
-  if(request==LOGBOOK_DICTATION){
-   String text="";if(result==RESULT_OK&&data!=null){java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty())text=words.get(0);}
-   finishLogbookDictation(text);return;
-  }
   if(request==205){if(result==RESULT_OK&&data!=null){java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty())js("nauticPostcardDictated",words.get(0));}return;}
   if(request==BROWSE_CAPTURES){
    if(result==RESULT_OK&&data!=null&&data.getData()!=null){
@@ -1286,6 +1276,7 @@ public class MainActivity extends Activity {
  }
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
   super.onRequestPermissionsResult(code,permissions,results);
+  if(code==LogbookSpeechController.MICROPHONE_PERMISSION&&logbookSpeech!=null){logbookSpeech.permissionResult(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED);return;}
   if(code==PhoneVoiceController.MICROPHONE_PERMISSION&&phoneVoice!=null){phoneVoice.permissionResult(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED);return;}
   if(code==GPS&&web!=null)web.reload();
   if(code==FAVORITE_CALL){
@@ -1302,9 +1293,9 @@ public class MainActivity extends Activity {
     r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
  }
  @Override public void onBackPressed(){if(dashboardCameras!=null&&dashboardCameras.dismissPlayback())return;if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){if(callTouchGuard!=null)callTouchGuard.pause();if(phoneVoice!=null)phoneVoice.close();if(postcardReplayCache!=null)postcardReplayCache.close();if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(!WatchService.running())DualWifiSonar.release();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){if(callTouchGuard!=null)callTouchGuard.pause();if(logbookSpeech!=null)logbookSpeech.close();if(phoneVoice!=null)phoneVoice.close();if(postcardReplayCache!=null)postcardReplayCache.close();if(raceCommentary!=null)raceCommentary.stop();if(phoneObserverAttached)NauticInCallService.unsubscribe(phoneObserver);if(phoneActivityResumed)NauticInCallService.dashboardForeground(false);if(deviceCompass!=null)deviceCompass.stop();AisMovementSound.stop();if(sonarPhone!=null&&!WatchService.owns(sonarPhone))sonarPhone.stop();if(!WatchService.running())DualWifiSonar.release();if(batteryReceiver!=null)unregisterReceiver(batteryReceiver);if(interactionTone!=null){interactionTone.release();interactionTone=null;}if(notesPad!=null)notesPad.destroy();dashboardCommands.shutdown();if(dashboardCameras!=null)dashboardCameras.close();if(pendingCamera!=null)pendingCamera.deny();if(web!=null)web.destroy();super.onDestroy();}
  @Override public void onWindowFocusChanged(boolean hasFocus){
-  super.onWindowFocusChanged(hasFocus);if(phoneVoice!=null)phoneVoice.focus(hasFocus);if(hasFocus)NauticFullscreen.applyDashboard(this);
+  super.onWindowFocusChanged(hasFocus);if(phoneVoice!=null)phoneVoice.focus(hasFocus);if(logbookSpeech!=null)logbookSpeech.focus(hasFocus);if(hasFocus)NauticFullscreen.applyDashboard(this);
  }
 
 }
