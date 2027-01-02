@@ -172,14 +172,28 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  assert.equal(w.NauticLogbookLayout.recordLeg(from,to,22,126,750),false,'duplicate leg must not double count');
  assert.equal(w.NauticLogbookLayout.recordLeg(to,{...to,t:t+2000000},22,126,750),false,'an unobserved long gap is not navigation');
  assert.equal(w.NauticLogbookLayout.dayRecords()[dayKey].distance,22);
+ w.NauticAndroid={journalCaptureCounts:()=>JSON.stringify({[dayKey]:{photos:4,videos:2}})};
  keyboard(getItem(8),'Enter');assert.equal(stage.querySelector('textarea').value,'Test local');
  const calendarBook=stage.querySelector('.logbook-history-book');turnPage(calendarBook,320,120);
- assert.match(calendarBook.textContent,/126/);assert.match(calendarBook.textContent,/GPS/);
+ assert.equal(calendarBook.querySelector('[data-day-field=fuel]').placeholder,'126');assert.equal(calendarBook.querySelector('meter').value,126);assert.equal(calendarBook.querySelector('[data-day-field=photos]').placeholder,'4');assert.equal(calendarBook.querySelector('[data-day-field=videos]').placeholder,'2');assert.match(calendarBook.textContent,/GPS/);
  calendarBook.querySelector('.logbook-calendar-button').click();const calendar=calendarBook.querySelector('.logbook-calendar');
  assert.equal(calendar.hidden,false);assert.ok(calendar.querySelector('button.logbook-calendar-marked[title="'+dayKey+'"]'));
  calendar.querySelector('button[title="'+dayKey+'"]').click();assert.equal(calendar.hidden,true);assert.equal(calendarBook.dataset.page,'1');
  turnPage(calendarBook,120,320);assert.equal(calendarBook.querySelector('textarea').value,'Test local');
- get('dialog').dispatchEvent(new w.Event('close'));assert.equal(stage.querySelector('.logbook-open-book'),null);assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.ok(get('dialog').classList.contains('logbook-lamp-off'));
+ // Every date is selectable; only a populated date is marked and retained.
+ calendarBook.querySelector('.logbook-calendar-button').click();
+ const blank=Array.from(calendar.querySelectorAll('button[title]')).find(b=>/^\d{4}-\d{2}-\d{2}$/.test(b.title)&&!b.classList.contains('logbook-calendar-marked')&&!b.classList.contains('logbook-calendar-today'));
+ assert.ok(blank);assert.equal(blank.disabled,false);const blankKey=blank.title;blank.click();
+ const selected=stage.querySelector('.logbook-history-book');assert.equal(selected.querySelector('textarea').value,'');
+ const departure=selected.querySelector('[data-day-field=departure]');departure.value='Briare';departure.dispatchEvent(new w.Event('input'));
+ const photo=selected.querySelector('[data-day-field=photos]');photo.value='3';photo.dispatchEvent(new w.Event('input'));
+ selected.querySelector('.logbook-calendar-button').click();
+ assert.ok(selected.querySelector('.logbook-calendar-marked[title="'+blankKey+'"]'));
+ selected.querySelector('.logbook-clasp').click();keyboard(getItem(8),'Enter');
+ const resumed=stage.querySelector('.logbook-history-book');resumed.querySelector('.logbook-calendar-button').click();
+ const savedDate=resumed.querySelector('.logbook-calendar-marked[title="'+blankKey+'"]');assert.ok(savedDate);savedDate.click();
+ assert.equal(resumed.querySelector('[data-day-field=departure]').value,'Briare');assert.equal(resumed.querySelector('[data-day-field=photos]').value,'3');
+ delete w.NauticAndroid;get('dialog').dispatchEvent(new w.Event('close'));assert.equal(stage.querySelector('.logbook-open-book'),null);assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.ok(get('dialog').classList.contains('logbook-lamp-off'));
  keyboard(getItem(12),'Enter');assert.ok(stage.querySelector('.logbook-folio').textContent.includes('Veille de bord'));
  keyboard(getItem(2),'Enter');const distanceFolio=stage.querySelector('.logbook-folio');assert.equal(distanceFolio.dataset.page,'0');turnPage(distanceFolio,320,120);assert.equal(distanceFolio.dataset.page,'1');assert.match(distanceFolio.textContent,/Distance GPS/);turnPage(distanceFolio,120,320);assert.equal(distanceFolio.dataset.page,'0');
  // Route history spans every saved GPS point, with only the current spread mounted.

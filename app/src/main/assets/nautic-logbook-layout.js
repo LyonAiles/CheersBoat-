@@ -34,6 +34,12 @@
  // Small per-day records, written only on confirmed GPS movement, independent
  // of optional route recording. Historic estimates never invent fuel or towns.
  const dayPrefix='cheersboat-journal-day-';
+ const detailsKey='cheersboat-journal-details-v1';
+ function readDetails(){try{const v=JSON.parse(root.localStorage.getItem(detailsKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(_){return {};}}
+ const hasDetails=row=>row&&Object.values(row).some(v=>typeof v==='string'&&v.trim()!=='');
+ function captureCounts(){try{const raw=root.NauticAndroid?.journalCaptureCounts?.();if(raw){const rows=JSON.parse(raw);if(rows&&typeof rows==='object'&&!Array.isArray(rows))return rows;}}catch(_){}return null;}
+ const hasCaptures=(row)=>!!row&&(row.photos>0||row.videos>0);
+
  const fix=p=>p&&finite(p.lat)&&finite(p.lon)&&finite(p.t);
  const point=p=>({lat:p.lat,lon:p.lon,t:p.t,...(finite(p.acc)?{acc:p.acc}:{}),...(finite(p.head)?{head:p.head}:{}),...(finite(p.speed)?{speed:p.speed}:{})});
  function recordLeg(from,to,d,fuel,tank,weather,weatherAt){
@@ -195,7 +201,7 @@
     const spread=element('div',undefined,'logbook-spread',panel);
     const pages=()=>{cancelSpeech(spread);spread.replaceChildren();return [element('div',undefined,'logbook-book-page',spread),element('div',undefined,'logbook-book-page',spread)];};
     if([8,9,10].includes(id)){
-     const today=dateKey(new Date()),notes=readNotes(),records=dayRecords(points),days=[...new Set([today,...Object.keys(records),...Object.keys(notes).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&typeof notes[k]==='string'&&notes[k].trim())])].sort().reverse();
+     const today=dateKey(new Date()),notes=readNotes(),records=dayRecords(points),details=readDetails(),captures=captureCounts(),validDay=k=>/^\d{4}-\d{2}-\d{2}$/.test(k),days=[...new Set([today,day,...Object.keys(records),...Object.keys(notes).filter(k=>validDay(k)&&typeof notes[k]==='string'&&notes[k].trim()),...Object.keys(details).filter(k=>validDay(k)&&hasDetails(details[k])),...Object.keys(captures||{}).filter(k=>validDay(k)&&hasCaptures(captures[k]))])].sort().reverse();
      // A blank current day is an editable draft, never a historical voyage.
      const calendar=element('div',undefined,'logbook-calendar',panel);calendar.hidden=true;
      let turn,month;
@@ -211,12 +217,12 @@
        const mondayOffset=(month.getDay()+6)%7;
        for(let i=0;i<7;i++)element('span',new Date(2024,0,1+i).toLocaleDateString(undefined,{weekday:'narrow'}),'',grid);
        for(let i=0;i<mondayOffset;i++)element('span',undefined,'',grid);
-       const n=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),savedNotes=readNotes();
+       const n=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),savedNotes=readNotes(),savedDetails=readDetails();
        for(let d=1;d<=n;d++){
-        const key=dateKey(new Date(month.getFullYear(),month.getMonth(),d)),i=days.indexOf(key),marked=!!records[key]||typeof savedNotes[key]==='string'&&!!savedNotes[key].trim();
-        const cell=element('button',String(d),marked?'logbook-calendar-marked':'',grid);cell.type='button';cell.disabled=i<0;cell.title=key;
+        const key=dateKey(new Date(month.getFullYear(),month.getMonth(),d)),i=days.indexOf(key),marked=!!records[key]||typeof savedNotes[key]==='string'&&!!savedNotes[key].trim()||hasDetails(savedDetails[key])||hasCaptures(captures?.[key]);
+        const cell=element('button',String(d),marked?'logbook-calendar-marked':'',grid);cell.type='button';cell.title=key;cell.setAttribute('aria-label',key+(marked?' · renseigné':''));
         if(key===today)cell.classList.add('logbook-calendar-today');
-        if(i>=0)cell.onclick=()=>{calendar.hidden=true;turn(i-Number(panel.dataset.page));};
+        cell.onclick=()=>{calendar.hidden=true;if(i>=0)turn(i-Number(panel.dataset.page));else open(id,key);};
        }
        const close=element('button','Fermer','logbook-calendar-close',calendar);close.type='button';close.onclick=()=>calendar.hidden=true;
       };drawCalendar();calendar.hidden=false;
@@ -224,13 +230,30 @@
      turn=pageSwipe(panel,spread,days.length,index=>{
       const currentDay=days[index],all=readNotes(),[left,right]=pages();
       title(left,'Journal de bord');date(left,new Date(currentDay+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}));
-      const calendarButton=element('button','Calendrier','logbook-calendar-button',left);calendarButton.type='button';calendarButton.onclick=()=>showCalendar(currentDay);
-      const record=records[currentDay];
-      if(record){line(left,'Distance GPS',fmt(record.distance/1000,2)+' km');line(left,'Temps de navigation',duration(record.seconds));
-       const location=p=>fmt(p.lat,4)+'°, '+fmt(p.lon,4)+'°';
-       line(left,'Départ',location(record.first));line(left,'Arrivée',location(record.last));
-       if(finite(record.fuel))line(left,'Carburant',fmt(record.fuel,2)+' L'+(finite(record.tank)?' / '+fmt(record.tank)+' L':''));
+      const summary=element('div',undefined,'logbook-day-summary',left);
+      const record=records[currentDay],manual=readDetails()[currentDay]||{},capture=captures?.[currentDay];
+      function field(label,key,type='text',fallback=''){
+       const row=element('label',undefined,'logbook-day-field',summary);element('span',label,'',row);
+       const input=element('input',undefined,'',row);input.type=type;input.setAttribute('data-day-field',key);input.setAttribute('aria-label',label);
+       if(type==='number'){input.min='0';input.step=key==='fuel'?'0.1':'1';input.inputMode=key==='fuel'?'decimal':'numeric';}
+       input.value=typeof manual[key]==='string'?manual[key]:'';input.placeholder=fallback===''?'—':String(fallback);
+       input.oninput=()=>{if(!input.checkValidity())return;try{const saved=readDetails(),fields={...(saved[currentDay]||{})};if(input.value.trim())fields[key]=input.value;else delete fields[key];if(hasDetails(fields))saved[currentDay]=fields;else delete saved[currentDay];root.localStorage.setItem(detailsKey,JSON.stringify(saved));}catch(_){input.setCustomValidity('Enregistrement local indisponible');input.reportValidity();}};
+       return input;
       }
+      field('Ville de départ','departure');field('Ville d’arrivée','arrival');
+      if(record){line(summary,'Distance GPS',fmt(record.distance/1000,2)+' km');line(summary,'Temps de navigation',duration(record.seconds));
+       const location=p=>fmt(p.lat,4)+'°, '+fmt(p.lon,4)+'°';
+       line(summary,'GPS départ',location(record.first));line(summary,'GPS arrivée',location(record.last));
+      }else field('Temps de navigation','navigation');
+      field('Photos','photos','number',captures?capture?.photos||0:'');
+      field('Vidéos','videos','number',captures?capture?.videos||0:'');
+      const fuel=field('Carburant (L)','fuel','number',finite(record?.fuel)?Math.round(record.fuel*10)/10:'');
+      if(finite(record?.tank)&&record.tank>0){
+       const gauge=element('meter',undefined,'logbook-fuel-gauge',summary);gauge.min=0;gauge.max=record.tank;gauge.setAttribute('aria-label','Jauge de carburant');
+       const updateGauge=()=>{const v=fuel.value!==''?Number(fuel.value):record.fuel;gauge.hidden=!finite(v);if(finite(v))gauge.value=v;};fuel.addEventListener('input',updateGauge);updateGauge();
+      }
+      field('Prochaine vidange','oilChange');
+      const calendarButton=element('button','Calendrier','logbook-calendar-button',left);calendarButton.type='button';calendarButton.onclick=()=>showCalendar(currentDay);
       right.classList.add('logbook-note-page');title(right,'Encre du bord');
       const entry=element('textarea',undefined,'logbook-handwriting',right);entry.setAttribute('aria-label','Note du '+currentDay);entry.value=typeof all[currentDay]==='string'?all[currentDay]:'';
       entry.addEventListener('input',()=>{try{const saved=readNotes();saved[currentDay]=entry.value;root.localStorage.setItem(notesKey,JSON.stringify(saved));entry.setCustomValidity('');}catch(_){entry.setCustomValidity('Enregistrement local indisponible');entry.reportValidity();}});

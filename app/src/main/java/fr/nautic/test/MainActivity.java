@@ -918,6 +918,23 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void postcardFrameEnd(String token){
    if(postcardReplayCache!=null)postcardReplayCache.end(token);
   }
+  // Inventory only existing local captures; no file decoding, network or GPS lookup.
+  @JavascriptInterface public String journalCaptureCounts(){
+   JSONObject result=new JSONObject();
+   try{
+    java.text.SimpleDateFormat day=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT);
+    java.util.regex.Pattern pattern=java.util.regex.Pattern.compile("(?:Nautic|CheersBoat)-([0-9]+)(?:-(?:fixe|mobile))?\\.(jpg|mp4)");
+    for(java.io.File file:DashboardRecording.captures(MainActivity.this)){
+     java.util.regex.Matcher m=pattern.matcher(file.getName());if(!m.matches())continue;
+     long stamp;try{stamp=Long.parseLong(m.group(1));}catch(NumberFormatException e){continue;}
+     if(stamp<946684800000L||stamp>System.currentTimeMillis()+86400000L)continue;
+     String date=day.format(new java.util.Date(stamp)),kind="jpg".equals(m.group(2))?"photos":"videos";
+     JSONObject row=result.optJSONObject(date);if(row==null){row=new JSONObject();result.put(date,row);}
+     row.put(kind,row.optInt(kind)+1);
+    }
+    return result.toString();
+   }catch(Exception e){return "";}
+  }
   @JavascriptInterface public String postcardPhotoThumbnail(String name){
    if(name==null||!name.matches("CheersBoat-[0-9]+-(fixe|mobile)\\.jpg"))return "";
    java.io.File file=DashboardRecording.findCapture(MainActivity.this,name);

@@ -1638,7 +1638,7 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 
 /* A tiny manuscript calendar expands directly over the paper. */
 #dialog.nautic-logbook-layout .logbook-calendar-button{align-self:center;min-height:32px;background:transparent;color:#654125;border:1px solid #9a794b66;border-radius:4px;box-shadow:none;font:italic .86em Georgia,serif;padding:3px 6px}
-#dialog.nautic-logbook-layout .logbook-calendar{position:absolute;z-index:6;left:8%;right:8%;top:12%;padding:12px;background:#ecd7ab;color:#5a3b25;border:3px solid #855b39;border-radius:8px;box-shadow:0 6px 20px #21170baa;max-height:76%;overflow:auto}
+#dialog.nautic-logbook-layout .logbook-calendar{position:absolute;z-index:6;left:8%;right:8%;bottom:8%;padding:12px;background:#ecd7ab;color:#5a3b25;border:3px solid #855b39;border-radius:8px;box-shadow:0 6px 20px #21170baa;max-height:76%;overflow:auto}
 #dialog.nautic-logbook-layout .logbook-calendar[hidden]{display:none}
 #dialog.nautic-logbook-layout .logbook-calendar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;text-transform:capitalize}
 #dialog.nautic-logbook-layout .logbook-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;align-items:center}
@@ -1647,3 +1647,16 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 #dialog.nautic-logbook-layout .logbook-calendar button.logbook-calendar-marked{background:#fff0bf;color:#573011;box-shadow:0 0 5px #ffe4a3;font-weight:bold}
 #dialog.nautic-logbook-layout .logbook-calendar button.logbook-calendar-today{border:2px solid #96602d}
 #dialog.nautic-logbook-layout .logbook-calendar-close{display:block;width:100%;margin-top:8px!important}
+
+/* Daily paper: fixed bottom calendar action; detailed fields scroll above it. */
+#dialog.nautic-logbook-layout .logbook-day-summary{flex:1;min-height:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:.22em}
+#dialog.nautic-logbook-layout .logbook-day-field{display:flex;flex-direction:column;gap:1px;color:#654125;font:italic .86em Georgia,serif}
+#dialog.nautic-logbook-layout .logbook-day-field input{width:100%;min-width:0;box-sizing:border-box;min-height:28px;padding:2px 3px;border:0;border-bottom:1px solid #9a794b66;color:#44301e;background:#f6e8c333;font:1em Georgia,serif}
+#dialog.nautic-logbook-layout .logbook-fuel-gauge{width:100%;height:.65em}
+#dialog.nautic-logbook-layout .logbook-calendar-button{flex:none;margin-top:auto}
+
+/* Keep calibration readable inside the available map, never behind toolbar/readouts. */
+#mapWrap #nauticCompassRose{grid-template-rows:minmax(0,1fr) auto;gap:2px}
+#mapWrap #nauticCompassSource{max-width:90%;justify-self:center;align-self:end;text-align:center;line-height:1.15}
+#mapWrap #nauticCompassRose[data-quality="missing"] svg{display:none}
+#mapWrap #nauticCompassRose[data-quality="missing"] #nauticCompassSource{grid-row:2}
