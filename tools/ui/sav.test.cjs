@@ -103,7 +103,7 @@ try{
  for(let i=0;i<flightIds.length;i++)entry(flightIds[i],flightNums[i],rect(348,485+i*44,38,38),map,'button');w.NauticSAV.render(portrait);
  for(const n of flightNums){const target=portrait.find(e=>e.number===n);assert.ok(chip(n));assert.deepEqual(center(markerRect(chip(n))),center(target.r),'flight badge on its own button');target.node.remove();portrait.splice(portrait.indexOf(target),1);}
  portrait.splice(portrait.findIndex(e=>e.number===1037),8);lower.remove();
- map.classList.add('sondeur-deployed');w.NauticSAV.render(portrait);assert.equal(chip(54),null,'no recenter badge behind sonar graph');map.classList.remove('sondeur-deployed');
+ map.classList.add('sondeur-deployed');w.NauticSAV.render(portrait);assert.ok(chip(54),'recenter remains available over sonar graph');map.classList.remove('sondeur-deployed');
  const flags=entry('nauticLanguageFlags',null,rect(8,2,146,20));
  const flagIds=['French','English','Dutch','Italian','Spanish','German'],flagNums=[1005,1006,1008,1123,1124,1125];
  for(let i=0;i<6;i++)entry('nauticLanguage'+flagIds[i],flagNums[i],rect(8+i*24,2,20,20),flags,'button');

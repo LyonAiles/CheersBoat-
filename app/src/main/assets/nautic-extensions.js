@@ -910,12 +910,12 @@ document.addEventListener('pointercancel',()=>{if(dragging){dragging.el.classLis
 applyAppearance();
 
 // Keep the last actual echo, last attempt and next planned slot distinct.
-function depthProtectionText(protection,tx=value=>value){
+function depthProtectionText(protection,tx=value=>value,includeDepth=true){
  const parts=[],validDate=at=>Number.isFinite(at)&&at>0;
  const date=at=>new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
- if(Number.isFinite(protection.depth)){
+ if(includeDepth&&Number.isFinite(protection.depth)){
   parts.push(tx('Dernière profondeur réelle')+' : '+protection.depth.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:3})+' m ('+(validDate(protection.depthAt)?date(protection.depthAt):tx('Date inconnue'))+')');
- }else parts.push(tx('Aucune profondeur réelle mémorisée'));
+ }else if(includeDepth)parts.push(tx('Aucune profondeur réelle mémorisée'));
  parts.push(tx(protection.enabled?(protection.rapid?'Toutes les 2 heures':protection.forced?'Quotidien · obligatoire':'Quotidien'):'Surveillance désactivée'));
  if(validDate(protection.lastValidatedAt))parts.push(tx('Dernier relevé validé')+' : '+date(protection.lastValidatedAt));
  if(validDate(protection.lastAttemptAt))parts.push(tx('Dernière tentative')+' : '+date(protection.lastAttemptAt)+(protection.lastAttemptResult?' · '+tx(protection.lastAttemptResult):''));
@@ -923,13 +923,28 @@ function depthProtectionText(protection,tx=value=>value){
  if(protection.enabled&&protection.backgroundAllowed===false)parts.push(tx('Veille en arrière-plan désactivée'));
  return parts.join(' · ');
 }
+// The water level adjustment uses the same range and sign as WaterSampleMath.
+function waterCalibration(raw,offsetText,manualText=''){
+ const parse=value=>{const t=String(value??'').trim().replace(',','.');return /^[+-]?\d+(?:\.\d+)?$/.test(t)?Number(t):NaN;};
+ const depth=Number.isFinite(raw)&&raw>0?raw:NaN;
+ const manual=parse(manualText),offset=manualText.trim()?Math.round((manual-depth)*1000)/10:parse(offsetText);
+ const height=depth+offset/100;
+ return {offset,height:Number.isFinite(height)&&Math.abs(offset)<=500&&height>0&&height<=5?Math.round(height*1000)/1000:NaN};
+}
 function settingsDialog(sounderSection=false){
  openModal(tr('Paramètres','Settings'),`<p class="muted">Fenêtre redimensionnable selon l’appareil.</p><div class="nautic-language-row"><label><span id="settingLanguageLabel">${tr("Langue (aide et menus traduits)","Language (help and translated menus)","Taal (hulp en vertaalde menu’s)")}</span><select id="settingLanguage" class="nautic-select"><option value="fr">Français</option><option value="en">English</option><option value="nl">Nederlands</option><option value="it">Italiano</option><option value="es">Español</option><option value="de">Deutsch</option></select></label><button type="button" id="settingHelp">${objectLabel("settingHelp","Aide CheersBoat")}</button></div><h3>Diagnostic des ressources</h3>
  <button type="button" id="settingStartupDiagnostic">${window.NauticCatalog?.uiText("Diagnostic de démarrage")||"Diagnostic de démarrage"}</button>
  <label>Fréquence de mesure<select class="nautic-select" id="settingResourceSample"><option value="0">Désactivée</option><option value="30">30 secondes</option><option value="60">1 minute</option><option value="300">5 minutes</option></select></label>
  <p class="muted">CPU : pourcentage d’un cœur ; RAM : mémoire PSS du processus. Échelles distinctes. Le réseau est mesuré pendant les périodes actives. Les mesures restent sur cet appareil.</p>
  <h3>Hauteur d’eau automatique</h3>
- <label>Correction de hauteur d’eau (cm)<input id="settingDailyWaterOffset" type="text" inputmode="decimal" placeholder="Ex. 25" value="${esc(state.dailyWaterOffsetCm??'')}"></label>
+ <fieldset id="settingWaterCalibration"><legend>Valeur réelle · hauteur d’eau</legend>
+ <p id="settingWaterRaw" class="muted">Aucune profondeur réelle mémorisée</p>
+ <label>Correction (cm)<input id="settingDailyWaterOffset" type="text" inputmode="decimal" placeholder="0" value="${esc(state.dailyWaterOffsetCm??'')}"></label>
+ <p id="settingWaterCorrected" role="status">Hauteur corrigée : —</p>
+ <label>Mesure manuelle (m)<input id="settingWaterManual" type="text" inputmode="decimal" placeholder="Ex. 1,85"></label>
+ <button type="button" id="settingWaterCalibrate" disabled>Calculer la correction</button>
+ <p class="muted">Comparer avec une mesure manuelle prise au même endroit et au même moment. La correction est mémorisée à la validation des paramètres.</p>
+ </fieldset>
  <label><input id="settingDailyWaterEnabled" type="checkbox" ${state.dailyWaterEnabled===true?'checked':''}> Relevé quotidien automatique</label>
  <label>Heure du relevé<input id="settingDailyWaterTime" type="time" required value="${esc(state.dailyWaterTime||'18:00')}"></label>
  <label>Baisse de profondeur déclenchant l’alerte (cm)<input id="settingDailyWaterDropCm" type="number" min="0.1" max="100" step="0.1" inputmode="decimal" value="${esc(state.dailyWaterDropCm??2)}"></label>
@@ -1051,12 +1066,36 @@ function settingsDialog(sounderSection=false){
  const permissionStatus=get('settingDailyWaterPermissions'),alarmPermission=get('settingDailyWaterAlarmPermission'),notificationPermission=get('settingDailyWaterNotificationPermission');
  alarmPermission.onclick=()=>nativeCall('dailyWaterAlarmPermission');
  notificationPermission.onclick=()=>nativeCall('dailyWaterNotificationPermission');
+ const correctionField=get('settingDailyWaterOffset'),manualField=get('settingWaterManual'),calibrate=get('settingWaterCalibrate');
+ let calibrationReading=null;
+ const updateCalibration=()=>{
+  const tx=value=>window.NauticCatalog?.uiText(value)||value;
+  const raw=calibrationReading?.depth,at=calibrationReading?.depthAt;
+  const format=value=>value.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:3});
+  const updateText=(id,text)=>{const node=get(id);if(node.textContent!==text)node.textContent=text;};
+  updateText('settingWaterRaw',Number.isFinite(raw)?tx('Dernière profondeur réelle')+' : '+format(raw)+' m · '+new Date(at).toLocaleString():tx('Aucune profondeur réelle mémorisée'));
+  const result=waterCalibration(raw,correctionField.value);
+  updateText('settingWaterCorrected',tx('Hauteur corrigée')+' : '+(Number.isFinite(result.height)?format(result.height)+' m':'—'));
+  const proposed=waterCalibration(raw,correctionField.value,manualField.value);
+  calibrate.disabled=!manualField.value.trim()||!Number.isFinite(proposed.height);
+ };
+ correctionField.oninput=updateCalibration;manualField.oninput=updateCalibration;
+ calibrate.onclick=()=>{
+  const result=waterCalibration(calibrationReading?.depth,correctionField.value,manualField.value);
+  if(!Number.isFinite(result.height))return;
+  correctionField.value=String(result.offset);manualField.value='';updateCalibration();
+ };
  const refreshDailyStatus=()=>{try{
   const catalog=window.NauticCatalog,tx=value=>catalog?.uiText(value)||value;
   const value=native?.dailyWaterStatus?.();if(value&&dailyStatus)dailyStatus.textContent=tx(value);
   const protection=JSON.parse(native?.dailyWaterProtectionInfo?.()||'{}'),protectionStatus=get('settingDailyWaterProtection');
+  // Freeze the dated raw reference while entering a comparison.
+  if(!manualField.value.trim()||!calibrationReading){
+   calibrationReading=Number.isFinite(protection.depth)&&protection.depth>0&&protection.depthAt>0?{depth:protection.depth,depthAt:protection.depthAt}:null;
+  }
+  updateCalibration();
   if(protectionStatus&&typeof protection.enabled==='boolean'){
-   protectionStatus.textContent=depthProtectionText(protection,tx);
+   protectionStatus.textContent=depthProtectionText(protection,tx,false);
   }
   const permissions=JSON.parse(native?.dailyWaterPermissions?.()||'{}');
   if(typeof permissions.exact==='boolean'&&typeof permissions.notifications==='boolean'){
@@ -1226,6 +1265,7 @@ function settingsDialog(sounderSection=false){
   dialog.querySelectorAll('[data-alert-watch]').forEach(e=>{const id=e.dataset.alertWatch;if(!state.alertTypes[id])state.alertTypes[id]={};state.alertTypes[id][e.dataset.alertType]=e.checked;});
   const boatMode=get('settingBoatLocation').value,boatLat=Number(get('settingBoatLat').value.trim().replace(',','.')),boatLon=Number(get('settingBoatLon').value.trim().replace(',','.'));
   if(boatMode==='saved'&&(!get('settingBoatLat').value.trim()||!get('settingBoatLon').value.trim()||!Number.isFinite(boatLat)||!Number.isFinite(boatLon)||Math.abs(boatLat)>90||Math.abs(boatLon)>180)){alert((window.NauticUI?.translate||String)('Saisis une latitude et une longitude valides pour le point mémorisé.'));return;}
+  if(get('settingWaterManual').value.trim()){alert(window.NauticCatalog?.uiText('Calcule la correction à partir de la mesure manuelle, ou efface cette saisie avant de valider.')||'Calcule la correction à partir de la mesure manuelle, ou efface cette saisie avant de valider.');return;}
   const correctionInput=get('settingDailyWaterOffset').value.trim().replace(',','.'),correction=Number(correctionInput),dailyWaterOn=get('settingDailyWaterEnabled').checked;
   if(correctionInput&&(!/^[+-]?\d+(?:\.\d+)?$/.test(correctionInput)||!Number.isFinite(correction)||Math.abs(correction)>500)){alert('Saisis une correction en centimètres (0 si aucune correction).');return;}
   state.dailyWaterOffsetCm=correctionInput?correction:null;

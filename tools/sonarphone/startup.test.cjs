@@ -34,7 +34,7 @@ try {
  assert.equal(w.nauticSondeurRunning(),false);assert.equal(get('sondeurDepth').hidden,true);assert.equal(get('sondeurTitle').textContent,'Relevé quotidien');assert.ok(isMapVisible(),'scheduled discovery keeps map');
  dailyEvent({state:'LIVE',sample:true,depth:2.1});
  assert.equal(get('sondeurDepthValue').textContent,'2,10');assert.equal(w.nauticSondeurSourceMode(),'live');assert.ok(isMapVisible(),'scheduled real echoes do not open graph');
- get('sondeurToggle').click();assert.equal(pendingUploads,1,'an explicit click retries validated queued water');assert.ok(!dailyGraph.hidden);assert.equal(get('sondeurDepth').hidden,false);assert.equal(get('sondeurDepthValue').textContent,'2,10');
+ get('sondeurToggle').click();assert.equal(pendingUploads,1,'an explicit click retries validated queued water');assert.ok(!dailyGraph.hidden);assert.ok(w.document.querySelector('.sondeur-map-veil').hidden,'map backdrop never covered');assert.equal(get('sondeurDepth').hidden,false);assert.equal(get('sondeurDepthValue').textContent,'2,10');
  assert.deepEqual(calls,['ready'],'scheduled inspection is not another physical connection');
  dailyActive=true;w.document.dispatchEvent(new w.Event('visibilitychange'));
  w.nauticSondeurResumeNavigation();

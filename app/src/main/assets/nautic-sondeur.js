@@ -1147,7 +1147,7 @@
   // No swipe, tap or double tap can alter the imposed graphical profile.
   function syncSondeVisibility(){
     plot.hidden = !sonarEnabled || !manualPlot;
-    mapVeil.hidden = plot.hidden || settings.mapWaves === 'none';
+    mapVeil.hidden = true; // Never replace the navigation map with an underwater veil.
     const deployed=!plot.hidden,changed=map.classList.contains('sondeur-deployed')!==deployed;
     map.classList.toggle('sondeur-deployed',deployed);if(changed)window.dispatchEvent(new Event('nautic-sondeur-menu'));
     toggle.setAttribute('aria-expanded', String(!plot.hidden));

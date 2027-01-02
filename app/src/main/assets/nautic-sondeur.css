@@ -242,7 +242,6 @@
 #app #mapWrap.nautic-chart-toolbar .sondeur-replay button{width:auto;min-width:28px;max-width:52px;min-height:28px;height:28px;padding:2px 4px;font-size:12px;line-height:1;border-radius:5px}
 #app #mapWrap.nautic-chart-toolbar .sondeur-replay time{font-size:10px;line-height:1.15}
 #app #mapWrap.nautic-chart-toolbar #mapRecenter{top:calc(var(--sondeur-toolbar-height,36px) + var(--sondeur-menu-stack-height,0px) + 8px)!important}
-#app #mapWrap.nautic-chart-toolbar.sondeur-deployed #mapRecenter{left:8px!important;right:auto!important}
 /* Values shown in advanced settings for reference; Nautic owns the graph. */
 #dialog .sondeur-settings :is(input,select):disabled{cursor:default;opacity:.72}
 
@@ -255,9 +254,5 @@
 /* Keep the measured digits steady; distinguish held values with a separate status. */
 #sondeurDepth[data-reception-label]:not([data-reception-label=""])::after{content:attr(data-reception-label);display:block;position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 10px/1.2 system-ui;background:#082a3cdb;color:#ffd69c;padding:2px 5px;border-radius:4px}
 
-/* A sonar view owns the chart window. Keep the two toolbar rows and
-   the independent sonar panel; never show map markers through its backdrop.
-   Visibility rather than display preserves the MapLibre canvas dimensions. */
-#mapWrap.sondeur-deployed > :not(#nauticSondeur,#nauticMapToolbar,#nauticMapLowerToolbar){
- visibility:hidden!important;opacity:0!important;pointer-events:none!important
-}
+/* Keep the navigation map visible behind the transparent sonar view. */
+#mapWrap.sondeur-deployed > .sondeur-map-veil{display:none!important}

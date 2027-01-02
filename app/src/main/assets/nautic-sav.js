@@ -261,7 +261,6 @@
   }
   const surface=screen();
   const dialogRect=dialog?.getBoundingClientRect(),bounds=dialogRect?.width&&dialogRect?.height?intersect(surface,dialogRect):surface;
-  const sonarGraph=doc.getElementById('mapWrap')?.classList.contains('sondeur-deployed');
   const cameraOverlay=doc.getElementById('mapCameraOverlay'),cameraAwaiting=cameraOverlay?.classList.contains('nautic-camera-awaiting');
   const cameraSurface=dialog||cameraAwaiting?null:visibleRect(cameraOverlay,null);
   const coveredByCamera=(node,id=node?.id)=>{
@@ -270,10 +269,10 @@
    if(!node.closest('#mapWrap')&&!chartCovered.has(id))return false;
    const r=visibleRect(node,null);return !!r&&overlap(r,cameraSurface);
   };
-  const visibleEntries=entries.filter(e=>!omitted.has(e.id)&&!languageFlags.has(e.id)&&!(cameraAwaiting&&cameraSurfaceControls.has(e.id))&&e.id!=='nauticSonarMenu'&&!(sonarGraph&&chartCovered.has(e.id))&&!coveredByCamera(e.node,e.id)).map(e=>{
+  const visibleEntries=entries.filter(e=>!omitted.has(e.id)&&!languageFlags.has(e.id)&&!(cameraAwaiting&&cameraSurfaceControls.has(e.id))&&e.id!=='nauticSonarMenu'&&!coveredByCamera(e.node,e.id)).map(e=>{
    // Target the actual phone button under its canonical number 35, without a second 811.
    const node=e.id==='nauticCallsSlot'?(doc.getElementById('dashboardPhone')||e.node):e.id==='nauticStartupIntro'?(e.node?.querySelector('.nautic-welcome-brand')||e.node):e.node;
-   const r=e.id==='mapWrap'?((sonarGraph?visibleRect(node.querySelector('.sondeur-plot'),dialog):null)||visibleRect(doc.getElementById('nauticVectorMap'),dialog)||visibleRect(doc.getElementById('map'),dialog)||visibleRect(node,dialog)):visibleRect(node,dialog);
+   const r=e.id==='mapWrap'?(visibleRect(doc.getElementById('nauticVectorMap'),dialog)||visibleRect(doc.getElementById('map'),dialog)||visibleRect(node,dialog)):visibleRect(node,dialog);
    return {...e,node,r};
   }).filter(e=>e.r);
   const blocks=[...new Set([...doc.querySelectorAll(selector),...visibleEntries.map(e=>e.node)])].filter(node=>!decorativeBlocks.has(node.id)&&!coveredByCamera(node)).map(node=>({node,r:visibleRect(node,dialog)})).filter(b=>b.r);

@@ -72,5 +72,10 @@ async function scenario(mode,source,locked=false,placeholder=false){
  assert.match(context.depthProtectionText({depth:null,enabled:false}),/Aucune profondeur réelle mémorisée/);
  assert.match(context.depthProtectionText({depth:2.1,enabled:true}),/Date inconnue/);
  assert.doesNotMatch(context.depthProtectionText({depth:2.1,depthAt:at,enabled:false,nextAt:at+7200000}),/Prochain créneau prévu/);
- console.log('PASS saved actual depth date, separate failed attempt and planned observation, background permission warning');
+ const plus=context.waterCalibration(1.7,'25');assert.equal(plus.height,1.95);
+ const manual=context.waterCalibration(2.1,'','1,85');assert.equal(manual.offset,-25);assert.equal(manual.height,1.85);
+ assert.ok(Number.isNaN(context.waterCalibration(null,'25').height));
+ assert.ok(Number.isNaN(context.waterCalibration(2.1,'','0').height));
+ assert.ok(Number.isNaN(context.waterCalibration(2.1,'','6').height));
+ console.log('PASS saved actual depth date, manual calibration sign and range, separate failed attempt and planned observation, background permission warning');
 }

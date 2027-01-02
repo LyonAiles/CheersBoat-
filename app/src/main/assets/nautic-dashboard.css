@@ -975,10 +975,7 @@ input[type="checkbox"][hidden], [hidden] input[type="checkbox"]{display:none!imp
 #app #mapWrap.nautic-chart-toolbar #nauticMapReadouts{position:absolute;left:8px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:calc(100% - 112px);z-index:742;pointer-events:none}
 #app #mapWrap.nautic-chart-toolbar #nauticMapReadouts :is(#nauticCompassSource,#mapGps,#aisTrafficStatus,#nauticTidalStatus,#nauticCoastalTide,#nauticPkStatus){position:relative!important;inset:auto!important;margin:0!important;max-width:100%!important;box-sizing:border-box;pointer-events:auto}
 #app #mapWrap.nautic-chart-toolbar #nauticMapReadouts [hidden]{display:none!important}
-#app #mapWrap.sondeur-deployed #nauticMapReadouts{display:none!important}
 
-/* Map-only objects must not show through the sonar chart. The main toolbar remains accessible. */
-#app #mapWrap.sondeur-deployed :is(#mapRecenter,#mapZoomIn,#mapZoomOut,#nauticMapScale,#windWidget,#nauticDestinationStatus,#nauticWaterwayStatus,#nauticAccessibleStatus,#nauticSignButton,.maplibregl-ctrl-group,.leaflet-control-zoom){display:none!important}
 
 /* Local settings stay near their function; a compact gear reveals their options. */
 .nautic-local-settings[hidden],#aisJournalView[hidden]{display:none!important}
