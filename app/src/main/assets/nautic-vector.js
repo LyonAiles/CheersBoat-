@@ -1849,7 +1849,7 @@
  const ownMooring=window.NauticAISMotion?.mooringMemory?.({limit:1,retention:Infinity,maxAge:30000});
  function own3DProfile(){
   let profile={};try{profile=JSON.parse(localStorage.getItem('nautic-community-profile')||'{}')||{};}catch(_){}
-  try{const settings=JSON.parse(localStorage.getItem('nautic-extensions')||'{}');return {...profile,name:settings?.boatName?.trim()||profile.name};}catch(_){return profile;}
+  try{const name=typeof window.nauticOwnBoatName==='function'?window.nauticOwnBoatName():JSON.parse(localStorage.getItem('nautic-extensions')||'{}')?.boatName?.trim();return {...profile,name:name||profile.name};}catch(_){return profile;}
  }
  function syncOwn3D(boat,p,q){
   const cargo=window.NauticCargo3D,svg=$('mapBoatFallback');

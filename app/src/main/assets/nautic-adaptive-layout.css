@@ -149,3 +149,52 @@ html #app.nautic-adaptive-layout[data-adaptive-rail="combined"] #mapWrap #mapRac
 html #app.nautic-adaptive-layout #mapWrap #nauticVectorMap .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in){bottom:30px!important}
 html #app.nautic-adaptive-layout #mapWrap .leaflet-control-zoom{margin-bottom:30px!important}
 html #app.nautic-adaptive-layout #mapWrap #windWidget{top:clamp(calc(var(--adaptive-toolbar) + 2px),calc(66.6667% + 24px),calc(100% - var(--adaptive-readout-bottom) - 25px))!important;max-width:calc(100% - 2 * var(--adaptive-rail-button) - 12px)!important}
+
+/* The physical cutout is not a full-width obstacle. Fixed flag rectangles
+   are calculated from native notch and battery bounds; the title below
+   always has symmetric columns and a genuinely centered time. */
+html #app.nautic-adaptive-layout header,
+html #app.nautic-adaptive-layout[data-adaptive-header="double"] header{
+ grid-template-columns:minmax(0,1fr) var(--adaptive-clock) minmax(0,1fr)!important;
+ grid-template-areas:"brand clock controls";grid-template-rows:minmax(0,1fr)!important;
+ padding:1px 3px!important;gap:2px!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-header="double"] header{
+ grid-template-areas:"brand clock controls" "flags flags flags";grid-template-rows:minmax(0,1fr) 20px!important;
+}
+html #app.nautic-adaptive-layout header .brand{
+ grid-template-columns:12px minmax(0,max-content) max-content!important;grid-template-rows:auto auto!important;
+ column-gap:2px!important;max-width:100%!important;
+}
+html #app.nautic-adaptive-layout header .brand i{font-size:clamp(10px,3.2vw,15px)!important}
+html #app.nautic-adaptive-layout header .brand #nauticVersion{
+ grid-column:3!important;grid-row:1!important;position:static!important;font-size:7px!important;line-height:1!important;
+}
+html #app.nautic-adaptive-layout header .brand .nautic-resource-monitor{grid-column:1 / 4!important;grid-row:2!important}
+html #app.nautic-adaptive-layout header>#clock{height:27px!important;min-height:27px!important;line-height:23px!important;font-size:clamp(15px,4.6vw,22px)!important}
+html #app.nautic-adaptive-layout header #nauticHeaderControls{justify-self:end!important;gap:2px!important}
+html #app.nautic-adaptive-layout header #nauticHeaderControls button{height:25px!important;min-height:25px!important;max-height:25px!important}
+html #app.nautic-adaptive-layout header>#nauticLanguageFlags{justify-content:center!important;gap:4px!important}
+html #app.nautic-adaptive-layout header>#nauticLanguageFlags button{height:20px!important;min-height:20px!important}
+html #app.nautic-adaptive-layout[data-adaptive-flags="notch"]>#nauticLanguageFlags{
+ position:static!important;display:contents!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-flags="notch"]>#nauticLanguageFlags button{
+ position:fixed!important;left:var(--flag-x)!important;top:var(--flag-y)!important;right:auto!important;bottom:auto!important;
+ width:var(--flag-size)!important;height:var(--flag-size)!important;min-width:var(--flag-size)!important;min-height:var(--flag-size)!important;
+ max-width:var(--flag-size)!important;max-height:var(--flag-size)!important;padding:0!important;margin:0!important;font-size:15px!important;z-index:45!important;
+}
+/* Old flex width:0 is valid for a flex row only, never for a grid cell. */
+html #app.nautic-adaptive-layout .gauges>#trematageCard{
+ width:100%!important;min-width:0!important;justify-self:stretch!important;
+}
+/* All chart commands remain right aligned. Multi-column only if the
+   available vertical rail physically cannot contain a single column. */
+html #app.nautic-adaptive-layout[data-adaptive-rail="right-grid"] #mapWrap #mapRaceRecenter{
+ right:calc(4px + var(--adaptive-step))!important;top:calc(var(--adaptive-toolbar) + var(--adaptive-gap))!important;
+}
+html #app.nautic-adaptive-layout #mapWrap #nauticVectorMap .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in){right:4px!important;bottom:22px!important}
+html #app.nautic-adaptive-layout #mapWrap .leaflet-control-zoom{margin-bottom:22px!important}
+html #app.nautic-adaptive-layout #mapWrap.nautic-chart-toolbar #nauticMapReadouts{
+ max-width:max(90px,calc(100% - var(--adaptive-rail-cols) * var(--adaptive-step) - 14px))!important;
+}

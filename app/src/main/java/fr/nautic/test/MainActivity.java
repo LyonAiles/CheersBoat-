@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
   androidx.core.view.DisplayCutoutCompat displayCutout=insets.getDisplayCutout();
   java.util.List<android.graphics.Rect> bounds=displayCutout==null?java.util.Collections.emptyList():displayCutout.getBoundingRects();
   if(top>=height+2*margin&&width>left+right+batteryWidth+Math.round(40*density)){
-   int y=(top-height)/2,end=width-right-Math.round(40*density);
+   int y=top>=Math.round(34*density)?margin:(top-height)/2,end=width-right-Math.round(40*density);
    boolean moved;
    do{
     moved=false;
@@ -150,8 +150,12 @@ public class MainActivity extends Activity {
   if(lp.rightMargin!=batteryRight||lp.topMargin!=batteryTop){
    lp.rightMargin=batteryRight;lp.topMargin=batteryTop;batteryBox.setLayoutParams(lp);
   }
+  // Actual camera rectangle, rather than considering the entire top strip blocked.
+  int notchLeft=width,notchRight=0,notchBottom=0;
+  for(android.graphics.Rect r:bounds)if(r.top<top&&r.bottom>0){notchLeft=Math.min(notchLeft,r.left);notchRight=Math.max(notchRight,r.right);notchBottom=Math.max(notchBottom,r.bottom);}
+  if(notchRight<=notchLeft){notchLeft=width/2;notchRight=notchLeft;notchBottom=0;}
   // CSS pixels are density-independent at the dashboard's viewport scale.
-  String json="{\"top\":"+(int)Math.ceil(top/density)+",\"left\":"+(int)Math.ceil(left/density)+",\"right\":"+(int)Math.ceil(right/density)+",\"bottom\":"+(int)Math.ceil(bottom/density)+",\"batteryAbove\":"+above+",\"flagsAbove\":"+flagsAbove+",\"flagsX\":"+(int)Math.ceil(flagX/density)+",\"flagsY\":"+(int)Math.ceil(flagY/density)+",\"headerLift\":"+(int)Math.floor(lift/density)+"}";
+  String json="{\"top\":"+(int)Math.ceil(top/density)+",\"left\":"+(int)Math.ceil(left/density)+",\"right\":"+(int)Math.ceil(right/density)+",\"bottom\":"+(int)Math.ceil(bottom/density)+",\"batteryAbove\":"+above+",\"notchLeft\":"+(int)Math.floor(notchLeft/density)+",\"notchRight\":"+(int)Math.ceil(notchRight/density)+",\"notchBottom\":"+(int)Math.ceil(notchBottom/density)+",\"batteryLeft\":"+(int)Math.floor((width-batteryRight-batteryWidth)/density)+",\"batteryRight\":"+(int)Math.ceil((width-batteryRight)/density)+",\"batteryTop\":"+(int)Math.floor(batteryTop/density)+",\"batteryBottom\":"+(int)Math.ceil((batteryTop+height)/density)+",\"flagsAbove\":"+flagsAbove+",\"flagsX\":"+(int)Math.ceil(flagX/density)+",\"flagsY\":"+(int)Math.ceil(flagY/density)+",\"headerLift\":"+(int)Math.floor(lift/density)+"}";
   if(!json.equals(dashboardInsetsJson)){dashboardInsetsJson=json;js("nauticScreenInsets",json);}
  }
  private void showBattery(Intent status){

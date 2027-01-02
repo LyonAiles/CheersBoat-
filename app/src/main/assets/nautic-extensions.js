@@ -12,6 +12,7 @@ const stored=(k,d)=>{try{return Object.assign({},d,JSON.parse(readSetting(k)||'{
 const vectorPalettes=Object.freeze({liberty:'Liberty · actuel',bright:'Bright · coloré',positron:'Positron · sobre',dark:'Dark · nuit',fiord:'Fiord · bleu sombre'});
 const selectedVectorPalette=value=>Object.prototype.hasOwnProperty.call(vectorPalettes,value)?value:'liberty';
 const state=stored('nautic-extensions',{boatPhoto:'',buttons:{},map:'',mapEngine:'vector',moveThreshold:8,stopMinutes:20,boatName:'',contacts:[],testMode:true,contactPhone:'',recentCalls:[],objectNumbers:false});
+window.nauticOwnBoatName=()=>state.boatName?.trim()||'';
 state.mapEngine=navigationMapEngine(state.mapEngine)==='none'?'none':'vector';
 let globeMigration=false;try{if(!localStorage.getItem('cheersboat-default-globe-v1')){globeMigration=true;state.mapEngine='vector';state.mapProjection='globe';state.mapRaster=null;state.mapSatellite=false;}}catch(_){}
 state.mapProjection=state.mapProjection==='mercator'?'mercator':'globe';

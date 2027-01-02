@@ -159,6 +159,7 @@ for(const family of Object.keys(C.MODELS).filter(f=>f!=='cheers')){
 const ownModel=C.ownDescriptor({length:13.4,beam:4.3});
 assert.deepEqual(ownModel,{family:'cheers',length:13.4,beam:4.3,opacity:1});
 assert.deepEqual(C.ownDescriptor({name:'Cheers'}),ownModel);
+assert.deepEqual(C.ownDescriptor({}),ownModel);
 assert.equal(C.ownDescriptor({name:'Autre bateau',length:13.4,beam:4.3}).family,'plaisance');
 assert.equal(C.descriptor({shipType:37,length:13.4,beam:4.3},1).family,'plaisance');
 assert.ok(C.eligible({cargo3D:C.ownDescriptor()}));

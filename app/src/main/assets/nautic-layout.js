@@ -47,7 +47,8 @@
   const flagsAbove=above&&safe.top>=22&&options.flagsAbove===true;
   const flagsX=Math.ceil(clamp(options.flagsX,0,2048)),flagsY=Math.ceil(clamp(options.flagsY,0,safe.top));
   const lift=flagsAbove?Math.floor(clamp(options.headerLift,0,Math.min(6,safe.top))):0;
-  const key=JSON.stringify({...safe,above,flagsAbove,flagsX,flagsY,lift});if(key===lastScreenInsets)return true;lastScreenInsets=key;
+  const geometry={};for(const name of ['notchLeft','notchRight','notchBottom','batteryLeft','batteryRight','batteryTop','batteryBottom'])geometry[name]=Math.max(0,Number(options[name])||0);
+  const key=JSON.stringify({...safe,above,flagsAbove,flagsX,flagsY,lift,...geometry});if(key===lastScreenInsets)return true;lastScreenInsets=key;root.nauticDashboardInsets={...safe,...geometry,batteryAbove:above};
   for(const [side,n] of Object.entries(safe))html.style.setProperty('--nautic-safe-'+side,n+'px');
   html.classList.toggle('nautic-screen-insets',Object.values(safe).some(n=>n>0));
   html.classList.toggle('nautic-battery-above',above);

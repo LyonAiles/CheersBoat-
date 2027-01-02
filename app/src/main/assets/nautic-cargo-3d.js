@@ -65,7 +65,7 @@
  function ownDescriptor(profile={}){
   const name=String(profile.name||'').trim().toLowerCase();
   // Personal model only; never replace the generic AIS pleasure craft.
-  if(name==='cheers'||(!name&&Number(profile.length)===13.4&&Number(profile.beam)===4.3))return {family:'cheers',length:13.4,beam:4.3,opacity:1};
+  if(name==='cheers'||(!name&&(!Number(profile.length)||Number(profile.length)===13.4)&&(!Number(profile.beam)||Number(profile.beam)===4.3)))return {family:'cheers',length:13.4,beam:4.3,opacity:1};
   return descriptor({shipType:37,length:Number(profile.length)||undefined,beam:Number(profile.beam)||undefined},1);
  }
  function eligible(p){return !!(p?.cargo3D&&(p.raceSailboat||!p.ghost)&&dimensions(p.cargo3D));}
@@ -174,7 +174,11 @@
  precision highp float;
  in vec3 shade;in float height;uniform float opacity;out vec4 color;
  void main(){if(height<0.)discard;color=vec4(shade*opacity,opacity);}`;
- const data=new Map();let owner=null,state=null;
+ const data=new Map(),localLoads=new Map();let owner=null,state=null;
+ function loadLocalAsset(asset){
+  if(localLoads.has(asset)||!root.fetch)return;
+  localLoads.set(asset,root.fetch('models/'+asset+'.glb').then(r=>{if(!r.ok)throw Error('Local GLB');return r.arrayBuffer();}).then(bytes=>{data.set(asset,decode(new Uint8Array(bytes)));state?.unavailable.delete(asset);owner?.triggerRepaint?.();}).catch(()=>{}));
+ }
  function restore(s){for(const x of s?.hidden||[])x.style.opacity='';if(s){s.hidden=[];s.drawnIds=new Set();}}
  function program(gl,kind,source){const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg);}return s;}
  function resources(s,gl){
@@ -185,12 +189,12 @@
  }
  function geometry(s,gl,asset){
   if(s.gpu.has(asset))return s.gpu.get(asset);
-  if(s.unavailable.has(asset))return null;
+  if(s.unavailable.has(asset)&&!data.has(asset))return null;
   let vao=null,buffer=null;
   try{
    if(!data.has(asset)){
     const encoded=root.NauticAndroid?.readNauticVesselGLB?.(asset)||(asset==='cargo_fluvial'?root.NauticAndroid?.readNauticCargoGLB?.():'');
-    if(!encoded)throw Error('model asset unavailable');
+    if(!encoded){if(asset==='cheers')loadLocalAsset(asset);throw Error('model asset unavailable');}
     data.set(asset,decode(Uint8Array.from(root.atob(encoded),c=>c.charCodeAt(0))));
    }
    const vertices=data.get(asset);vao=gl.createVertexArray();buffer=gl.createBuffer();

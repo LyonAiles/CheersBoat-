@@ -4,15 +4,37 @@
 (function(root){
  'use strict';
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ // Six flag touch targets, distributed around the physical cutout; battery
+ // and privacy indicator are separate occupied rectangles. No guessed notch.
+ function flagSlots(width,insets={}){
+  const {top=0,left=0,right=0,notchLeft=0,notchRight=0,notchBottom=0,batteryLeft=0,batteryRight=0,batteryTop=0,batteryBottom=0,batteryAbove=false}=insets;
+  if(top<20||notchRight<=notchLeft)return null;
+  const candidates=[];
+  for(let size=24;size>=18;size-=2)for(let y=Math.floor(top-size);y>=1;y--){
+   const l=[],r=[],end=width-right-3;
+   for(let x=left+3;x+size<=end;x+=size+2){
+    if(x<notchRight+3&&x+size>notchLeft-3&&y<notchBottom+2)continue;
+    if(batteryAbove&&y<batteryBottom+1&&y+size>batteryTop-1&&x+size>batteryLeft-2&&x<batteryRight+2)continue;
+    // The rightmost privacy marker is kept clear in the battery row.
+    if(batteryAbove&&y<batteryBottom+1&&x+size>width-right-30)continue;
+    if(x+size<=notchLeft-2)l.push(x);else if(x>=notchRight+2)r.push(x);
+   }
+   for(const count of [3,4,2,5,1])if(l.length>=count&&r.length>=6-count){
+    const xs=[...l.slice(0,count),...r.slice(0,6-count)];
+    candidates.push({size,y,xs,score:(count===3?100:count===2||count===4?50:0)+size*2+y/100});break;
+   }
+  }
+  return candidates.sort((a,b)=>b.score-a.score)[0]||null;
+ }
  function calculate(width,height,{flagsAbove=false,helpCount=3}={}){
   const w=Math.max(1,Math.floor(width)),h=Math.max(1,Math.floor(height));
-  const gap=clamp(Math.round(Math.min(w,h)*.009),2,5);
+  const gap=clamp(Math.round(Math.min(w,h)*.006),2,4);
   const side=w>=540&&w>=h*1.12;
-  const headerSingle=flagsAbove||side||w>=550;
-  const header=headerSingle?38:61,body=Math.max(1,h-header-gap);
-  const headerButton=clamp(Math.floor((w-142-gap*4)/Math.max(3,helpCount)),28,38);
-  const clock=clamp(Math.round(w*.19),56,83);
-  let upper=0,instruments=0,cameras=0,left=0,right=0,upperCols=0,upperRows=0,mapWidth=w,mapHeight=0,lower=h<360?24:clamp(Math.floor(w/11),23,32),scrollUpper=false;
+  const headerSingle=flagsAbove;
+  const header=headerSingle?30:50,body=Math.max(1,h-header-gap);
+  const headerButton=clamp(Math.floor((w-142-gap*4)/Math.max(3,helpCount)),24,32);
+  const clock=clamp(Math.round(w*.19),54,72);
+  let upper=0,instruments=0,cameras=0,left=0,right=0,upperCols=0,upperRows=0,mapWidth=w,mapHeight=0,lower=clamp(Math.floor(w/15),20,26),scrollUpper=false;
   if(side){
    upperCols=body<286?2:1; upperRows=Math.ceil(6/upperCols);
    left=clamp(Math.round(w*.17),upperCols===2?120:82,190);
@@ -28,10 +50,10 @@
    // Compact controls first, with readable content and no extra vertical
    // spacing. On very short screens one horizontal row replaces two rows.
    if(body<350&&upperRows>1){upperRows=1;upperCols=6;scrollUpper=true;}
-   const upperRow=clamp(Math.round(h*.062),44,60);
+   const upperRow=clamp(Math.round(h*.055),42,53);
    upper=upperRows*upperRow+(upperRows-1)*gap;
-   instruments=clamp(Math.round(h*.078),46,76);
-   cameras=clamp(Math.round(h*.08),46,80);
+   instruments=clamp(Math.round(h*.068),46,66);
+   cameras=clamp(Math.round(h*.072),46,70);
    const overhead=4*gap+lower,available=Math.max(0,body-overhead);
    const desiredMap=Math.min(Math.max(150,Math.floor(available*.57)),Math.max(1,available-upperRows*40-(upperRows-1)*gap-84));
    let excess=Math.max(0,upper+instruments+cameras-(available-desiredMap));
@@ -42,20 +64,21 @@
    }
    mapHeight=Math.max(1,available-upper-instruments-cameras);
   }
-  const toolbarButton=clamp(Math.floor((mapWidth-8-7*2)/8),25,42),toolbar=toolbarButton+12;
-  const verticalButton=clamp(Math.floor((mapWidth-12-5*gap)/6),28,40);
-  // A column is used only if all eight controls really fit above attribution.
-  // Otherwise the two recenter actions join the six engine actions in a
-  // shared bottom rank, leaving the central view and top row unobstructed.
-  const railVertical=mapHeight>=toolbar+8*(verticalButton+gap)+38;
-  const railButton=railVertical?verticalButton:clamp(Math.min(Math.floor((mapWidth-8-7*gap)/8),mapHeight-toolbar-30-gap),24,40);
-  const step=railButton+gap,railCombined=!railVertical&&8*railButton+7*gap<=mapWidth-8;
-  const railCols=railVertical?1:railCombined?6:Math.max(2,Math.min(6,Math.floor((mapWidth-8+gap)/step)));
-  const railRows=Math.ceil(6/railCols);
-  return {w,h,gap,side,headerSingle,header,body,headerButton,clock,upper,instruments,cameras,left,right,upperCols,upperRows,mapWidth,mapHeight,lower,scrollUpper,toolbarButton,toolbar,railButton,step,railVertical,railCombined,railCols,railRows,readoutBottom:railVertical?10:30+railRows*step};
+  const toolbarButton=clamp(Math.floor((mapWidth-8-7*2)/8),24,36),toolbar=toolbarButton+10;
+  // Right thumb always: shrink a single rail first. Only genuinely short
+  // landscape windows use additional columns, still anchored to the right.
+  const railSpace=Math.max(1,mapHeight-toolbar-22-gap);
+  let railCols=1,railRows=6,railButton=28;
+  for(const cols of [1,2,3,4,6]){
+   const rows=(cols===1?2:1)+Math.ceil(6/cols),size=Math.min(36,Math.floor((railSpace-(rows-1)*gap)/rows));
+   if(size>=24||cols===6){railCols=cols;railRows=Math.ceil(6/cols);railButton=clamp(size,16,36);break;}
+  }
+  const step=railButton+gap,railVertical=railCols===1,railCombined=false;
+  return {w,h,gap,side,headerSingle,header,body,headerButton,clock,upper,instruments,cameras,left,right,upperCols,upperRows,mapWidth,mapHeight,lower,scrollUpper,toolbarButton,toolbar,railButton,step,railVertical,railCombined,railCols,railRows,readoutBottom:8};
+
  }
  const doc=root.document;
- if(typeof module!=='undefined')module.exports={calculate};
+ if(typeof module!=='undefined')module.exports={calculate,flagSlots};
  if(!doc)return;
  const app=doc.getElementById('app'),header=app?.querySelector('header'),map=doc.getElementById('mapWrap');
  if(!app||!header||!map)return;
@@ -63,7 +86,8 @@
  function apply(){
   pending=false;
   const flags=doc.getElementById('nauticLanguageFlags'),clock=doc.getElementById('clock');
-  const flagsAbove=doc.documentElement.classList.contains('nautic-flags-above');
+  const slots=flagSlots(app.clientWidth||root.innerWidth,root.nauticDashboardInsets);
+  const flagsAbove=!!slots;
   if(clock&&clock.parentElement!==header)header.append(clock);
   if(flags&&!flagsAbove&&flags.parentElement!==header)header.append(flags);
   if(flags&&flagsAbove&&flags.parentElement!==app)app.append(flags);
@@ -74,7 +98,9 @@
   const w=Math.max(1,(app.clientWidth||root.innerWidth)-safe('left')-safe('right')-4);
   const h=Math.max(1,(app.clientHeight||root.innerHeight)-safe('top')-safe('bottom')-4);
   const p=calculate(w,h,{flagsAbove,helpCount:header.querySelectorAll('#nauticHeaderControls button:not([hidden])').length});
-  const signature=JSON.stringify(p);
+  const signature=JSON.stringify([p,slots]);
+  app.dataset.adaptiveFlags=slots?'notch':'header';
+  if(flags){[...flags.querySelectorAll('button')].forEach((b,i)=>{if(slots){b.style.setProperty('--flag-x',slots.xs[i]+'px');b.style.setProperty('--flag-y',slots.y+'px');b.style.setProperty('--flag-size',slots.size+'px');}});}
   if(signature===last)return;last=signature;
   for(const [selector,ids] of [['.right',['cam1Card','cam2Card','cam3Card']],['.gauges',['trematageCard','speedCard','headingCard','weatherCard']]]){
    const container=app.querySelector(selector);if(!container)continue;
@@ -85,7 +111,7 @@
   app.dataset.adaptiveMode=p.side?'side':'stack';
   app.dataset.adaptiveHeader=p.headerSingle?'single':'double';
   app.dataset.adaptiveUpper=p.scrollUpper?'scroll':'grid';
-  app.dataset.adaptiveRail=p.railVertical?'vertical':p.railCombined?'combined':'horizontal';
+  app.dataset.adaptiveRail=p.railVertical?'vertical':'right-grid';
   for(const name of ['gap','header','headerButton','clock','upper','instruments','cameras','left','right','lower','toolbarButton','toolbar','railButton','step','readoutBottom']){
    app.style.setProperty('--adaptive-'+name.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),p[name]+'px');
   }

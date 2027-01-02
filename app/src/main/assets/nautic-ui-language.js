@@ -142,6 +142,7 @@
  function placeFlags(){
   const flags=doc.getElementById('nauticLanguageFlags'),app=doc.getElementById('app'),brand=app?.querySelector('header .brand');
   if(!flags||!brand)return;
+  if(root.NauticAdaptiveLayout){root.NauticAdaptiveLayout.schedule();return;}
   if(doc.documentElement.classList.contains('nautic-flags-above')){
    if(flags.parentElement!==app)app.append(flags);
   }else if(root.NauticAdaptiveLayout){

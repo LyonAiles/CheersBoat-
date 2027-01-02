@@ -316,8 +316,8 @@
       const token=String(Date.now())+'-'+(++previewSequence);
       dayPreview={token,host:media,apply:data=>{
        previewCache.delete(currentDay);previewCache.set(currentDay,data);if(previewCache.size>6)previewCache.delete(previewCache.keys().next().value);
-       if(typeof data.departure==='string'&&data.departure){departure.textContent=data.departure+' (proche)';departure.title='Centre de commune le plus proche du GPS';}
-       if(typeof data.arrival==='string'&&data.arrival){arrival.textContent=data.arrival+' (proche)';arrival.title='Centre de commune le plus proche du GPS';}
+       if(typeof data.departure==='string'&&data.departure){departure.textContent=data.departure;departure.title='Centre de commune le plus proche du GPS';}
+       if(typeof data.arrival==='string'&&data.arrival){arrival.textContent=data.arrival;arrival.title='Centre de commune le plus proche du GPS';}
        media.replaceChildren();
        for(const item of Array.isArray(data.media)?data.media.slice(0,6):[]){
         if(!item||!['photo','video'].includes(item.kind)||typeof item.image!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.image))continue;
