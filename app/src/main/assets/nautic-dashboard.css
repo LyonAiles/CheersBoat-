@@ -1490,13 +1490,49 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 
 /* No desk labels, resize handles or visible storage zone. */
 #dialog.nautic-logbook-layout .logbook-fixed{cursor:pointer}
-#dialog.nautic-logbook-layout::after{content:'';position:absolute;inset:0;background:rgba(15,9,5,.65);pointer-events:none;z-index:110;transition:opacity .45s}
-#dialog.nautic-logbook-layout.logbook-lamp-on::after{background:radial-gradient(ellipse 85% 50% at var(--lamp-x,30%) var(--lamp-y,35%),#ffc46a19 0%,#ffb74b09 35%,#170b0463 80%,#150b06ae 150%)}
-#dialog.nautic-logbook-layout .logbook-object[data-number="11"]::before{content:'';position:absolute;left:45.8%;top:46%;width:7.8%;height:16%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse,#97806a 10%,#a28a74 35%,#76716399 66%,transparent 76%)}
-#dialog.nautic-logbook-layout.logbook-lamp-on .logbook-object[data-number="11"]::before{background:radial-gradient(ellipse at 50% 70%,#fff5b4 0%,#ffe8a0 33%,#ffac4e77 58%,transparent 76%);animation:logbook-flame 1.8s ease-in-out infinite alternate;transform-origin:center 85%;box-shadow:0 0 .45em #ffc56980}
+/* Chiaroscuro: a shaded cabin, with independent openings in the shadow for
+   the actual porthole, its diagonal spill, and the movable lantern.
+   The small pilot flame stays visible when its wider light is switched off. */
+#dialog.nautic-logbook-layout{
+ --lamp-size:calc(min(23vw,17dvh) * var(--lamp-scale,2.5));
+ --logbook-window-mask:radial-gradient(ellipse 29% 18.5% at 86% 3.5%,transparent 0%,transparent 73%,#0002 83%,#0009 92%,#000 100%);
+ --logbook-day-spill:radial-gradient(ellipse 63% 65% at 76% 32%,#0005 0%,#0007 26%,#000b 51%,#000e 78%,#000 100%);
+ --logbook-day-ray:conic-gradient(from 0deg at 86% 7%,#000 0deg 166deg,#000d 174deg,#0008 185deg,#0007 198deg,#000c 211deg,#000 225deg 360deg);
+ --logbook-lamp-mask:radial-gradient(ellipse calc(var(--lamp-size,120px)*.046) calc(var(--lamp-size,120px)*.085) at var(--lamp-x,29%) var(--lamp-y,35%),#0003 0%,#0005 40%,#000d 78%,#000 100%);
+ --logbook-lamp-shade:rgba(9,8,7,.81);
+}
+#dialog.nautic-logbook-layout .logbook-stage::after{
+ content:'';position:absolute;inset:0;pointer-events:none;z-index:100;
+ background:var(--logbook-lamp-shade);
+ /* WebView/Chromium: intersect the shadow masks, so any light reduces darkness. */
+ -webkit-mask-image:var(--logbook-window-mask),var(--logbook-day-spill),var(--logbook-day-ray),var(--logbook-lamp-mask);
+ -webkit-mask-composite:source-in,source-in,source-in,source-over;
+ mask-image:var(--logbook-window-mask),var(--logbook-day-spill),var(--logbook-day-ray),var(--logbook-lamp-mask);
+ mask-composite:intersect,intersect,intersect,add;
+}
+#dialog.nautic-logbook-layout.logbook-lamp-on{
+ --logbook-lamp-mask:radial-gradient(ellipse 65% 47% at var(--lamp-x,29%) var(--lamp-y,35%),#0000 0%,#0001 11%,#0003 24%,#0006 39%,#000a 57%,#000d 77%,#000 100%);
+}
+#dialog.nautic-logbook-layout.logbook-lamp-on .logbook-stage::before{
+ content:'';position:absolute;inset:0;pointer-events:none;z-index:98;
+ background:radial-gradient(ellipse 65% 47% at var(--lamp-x,29%) var(--lamp-y,35%),#ffcf741b 0%,#ffb44c13 20%,#f8a84a09 41%,transparent 72%);
+}
+@media(orientation:landscape){
+ #dialog.nautic-logbook-layout{--lamp-size:calc(min(23vw,16dvh) * var(--lamp-scale,2.5));--logbook-day-ray:conic-gradient(from 0deg at 86% 7%,#000 0deg 188deg,#000d 203deg,#0008 221deg,#0007 237deg,#000c 252deg,#000 268deg 360deg)}
+ #dialog.nautic-logbook-layout.logbook-lamp-on{--logbook-lamp-mask:radial-gradient(ellipse 47% 85% at var(--lamp-x,29%) var(--lamp-y,35%),#0000 0%,#0001 11%,#0003 24%,#0006 39%,#000a 57%,#000d 77%,#000 100%)}
+ #dialog.nautic-logbook-layout.logbook-lamp-on .logbook-stage::before{background:radial-gradient(ellipse 47% 85% at var(--lamp-x,29%) var(--lamp-y,35%),#ffcf741b 0%,#ffb44c13 20%,#f8a84a09 41%,transparent 72%)}
+}
+@supports not ((mask-composite:intersect) or (-webkit-mask-composite:source-in)){
+ #dialog.nautic-logbook-layout .logbook-stage::after{background:radial-gradient(ellipse 75% 69% at 86% 7%,transparent 0%,#09080732 28%,#09080786 57%,#090807cf 100%)}
+ #dialog.nautic-logbook-layout.logbook-lamp-on .logbook-stage::after{background:radial-gradient(ellipse 65% 47% at var(--lamp-x,29%) var(--lamp-y,35%),#09080704 0%,#09080722 20%,#09080766 47%,#090807b8 80%,#090807cf 100%)}
+}
+/* The atlas already contains the flame. This tiny yellow highlight aligns
+   with it; no wider glow is emitted in the off state. */
+#dialog.nautic-logbook-layout .logbook-object[data-number="11"]::before{content:'';position:absolute;left:47.7%;top:47.5%;width:4.6%;height:13%;border-radius:70% 70% 50% 50%;pointer-events:none;background:radial-gradient(ellipse at 50% 70%,#fff5b4 0%,#ffd85d 35%,#e9a23c80 61%,transparent 78%)}
+#dialog.nautic-logbook-layout.logbook-lamp-on .logbook-object[data-number="11"]::before{left:45.8%;top:46%;width:7.8%;height:16%;background:radial-gradient(ellipse at 50% 70%,#fffce1 0%,#ffe8a0 33%,#ffac4e77 58%,transparent 76%);animation:logbook-flame 1.8s ease-in-out infinite alternate;transform-origin:center 85%;box-shadow:0 0 .45em #ffc56980}
 @keyframes logbook-flame{0%,100%{transform:scale(.88,.96);opacity:.7}40%{transform:scale(1.05,1.08);opacity:1}72%{transform:scale(.93,.88);opacity:.87}}
 @media(prefers-reduced-motion:reduce){#dialog.nautic-logbook-layout.logbook-lamp-on .logbook-object[data-number="11"]::before{animation:none}}
-#dialog.nautic-logbook-layout .logbook-folio{position:absolute;z-index:100;left:5%;right:5%;top:29%;bottom:3%;pointer-events:auto;touch-action:pan-y;user-select:text;-webkit-user-select:text;font:clamp(12px,3.8vw,19px)/1.4 Georgia,'Times New Roman',serif;color:#44301e;overflow:hidden;padding:0;box-sizing:border-box}
+#dialog.nautic-logbook-layout .logbook-folio{position:absolute;z-index:101;left:5%;right:5%;top:29%;bottom:3%;pointer-events:auto;touch-action:pan-y;user-select:text;-webkit-user-select:text;font:clamp(12px,3.8vw,19px)/1.4 Georgia,'Times New Roman',serif;color:#44301e;overflow:hidden;padding:0;box-sizing:border-box}
 #dialog.nautic-logbook-layout .logbook-open-book{background:url('journal-open.webp') center/100% 100% no-repeat;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8%;padding:3% 6% 4%;overflow:visible;font-size:clamp(10px,3vw,16px);filter:drop-shadow(0 8px 8px #170e08a0);box-shadow:0 4px 0 -2px #63503c,0 7px 0 -4px #332015}
 .logbook-book-page{min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:.45em;scrollbar-width:none;overflow-wrap:anywhere}
 .logbook-folio h3{margin:.25em 0 .45em;color:#573420;line-height:1.15;font:italic bold 1.24em Georgia,serif;text-align:center}
@@ -1534,7 +1570,7 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 
 /* A full-screen historical volume, using the supplied leather and paper.
    The cover stays fixed while the contents slide horizontally. */
-#dialog.nautic-logbook-layout.logbook-history-open::after{opacity:0}
+#dialog.nautic-logbook-layout.logbook-history-open .logbook-stage::before,#dialog.nautic-logbook-layout.logbook-history-open .logbook-stage::after{visibility:hidden}
 #dialog.nautic-logbook-layout.logbook-history-open .logbook-object,
 #dialog.nautic-logbook-layout.logbook-history-open .dialogTop{visibility:hidden!important}
 #dialog.nautic-logbook-layout .logbook-history-book{
@@ -1554,3 +1590,30 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 }
 #dialog.nautic-logbook-layout .logbook-history-book .logbook-clasp::after{content:none}
 @media(orientation:landscape){#dialog.nautic-logbook-layout .logbook-history-book{font-size:clamp(12px,3.4vh,18px)}}
+
+/* SOS: local first aid guide. Emergency-call controls remain above it. */
+.nautic-aid-host { margin: 12px 0; }
+.nautic-aid-toggle, .nautic-aid-back { display: block; width: 100%; min-height: 48px; padding: 10px 12px; font-size: 15px; font-weight: 700; border: 1px solid currentColor; border-radius: 8px; }
+.nautic-aid-toggle { color: #fff !important; background: #8d2431 !important; }
+.nautic-aid-panel[hidden] { display: none !important; }
+.nautic-aid-panel { margin-top: 8px; padding: 12px; border-radius: 8px; background: #f7f7f7; color: #182129; line-height: 1.5; font-size: 15px; }
+.nautic-aid-panel h3 { color: inherit; margin: 14px 0 8px; font-size: 17px; }
+.nautic-aid-back { background: #fff; color: #182129; }
+.nautic-aid-warning { background: #ffefd7; color: #512800; border-left: 4px solid #aa5700; padding: 10px; margin: 8px 0; }
+.nautic-aid-card { border: 1px solid #c8cdd2; border-radius: 6px; background: #fff; margin: 6px 0; }
+.nautic-aid-card summary { min-height: 44px; padding: 10px; font-weight: 700; cursor: pointer; color: #182129; }
+.nautic-aid-card ol { margin: 0 8px 12px; padding-left: 24px; }
+.nautic-aid-card ol li { margin: 8px 0; }
+.nautic-aid-source { display: block; margin: 8px 12px 0; color: #465361; }
+.nautic-aid-links { list-style: none; padding: 0 12px; margin: 4px 0 12px; }
+.nautic-aid-links a { display: block; padding: 9px 0; color: #004b83; text-decoration: underline; overflow-wrap: anywhere; }
+.nautic-aid-date { color: #465361; font-size: 12px; }
+
+/* The quill follows the active writing line without intercepting touch or
+   preventing natural page overhang. Dictation never focuses the editor. */
+#dialog.nautic-logbook-layout .logbook-book-page.logbook-note-page{position:relative;overflow:visible}
+#dialog.nautic-logbook-layout .logbook-dictate{align-self:flex-end;min-height:33px;padding:4px 8px;margin:0;color:#563821;background:#e8d1a499;border:1px solid #9a794b66;border-radius:4px;box-shadow:none;font:italic .92em Georgia,serif;z-index:2}
+#dialog.nautic-logbook-layout .logbook-dictate::before{content:"🎙 ";font-style:normal}
+#dialog.nautic-logbook-layout .logbook-writing-quill{position:absolute;z-index:3;pointer-events:none;width:clamp(54px,21vw,110px);aspect-ratio:1;transform:translate(-5%,-94%);background:url('journal-instruments.webp') 0% 66.6667%/400% 400% no-repeat}
+#dialog.nautic-logbook-layout .logbook-writing-quill[hidden]{display:none}
+#dialog.nautic-logbook-layout .logbook-caret-mirror{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;box-sizing:border-box;height:auto;min-height:0}

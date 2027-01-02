@@ -6,7 +6,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  const modal=(heading,body)=>{get('dialog').classList.remove('nautic-phone-dialog');get('dialog').querySelector('.dialogTop #favoriteCallSettings')?.remove();get('heading').textContent=heading;get('dialogContent').innerHTML=body;get('dialog').setAttribute('open','');};
  Object.assign(w,{native:null,tr:fr=>fr,objectLabel:(id,fallback)=>w.NauticCatalog?.text(id,'name','fr')||fallback,get,$:get,dialog:get('dialog'),openModal:modal,modal,esc:s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),state:{testMode:true,contacts:[],recentCalls:[]},phoneHistory:[{label:'Secours 112',number:'0100000000'}],resolveEmergencyAddress:()=>Promise.resolve(''),messageFor:()=>'',nativeCall:()=>false,callNumber:()=>assert.fail('never place calls in translation tests'),smsNumber:()=>assert.fail('never send SMS'),points:[{},{}],travel:1250,recording:false,updateLog(){},startGps(){},exportCsv(){},persist(){}});
  const load=name=>w.eval(fs.readFileSync(assets+name,'utf8'));
- load('nautic-units.js');load('nautic-object-numbers.js');load('nautic-ui-language.js');
+ load('nautic-units.js');load('nautic-object-numbers.js');load('nautic-ui-language.js');load('nautic-first-aid.js');
  const extensions=fs.readFileSync(assets+'nautic-extensions.js','utf8');
  w.eval(extensions.slice(extensions.indexOf('const contactDefaults='),extensions.indexOf('function contactPhone()'))+extensions.slice(extensions.indexOf('const normalizeFavorite='),extensions.indexOf("get('gpsCard').onclick=()=>emergencyDialog('urgent');"))+'\nwindow.openEmergency=emergencyDialog;');
  const app=fs.readFileSync(assets+'app.js','utf8');
@@ -19,8 +19,26 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  ]){
   w.NauticCatalog.setLanguage(lang);w.openEmergency('urgent');await wait();
   assert.ok(get('emSelected').textContent.includes(expected[0]));assert.equal(get('emAction').textContent,expected[1]);assert.equal(get('emPhone').readOnly,true);assert.notEqual(get('emPhone').value,'112');
+  // First aid is local and must not interfere with the test-mode emergency call.
+  const callValue=get('emPhone').value,callLabel=get('emAction').textContent;
+  assert.equal(get('emFirstAidToggle').textContent,w.NauticCatalog.text(1128,'name',lang));
+  assert.equal(get('emFirstAidPanel').hidden,true);
+  const originalFetch=w.fetch;w.fetch=()=>assert.fail('first aid must not fetch');
+  get('emFirstAidToggle').click();await wait();w.fetch=originalFetch;
+  assert.equal(get('emFirstAidPanel').hidden,false);
+  assert.equal(get('emFirstAidToggle').getAttribute('aria-expanded'),'true');
+  assert.equal(get('emFirstAidPanel').querySelectorAll('details').length,12);
+  assert.equal(get('emFirstAidPanel').lang,lang==='fr'?'fr':'en');
+  assert.ok(Array.from(get('emFirstAidPanel').querySelectorAll('a')).every(a=>a.protocol==='https:'));
+  assert.ok(get('emFirstAidPanel').textContent.includes('100'));
+  assert.ok(get('emFirstAidPanel').textContent.includes('120'));
+  assert.equal(get('emPhone').value,callValue);
+  assert.equal(get('emAction').textContent,callLabel);
+  get('emFirstAidPanel').querySelector('.nautic-aid-back').click();
+  assert.equal(get('emFirstAidPanel').hidden,true);
+  assert.equal(d.activeElement,get('emAction'));
   d.querySelector('[data-target="4"]').click();await wait();assert.equal(get('emAction').textContent,expected[2]);
-  w.openEmergency('contacts');await wait();get('favoriteCallSettings').click();await wait();assert.equal(get('nauticPhoneRole').textContent,w.NauticCatalog.uiText('Choisir le composeur par défaut',lang));assert.ok(get('favoriteCallOptions').textContent.includes(w.NauticCatalog.uiText('Android : Applications → Applis par défaut → Composeur (ou Application Téléphone) → CheersBoat. Pour annuler, sélectionner le composeur d’origine. Le réglage numéro de l’appelant et spam est indépendant.',lang)));assert.equal(get('emSelected').textContent,'☎');assert.ok(get('favoriteCallSettings').parentElement.classList.contains('dialogTop'));assert.equal(get('emAction').parentElement,get('emContacts').parentElement);assert.equal(get('emSpeakerAction').parentElement,get('emAction').parentElement);assert.equal(get('emSpeakerAction').textContent,w.NauticCatalog.uiText('🔊 Avec HP',lang));assert.ok(!get('dialogContent').textContent.includes('Appels directs aux numéros réels.'));assert.equal(get('emAction').textContent,expected[4]);
+  w.openEmergency('contacts');await wait();assert.equal(get('emFirstAidHost'),null);get('favoriteCallSettings').click();await wait();assert.equal(get('nauticPhoneRole').textContent,w.NauticCatalog.uiText('Choisir le composeur par défaut',lang));assert.ok(get('favoriteCallOptions').textContent.includes(w.NauticCatalog.uiText('Android : Applications → Applis par défaut → Composeur (ou Application Téléphone) → CheersBoat. Pour annuler, sélectionner le composeur d’origine. Le réglage numéro de l’appelant et spam est indépendant.',lang)));assert.equal(get('emSelected').textContent,'☎');assert.ok(get('favoriteCallSettings').parentElement.classList.contains('dialogTop'));assert.equal(get('emAction').parentElement,get('emContacts').parentElement);assert.equal(get('emSpeakerAction').parentElement,get('emAction').parentElement);assert.equal(get('emSpeakerAction').textContent,w.NauticCatalog.uiText('🔊 Avec HP',lang));assert.ok(!get('dialogContent').textContent.includes('Appels directs aux numéros réels.'));assert.equal(get('emAction').textContent,expected[4]);
   d.querySelector('[data-recent="0"]').click();await wait();assert.equal(get('emSelected').textContent,'☎ Secours 112','real contact name must not be translated');assert.equal(get('emPhone').value,'0100000000');assert.equal(get('emPhone').readOnly,false);
   w.openLog();await wait();assert.ok(get('dialogContent').textContent.includes(expected[5]));assert.ok(get('dialogContent').textContent.includes(expected[6]));assert.equal(get('recordBtn').textContent,expected[7]);
   get('recordBtn').click();await wait();assert.equal(get('recordBtn').textContent,expected[8]);get('recordBtn').click();await wait();
@@ -69,6 +87,9 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  dragEvent(lamp,'pointerdown',120,180);dragEvent(lamp,'pointermove',0,180);dragEvent(lamp,'pointerup',0,180);
  assert.ok(Math.abs(parseFloat(lamp.style.left)-14.6)<.01,'leftmost visible lantern silhouette meets the edge');
  assert.equal(get('dialog').style.getPropertyValue('--lamp-x'),lamp.style.left);
+ assert.ok(get('dialog').style.getPropertyValue('--lamp-y').endsWith(' + var(--lamp-size) * .045)'));
+ assert.ok(Math.abs(parseFloat(get('dialog').style.getPropertyValue('--lamp-y').slice(5))-parseFloat(lamp.style.top))<.001);
+ assert.equal(get('dialog').style.getPropertyValue('--lamp-scale'),lamp.style.getPropertyValue('--logbook-scale'));
  lamp.getBoundingClientRect=()=>({left:-41.6,top:80,width:200,height:200});
  dragEvent(lamp,'pointerdown',58.4,180);dragEvent(lamp,'pointermove',400,180);dragEvent(lamp,'pointerup',400,180);
  assert.ok(Math.abs(parseFloat(lamp.style.left)-85.4)<.01,'rightmost visible lantern silhouette meets the edge');
@@ -80,6 +101,19 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  w.localStorage.setItem('cheersboat-journal-notes-v1',JSON.stringify({'2001-02-03':'Note ancienne','2001-02-02':'Note précédente'}));
  keyboard(getItem(8),'Enter');const book=stage.querySelector('.logbook-open-book');assert.ok(book);assert.ok(getItem(8).classList.contains('logbook-book-hidden'));
  const entry=book.querySelector('textarea');entry.value='Test local';entry.dispatchEvent(new w.Event('input'));
+ // Dictation is a dedicated native prompt, not the software keyboard or postcard.
+ let speechRequest;w.NauticAndroid={logbookDictate:(token,lang)=>{speechRequest={token,lang};}};
+ entry.setSelectionRange(entry.value.length,entry.value.length);entry.focus();
+ book.querySelector('#logbookDictate').click();assert.ok(speechRequest);assert.notEqual(d.activeElement,entry);
+ assert.equal(w.nauticLogbookDictated(JSON.stringify({token:'stale',text:'wrong'})),false);
+ assert.equal(w.nauticLogbookDictated(JSON.stringify({token:speechRequest.token,text:'dictée'})),true);
+ assert.equal(entry.value,'Test local dictée');assert.notEqual(d.activeElement,entry);
+ assert.equal(book.querySelector('#logbookDictate').disabled,false);
+ assert.equal(Object.values(JSON.parse(w.localStorage.getItem('cheersboat-journal-notes-v1'))).includes('Test local dictée'),true);
+ entry.value='Test local';entry.dispatchEvent(new w.Event('input'));
+ assert.ok(book.querySelector('.logbook-writing-quill'));
+ delete w.NauticAndroid;
+
  assert.ok(book.classList.contains('logbook-history-book'));assert.ok(get('dialog').classList.contains('logbook-history-open'));
  assert.equal(book.querySelector('.logbook-date-leaf'),null,'no visible navigation buttons');
  assert.equal(book.dataset.page,'0');

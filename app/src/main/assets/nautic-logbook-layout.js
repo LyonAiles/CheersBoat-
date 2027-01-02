@@ -71,6 +71,31 @@
   });
   return turn;
  }
+ // One user-initiated Android speech prompt at a time; ignore a late result
+ // if its original page has closed. Never refocus the textarea on return.
+ let dictation=null,dictationSequence=0;
+ function receiveDictation(raw){
+  let r;try{r=JSON.parse(raw);}catch(_){return false;}
+  if(!dictation||r.token!==dictation.token)return false;
+  const {entry,button,start,end,value}=dictation;dictation=null;
+  button.disabled=false;if(!entry.isConnected||typeof r.text!=='string'||!r.text.trim())return false;
+  const unchanged=entry.value===value,a=unchanged?start:entry.value.length,b=unchanged?end:a;
+  const prefix=a>0&&!/\s$/.test(entry.value.slice(0,a))?' ':'';
+  entry.setRangeText(prefix+r.text.trim(),a,b,'end');
+  entry.dispatchEvent(new root.Event('input',{bubbles:true}));return true;
+ }
+ function followWriting(entry,quill,mirror,caret){
+  const doc=entry.ownerDocument,style=root.getComputedStyle(entry),box=entry.getBoundingClientRect(),page=quill.parentElement?.getBoundingClientRect();
+  if(!page||!box.width||!box.height)return;
+  // A hidden textarea-shaped mirror determines the actual wrapped caret line.
+  for(const key of ['fontFamily','fontSize','fontWeight','fontStyle','lineHeight','letterSpacing','paddingTop','paddingRight','paddingBottom','paddingLeft','wordSpacing','textIndent','textTransform','tabSize'])mirror.style[key]=style[key];
+  mirror.style.width=entry.clientWidth+'px';mirror.firstChild.textContent=entry.value.slice(0,entry.selectionEnd);caret.textContent='\u200b';
+  const base=mirror.getBoundingClientRect(),point=caret.getBoundingClientRect(),lineHeight=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.6||18;
+  const x=clamp(box.left+point.left-base.left-entry.scrollLeft,box.left,box.right-1),
+        y=clamp(box.top+point.top-base.top-entry.scrollTop+lineHeight*.82,box.top,box.bottom-1);
+  quill.style.left=(x-page.left)+'px';quill.style.top=(y-page.top)+'px';quill.hidden=false;
+ }
+ if(root.document)root.nauticLogbookDictated=receiveDictation;
  function mount(stage,{snapshot=()=>({})}={}){
   if(!stage)return;
   const layout=read(),doc=stage.ownerDocument,elements=new Map();
@@ -113,11 +138,27 @@
       const currentDay=days[index],all=readNotes(),[left,right]=pages();
       title(left,'Journal de bord');date(left,new Date(currentDay+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}));
       if(currentDay===today){line(left,'Distance GPS',distance);line(left,'Points enregistrés',String(s.count??0));}
-      title(right,'Encre du bord');
+      right.classList.add('logbook-note-page');title(right,'Encre du bord');
       const entry=element('textarea',undefined,'logbook-handwriting',right);entry.setAttribute('aria-label','Note du '+currentDay);entry.value=typeof all[currentDay]==='string'?all[currentDay]:'';
       entry.addEventListener('input',()=>{try{const saved=readNotes();saved[currentDay]=entry.value;root.localStorage.setItem(notesKey,JSON.stringify(saved));entry.setCustomValidity('');}catch(_){entry.setCustomValidity('Enregistrement local indisponible');entry.reportValidity();}});
+      const button=element('button',root.NauticCatalog?.text('logbookDictate')||'Dicter','logbook-dictate',right);button.type='button';button.id='logbookDictate';button.title=button.textContent;
+      const quill=element('span',undefined,'logbook-writing-quill',right);quill.hidden=true;quill.setAttribute('aria-hidden','true');
+      const mirror=element('div',undefined,'logbook-caret-mirror',right);mirror.setAttribute('aria-hidden','true');mirror.append(doc.createTextNode(''));const caret=element('span',undefined,'',mirror);
+      const updateQuill=()=>followWriting(entry,quill,mirror,caret);
+      for(const event of ['input','keyup','click','select','scroll'])entry.addEventListener(event,updateQuill);
+      button.onpointerdown=e=>e.preventDefault();
+      button.onclick=()=>{
+       if(!root.NauticAndroid?.logbookDictate){root.alert?.(root.NauticCatalog?.uiText('Dictée indisponible')||'Dictée indisponible');return;}
+       if(dictation)return;
+       const token=String(Date.now())+'-'+(++dictationSequence);
+       dictation={token,entry,button,start:entry.selectionStart,end:entry.selectionEnd,value:entry.value};button.disabled=true;entry.blur();
+       try{root.NauticAndroid.logbookDictate(token,root.NauticCatalog?.language?.()||'fr');}catch(_){receiveDictation(JSON.stringify({token,text:''}));}
+      };
+      // The pen may overhang its page, but its nib follows the visible caret.
+      if(entry.value)updateQuill();
+
      },{initial:Math.max(0,days.indexOf(day)),onClose:closePanel});
-     if(id===9)spread.querySelector('textarea')?.focus();else panel.focus({preventScroll:true});
+     panel.focus({preventScroll:true}); // tapping the plume never summons the keyboard
     }else{
      const isRoute=id===13,entries=isRoute?points.filter(p=>finite(p.t)&&finite(p.lat)&&finite(p.lon)).slice().sort((a,b)=>b.t-a.t):(Array.isArray(s.vessels)?s.vessels:[]).filter(v=>finite(v.time)).slice().sort((a,b)=>b.time-a.time);
      // Render only the displayed spread: even a long recorded route creates
@@ -161,7 +202,7 @@
   function paint(){
    stack(layout);const rect=stage.getBoundingClientRect(),order=layout.slice().sort((a,b)=>a.z-b.z);
    for(const p of layout){const el=elements.get(p.id);if(!el)continue;el.style.setProperty('--logbook-scale',String(apparentSize(p)));
-    const {x,y}=edgePosition(p,rect,el.offsetWidth,el.offsetHeight);el.style.left=100*x+'%';el.style.top=100*y+'%';if(p.id===11){dialog?.style.setProperty('--lamp-x',100*x+'%');dialog?.style.setProperty('--lamp-y',100*y+'%');}el.style.zIndex=String(2+order.findIndex(v=>v.id===p.id));el.classList.toggle('logbook-piled',p.pile);
+    const {x,y}=edgePosition(p,rect,el.offsetWidth,el.offsetHeight);el.style.left=100*x+'%';el.style.top=100*y+'%';if(p.id===11){dialog?.style.setProperty('--lamp-x',100*x+'%');dialog?.style.setProperty('--lamp-y','calc('+100*y+'% + var(--lamp-size) * .045)');dialog?.style.setProperty('--lamp-scale',String(apparentSize(p)));}el.style.zIndex=String(2+order.findIndex(v=>v.id===p.id));el.classList.toggle('logbook-piled',p.pile);
    }
    if(active?.moved&&!fixed.has(active.p.id))active.el.style.zIndex='99';
   }

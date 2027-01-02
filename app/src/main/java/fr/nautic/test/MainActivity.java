@@ -42,8 +42,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
 public class MainActivity extends Activity {
- private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, GPS=100, CAMERA=101, CALLS=103, FAVORITE_CALL=104, CONTACT_CALL=105;
- private String captureToMove;
+ private static final int PICK_PHONE=201, PICK_IMAGE=202, MOVE_CAPTURE=203, BROWSE_CAPTURES=204, LOGBOOK_DICTATION=206, GPS=100, CAMERA=101, CALLS=103, FAVORITE_CALL=104, CONTACT_CALL=105;
+ private String captureToMove,logbookDictationToken;
  private WebView web;
  private boolean phoneObserverAttached,phoneActivityResumed;
  private PhoneVoiceController phoneVoice;
@@ -891,6 +891,19 @@ public class MainActivity extends Activity {
    try{Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);startActivityForResult(intent,205);}
    catch(Exception e){toast(NauticLanguage.text(MainActivity.this,"Dictée indisponible"));}
   });}
+  @JavascriptInterface public void logbookDictate(String token,String language){runOnUiThread(()->{
+   if(token==null||token.length()>100||logbookDictationToken!=null)return;
+   logbookDictationToken=token;
+   try{
+    android.view.View focus=getCurrentFocus();
+    if(focus!=null)((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(focus.getWindowToken(),0);
+    Intent intent=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+    intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+    intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+    if(language!=null&&language.matches("fr|en|nl|it|es|de"))intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,language);
+    startActivityForResult(intent,LOGBOOK_DICTATION);
+   }catch(Exception e){finishLogbookDictation("");toast(NauticLanguage.text(MainActivity.this,"Dictée indisponible"));}
+  });}
   @JavascriptInterface public String postcardSamplePhoto(String path){
    if(!"bateau.jpg".equals(path)&&!"mon-bateau/img/rencontre-au-port.jpg".equals(path))return "";
    try(InputStream in=getAssets().open(path)){Bitmap b=BitmapFactory.decodeStream(in);if(b==null)return "";int w=b.getWidth(),h=b.getHeight();float scale=Math.min(1f,360f/Math.max(w,h));Bitmap thumb=Bitmap.createScaledBitmap(b,Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),true);if(thumb!=b)b.recycle();ByteArrayOutputStream out=new ByteArrayOutputStream();thumb.compress(Bitmap.CompressFormat.JPEG,80,out);thumb.recycle();return "data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);}catch(Exception e){return "";}
@@ -1217,8 +1230,17 @@ public class MainActivity extends Activity {
   boolean moved=source.delete();
   toast(moved?"Capture déplacée":"Capture copiée · original conservé");
  }
+ private void finishLogbookDictation(String text){
+  String token=logbookDictationToken;logbookDictationToken=null;
+  if(token==null||isDestroyed()||web==null)return;
+  try{js("nauticLogbookDictated",new JSONObject().put("token",token).put("text",text==null?"":text).toString());}catch(Exception ignored){}
+ }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==LOGBOOK_DICTATION){
+   String text="";if(result==RESULT_OK&&data!=null){java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty())text=words.get(0);}
+   finishLogbookDictation(text);return;
+  }
   if(request==205){if(result==RESULT_OK&&data!=null){java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);if(words!=null&&!words.isEmpty())js("nauticPostcardDictated",words.get(0));}return;}
   if(request==BROWSE_CAPTURES){
    if(result==RESULT_OK&&data!=null&&data.getData()!=null){

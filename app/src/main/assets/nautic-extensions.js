@@ -591,7 +591,9 @@ function emergencyDialog(mode='urgent',locateSms=false,openFavorite=false){
  <div class="${mode==='contacts'?'nautic-phone-actions':''}"><button id="emAction" class="emAction">📞 CONTACTER</button>
  ${mode==='contacts'?'<button id="emSpeakerAction" class="emAction" type="button" aria-label="Appeler avec haut-parleur" title="Appeler avec haut-parleur">🔊 Avec HP</button>':''}
  <button id="emContacts">${mode==='contacts'?'Contacts':'Choisir dans les contacts du téléphone'}</button></div></section>
+ ${mode==='urgent'?'<div id="emFirstAidHost" class="nautic-aid-host"></div>':''}
  ${mode==='urgent'?' <p class="muted">Les appels ouvrent le composeur ; les messages restent à confirmer dans l\'application de messagerie. Le 114 est un service d\'urgence par écrit.</p>':''}`,true);
+ if(mode==='urgent')window.NauticFirstAid?.mount(get('emFirstAidHost'));
  if(mode==='contacts'){
   dialog.classList.add('nautic-phone-dialog');
   const header=dialog.querySelector('.dialogTop'),gear=get('favoriteCallSettings'),bar=gear?.parentElement,close=header?.querySelector('#dialogClose');
