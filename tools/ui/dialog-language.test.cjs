@@ -51,6 +51,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  assert.equal(new Set(objects.map(o=>o.dataset.number)).size,16);
  assert.equal(stage.querySelector('.logbook-resize-handle,.logbook-reserve'),null);
  assert.ok(get('dialog').classList.contains('logbook-lamp-off'));
+ assert.ok(stage.querySelector('.logbook-watch-face').style.getPropertyValue('--hour-angle').endsWith('deg'));
  const storageKey='cheersboat-journal-layout-v1';
  const layout=()=>JSON.parse(w.localStorage.getItem(storageKey));
  const getItem=id=>stage.querySelector('[data-number="'+String(id).padStart(2,'0')+'"]');
@@ -155,60 +156,67 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  assert.equal(book.dataset.page,'0');
  function touchEvent(el,type,x,y,id=1){const t={identifier:id,clientX:x,clientY:y,target:el};const e=new w.Event(type,{bubbles:true,cancelable:true});Object.defineProperties(e,{touches:{value:type==='touchend'||type==='touchcancel'?[]:[t]},changedTouches:{value:[t]}});el.dispatchEvent(e);return e;}
  function turnPage(el,from,to,y=160){touchEvent(el,'touchstart',from,y);touchEvent(el,'touchmove',to,y);touchEvent(el,'touchend',to,y);}
- turnPage(book.querySelector('.logbook-book-page'),320,120);
+ turnPage(book,320,120);assert.equal(book.dataset.page,'0','left swipe cannot go beyond the latest page');
+ const fixedTitle=book.querySelector('h3'),fixedObject=book.querySelector('.logbook-dictate');
+ touchEvent(book,'touchstart',120,160);touchEvent(book,'touchmove',320,160);assert.equal(fixedTitle.style.transform,'');assert.equal(fixedObject.style.transform,'');assert.equal(book.querySelector('.logbook-spread').style.transform,'');touchEvent(book,'touchend',320,160);
  assert.equal(cancelled,abandonedToken);assert.equal(w.nauticLogbookDictated(JSON.stringify({token:abandonedToken,state:'result',text:'wrong day'})),false);delete w.NauticAndroid;
  assert.equal(book.dataset.page,'1');assert.equal(book.querySelector('textarea').value,'Note ancienne');
  const older=book.querySelector('textarea');older.value='Note ancienne modifiée';older.dispatchEvent(new w.Event('input'));
- turnPage(book,320,120);assert.equal(book.dataset.page,'2');assert.equal(book.querySelector('textarea').value,'Note précédente');
- turnPage(book,320,120);assert.equal(book.dataset.page,'2','no wraparound at oldest history');
- turnPage(book,120,320);assert.equal(book.dataset.page,'1');assert.equal(book.querySelector('textarea').value,'Note ancienne modifiée');
+ turnPage(book,120,320);assert.equal(book.dataset.page,'2');assert.equal(book.querySelector('textarea').value,'Note précédente');
+ turnPage(book,120,320);assert.equal(book.dataset.page,'2','no wraparound at oldest history');
+ turnPage(book,320,120);assert.equal(book.dataset.page,'1');assert.equal(book.querySelector('textarea').value,'Note ancienne modifiée');
  touchEvent(book,'touchstart',180,100);touchEvent(book,'touchmove',184,230);touchEvent(book,'touchend',184,230);assert.equal(book.dataset.page,'1','vertical scroll must not turn a page');
  touchEvent(book,'touchstart',320,160);touchEvent(book,'touchmove',120,160);touchEvent(book,'touchcancel',120,160);assert.equal(book.dataset.page,'1','cancelled gesture must not turn a page');
- turnPage(book,120,320);assert.equal(book.dataset.page,'0');assert.equal(book.querySelector('textarea').value,'Test local');
+ turnPage(book,320,120);assert.equal(book.dataset.page,'0');assert.equal(book.querySelector('textarea').value,'Test local');
 
  book.querySelector('.logbook-clasp').click();assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.equal(stage.querySelector('.logbook-open-book'),null);
  const day=new Date();day.setDate(day.getDate()-1);day.setHours(12,0,0,0);const t=day.getTime(),dayKey=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');
  const from={lat:47.5,lon:2.7,t},to={lat:47.5002,lon:2.7,t:t+20000};
- assert.equal(w.NauticLogbookLayout.recordLeg(from,to,22,126,750),true);
+ assert.equal(w.NauticLogbookLayout.recordLeg(from,to,22,126,750,{temperature_2m:8,wind_speed_10m:14,wind_direction_10m:90,weather_code:3},t),true);
  assert.equal(w.NauticLogbookLayout.recordLeg(from,to,22,126,750),false,'duplicate leg must not double count');
  assert.equal(w.NauticLogbookLayout.recordLeg(to,{...to,t:t+2000000},22,126,750),false,'an unobserved long gap is not navigation');
  assert.equal(w.NauticLogbookLayout.dayRecords()[dayKey].distance,22);
- w.NauticAndroid={journalCaptureCounts:()=>JSON.stringify({[dayKey]:{photos:4,videos:2}})};
+ let previewToken;w.NauticAndroid={journalCaptureCounts:()=>JSON.stringify({[dayKey]:{photos:4,videos:2}}),journalDayPreview:(token,date,gps)=>{if(date===dayKey){previewToken=token;assert.equal(gps,true);}}};
  keyboard(getItem(8),'Enter');assert.equal(stage.querySelector('textarea').value,'Test local');
- const calendarBook=stage.querySelector('.logbook-history-book');turnPage(calendarBook,320,120);
- assert.equal(calendarBook.querySelector('[data-day-field=fuel]').placeholder,'126');assert.equal(calendarBook.querySelector('meter').value,126);assert.equal(calendarBook.querySelector('[data-day-field=photos]').placeholder,'4');assert.equal(calendarBook.querySelector('[data-day-field=videos]').placeholder,'2');assert.match(calendarBook.textContent,/GPS/);
+ const calendarBook=stage.querySelector('.logbook-history-book');turnPage(calendarBook,120,320);
+ assert.equal(calendarBook.querySelector('[data-day-field=fuel]').placeholder,'126');assert.equal(calendarBook.querySelector('meter').value,126);assert.equal(calendarBook.querySelector('[data-day-value=photos]').textContent,'4');assert.equal(calendarBook.querySelector('[data-day-value=videos]').textContent,'2');assert.match(calendarBook.textContent,/GPS/);
+ for(const field of ['photos','videos','navigation','departure','arrival'])assert.equal(calendarBook.querySelector('[data-day-field='+field+']'),null);
+ assert.match(calendarBook.querySelector('[data-day-value=wind]').textContent,/14/);assert.match(calendarBook.querySelector('[data-day-value=weather]').textContent,/8/);
+ assert.ok(calendarBook.querySelector('[data-day-field=oilChange]').compareDocumentPosition(calendarBook.querySelector('[data-day-value=photos]'))&w.Node.DOCUMENT_POSITION_FOLLOWING);
+ w.nauticJournalDayPreview(JSON.stringify({token:previewToken,departure:'BRIARE',arrival:'Ousson',media:[{kind:'photo',image:'data:image/jpeg;base64,AAAA'},{kind:'video',image:'data:image/jpeg;base64,AAAA'}]}));
+ assert.match(calendarBook.querySelector('[data-day-value=departure]').textContent,/BRIARE/);assert.equal(calendarBook.querySelectorAll('.logbook-media-thumb').length,2);assert.ok(calendarBook.querySelector('.logbook-video-mark'));
  calendarBook.querySelector('.logbook-calendar-button').click();const calendar=calendarBook.querySelector('.logbook-calendar');
  assert.equal(calendar.hidden,false);assert.ok(calendar.querySelector('button.logbook-calendar-marked[title="'+dayKey+'"]'));
  calendar.querySelector('button[title="'+dayKey+'"]').click();assert.equal(calendar.hidden,true);assert.equal(calendarBook.dataset.page,'1');
- turnPage(calendarBook,120,320);assert.equal(calendarBook.querySelector('textarea').value,'Test local');
+ turnPage(calendarBook,320,120);assert.equal(calendarBook.querySelector('textarea').value,'Test local');
  // Every date is selectable; only a populated date is marked and retained.
  calendarBook.querySelector('.logbook-calendar-button').click();
  const blank=Array.from(calendar.querySelectorAll('button[title]')).find(b=>/^\d{4}-\d{2}-\d{2}$/.test(b.title)&&!b.classList.contains('logbook-calendar-marked')&&!b.classList.contains('logbook-calendar-today'));
  assert.ok(blank);assert.equal(blank.disabled,false);const blankKey=blank.title;blank.click();
  const selected=stage.querySelector('.logbook-history-book');assert.equal(selected.querySelector('textarea').value,'');
- const departure=selected.querySelector('[data-day-field=departure]');departure.value='Briare';departure.dispatchEvent(new w.Event('input'));
- const photo=selected.querySelector('[data-day-field=photos]');photo.value='3';photo.dispatchEvent(new w.Event('input'));
+ const fuel=selected.querySelector('[data-day-field=fuel]');fuel.value='123';fuel.dispatchEvent(new w.Event('input'));
+ const oil=selected.querySelector('[data-day-field=oilChange]');oil.value='2027-05-01';oil.dispatchEvent(new w.Event('input'));
  selected.querySelector('.logbook-calendar-button').click();
  assert.ok(selected.querySelector('.logbook-calendar-marked[title="'+blankKey+'"]'));
  selected.querySelector('.logbook-clasp').click();keyboard(getItem(8),'Enter');
  const resumed=stage.querySelector('.logbook-history-book');resumed.querySelector('.logbook-calendar-button').click();
  const savedDate=resumed.querySelector('.logbook-calendar-marked[title="'+blankKey+'"]');assert.ok(savedDate);savedDate.click();
- assert.equal(resumed.querySelector('[data-day-field=departure]').value,'Briare');assert.equal(resumed.querySelector('[data-day-field=photos]').value,'3');
+ assert.equal(resumed.querySelector('[data-day-field=fuel]').value,'123');assert.equal(resumed.querySelector('[data-day-field=oilChange]').value,'2027-05-01');
  delete w.NauticAndroid;get('dialog').dispatchEvent(new w.Event('close'));assert.equal(stage.querySelector('.logbook-open-book'),null);assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.ok(get('dialog').classList.contains('logbook-lamp-off'));
  keyboard(getItem(12),'Enter');assert.ok(stage.querySelector('.logbook-folio').textContent.includes('Veille de bord'));
- keyboard(getItem(2),'Enter');const distanceFolio=stage.querySelector('.logbook-folio');assert.equal(distanceFolio.dataset.page,'0');turnPage(distanceFolio,320,120);assert.equal(distanceFolio.dataset.page,'1');assert.match(distanceFolio.textContent,/Distance GPS/);turnPage(distanceFolio,120,320);assert.equal(distanceFolio.dataset.page,'0');
+ keyboard(getItem(2),'Enter');const distanceFolio=stage.querySelector('.logbook-folio');assert.equal(distanceFolio.dataset.page,'0');turnPage(distanceFolio,120,320);assert.equal(distanceFolio.dataset.page,'1');assert.match(distanceFolio.textContent,/Distance GPS/);turnPage(distanceFolio,320,120);assert.equal(distanceFolio.dataset.page,'0');
  // Route history spans every saved GPS point, with only the current spread mounted.
  w.points=Array.from({length:45},(_,i)=>({t:1700000000000+i*1000,lat:47+i*.001,lon:2}));
  keyboard(getItem(13),'Enter');const route=stage.querySelector('.logbook-history-book');
  assert.ok(route);assert.ok(route.textContent.includes('Route inscrite'));assert.equal(route.dataset.page,'0');
  const firstSpread=route.textContent;assert.ok(route.querySelectorAll('.logbook-line').length<45);
- turnPage(route,320,120);assert.equal(route.dataset.page,'1');assert.notEqual(route.textContent,firstSpread);
- turnPage(route,120,320);assert.equal(route.textContent,firstSpread);assert.equal(w.points.length,45);
+ turnPage(route,120,320);assert.equal(route.dataset.page,'1');assert.notEqual(route.textContent,firstSpread);
+ turnPage(route,320,120);assert.equal(route.textContent,firstSpread);assert.equal(w.points.length,45);
  route.querySelector('.logbook-clasp').click();assert.ok(!get('dialog').classList.contains('logbook-history-open'));
  // AIS retains the existing ten-minute freshness rule, with no arbitrary 20-row cap.
  w.nauticAISWatchSeed=()=>Array.from({length:40},(_,i)=>({name:'Vessel '+i,time:Date.now()-i*1000}));
  keyboard(getItem(6),'Enter');const aisBook=stage.querySelector('.logbook-history-book');assert.ok(aisBook.textContent.includes('Vessel 0'));
- turnPage(aisBook,320,120);turnPage(aisBook,320,120);assert.ok(aisBook.textContent.includes('Vessel 39'));
+ turnPage(aisBook,120,320);turnPage(aisBook,120,320);assert.ok(aisBook.textContent.includes('Vessel 39'));
  aisBook.querySelector('.logbook-clasp').click();delete w.nauticAISWatchSeed;
 
  // The parchment contains the existing MP4 archive and composer, not a separate fake menu.
@@ -217,9 +225,9 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  keyboard(getItem(4),'Enter');assert.ok(get('dialog').classList.contains('nautic-logbook-layout'));
  assert.ok(stage.querySelector('.logbook-postcards #postcardVideoArchive').textContent.includes('Briare'));
  stage.querySelector('.postcard-video-row').click();assert.deepEqual(opened,['pc-1']);
- const postcardFolio=stage.querySelector('.logbook-folio');turnPage(postcardFolio.querySelector('.postcard-video-row'),320,120);assert.ok(get('postcardVideoArchive').textContent.includes('Carte 4'));assert.equal(postcardFolio.dataset.page,'1');turnPage(postcardFolio,120,320);assert.ok(get('postcardVideoArchive').textContent.includes('Briare'));
+ const postcardFolio=stage.querySelector('.logbook-folio');turnPage(postcardFolio.querySelector('.postcard-video-row'),120,320);assert.ok(get('postcardVideoArchive').textContent.includes('Carte 4'));assert.equal(postcardFolio.dataset.page,'1');turnPage(postcardFolio,320,120);assert.ok(get('postcardVideoArchive').textContent.includes('Briare'));
  get('postcardVideoNew').click();assert.ok(stage.querySelector('.logbook-postcards #postcardScenarioText'));
- get('postcardScenarioBack').click();assert.ok(get('postcardVideoArchive').textContent.includes('Briare'));turnPage(postcardFolio,320,120);assert.equal(postcardFolio.dataset.page,'1','returning to archive must not duplicate gesture handlers');
+ get('postcardScenarioBack').click();assert.ok(get('postcardVideoArchive').textContent.includes('Briare'));turnPage(postcardFolio,120,320);assert.equal(postcardFolio.dataset.page,'1','returning to archive must not duplicate gesture handlers');
  get('postcardVideoBack').click();assert.equal(stage.querySelector('.logbook-folio'),null);
  delete w.NauticAndroid;
  const speechJava=fs.readFileSync('app/src/main/java/fr/nautic/test/LogbookSpeechController.java','utf8'),activity=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');

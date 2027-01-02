@@ -507,7 +507,7 @@ async function loadWeather(){
   const r=await fetch(u);if(!r.ok)throw Error('Réseau');
   const data=await r.json();
   if(!data.current||!Number.isFinite(data.current.wind_speed_10m)||!Array.isArray(data.hourly?.time)||!Array.isArray(data.hourly?.wind_speed_10m)||!Array.isArray(data.hourly?.wind_gusts_10m)||!Array.isArray(data.hourly?.precipitation))throw Error('Prévision incomplète');
-  weather=data.current;weatherForecast=data.hourly;weatherLocation=requestedLocation;weatherAt=Date.now();weatherRefreshFailed=false;weatherRetryAt=0;window.nauticStartupStage?.('weather','ready');
+  weather=data.current;weatherForecast=data.hourly;weatherLocation=requestedLocation;weatherAt=Date.now();window.NauticLogbookLayout?.recordWeather?.(weather,weatherAt);weatherRefreshFailed=false;weatherRetryAt=0;window.nauticStartupStage?.('weather','ready');
   window.dispatchEvent(new CustomEvent('nautic-weather-updated',{detail:weatherSkyReading()}));
   renderWeatherUnits();
   weatherReadout('windDirection',Number.isFinite(weather.wind_direction_10m)?['N','NE','E','SE','S','SO','O','NO'][Math.round(((weather.wind_direction_10m%360+360)%360)/45)%8]:'—');

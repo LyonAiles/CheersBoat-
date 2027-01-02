@@ -39,6 +39,16 @@
  const hasDetails=row=>row&&Object.values(row).some(v=>typeof v==='string'&&v.trim()!=='');
  function captureCounts(){try{const raw=root.NauticAndroid?.journalCaptureCounts?.();if(raw){const rows=JSON.parse(raw);if(rows&&typeof rows==='object'&&!Array.isArray(rows))return rows;}}catch(_){}return null;}
  const hasCaptures=(row)=>!!row&&(row.photos>0||row.videos>0);
+ let dayPreview=null,previewSequence=0;
+ if(root.document)root.nauticJournalDayPreview=raw=>{try{const data=JSON.parse(raw);if(!dayPreview||data.token!==dayPreview.token||!dayPreview.host.isConnected)return;dayPreview.apply(data);}catch(_){}};
+ const weatherKey='cheersboat-journal-weather-v1';
+ function readWeatherDays(){try{const data=JSON.parse(root.localStorage.getItem(weatherKey)||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{};}catch(_){return {};}}
+ function recordWeather(w,t){if(!w||!finite(t)||t<=0||!finite(w.wind_speed_10m))return false;
+  const day=dateKey(new Date(t)),data=readWeatherDays();if(data[day]?.t>=t)return false;
+  const observed={};for(const k of ['wind_speed_10m','wind_gusts_10m','wind_direction_10m','temperature_2m','weather_code','pressure_msl'])if(finite(w[k]))observed[k]=w[k];
+  data[day]={w:observed,t};try{root.localStorage.setItem(weatherKey,JSON.stringify(data));return true;}catch(_){return false;}
+ }
+ const weatherCondition=code=>!finite(code)?'':code===0?'Ciel dégagé':code<=2?'Éclaircies':code===3?'Ciel couvert':code<=48?'Brouillard':code<=67?'Pluie':code<=77?'Neige':code<=82?'Averses':code<=86?'Averses de neige':'Orages';
 
  const fix=p=>p&&finite(p.lat)&&finite(p.lon)&&finite(p.t);
  const point=p=>({lat:p.lat,lon:p.lon,t:p.t,...(finite(p.acc)?{acc:p.acc}:{}),...(finite(p.head)?{head:p.head}:{}),...(finite(p.speed)?{speed:p.speed}:{})});
@@ -71,20 +81,21 @@
  }
  const duration=seconds=>finite(seconds)?Math.floor(seconds/3600)+' h '+String(Math.floor(seconds%3600/60)).padStart(2,'0')+' min':'—';
 
- // The first double-page contains the latest records. A left swipe
- // reveals older records; a right swipe returns to the more recent ones.
+ // The first double-page contains the latest records. A right swipe
+ // reveals older records; a left swipe returns to the more recent ones.
  // Vertical scrolling, text entry, and multi-touch are not page turns.
  function pageSwipe(panel,spread,count,render,{initial=0,onClose}={}){
   panel.logbookSwipeDispose?.();
   const listeners=[];const on=(type,fn,opts)=>{panel.addEventListener(type,fn,opts);listeners.push([type,fn,opts]);};
   const total=()=>Math.max(1,typeof count==='function'?count():count);
   let index=clamp(initial,0,total()-1),gesture=null,swipeClick=null,multiTouch=false;
-  const reset=()=>{gesture=null;spread.style.transform='';spread.classList.remove('logbook-page-drag');};
+  const moving=()=>Array.from(spread.querySelectorAll('.logbook-ink-date,.logbook-line strong,.logbook-day-field input,.logbook-handwriting,.logbook-media-strip,.postcard-video-row,.logbook-clock'));
+  const reset=()=>{gesture=null;for(const el of moving())el.style.transform='';spread.classList.remove('logbook-page-drag');};
   panel.logbookSwipeDispose=()=>{reset();for(const args of listeners)panel.removeEventListener(...args);};
   function turn(delta){
    const next=clamp(index+delta,0,total()-1);reset();if(next===index)return false;
    index=next;render(index);panel.dataset.page=String(index);
-   if(!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)spread.animate?.([{transform:'translateX('+(delta>0?5:-5)+'%)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:210,easing:'ease-out'});
+   if(!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)moving().forEach(el=>el.animate?.([{transform:'translateX('+(delta>0?-5:5)+'%)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:210,easing:'ease-out'}));
    return true;
   }
   function start(target,id,x,y,source){
@@ -103,8 +114,8 @@
    if(!g.horizontal){if(Math.max(Math.abs(dx),Math.abs(dy))<9)return;if(Math.abs(dy)>=Math.abs(dx)){reset();return;}
     g.horizontal=true;if(source==='pointer')try{panel.setPointerCapture(id);}catch(_){}spread.classList.add('logbook-page-drag');
    }
-   const edge=dx<0?index===total()-1:index===0;
-   spread.style.transform='translateX('+clamp(dx*(edge?.06:.22),-70,70)+'px)';
+   const edge=dx>0?index===total()-1:index===0;
+   for(const el of moving())el.style.transform='translateX('+clamp(dx*(edge?.06:.22),-70,70)+'px)';
    if(e.cancelable)e.preventDefault();
   }
   function end(id,x,y,source,e){
@@ -113,7 +124,7 @@
    if(g.horizontal){
     // Suppress a delayed compatibility click even at the first/last page.
     if(e.cancelable)e.preventDefault();swipeClick={x,y,until:Date.now()+700};
-    if(Math.abs(dx)>=Math.max(30,Math.min(60,(panel.clientWidth||390)*.09))&&Math.abs(dx)>Math.abs(dy)*1.3)turn(dx<0?1:-1);
+    if(Math.abs(dx)>=Math.max(30,Math.min(60,(panel.clientWidth||390)*.09))&&Math.abs(dx)>Math.abs(dy)*1.3)turn(dx>0?1:-1);
    }
   }
   panel.dataset.page=String(index);render(index);
@@ -210,7 +221,7 @@
   const cabin=doc.createElement('img');cabin.className='logbook-cabin-image';cabin.alt='';cabin.setAttribute('aria-hidden','true');cabin.draggable=false;cabin.src='journal-cabin.webp';stage.prepend(cabin);
   function setLamp(on){lit=on;dialog?.classList.toggle('logbook-lamp-on',on);dialog?.classList.toggle('logbook-lamp-off',!on);}
   setLamp(false);
-  function closePanel(){if(!panel)return false;cancelSpeech(panel);panel.remove();panel=null;panelId=null;dialog?.classList.remove('logbook-history-open');const book=elements.get(8);book?.classList.remove('logbook-book-hidden');book?.removeAttribute('aria-hidden');if(book)book.tabIndex=0;return true;}
+  function closePanel(){if(!panel)return false;dayPreview=null;cancelSpeech(panel);panel.remove();panel=null;panelId=null;dialog?.classList.remove('logbook-history-open');const book=elements.get(8);book?.classList.remove('logbook-book-hidden');book?.removeAttribute('aria-hidden');if(book)book.tabIndex=0;return true;}
   dialog?.addEventListener('close',()=>{if(stage.isConnected){closePanel();setLamp(false);}},{once:true});
   function element(tag,text,cls,parent){const el=doc.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;if(parent)parent.append(el);return el;}
   function open(id,day=dateKey(new Date())){
@@ -220,7 +231,7 @@
    const g=s.gps||{},w=s.weather||{},points=Array.isArray(s.points)?s.points:[],distance=fmt(s.travel/1000,2)+' km';
    panel=element('section',undefined,'logbook-folio',stage);
    panel.setAttribute('aria-label',items[id-1]);
-   const line=(parent,label,value)=>{const row=element('div',undefined,'logbook-line',parent);element('span',label,'',row);element('strong',value,'',row);};
+   const line=(parent,label,value,cls='')=>{const row=element('div',undefined,'logbook-line '+cls,parent);element('span',label,'',row);return element('strong',value,'',row);};
    const title=(parent,t)=>element('h3',t,'',parent);
    const date=(parent,t)=>element('p',t,'logbook-ink-date',parent);
    const noData=(p)=>element('p','—','',p);
@@ -237,7 +248,7 @@
     const spread=element('div',undefined,'logbook-spread',panel);
     const pages=()=>{cancelSpeech(spread);spread.replaceChildren();return [element('div',undefined,'logbook-book-page',spread),element('div',undefined,'logbook-book-page',spread)];};
     if([8,9,10].includes(id)){
-     const today=dateKey(new Date()),notes=readNotes(),records=dayRecords(points),details=readDetails(),captures=captureCounts(),validDay=k=>/^\d{4}-\d{2}-\d{2}$/.test(k),days=[...new Set([today,day,...Object.keys(records),...Object.keys(notes).filter(k=>validDay(k)&&typeof notes[k]==='string'&&notes[k].trim()),...Object.keys(details).filter(k=>validDay(k)&&hasDetails(details[k])),...Object.keys(captures||{}).filter(k=>validDay(k)&&hasCaptures(captures[k]))])].sort().reverse();
+     const today=dateKey(new Date()),notes=readNotes(),records=dayRecords(points),details=readDetails(),captures=captureCounts(),weatherDays=readWeatherDays(),previewCache=new Map(),validDay=k=>/^\d{4}-\d{2}-\d{2}$/.test(k),days=[...new Set([today,day,...Object.keys(records),...Object.keys(weatherDays).filter(validDay),...Object.keys(notes).filter(k=>validDay(k)&&typeof notes[k]==='string'&&notes[k].trim()),...Object.keys(details).filter(k=>validDay(k)&&hasDetails(details[k])),...Object.keys(captures||{}).filter(k=>validDay(k)&&hasCaptures(captures[k]))])].sort().reverse();
      // A blank current day is an editable draft, never a historical voyage.
      const calendar=element('div',undefined,'logbook-calendar',panel);calendar.hidden=true;
      let turn,month;
@@ -255,7 +266,7 @@
        for(let i=0;i<mondayOffset;i++)element('span',undefined,'',grid);
        const n=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),savedNotes=readNotes(),savedDetails=readDetails();
        for(let d=1;d<=n;d++){
-        const key=dateKey(new Date(month.getFullYear(),month.getMonth(),d)),i=days.indexOf(key),marked=!!records[key]||typeof savedNotes[key]==='string'&&!!savedNotes[key].trim()||hasDetails(savedDetails[key])||hasCaptures(captures?.[key]);
+        const key=dateKey(new Date(month.getFullYear(),month.getMonth(),d)),i=days.indexOf(key),marked=!!records[key]||!!weatherDays[key]||typeof savedNotes[key]==='string'&&!!savedNotes[key].trim()||hasDetails(savedDetails[key])||hasCaptures(captures?.[key]);
         const cell=element('button',String(d),marked?'logbook-calendar-marked':'',grid);cell.type='button';cell.title=key;cell.setAttribute('aria-label',key+(marked?' · renseigné':''));
         if(key===today)cell.classList.add('logbook-calendar-today');
         cell.onclick=()=>{calendar.hidden=true;if(i>=0)turn(i-Number(panel.dataset.page));else open(id,key);};
@@ -276,19 +287,48 @@
        input.oninput=()=>{if(!input.checkValidity())return;try{const saved=readDetails(),fields={...(saved[currentDay]||{})};if(input.value.trim())fields[key]=input.value;else delete fields[key];if(hasDetails(fields))saved[currentDay]=fields;else delete saved[currentDay];root.localStorage.setItem(detailsKey,JSON.stringify(saved));}catch(_){input.setCustomValidity('Enregistrement local indisponible');input.reportValidity();}};
        return input;
       }
-      field('Ville de départ','departure');field('Ville d’arrivée','arrival');
-      if(record){line(summary,'Distance GPS',fmt(record.distance/1000,2)+' km');line(summary,'Temps de navigation',duration(record.seconds));
+      const automatic=(label,key,value,cls='')=>{const el=line(summary,label,value,cls);el.dataset.dayValue=key;return el;};
+      const departure=automatic('Ville de départ','departure',manual.departure?manual.departure+' (saisie antérieure)':'—');
+      const arrival=automatic('Ville d’arrivée','arrival',manual.arrival?manual.arrival+' (saisie antérieure)':'—');
+      if(record){automatic('Distance GPS','distance',fmt(record.distance/1000,2)+' km');}
+      automatic('Temps de navigation','navigation',record?duration(record.seconds):'—');
+      if(record){
        const location=p=>fmt(p.lat,4)+'°, '+fmt(p.lon,4)+'°';
-       line(summary,'GPS départ',location(record.first));line(summary,'GPS arrivée',location(record.last));
-      }else field('Temps de navigation','navigation');
-      field('Photos','photos','number',captures?capture?.photos||0:'');
-      field('Vidéos','videos','number',captures?capture?.videos||0:'');
+       automatic('GPS départ','gpsStart',location(record.first),'logbook-gps-small');
+       automatic('GPS arrivée','gpsEnd',location(record.last),'logbook-gps-small');
+      }
+      const observed=[weatherDays[currentDay],record?.weather?{w:record.weather,t:record.weatherAt}:null,currentDay===today?{w,t:s.weatherAt}:null].filter(o=>o?.w&&finite(o.t)&&o.t>0&&dateKey(new Date(o.t))===currentDay).sort((a,b)=>b.t-a.t)[0];
+      if(observed){const o=observed.w;const parts=[weatherCondition(o.weather_code),finite(o.temperature_2m)?fmt(o.temperature_2m,1)+' °C':''].filter(Boolean);
+       if(parts.length)automatic('Météo','weather',parts.join(' · '));
+       const winds=[finite(o.wind_speed_10m)?fmt(o.wind_speed_10m)+' km/h':'',finite(o.wind_direction_10m)?fmt(o.wind_direction_10m)+'°':'',finite(o.wind_gusts_10m)?'raf. '+fmt(o.wind_gusts_10m)+' km/h':''].filter(Boolean);
+       if(winds.length)automatic('Vent','wind',winds.join(' · '));
+       element('small','Météo reçue à '+new Date(observed.t).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}),'logbook-weather-time',summary);
+      }
       const fuel=field('Carburant (L)','fuel','number',finite(record?.fuel)?Math.round(record.fuel*10)/10:'');
       if(finite(record?.tank)&&record.tank>0){
        const gauge=element('meter',undefined,'logbook-fuel-gauge',summary);gauge.min=0;gauge.max=record.tank;gauge.setAttribute('aria-label','Jauge de carburant');
        const updateGauge=()=>{const v=fuel.value!==''?Number(fuel.value):record.fuel;gauge.hidden=!finite(v);if(finite(v))gauge.value=v;};fuel.addEventListener('input',updateGauge);updateGauge();
       }
       field('Prochaine vidange','oilChange');
+      automatic('Photos','photos',captures?String(capture?.photos||0):'—');
+      automatic('Vidéos','videos',captures?String(capture?.videos||0):'—');
+      const media=element('div',undefined,'logbook-media-strip',summary);
+      const token=String(Date.now())+'-'+(++previewSequence);
+      dayPreview={token,host:media,apply:data=>{
+       previewCache.delete(currentDay);previewCache.set(currentDay,data);if(previewCache.size>6)previewCache.delete(previewCache.keys().next().value);
+       if(typeof data.departure==='string'&&data.departure){departure.textContent=data.departure+' (proche)';departure.title='Centre de commune le plus proche du GPS';}
+       if(typeof data.arrival==='string'&&data.arrival){arrival.textContent=data.arrival+' (proche)';arrival.title='Centre de commune le plus proche du GPS';}
+       media.replaceChildren();
+       for(const item of Array.isArray(data.media)?data.media.slice(0,6):[]){
+        if(!item||!['photo','video'].includes(item.kind)||typeof item.image!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.image))continue;
+        const thumb=element('span',undefined,'logbook-media-thumb',media);thumb.title=item.kind==='video'?'Vidéo':'Photo';
+        const img=element('img',undefined,'',thumb);img.src=item.image;img.alt=thumb.title;img.draggable=false;
+        if(item.kind==='video')element('span','▶','logbook-video-mark',thumb);
+       }
+      }};
+      if(previewCache.has(currentDay))dayPreview.apply(previewCache.get(currentDay));
+      else if(record||hasCaptures(capture)||!captures)try{root.NauticAndroid?.journalDayPreview?.(token,currentDay,!!record,record?.first.lat||0,record?.first.lon||0,record?.last.lat||0,record?.last.lon||0);}catch(_){}
+
       const calendarButton=element('button','Calendrier','logbook-calendar-button',left);calendarButton.type='button';calendarButton.onclick=()=>showCalendar(currentDay);
       right.classList.add('logbook-note-page');title(right,'Encre du bord');
       const entry=element('textarea',undefined,'logbook-handwriting',right);entry.setAttribute('aria-label','Note du '+currentDay);entry.value=typeof all[currentDay]==='string'?all[currentDay]:'';
@@ -437,11 +477,18 @@
    const el=doc.createElement('div');el.className='logbook-object'+(fixed.has(p.id)?' logbook-fixed':'');el.dataset.number=String(p.id).padStart(2,'0');el.setAttribute('aria-label',items[p.id-1]);el.setAttribute('role','button');el.tabIndex=0;
    el.style.backgroundPosition=((p.id-1)%4)*100/3+'% '+Math.floor((p.id-1)/4)*100/3+'%';
    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(panelId===p.id)closePanel();else open(p.id);return;}if(fixed.has(p.id)||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','End'].includes(e.key))return;e.preventDefault();front(p);p.pile=e.key==='End';if(!p.pile){p.x=clamp(p.x+(e.key==='ArrowRight'?.035:e.key==='ArrowLeft'?-.035:0),0,1);p.y=clamp(p.y+(e.key==='ArrowDown'?.035:e.key==='ArrowUp'?-.035:0),0,1);}paint();store(layout);});
+   if(p.id===15){const face=element('span',undefined,'logbook-watch-face',el);face.setAttribute('aria-hidden','true');
+    for(let i=0;i<12;i++){const tick=element('span',undefined,'logbook-watch-tick',face);tick.style.setProperty('--tick-angle',i*30+'deg');}
+    element('span',undefined,'logbook-watch-hour',face);element('span',undefined,'logbook-watch-minute',face);element('span',undefined,'logbook-watch-pin',face);
+   }
    elements.set(p.id,el);stage.append(el);
   }
+  const face=stage.querySelector('.logbook-watch-face');
+  const clockNow=()=>{const now=new Date();face?.style.setProperty('--hour-angle',(now.getHours()%12*30+now.getMinutes()*.5)+'deg');face?.style.setProperty('--minute-angle',(now.getMinutes()*6+now.getSeconds()*.1)+'deg');const readout=panelId===15&&panel?.querySelector('.logbook-clock');if(readout)readout.textContent=now.toLocaleTimeString();};
+  clockNow();const timer=root.setInterval(()=>{if(!stage.isConnected){root.clearInterval(timer);return;}clockNow();},1000);dialog?.addEventListener('close',()=>root.clearInterval(timer),{once:true});
   stage.closeLogbookPanel=closePanel;
   paint();return layout;
  }
- const api={items,defaults,restore,pileZone,stack,apparentSize,edgePosition,recordLeg,dayRecords,mount};
+ const api={items,defaults,restore,pileZone,stack,apparentSize,edgePosition,recordLeg,recordWeather,dayRecords,mount};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NauticLogbookLayout=api;
 })(typeof window!=='undefined'?window:globalThis);

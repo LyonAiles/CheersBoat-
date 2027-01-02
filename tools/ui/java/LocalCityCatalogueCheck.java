@@ -11,6 +11,8 @@ final class LocalCityCatalogueCheck {
   if(search("saint étienne").cities.size()!=2||!search("saint étienne").cities.get(0).code.equals("42218"))throw new AssertionError("normalized exact search");
   if(!search("45250").cities.get(0).name.equals("BRIARE")||!search("BRIA").date.equals("2027-01-01"))throw new AssertionError("postcode and prefix");
   if(!search("absente").cities.isEmpty())throw new AssertionError("unknown");
+  LocalCityCatalogue.City[] pair=LocalCityCatalogue.nearest(new ByteArrayInputStream(DATA.getBytes(StandardCharsets.UTF_8)),47.64,2.74,0,0);
+  if(pair[0]==null||!pair[0].name.equals("BRIARE")||pair[1]!=null)throw new AssertionError("bounded nearest local centre");
   System.out.println("PASS on-demand city catalogue search");
  }
 }

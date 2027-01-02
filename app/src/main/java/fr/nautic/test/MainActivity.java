@@ -935,6 +935,52 @@ public class MainActivity extends Activity {
     return result.toString();
    }catch(Exception e){return "";}
   }
+  // Read only the chosen day, from the same whitelisted local captures.
+  // A single worker and replacement queue prevent rapid page turns from
+  // starting concurrent video decoders. No previews are fetched remotely.
+  private volatile String journalPreviewToken="";
+  private final java.util.concurrent.ThreadPoolExecutor journalPreviewWorker=new java.util.concurrent.ThreadPoolExecutor(0,1,15,java.util.concurrent.TimeUnit.SECONDS,new java.util.concurrent.ArrayBlockingQueue<Runnable>(1),new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
+  @JavascriptInterface public void journalDayPreview(String token,String date,boolean gps,double lat1,double lon1,double lat2,double lon2){
+   if(token==null||!token.matches("[0-9]{1,16}-[0-9]{1,10}")||date==null||!date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))return;
+   journalPreviewToken=token;
+   journalPreviewWorker.execute(()->{
+    if(!token.equals(journalPreviewToken)||isDestroyed())return;
+    JSONObject result=new JSONObject();try{
+     result.put("token",token);org.json.JSONArray media=new org.json.JSONArray();result.put("media",media);
+     if(gps)try{
+      LocalCityCatalogue.City[] cities=LocalCityCatalogue.nearest(getAssets().open(LocalCityCatalogue.ASSET),lat1,lon1,lat2,lon2);
+      if(cities[0]!=null)result.put("departure",cities[0].name);if(cities[1]!=null)result.put("arrival",cities[1].name);
+     }catch(Exception ignored){}
+     java.text.SimpleDateFormat day=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT);
+     java.util.regex.Pattern pattern=java.util.regex.Pattern.compile("(?:Nautic|CheersBoat)-([0-9]+)(?:-(?:fixe|mobile))?\\.(jpg|mp4)");
+     int photos=0,videos=0;
+     for(java.io.File file:DashboardRecording.captures(MainActivity.this)){
+      if(!token.equals(journalPreviewToken)||isDestroyed())return;
+      java.util.regex.Matcher m=pattern.matcher(file.getName());if(!m.matches())continue;
+      long stamp;try{stamp=Long.parseLong(m.group(1));}catch(NumberFormatException e){continue;}
+      if(!date.equals(day.format(new java.util.Date(stamp))))continue;
+      boolean video="mp4".equals(m.group(2));if(video?videos>=3:photos>=3)continue;
+      if(video)videos++;else photos++;String image=journalThumbnail(file,video);
+      if(!image.isEmpty())media.put(new JSONObject().put("kind",video?"video":"photo").put("image",image));
+      if(photos>=3&&videos>=3)break;
+     }
+     if(token.equals(journalPreviewToken)&&!isDestroyed())js("nauticJournalDayPreview",result.toString());
+    }catch(Exception ignored){}
+   });
+  }
+  private String journalThumbnail(java.io.File file,boolean video){
+   Bitmap bitmap=null,small=null;try{
+    if(video){bitmap=android.media.ThumbnailUtils.createVideoThumbnail(file.getAbsolutePath(),android.provider.MediaStore.Video.Thumbnails.MINI_KIND);}
+    else{BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getAbsolutePath(),bounds);
+     if(bounds.outWidth<=0||bounds.outHeight<=0)return "";
+     BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=Math.max(1,Integer.highestOneBit(Math.max(bounds.outWidth,bounds.outHeight)/128));bitmap=BitmapFactory.decodeFile(file.getAbsolutePath(),opts);
+    }
+    if(bitmap==null)return "";int w=bitmap.getWidth(),h=bitmap.getHeight();float scale=Math.min(1f,128f/Math.max(w,h));
+    small=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),true);
+    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();if(!small.compress(Bitmap.CompressFormat.JPEG,65,out))return "";
+    return "data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+   }catch(Exception e){return "";}finally{if(small!=null&&small!=bitmap)small.recycle();if(bitmap!=null)bitmap.recycle();}
+  }
   @JavascriptInterface public String postcardPhotoThumbnail(String name){
    if(name==null||!name.matches("CheersBoat-[0-9]+-(fixe|mobile)\\.jpg"))return "";
    java.io.File file=DashboardRecording.findCapture(MainActivity.this,name);

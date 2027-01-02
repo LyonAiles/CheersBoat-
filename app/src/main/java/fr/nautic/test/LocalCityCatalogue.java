@@ -51,4 +51,23 @@ final class LocalCityCatalogue {
   }
   return new Result(date,matches);
  }
+ /** Nearest postal commune centre, not an administrative boundary claim.
+  * One local pass for both endpoints. Leave remote or invalid points unknown. */
+ static City[] nearest(InputStream stream,double... coordinates)throws IOException{
+  if(coordinates.length%2!=0||coordinates.length>4)throw new IllegalArgumentException("coordinates");
+  City[] result=new City[coordinates.length/2];double[] best=new double[result.length];
+  java.util.Arrays.fill(best,8.0);
+  try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
+   String header=reader.readLine();if(header==null||!header.startsWith("# La Poste | Licence Ouverte 2.0 | import "))throw new IOException("Référentiel local invalide");
+   for(String line;(line=reader.readLine())!=null;){
+    String[] a=line.split("\t",-1);if(a.length!=7)continue;
+    try{City city=new City(a,0);if(!Double.isFinite(city.lat)||!Double.isFinite(city.lon)||Math.abs(city.lat)>90||Math.abs(city.lon)>180)continue;
+     for(int i=0;i<result.length;i++){double lat=coordinates[2*i],lon=coordinates[2*i+1];if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+      double dy=Math.toRadians(city.lat-lat),dx=Math.toRadians(city.lon-lon),h=Math.pow(Math.sin(dy/2),2)+Math.cos(Math.toRadians(lat))*Math.cos(Math.toRadians(city.lat))*Math.pow(Math.sin(dx/2),2);
+      double km=12742*Math.asin(Math.min(1,Math.sqrt(Math.max(0,h))));if(km<best[i]){best[i]=km;result[i]=city;}
+     }
+    }catch(NumberFormatException ignored){}
+   }
+  }return result;
+ }
 }
