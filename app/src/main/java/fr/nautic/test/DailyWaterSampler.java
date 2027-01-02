@@ -445,6 +445,13 @@ final class DailyWaterSampler {
  private static void queueReading(long observedAt,double height){
   try{JSONObject queue=timedPending();queue.put(Long.toString(observedAt),height);prefs(app).edit().putString("pendingTimedReadings",queue.toString()).apply();}catch(Exception ignored){}
  }
+ static void publishPendingNow(Context context){
+  MAIN.post(()->{app=context.getApplicationContext();if(sending)return;
+   // An explicit click retries the already validated queue; it never
+   // converts a single live echo, a simulation or a moving fix into a reading.
+   lastSend=0;sendPending(System.currentTimeMillis());
+  });
+ }
  private static void sendPending(long now){
   if(sending)return;
   // Prioritize the newest real reading so the screens are updated promptly.

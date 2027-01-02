@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id), KEY='nautic-v04';let cfg={fuel:400,tank
  Object.assign(cfg,JSON.parse(saved||previous||'{}'));
  if(!saved&&previous&&bridge&&typeof bridge.writeSetting==='function')bridge.writeSetting(KEY,previous);
 }catch(e){};
-let speedSamples=[],speedLastMotion=0;const WIND_PERIOD=300000;let windBusy=false;let map,mapPositioned=false,routeLine,watchId=null,latest=null,prev=null,heading=null,speed=null,recording=false,started=0,travel=0,points=[],weatherAt=0,weather=null,weatherForecast=null,weatherLocation=null;
+let speedSamples=[],speedLastMotion=0;const WIND_PERIOD=300000;let windBusy=false,weatherRetryAt=0,weatherRefreshFailed=false;let map,mapPositioned=false,routeLine,watchId=null,latest=null,prev=null,heading=null,speed=null,recording=false,started=0,travel=0,points=[],weatherAt=0,weather=null,weatherForecast=null,weatherLocation=null;
 try{points=JSON.parse(localStorage.getItem('nautic-v04-points')||'[]');travel=Number(localStorage.getItem('nautic-v04-travel')||0)}catch(e){}
 const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2});
 const clockButton=$('clock'),clockTime=$('clockTime'),clockDate=$('clockDate');
@@ -329,6 +329,10 @@ function rememberNavigationLeg(from,to){
  if(d>Math.max(40,2*accuracy)+maxSpeed*dt*2||d/dt>100)return;
  navigationLegs=[...navigationLegs.filter(r=>Number.isFinite(r?.t)&&to.t-r.t<=86400000),{lat:to.lat,lon:to.lon,t:to.t,d,course:bearing(from,to)}].slice(-6);
  try{localStorage.setItem(navigationLegsKey,JSON.stringify(navigationLegs));}catch(_){}
+ if(globalThis.NauticLogbookLayout?.recordLeg){
+  const freshWeather=weather&&weatherAt>0&&to.t-weatherAt>=0&&to.t-weatherAt<=2*WIND_PERIOD&&navigationFixValid(weatherLocation)&&distanceM(weatherLocation,to)<=2000;
+  globalThis.NauticLogbookLayout.recordLeg(from,to,d,fuelRemaining(),Number(cfg.tank),freshWeather?weather:null,freshWeather?weatherAt:0);
+ }
 }
 function navigationEstimatedCourse(fix,now,rows=navigationLegs,fallback=navigationLastCourse){
  if(!navigationFixValid(fix))return null;
@@ -468,7 +472,7 @@ function onPos(result){
  }
  prev=p;
  if(valid&&window.nauticCoarseGpsResume&&!window.nauticFlightPriority&&!window.NauticRace?.active?.()){window.nauticCoarseGpsResume=false;resumeNavigationAtGps(true);}
- if(now-weatherAt>600000)loadWeather();
+ if(now-weatherAt>600000&&now>=weatherRetryAt)loadWeather();
 }
 function startGps(){if(watchId!==null)return;if(!navigator.geolocation){$('connection').textContent='GPS non pris en charge';window.nauticStartupStage?.('gps','failed');return}$('connection').textContent='Recherche GPS…';window.nauticStartupStage?.('gps','search');watchId=navigator.geolocation.watchPosition(onPos,e=>{$('connection').textContent='GPS : '+e.message;window.nauticStartupStage?.('gps','failed')}, {enableHighAccuracy:true,maximumAge:1000,timeout:20000})}
 const displayUnits=()=>window.NauticUnits;
@@ -501,14 +505,16 @@ async function loadWeather(){
   const requestedLocation={lat:latest.lat,lon:latest.lon};
   const u=`https://api.open-meteo.com/v1/forecast?latitude=${requestedLocation.lat}&longitude=${requestedLocation.lon}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,weather_code,is_day,pressure_msl&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation,weather_code&forecast_hours=12&timeformat=unixtime&timezone=auto&wind_speed_unit=kmh`;
   const r=await fetch(u);if(!r.ok)throw Error('Réseau');
-  const data=await r.json();weather=data.current;weatherForecast=data.hourly;weatherLocation=requestedLocation;weatherAt=Date.now();window.nauticStartupStage?.('weather','ready');
+  const data=await r.json();
+  if(!data.current||!Number.isFinite(data.current.wind_speed_10m)||!Array.isArray(data.hourly?.time)||!Array.isArray(data.hourly?.wind_speed_10m)||!Array.isArray(data.hourly?.wind_gusts_10m)||!Array.isArray(data.hourly?.precipitation))throw Error('Prévision incomplète');
+  weather=data.current;weatherForecast=data.hourly;weatherLocation=requestedLocation;weatherAt=Date.now();weatherRefreshFailed=false;weatherRetryAt=0;window.nauticStartupStage?.('weather','ready');
   window.dispatchEvent(new CustomEvent('nautic-weather-updated',{detail:weatherSkyReading()}));
   renderWeatherUnits();
   weatherReadout('windDirection',Number.isFinite(weather.wind_direction_10m)?['N','NE','E','SE','S','SO','O','NO'][Math.round(((weather.wind_direction_10m%360+360)%360)/45)%8]:'—');
 
   const angle=(weather.wind_direction_10m+180-(heading??0))%360;$('windArrow').style.transform=`rotate(${angle}deg)`;
   updateWindCountdown();
- }catch(e){window.nauticStartupStage?.('weather','failed');weatherReadout('weatherTime','Météo indisponible · toucher pour réessayer');const box=$('localWeatherForecast');if(box&&!weatherForecast)box.textContent=weatherUiText('Météo indisponible. Vérifie la connexion, puis rouvre le panneau.')}
+ }catch(e){weatherRefreshFailed=true;weatherRetryAt=Date.now()+60000;window.nauticStartupStage?.('weather','failed');if(weather&&weatherAt)updateWindCountdown();else weatherReadout('weatherTime','Météo indisponible · toucher pour réessayer');const box=$('localWeatherForecast');if(box&&!weatherForecast)box.textContent=weatherUiText('Météo indisponible. Vérifie la connexion, puis rouvre le panneau.')}
  finally{windBusy=false}
 }
 // A wind arrow is a data overlay, not a control or a default compass direction.
@@ -524,6 +530,8 @@ window.addEventListener('nauticmapidle',updateWindOverlay);
 function updateWindCountdown(){
  updateWindOverlay();
  const el=$('weatherTime');if(!el||!weatherAt)return;
+ if(weatherRefreshFailed){weatherReadout('weatherTime','↻ '+new Date(weatherAt).toLocaleString(undefined,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));el.title=weatherUiText('Météo indisponible · toucher pour réessayer');return;}
+ el.title='';
  const remain=Math.max(0,WIND_PERIOD-(Date.now()-weatherAt)),mins=Math.floor(remain/60000),secs=Math.floor(remain%60000/1000);
  const v=Math.round(weather?.wind_speed_10m??0),g=weather?.wind_gusts_10m;
  weatherReadout('weatherTime','Vent '+v+' · Raf. '+(Number.isFinite(g)?Math.round(g):'—')+' km/h · '+String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0'));
@@ -570,7 +578,7 @@ function logbookDeskDialog(){
  window.NauticLogbookLayout?.mount($('nauticLogbookStage'),{snapshot:id=>({
   gps:typeof latest!=='undefined'?latest:null,heading:typeof heading!=='undefined'?heading:null,
   weather:typeof weather!=='undefined'?weather:null,weatherAt:typeof weatherAt!=='undefined'?weatherAt:0,
-  travel,count:points.length,points:id===13?points.slice():[],recording,started:typeof started!=='undefined'?started:0,
+  travel,count:points.length,points:[8,9,10,13].includes(id)?points.slice():[],recording,started:typeof started!=='undefined'?started:0,
   aisStatus:id===12?$('aisStatus')?.textContent:'',
   vessels:id===6?(window.nauticAISWatchSeed?.()||[]).filter(v=>Number.isFinite(v.time)&&Date.now()-v.time>=0&&Date.now()-v.time<=600000).sort((a,b)=>b.time-a.time):[]
  })});

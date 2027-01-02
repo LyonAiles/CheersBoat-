@@ -18,7 +18,8 @@ public final class NauticInCallService extends InCallService {
  private static int sequence=0;
  private final LinkedHashMap<Integer,Call> calls=new LinkedHashMap<>();
  private final Map<Call,Call.Callback> callbacks=new HashMap<>();
- private final Map<Integer,Integer> noticeStates=new HashMap<>();
+ private final Map<Integer,String> noticeStates=new HashMap<>();
+ private final Map<Call,String> cachedNames=new WeakHashMap<>();
  static void subscribe(Runnable listener){listeners.add(listener);listener.run();}
  static void unsubscribe(Runnable listener){listeners.remove(listener);}
  static NauticInCallService instance(){return current;}
@@ -51,6 +52,29 @@ public final class NauticInCallService extends InCallService {
   if(call==null||call.getDetails()==null||call.getDetails().getHandle()==null)return "";
   return call.getDetails().getHandle().getSchemeSpecificPart();
  }
+ // Respect Telecom caller-ID presentation. Use names already supplied by
+ // Android; never request contacts access or send the number to a service.
+ static String contactName(Call call){
+  if(call==null||call.getDetails()==null)return "";
+  Call.Details details=call.getDetails();
+  if(details.getHandlePresentation()!=TelecomManager.PRESENTATION_ALLOWED)return "";
+  if(Build.VERSION.SDK_INT>=30)try{CharSequence name=details.getContactDisplayName();if(name!=null&&!name.toString().trim().isEmpty())return name.toString().trim();}catch(RuntimeException ignored){}
+  String name=details.getCallerDisplayName();
+  if(details.getCallerDisplayNamePresentation()==TelecomManager.PRESENTATION_ALLOWED&&name!=null&&!name.trim().isEmpty())return name.trim();
+  return current==null?"":current.cachedName(call);
+ }
+ private String cachedName(Call call){
+  if(cachedNames.containsKey(call))return cachedNames.get(call);
+  String result="",number=number(call);
+  if(!number.isEmpty()&&checkSelfPermission(android.Manifest.permission.READ_CALL_LOG)==android.content.pm.PackageManager.PERMISSION_GRANTED){
+   try(android.database.Cursor cursor=getContentResolver().query(android.provider.CallLog.Calls.CONTENT_URI,
+    new String[]{android.provider.CallLog.Calls.CACHED_NAME},android.provider.CallLog.Calls.NUMBER+"=? AND "+android.provider.CallLog.Calls.CACHED_NAME+" IS NOT NULL",new String[]{number},android.provider.CallLog.Calls.DATE+" DESC")){
+    if(cursor!=null&&cursor.moveToFirst()&&cursor.getString(0)!=null)result=cursor.getString(0).trim();
+   }catch(RuntimeException ignored){}
+  }
+  cachedNames.put(call,result);return result;
+ }
+ static String correspondent(Call call){String name=contactName(call);return name.isEmpty()?number(call):name;}
  static boolean ringing(Call c){return c.getState()==Call.STATE_RINGING;}
  static boolean live(Call c){return c.getState()!=Call.STATE_DISCONNECTED&&c.getState()!=Call.STATE_DISCONNECTING;}
  static String status(Context ctx,Call c){
@@ -75,14 +99,14 @@ public final class NauticInCallService extends InCallService {
  @Override public void onCallRemoved(Call call){
   Call.Callback callback=callbacks.remove(call);if(callback!=null)call.unregisterCallback(callback);
   Integer id=null;for(Map.Entry<Integer,Call> entry:calls.entrySet())if(entry.getValue()==call){id=entry.getKey();break;}
-  if(id!=null){calls.remove(id);noticeStates.remove(id);getSystemService(NotificationManager.class).cancel(NOTICE_BASE+id);}
+  cachedNames.remove(call);if(id!=null){calls.remove(id);noticeStates.remove(id);getSystemService(NotificationManager.class).cancel(NOTICE_BASE+id);}
   refresh();super.onCallRemoved(call);
  }
  @Override public void onCallAudioStateChanged(CallAudioState state){super.onCallAudioStateChanged(state);notifyListeners();}
  private void notifyListeners(){for(Runnable listener:new ArrayList<>(listeners))try{listener.run();}catch(RuntimeException ignored){}}
  private void refresh(){
   for(Map.Entry<Integer,Call> e:calls.entrySet()){
-   int id=e.getKey(),state=e.getValue().getState();
+   int id=e.getKey();String state=e.getValue().getState()+"|"+correspondent(e.getValue());
    if(dashboardForeground||!live(e.getValue())){getSystemService(NotificationManager.class).cancel(NOTICE_BASE+id);noticeStates.remove(id);continue;}
    if(!Objects.equals(noticeStates.get(id),state)){if(noticeStates.containsKey(id))getSystemService(NotificationManager.class).cancel(NOTICE_BASE+id);noticeStates.put(id,state);notifyCall(id,e.getValue());}
   }
@@ -102,10 +126,10 @@ public final class NauticInCallService extends InCallService {
   Intent answerScreen=new Intent(this,NauticCallScreenActivity.class).setAction("fr.nautic.ANSWER_CALL").putExtra("callId",id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
   PendingIntent answer=PendingIntent.getActivity(this,NOTICE_BASE+id*8+1,answerScreen,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,channelId):new Notification.Builder(this);
-  b.setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle(status(this,call)).setContentText(tr("Ouvrir les commandes d’appel","Open call controls","Open belbediening")).setContentIntent(open).setOngoing(true).setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setPriority(incoming?Notification.PRIORITY_MAX:Notification.PRIORITY_HIGH);
+  b.setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle(status(this,call)).setContentText(correspondent(call).isEmpty()?tr("Ouvrir les commandes d’appel","Open call controls","Open belbediening"):correspondent(call)).setContentIntent(open).setOngoing(true).setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setPriority(incoming?Notification.PRIORITY_MAX:Notification.PRIORITY_HIGH);
   if(incoming)b.setFullScreenIntent(open,true);
   if(Build.VERSION.SDK_INT>=31){
-   String caller=number(call);Person person=new Person.Builder().setName(caller.isEmpty()?tr("Appel téléphonique","Phone call","Telefoongesprek"):caller).setImportant(true).build();
+   String caller=correspondent(call);Person person=new Person.Builder().setName(caller.isEmpty()?tr("Appel téléphonique","Phone call","Telefoongesprek"):caller).setImportant(true).build();
    b.setStyle(incoming?Notification.CallStyle.forIncomingCall(person,action(id,"reject"),answer):Notification.CallStyle.forOngoingCall(person,action(id,"hangup")));
   }else if(incoming){b.addAction(android.R.drawable.sym_call_incoming,tr("Décrocher","Answer","Opnemen"),answer);b.addAction(android.R.drawable.sym_call_missed,tr("Refuser","Decline","Weigeren"),action(id,"reject"));}
   else b.addAction(android.R.drawable.ic_menu_close_clear_cancel,tr("Raccrocher","Hang up","Ophangen"),action(id,"hangup"));

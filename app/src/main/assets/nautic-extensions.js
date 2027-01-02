@@ -296,7 +296,7 @@ window.nauticResumeNavigation=()=>{
  // the explicit return to the chart and reliable GPS fix.
  const step=fn=>{try{return fn();}catch(error){console.warn('Reprise :',error);return undefined;}};
  step(()=>window.nauticAcknowledgeResume?.());
- step(()=>window.NauticAndroid?.cancelDailyWaterForNavigation?.());
+ // The active or scheduled sounder remains independent of Reprise.
  step(()=>window.nauticCancelPostcardLive?.());
  step(()=>window.nauticSondeurResumeNavigation?window.nauticSondeurResumeNavigation():window.nauticSondeurMenu?.(false));
  step(()=>window.nauticReleaseStartup?.());

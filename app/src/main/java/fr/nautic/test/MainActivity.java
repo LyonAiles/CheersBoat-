@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
   NauticInCallService service=NauticInCallService.instance();
   java.util.Map.Entry<Integer,android.telecom.Call> entry=service==null?null:service.dashboardCall();
   JSONObject data=new JSONObject();
-  try{if(entry!=null){data.put("id",entry.getKey());android.telecom.Call c=entry.getValue();data.put("ringing",NauticInCallService.ringing(c));data.put("number",NauticInCallService.number(c));data.put("connected",c.getDetails()!=null?c.getDetails().getConnectTimeMillis():0);}}catch(Exception ignored){}
+  try{if(entry!=null){data.put("id",entry.getKey());android.telecom.Call c=entry.getValue();data.put("ringing",NauticInCallService.ringing(c));data.put("number",NauticInCallService.number(c));data.put("name",NauticInCallService.contactName(c));data.put("connected",c.getDetails()!=null?c.getDetails().getConnectTimeMillis():0);}}catch(Exception ignored){}
   js("nauticDashboardPhoneState",data.toString());
  }
  private DeviceCompass deviceCompass;
@@ -561,6 +561,7 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public String dailyWaterStatus(){return DailyWaterSampler.status(MainActivity.this);}
   @JavascriptInterface public boolean dailyWaterActive(){return DailyWaterSampler.active();}
+  @JavascriptInterface public void publishPendingWater(){DailyWaterSampler.publishPendingNow(MainActivity.this);}
   @JavascriptInterface public void cancelDailyWaterForNavigation(){DailyWaterSampler.cancelForNavigation(MainActivity.this);}
   @JavascriptInterface public String dailyWaterProtectionInfo(){return DailyWaterSampler.protectionInfo(MainActivity.this);}
   @JavascriptInterface public int dailyWaterMeasuredSeconds(){return DailyWaterSampler.measuredSeconds();}

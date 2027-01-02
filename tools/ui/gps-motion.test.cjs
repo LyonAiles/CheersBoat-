@@ -93,7 +93,7 @@ env.window.nauticSondeurResumeNavigation=()=>{actions.push('sonar-first');sonarC
 const actionStart=actions.length;
 env.window.nauticResumeNavigation();
 assert.equal(warnings,1);assert.ok(actions.slice(actionStart).includes('gps'));
-assert.ok(actions.slice(actionStart).indexOf('sonar-first')<actions.slice(actionStart).indexOf('gps'),'foreground sonar released before navigation');assert.ok(actions.slice(actionStart).includes('cancel-daily')&&actions.slice(actionStart).includes('cancel-postcard'));
+assert.ok(actions.slice(actionStart).indexOf('sonar-first')<actions.slice(actionStart).indexOf('gps'),'foreground sonar released before navigation');assert.ok(!actions.slice(actionStart).includes('cancel-daily')&&actions.slice(actionStart).includes('cancel-postcard'));
 env.window.nauticCloseNavigationCameras=cameraCleanup;env.window.nauticSondeurResumeNavigation=sonarCleanup;
 
 env.window.nauticCancelChartExploration=()=>false;

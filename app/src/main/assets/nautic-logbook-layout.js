@@ -31,11 +31,45 @@
  const finite=Number.isFinite;
  const fmt=(n,d=0)=>finite(n)?n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
  const time=t=>finite(t)&&t>0?new Date(t).toLocaleString():'—';
+ // Small per-day records, written only on confirmed GPS movement, independent
+ // of optional route recording. Historic estimates never invent fuel or towns.
+ const dayPrefix='cheersboat-journal-day-';
+ const fix=p=>p&&finite(p.lat)&&finite(p.lon)&&finite(p.t);
+ const point=p=>({lat:p.lat,lon:p.lon,t:p.t,...(finite(p.acc)?{acc:p.acc}:{}),...(finite(p.head)?{head:p.head}:{}),...(finite(p.speed)?{speed:p.speed}:{})});
+ function recordLeg(from,to,d,fuel,tank,weather,weatherAt){
+  if(!fix(from)||!fix(to)||!finite(d)||d<=0)return false;
+  const seconds=(to.t-from.t)/1000;if(seconds<=0||seconds>120)return false;
+  const day=dateKey(new Date(to.t)),key=dayPrefix+day;
+  try{
+   const previous=JSON.parse(root.localStorage.getItem(key)||'null');
+   if(previous?.last?.t>=to.t)return false;
+   const row={first:previous?.first||point(from),last:point(to),distance:(previous?.distance||0)+d,seconds:(previous?.seconds||0)+seconds,legs:(previous?.legs||0)+1};
+   if(finite(fuel)&&fuel>=0)row.fuel=fuel;if(finite(tank)&&tank>0)row.tank=tank;
+   if(weather&&finite(weatherAt)&&weatherAt<=to.t+1000){row.weather={...weather};row.weatherAt=weatherAt;}
+   else if(previous?.weather){row.weather=previous.weather;row.weatherAt=previous.weatherAt;}
+
+   root.localStorage.setItem(key,JSON.stringify(row));return true;
+  }catch(_){return false;}
+ }
+ function gpsDistance(a,b){const r=Math.PI/180,x=(b.lat-a.lat)*r,y=(b.lon-a.lon)*r;return 12742000*Math.asin(Math.min(1,Math.sqrt(Math.sin(x/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(y/2)**2)));}
+ function dayRecords(points=[]){
+  const out={};try{for(let i=0;i<root.localStorage.length;i++){const key=root.localStorage.key(i);if(!key?.startsWith(dayPrefix))continue;const day=key.slice(dayPrefix.length),row=JSON.parse(root.localStorage.getItem(key));if(/^\d{4}-\d{2}-\d{2}$/.test(day)&&fix(row?.first)&&fix(row?.last))out[day]=row;}}catch(_){}
+  // Rebuild only dates without a durable summary from optional recorded points.
+  const archived={};let previous=null;
+  for(const p of points){if(!fix(p))continue;const day=dateKey(new Date(p.t)),row=archived[day]||(archived[day]={first:point(p),last:point(p),distance:0,seconds:0,legs:0,archived:true});
+   if(previous&&dateKey(new Date(previous.t))===day){const dt=(p.t-previous.t)/1000,d=gpsDistance(previous,p);if(dt>0&&dt<=120&&d>0&&d<=200){row.distance+=d;row.seconds+=dt;row.legs++;}}
+   row.last=point(p);previous=p;
+  }
+  for(const [day,row] of Object.entries(archived))if(!out[day])out[day]=row;
+  return out;
+ }
+ const duration=seconds=>finite(seconds)?Math.floor(seconds/3600)+' h '+String(Math.floor(seconds%3600/60)).padStart(2,'0')+' min':'—';
+
  // The first double-page contains the latest records. A left swipe
  // reveals older records; a right swipe returns to the more recent ones.
  // Vertical scrolling, text entry, and multi-touch are not page turns.
  function pageSwipe(panel,spread,count,render,{initial=0,onClose}={}){
-  let index=clamp(initial,0,Math.max(0,count-1)),gesture=null;
+  let index=clamp(initial,0,Math.max(0,count-1)),gesture=null,swipeClick=null;
   const reset=()=>{gesture=null;spread.style.transform='';spread.classList.remove('logbook-page-drag');};
   function turn(delta){
    const next=clamp(index+delta,0,count-1);reset();if(next===index)return false;
@@ -44,7 +78,9 @@
    return true;
   }
   panel.dataset.page=String(index);render(index);
+  panel.addEventListener('click',e=>{if(!swipeClick||e.detail===0)return;const previous=swipeClick;swipeClick=null;if(Date.now()<=previous.until&&Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<=16){e.preventDefault();e.stopImmediatePropagation();}},true);
   panel.addEventListener('pointerdown',e=>{
+   swipeClick=null;
    if(gesture){if(e.pointerId!==gesture.id)reset();return;}
    if(e.button!==0||e.isPrimary===false||e.target.closest?.('button,select,input,a,[contenteditable=true]'))return;
    if(e.target.closest?.('textarea')===panel.ownerDocument.activeElement)return;
@@ -60,7 +96,7 @@
    const g=gesture;if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
    reset();
    if(Math.abs(dx)>=Math.max(36,Math.min(70,(panel.clientWidth||390)*.12))&&Math.abs(dx)>Math.abs(dy)*1.5){
-    e.preventDefault();turn(dx<0?1:-1);
+    e.preventDefault();if(turn(dx<0?1:-1))swipeClick={x:e.clientX,y:e.clientY,until:Date.now()+700};
    }
   });
   for(const name of ['pointercancel','lostpointercapture'])panel.addEventListener(name,e=>{if(gesture?.id===e.pointerId)reset();});
@@ -159,11 +195,42 @@
     const spread=element('div',undefined,'logbook-spread',panel);
     const pages=()=>{cancelSpeech(spread);spread.replaceChildren();return [element('div',undefined,'logbook-book-page',spread),element('div',undefined,'logbook-book-page',spread)];};
     if([8,9,10].includes(id)){
-     const today=dateKey(new Date()),notes=readNotes(),days=[...new Set([today,...Object.keys(notes).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&typeof notes[k]==='string'&&notes[k])])].sort().reverse();
-     pageSwipe(panel,spread,days.length,index=>{
+     const today=dateKey(new Date()),notes=readNotes(),records=dayRecords(points),days=[...new Set([today,...Object.keys(records),...Object.keys(notes).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&typeof notes[k]==='string'&&notes[k].trim())])].sort().reverse();
+     // A blank current day is an editable draft, never a historical voyage.
+     const calendar=element('div',undefined,'logbook-calendar',panel);calendar.hidden=true;
+     let turn,month;
+     const showCalendar=day=>{
+      month=new Date(day+'T12:00:00');month.setDate(1);
+      const drawCalendar=()=>{
+       calendar.replaceChildren();
+       const header=element('div',undefined,'logbook-calendar-head',calendar);
+       const prior=element('button','‹','',header);prior.type='button';prior.title='Mois précédent';prior.onclick=()=>{month.setMonth(month.getMonth()-1);drawCalendar();};
+       element('strong',month.toLocaleDateString(undefined,{month:'long',year:'numeric'}),'',header);
+       const next=element('button','›','',header);next.type='button';next.title='Mois suivant';next.onclick=()=>{month.setMonth(month.getMonth()+1);drawCalendar();};
+       const grid=element('div',undefined,'logbook-calendar-grid',calendar);
+       const mondayOffset=(month.getDay()+6)%7;
+       for(let i=0;i<7;i++)element('span',new Date(2024,0,1+i).toLocaleDateString(undefined,{weekday:'narrow'}),'',grid);
+       for(let i=0;i<mondayOffset;i++)element('span',undefined,'',grid);
+       const n=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),savedNotes=readNotes();
+       for(let d=1;d<=n;d++){
+        const key=dateKey(new Date(month.getFullYear(),month.getMonth(),d)),i=days.indexOf(key),marked=!!records[key]||typeof savedNotes[key]==='string'&&!!savedNotes[key].trim();
+        const cell=element('button',String(d),marked?'logbook-calendar-marked':'',grid);cell.type='button';cell.disabled=i<0;cell.title=key;
+        if(key===today)cell.classList.add('logbook-calendar-today');
+        if(i>=0)cell.onclick=()=>{calendar.hidden=true;turn(i-Number(panel.dataset.page));};
+       }
+       const close=element('button','Fermer','logbook-calendar-close',calendar);close.type='button';close.onclick=()=>calendar.hidden=true;
+      };drawCalendar();calendar.hidden=false;
+     };
+     turn=pageSwipe(panel,spread,days.length,index=>{
       const currentDay=days[index],all=readNotes(),[left,right]=pages();
       title(left,'Journal de bord');date(left,new Date(currentDay+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}));
-      if(currentDay===today){line(left,'Distance GPS',distance);line(left,'Points enregistrés',String(s.count??0));}
+      const calendarButton=element('button','Calendrier','logbook-calendar-button',left);calendarButton.type='button';calendarButton.onclick=()=>showCalendar(currentDay);
+      const record=records[currentDay];
+      if(record){line(left,'Distance GPS',fmt(record.distance/1000,2)+' km');line(left,'Temps de navigation',duration(record.seconds));
+       const location=p=>fmt(p.lat,4)+'°, '+fmt(p.lon,4)+'°';
+       line(left,'Départ',location(record.first));line(left,'Arrivée',location(record.last));
+       if(finite(record.fuel))line(left,'Carburant',fmt(record.fuel,2)+' L'+(finite(record.tank)?' / '+fmt(record.tank)+' L':''));
+      }
       right.classList.add('logbook-note-page');title(right,'Encre du bord');
       const entry=element('textarea',undefined,'logbook-handwriting',right);entry.setAttribute('aria-label','Note du '+currentDay);entry.value=typeof all[currentDay]==='string'?all[currentDay]:'';
       entry.addEventListener('input',()=>{try{const saved=readNotes();saved[currentDay]=entry.value;root.localStorage.setItem(notesKey,JSON.stringify(saved));entry.setCustomValidity('');}catch(_){entry.setCustomValidity('Enregistrement local indisponible');entry.reportValidity();}});
@@ -227,6 +294,26 @@
     else{title(paper,'Cartes postales');noData(paper);}
     return;
    }
+   // Dated folios for instruments which have trustworthy saved readings.
+   // Their first page is the present; a swipe reveals earlier observations,
+   // never a fabricated historical wind, AIS status or mooring.
+   const historical=dayRecords(points),today=dateKey(new Date());
+   const previousDays=Object.keys(historical).filter(k=>k!==today&&([3,14].includes(id)?!!historical[k].weather:id===1?finite(historical[k].last?.head):id!==12)).sort().reverse();
+   function renderInstrument(index){
+    paper.replaceChildren();
+    if(index>0){
+     const day=previousDays[index-1],r=historical[day],last=r.last,w=r.weather||{};
+     title(paper,items[id-1]);date(paper,new Date(day+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}));
+     switch(id){
+      case 1:line(paper,'Cap GPS',fmt(last.head)+'°');break;
+      case 2:line(paper,'Distance GPS',fmt(r.distance/1000,2)+' km');if(finite(last.acc))line(paper,'Précision GPS','± '+fmt(last.acc)+' m');break;
+      case 3:line(paper,'Direction du vent',fmt(w.wind_direction_10m)+'°');line(paper,'Vent',fmt(w.wind_speed_10m)+' km/h');line(paper,'Rafales',fmt(w.wind_gusts_10m)+' km/h');date(paper,'Météo reçue : '+time(r.weatherAt));break;
+      case 5:line(paper,'Latitude',fmt(last.lat,5)+'°');line(paper,'Longitude',fmt(last.lon,5)+'°');date(paper,'Position reçue : '+time(last.t));break;
+      case 7:case 15:line(paper,'Temps de navigation',duration(r.seconds));break;
+      case 14:line(paper,'Pression au niveau de la mer',fmt(w.pressure_msl,1)+' hPa');line(paper,'Température',fmt(w.temperature_2m,1)+' °C');date(paper,'Météo reçue : '+time(r.weatherAt));break;
+      case 16:line(paper,'Latitude',fmt(last.lat,5)+'°');line(paper,'Longitude',fmt(last.lon,5)+'°');date(paper,'Position reçue : '+time(last.t));break;
+     }return;
+    }
    switch(id){
     case 1:title(paper,'Cap GPS');line(paper,'Dernier cap',finite(s.heading)?fmt(s.heading)+'°':'—');gpsStamp(paper);break;
     case 2:title(paper,'Distances');line(paper,'Trajet enregistré',distance);line(paper,'Précision GPS',finite(g.acc)?'± '+fmt(g.acc)+' m':'—');gpsStamp(paper);break;
@@ -238,6 +325,9 @@
     case 15:title(paper,'Chronomètre');date(paper,new Date().toLocaleDateString());element('p',new Date().toLocaleTimeString(),'logbook-clock',paper);break;
     case 16:title(paper,'Mouillage');line(paper,'Vitesse GPS',finite(g.speed)?fmt(g.speed*3.6,1)+' km/h':'—');line(paper,'Précision GPS',finite(g.acc)?'± '+fmt(g.acc)+' m':'—');coords(paper);break;
    }
+   }
+   if(previousDays.length){panel.tabIndex=0;pageSwipe(panel,paper,previousDays.length+1,renderInstrument,{onClose:closePanel});panel.focus({preventScroll:true});}
+   else renderInstrument(0);
   }
   function paint(){
    stack(layout);const rect=stage.getBoundingClientRect(),order=layout.slice().sort((a,b)=>a.z-b.z);
@@ -294,6 +384,6 @@
   stage.closeLogbookPanel=closePanel;
   paint();return layout;
  }
- const api={items,defaults,restore,pileZone,stack,apparentSize,edgePosition,mount};
+ const api={items,defaults,restore,pileZone,stack,apparentSize,edgePosition,recordLeg,dayRecords,mount};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NauticLogbookLayout=api;
 })(typeof window!=='undefined'?window:globalThis);

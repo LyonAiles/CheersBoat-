@@ -30,7 +30,8 @@ pointer('pointerdown');pointer('pointermove',30);assert.equal(holdTimer,null);as
 w.nauticDashboardPhoneState(JSON.stringify({id:42,connected:Date.now()-62000}));assert.ok(phone.classList.contains('dashboard-on-call'));assert.equal(phone.querySelector('small').hidden,false);assert.equal(phone.querySelector('small').textContent,'01:02');
 pointer('pointerdown');pointer('pointerup');phone.click();assert.deepEqual(Array.from(actions.pop()),['dashboardPhoneAction',42,'hangup']);assert.equal(short,1);
 pointer('pointerdown');holdTimer();pointer('pointerup');phone.click();assert.deepEqual(Array.from(actions.pop()),['dashboardPhoneAction',42,'speaker']);assert.equal(dial,1);
-w.nauticDashboardPhoneState(JSON.stringify({id:43,ringing:true,number:'0123456789'}));assert.ok(phone.classList.contains('dashboard-incoming-call'));assert.equal(phone.querySelector('small').textContent,'0123456789');
+w.nauticDashboardPhoneState(JSON.stringify({id:43,ringing:true,number:'0123456789'}));assert.ok(phone.classList.contains('dashboard-incoming-call'));assert.equal(phone.querySelector('.dashboard-phone-contact').textContent,'0123456789');
+w.nauticDashboardPhoneState(JSON.stringify({id:43,ringing:true,number:'0123456789',name:'Correspondant connu'}));assert.equal(phone.querySelector('.dashboard-phone-contact').textContent,'Correspondant connu');
 pointer('pointerdown');pointer('pointerup');phone.click();assert.deepEqual(Array.from(actions.pop()),['dashboardPhoneAction',43,'answer']);
 pointer('pointerdown');holdTimer();pointer('pointerup');phone.click();assert.deepEqual(Array.from(actions.pop()),['dashboardPhoneAction',43,'reject']);
 w.nauticDashboardPhoneState('{}');assert.equal(phone.classList.contains('dashboard-incoming-call'),false);assert.equal(phone.classList.contains('dashboard-on-call'),false);assert.equal(phone.querySelector('small').hidden,true);

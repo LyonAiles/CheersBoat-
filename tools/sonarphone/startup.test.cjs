@@ -7,7 +7,7 @@ try {
  w.HTMLCanvasElement.prototype.getContext=()=>null;
  w.HTMLMediaElement.prototype.play=function(){sonarSounds.push(this.src);return Promise.resolve();};w.HTMLMediaElement.prototype.pause=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
- w.NauticAndroid={dailyWaterActive(){return dailyActive;},sonarPhoneReady(){calls.push('ready');},sonarPhoneConnect(enabled,beam){calls.push({enabled,beam});},sonarPhoneOptions(value){calls.push(JSON.parse(value));}};
+ let pendingUploads=0;w.NauticAndroid={publishPendingWater(){pendingUploads++;},dailyWaterActive(){return dailyActive;},sonarPhoneReady(){calls.push('ready');},sonarPhoneConnect(enabled,beam){calls.push({enabled,beam});},sonarPhoneOptions(value){calls.push(JSON.parse(value));}};
  const errors=[];w.addEventListener('error',event=>errors.push(event.error));
  w.eval(fs.readFileSync('app/src/main/assets/nautic-sondeur.js','utf8'));
  assert.deepEqual(calls,['ready'],'complete initialization reaches native bootstrap');
@@ -34,13 +34,13 @@ try {
  assert.equal(w.nauticSondeurRunning(),false);assert.equal(get('sondeurDepth').hidden,true);assert.equal(get('sondeurTitle').textContent,'Relevé quotidien');assert.ok(isMapVisible(),'scheduled discovery keeps map');
  dailyEvent({state:'LIVE',sample:true,depth:2.1});
  assert.equal(get('sondeurDepthValue').textContent,'2,10');assert.equal(w.nauticSondeurSourceMode(),'live');assert.ok(isMapVisible(),'scheduled real echoes do not open graph');
- get('sondeurToggle').click();assert.ok(!dailyGraph.hidden);assert.equal(get('sondeurDepth').hidden,false);assert.equal(get('sondeurDepthValue').textContent,'2,10');
+ get('sondeurToggle').click();assert.equal(pendingUploads,1,'an explicit click retries validated queued water');assert.ok(!dailyGraph.hidden);assert.equal(get('sondeurDepth').hidden,false);assert.equal(get('sondeurDepthValue').textContent,'2,10');
  assert.deepEqual(calls,['ready'],'scheduled inspection is not another physical connection');
  dailyActive=true;w.document.dispatchEvent(new w.Event('visibilitychange'));
  w.nauticSondeurResumeNavigation();
- assert.ok(isMapVisible(),'Reprise restores chart during daily acquisition');assert.ok(!get('dailySonarProgress').hidden,'background progress stays accessible');
- dailyEvent({state:'LIVE',sample:true,depth:2.2});assert.equal(get('sondeurDepthValue').textContent,'2,20');assert.ok(isMapVisible(),'late echoes do not undo Reprise');
- dailyEvent({state:'RETRY'});assert.ok(isMapVisible(),'unstable measurement and retry leave chart visible');
+ assert.ok(!dailyGraph.hidden,'Reprise preserves explicitly opened daily acquisition');assert.ok(!get('dailySonarProgress').hidden,'background progress stays accessible');
+ dailyEvent({state:'LIVE',sample:true,depth:2.2});assert.equal(get('sondeurDepthValue').textContent,'2,20');assert.ok(!dailyGraph.hidden,'late echoes preserve opened acquisition');
+ dailyEvent({state:'RETRY'});assert.ok(!dailyGraph.hidden,'retry preserves the selected view');
  dailyEvent({daily:false,enabled:false,state:'OFF'});assert.ok(isMapVisible());assert.deepEqual(calls,['ready']);
  dailyEvent({state:'SEARCH'});dailyEvent({state:'LIVE',sample:true,depth:2.3});assert.ok(isMapVisible(),'subsequent automatic attempt does not reopen graph');
  get('sondeurToggle').click();assert.ok(!dailyGraph.hidden,'user can deliberately consult the retry');
@@ -210,8 +210,8 @@ try {
  const livePlot=w.document.querySelector('.sondeur-plot');get('sondeurAlpha').value='0';get('sondeurAlpha').dispatchEvent(new w.Event('input'));get('sondeurScene').value='photo';get('sondeurScene').dispatchEvent(new w.Event('change'));assert.equal(livePlot.style.opacity,'0.36');assert.equal(livePlot.dataset.scene,'none');get('sondeurAlpha').value='64';get('sondeurScene').value='none';
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'WAIT',beam:8}));
  const callsBeforeClose=calls.length;
- mainSonde.click();assert.ok(w.document.querySelector('.sondeur-plot').classList.contains('sondeur-front-view'),'second click switches the same sensor to frontal wave used by the demo');
- mainSonde.click();assert.ok(w.document.querySelector('.sondeur-plot').hidden,'third click restores chart without disconnecting a recognized sonar');
+ assert.ok(livePlot.classList.contains('sondeur-front-view'),'first click opens the only public model');
+ mainSonde.click();assert.ok(livePlot.hidden,'second click restores chart without disconnecting a recognized sonar');
  assert.equal(calls.length,callsBeforeClose);assert.ok(get('sondeurDepth').hidden,'942 disappears with the plot');
  assert.ok(w.document.querySelector('.sondeur-tools').hidden,'never opens submenu');
  get('nauticMapAIS').click();assert.equal(journals,1);
@@ -226,7 +226,7 @@ try {
  for(const id of ['sondeurAlert','sondeurCaution','sondeurDraft','sonarPhoneStatus'])assert.ok(!reserved.contains(get(id)),id+' stays public');
  assert.ok(get('sonarPhoneConnect').disabled&&get('sondeurDemoStart').disabled);
  const callsBeforeSettings=calls.length;
- const frontView=get('sondeurFrontView');assert.ok(!reserved.contains(frontView)&&!frontView.disabled);assert.equal(frontView.value,'bars');
+ const frontView=get('sondeurFrontView');assert.ok(reserved.contains(frontView)&&reserved.hidden);assert.equal(frontView.value,'bars');
  frontView.value='front';frontView.dispatchEvent(new w.Event('change'));assert.equal(JSON.parse(w.localStorage.getItem('nautic-sondeur-settings')).frontView,'front');assert.equal(calls.length,callsBeforeSettings,'front selection is display-only');frontView.value='bars';frontView.dispatchEvent(new w.Event('change'));get('sonarPhoneConnect').click();get('sondeurDemoStart').click();assert.equal(calls.length,callsBeforeSettings,'legacy buttons cannot start or stop sonar');
  get('sondeurOptions').click();assert.ok(get('sondeurSettings').hidden);
  get('sondeurOptions').click();assert.ok(!get('sondeurSettings').hidden);
@@ -246,6 +246,8 @@ try {
  assert.equal(get('sondeurDepth').contains(get('sondeurDepthValue')),true);
  let time=100000;w.Date.now=()=>time+=50;
  const bars=w.document.querySelector('.sondeur-bars');Object.defineProperty(bars,'clientWidth',{value:300});
+ // Legacy renderer remains testable internally for archived data.
+ frontView.value='bars';frontView.dispatchEvent(new w.Event('change'));
  for(let i=0;i<350;i++)w.nauticSondeur.addReading(2);
  assert([...bars.children].reduce((sum,node)=>sum+parseFloat(node.style.width),0)>=300,'direct frames fill the history to the screen edge');
  const count=bars.children.length;w.nauticSondeur.addReading(2);
@@ -253,8 +255,8 @@ try {
  const connectionsBeforeResume=calls.filter(c=>c?.enabled!==undefined).length;
  w.nauticSondeurResumeNavigation();
  assert.equal(calls.filter(c=>c?.enabled!==undefined).length,connectionsBeforeResume,'1045 never disconnects the real sonar');
- assert.ok(w.document.querySelector('.sondeur-plot').hidden,'1045 hides the plot');
- assert.ok(get('sondeurDepth').hidden,'942 disappears on resume while live monitoring continues');assert.ok(!get('sonarDeviceDialog').open,'Reprise also closes sonar settings');
+ assert.ok(!w.document.querySelector('.sondeur-plot').hidden,'1045 preserves active live plot');
+ assert.ok(!get('sondeurDepth').hidden,'depth remains visible when Reprise is used');assert.ok(!get('sonarDeviceDialog').open,'Reprise also closes sonar settings');
  w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:2.1,beam:8,packets:2,delivered:2,temperature:18}));
  assert.match(w.document.querySelector('.sondeur-reading').textContent,/2,10/,'real depth updates behind the chart');
 

@@ -131,7 +131,7 @@
   reservedSettings.id = 'sondeurReservedSettings';
   reservedSettings.hidden = true;
   reservedSettings.setAttribute('inert','');
-  const publicIds = new Set(['sonarPhoneStatus','sonarDualWifi','sondeurDemoExplicit','sondeurCaution','sondeurDraft','sondeurAlert','sondeurFrontView']);
+  const publicIds = new Set(['sonarPhoneStatus','sonarDualWifi','sondeurDemoExplicit','sondeurCaution','sondeurDraft','sondeurAlert']);
   for (const element of [...settingsPanel.children]) {
     const control = element.matches('label') ? element.querySelector('input,select') : element;
     const publicHeading = element.matches('h3') &&
@@ -270,7 +270,7 @@
     if(state==='PENDING'){if(!dualWifiWaiting)return;manualPlot=true;connectionNotice='Connexion Android au Wi-Fi SonarPhone…';refreshView();return;}
     const waiting=dualWifiWaiting;dualWifiWaiting=false;
     if(state==='CONNECTED'){
-      if(waiting){if(quietDemo)stopSondeCompletely();manualPlot=true;plotOrientation='horizontal';connectionNotice='';openAutomaticSonde();}
+      if(waiting){if(quietDemo)stopSondeCompletely();manualPlot=true;plotOrientation='front';connectionNotice='';openAutomaticSonde();}
       return;
     }
     if(state==='DISCONNECTED'||state==='OFF'){if(waiting||sonarRequested)stopSondeCompletely();return;}
@@ -1237,26 +1237,26 @@
     refreshView();window.dispatchEvent(new Event('nautic-sondeur-menu'));
   }
   window.nauticSondeurResumeNavigation=()=>{
-    // Free the chart before closing dialogs or processing replay/connection state.
-    manualPlot=false;plotOrientation=null;autoSuppressed=true;if(replay)replay.manualPlot=false;
-    syncSondeVisibility();depthOutput.hidden=true;replayBar.hidden=true;
+    // Reprise ends playback and closes settings, but preserves an active
+    // real sounder and its chosen visibility (including a manual inspection).
     window.nauticSondeurMenu(false);
     clearTimeout(holdTimer);
     if(deviceDialog.open)deviceDialog.close();
-    if(quietDemo||dualWifiWaiting||initialProbe!==null){stopSondeCompletely();return;}
+    if(quietDemo){stopSondeCompletely();return;}
     endReplay();replayBar.hidden=true;
+    if(manualPlot)plotOrientation='front';
     refreshView();
   };
   toggle.onclick = () => {
     if (suppressSondeClick) {suppressSondeClick = false;return;}
     if (!sonarEnabled) return;
+    window.NauticAndroid?.publishPendingWater?.();
     window.nauticSondeurMenu(false);
     if(quietDemo||dualWifiWaiting){stopSondeCompletely();return;}
     if (!sonarRequested&&!dailyMeasurement) {
-      resetSondeDisplay(true);manualPlot = true;plotOrientation='horizontal';openAutomaticSonde();
+      resetSondeDisplay(true);manualPlot = true;plotOrientation='front';openAutomaticSonde();
     } else if(sonarRequested&&(initialProbe!==null||connectionNotice)) {stopSondeCompletely();return;}
-    else if(!manualPlot){resetStaleSondeDisplay();manualPlot=true;plotOrientation='horizontal';}
-    else if(!frontMode()){resetStaleSondeDisplay();plotOrientation='front';}
+    else if(!manualPlot){resetStaleSondeDisplay();manualPlot=true;plotOrientation='front';}
     else {resetStaleSondeDisplay();manualPlot=false;plotOrientation=null;}
     autoSuppressed = !manualPlot;
     refreshView();

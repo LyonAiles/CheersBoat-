@@ -126,8 +126,12 @@ final class DashboardCameras {
   final String id;final FrameLayout frame;final ImageView mirror;final TextView message,banner,footer,beacon;
   final TextView switching;
   boolean alarm=false,active=false,unresponsive=false;
-  void applyAlpha(){float normal=isMapView(id)?mapAlpha*(id.equals("mapCameraPreview")?1f:dashboardOpacity):dashboardOpacity;frame.setAlpha(isMapView(id)&&!centralReady?0f:unresponsive?Math.min(normal,.06f):normal);}
-  void unavailable(boolean value){if(unresponsive==value)return;unresponsive=value;applyAlpha();activity.cameraVideoState(id,value);}
+  void applyAlpha(){float normal=isMapView(id)?mapAlpha*(id.equals("mapCameraPreview")?1f:dashboardOpacity):dashboardOpacity;frame.setAlpha(isMapView(id)&&!centralReady?0f:unresponsive?(isMapView(id)?Math.min(normal,.06f):1f):normal);}
+  void unavailable(boolean value){if(unresponsive==value)return;unresponsive=value;
+   // An offline dashboard button remains opaque but no stale video looks live.
+   if(!isMapView(id)){mirror.setVisibility(value?View.INVISIBLE:View.VISIBLE);if(source!=null&&source.owner==this)source.texture.setAlpha(value?0f:1f);}
+   applyAlpha();activity.cameraVideoState(id,value);
+  }
   int displayedCamera=0,displayedLens=0,cropCamera=0;
   Runnable cancelCenterGestures=()->{};
   float centralZoom=1,focusX=.5f,focusY=.5f;
@@ -144,7 +148,7 @@ final class DashboardCameras {
     if(r-l!=oldR-oldL||b-t!=oldB-oldT)applyCrop();
    });
    message=new TextView(activity);message.setTextColor(Color.WHITE);message.setTextSize(10);message.setGravity(Gravity.CENTER);frame.addView(message,new FrameLayout.LayoutParams(-1,-1));
-   banner=overlay(11);banner.setSingleLine(true);banner.setEllipsize(android.text.TextUtils.TruncateAt.END);frame.addView(banner,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+   banner=overlay(11);banner.setBackgroundColor(Color.TRANSPARENT);banner.setShadowLayer(dp(2),0,1,Color.BLACK);banner.setSingleLine(true);banner.setEllipsize(android.text.TextUtils.TruncateAt.END);frame.addView(banner,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
    footer=overlay(10);footer.setMaxLines(2);frame.addView(footer,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));footer.setVisibility(View.GONE);
    beacon=overlay(42);beacon.setText("⚠");beacon.setBackgroundColor(0xe6e00000);beacon.setVisibility(View.GONE);frame.addView(beacon,new FrameLayout.LayoutParams(dp(70),dp(66),Gravity.CENTER));
    switching=overlay(14);switching.setText("⌛");switching.setContentDescription(NauticLanguage.text(activity,"Changement de caméra en cours"));switching.setBackgroundColor(0x66071d2f);switching.setVisibility(View.GONE);
@@ -177,7 +181,7 @@ final class DashboardCameras {
     layer.addView(frame);
     return;
    }
-   refresh=overlay(20);refresh.setText("↻");refresh.setContentDescription(NauticLanguage.text(activity,"Rafraîchir cette caméra"));frame.addView(refresh,new FrameLayout.LayoutParams(dp(30),dp(30),Gravity.TOP|Gravity.RIGHT));refresh.setOnClickListener(v->{refreshTile(id);activity.refreshDashboardVideos();});
+   refresh=overlay(20);refresh.setBackgroundColor(Color.TRANSPARENT);refresh.setShadowLayer(dp(2),0,1,Color.BLACK);refresh.setText("↻");refresh.setContentDescription(NauticLanguage.text(activity,"Rafraîchir cette caméra"));frame.addView(refresh,new FrameLayout.LayoutParams(dp(30),dp(30),Gravity.TOP|Gravity.RIGHT));refresh.setOnClickListener(v->{refreshTile(id);activity.refreshDashboardVideos();});
    frame.setOnClickListener(v->activity.dashboardClick(id,false));
    frame.setOnLongClickListener(v->{activity.dashboardClick(id,true);return true;});
    layer.addView(frame);
@@ -392,7 +396,7 @@ final class DashboardCameras {
   volatile long lastFrame=0;
   final long created=System.currentTimeMillis();
   boolean failed=false,rendered=false;
-  Source(String uri,Tile owner){this.uri=uri;this.owner=owner;texture=new TextureView(activity);owner.frame.addView(texture,0,new FrameLayout.LayoutParams(-1,-1));
+  Source(String uri,Tile owner){this.uri=uri;this.owner=owner;texture=new TextureView(activity);if(owner.unresponsive&&!isMapView(owner.id))texture.setAlpha(0f);owner.frame.addView(texture,0,new FrameLayout.LayoutParams(-1,-1));
    owner.source=this;owner.applyCrop();
    player=new ExoPlayer.Builder(activity,new DefaultRenderersFactory(activity).setEnableDecoderFallback(true)).build();player.setVolume(0);player.setVideoTextureView(texture);
    player.setVideoFrameMetadataListener((presentationTimeUs,releaseTimeNs,format,mediaFormat)->lastFrame=System.currentTimeMillis());

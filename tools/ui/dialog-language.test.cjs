@@ -166,9 +166,22 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  turnPage(book,120,320);assert.equal(book.dataset.page,'0');assert.equal(book.querySelector('textarea').value,'Test local');
 
  book.querySelector('.logbook-clasp').click();assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.equal(stage.querySelector('.logbook-open-book'),null);
+ const day=new Date();day.setDate(day.getDate()-1);day.setHours(12,0,0,0);const t=day.getTime(),dayKey=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');
+ const from={lat:47.5,lon:2.7,t},to={lat:47.5002,lon:2.7,t:t+20000};
+ assert.equal(w.NauticLogbookLayout.recordLeg(from,to,22,126,750),true);
+ assert.equal(w.NauticLogbookLayout.recordLeg(from,to,22,126,750),false,'duplicate leg must not double count');
+ assert.equal(w.NauticLogbookLayout.recordLeg(to,{...to,t:t+2000000},22,126,750),false,'an unobserved long gap is not navigation');
+ assert.equal(w.NauticLogbookLayout.dayRecords()[dayKey].distance,22);
  keyboard(getItem(8),'Enter');assert.equal(stage.querySelector('textarea').value,'Test local');
+ const calendarBook=stage.querySelector('.logbook-history-book');turnPage(calendarBook,320,120);
+ assert.match(calendarBook.textContent,/126/);assert.match(calendarBook.textContent,/GPS/);
+ calendarBook.querySelector('.logbook-calendar-button').click();const calendar=calendarBook.querySelector('.logbook-calendar');
+ assert.equal(calendar.hidden,false);assert.ok(calendar.querySelector('button.logbook-calendar-marked[title="'+dayKey+'"]'));
+ calendar.querySelector('button[title="'+dayKey+'"]').click();assert.equal(calendar.hidden,true);assert.equal(calendarBook.dataset.page,'1');
+ turnPage(calendarBook,120,320);assert.equal(calendarBook.querySelector('textarea').value,'Test local');
  get('dialog').dispatchEvent(new w.Event('close'));assert.equal(stage.querySelector('.logbook-open-book'),null);assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.ok(get('dialog').classList.contains('logbook-lamp-off'));
  keyboard(getItem(12),'Enter');assert.ok(stage.querySelector('.logbook-folio').textContent.includes('Veille de bord'));
+ keyboard(getItem(2),'Enter');const distanceFolio=stage.querySelector('.logbook-folio');assert.equal(distanceFolio.dataset.page,'0');turnPage(distanceFolio,320,120);assert.equal(distanceFolio.dataset.page,'1');assert.match(distanceFolio.textContent,/Distance GPS/);turnPage(distanceFolio,120,320);assert.equal(distanceFolio.dataset.page,'0');
  // Route history spans every saved GPS point, with only the current spread mounted.
  w.points=Array.from({length:45},(_,i)=>({t:1700000000000+i*1000,lat:47+i*.001,lon:2}));
  keyboard(getItem(13),'Enter');const route=stage.querySelector('.logbook-history-book');

@@ -30,6 +30,7 @@ gate.reset();assert.equal(gate.confirm(echo(1000,1.1)),null);assert.equal(gate.c
   Object.defineProperties(canvas,{clientWidth:{value:420},clientHeight:{value:300}});
   assert.deepEqual(connections,[],'no connection on app startup');
   get('sondeurToggle').click();assert.deepEqual(connections,[true],'297 starts physical acquisition');
+  const model=get('sondeurFrontView');assert.ok(model.closest('[hidden]'),'legacy model not user-selectable');model.value='bars';model.dispatchEvent(new w.Event('change'));
   const base=Date.now()-1010;
   const send=entries=>{const samples=entries.map(s=>({...s,time:base+s.time}));return w.nauticSonarPhoneEvent(JSON.stringify({enabled:true,state:'LIVE',sample:true,depth:samples.at(-1).depth,temperature:18,displayHz:0,samples}));};
   const tick=()=>new Promise(resolve=>w.requestAnimationFrame(resolve));
@@ -72,7 +73,7 @@ gate.reset();assert.equal(gate.confirm(echo(1000,1.1)),null);assert.equal(gate.c
   assert.equal(get('sondeurDepthValue').textContent,'2,10');
   assert(sounds.every(a=>a.loop===false),'threshold sounds do not loop');
   const plot=w.document.querySelector('.sondeur-plot');
-  const barOpacity=plot.style.opacity;get('sondeurToggle').click();assert.ok(plot.classList.contains('sondeur-front-view'),'second click switches to frontal wave used by the demo');assert.equal(plot.style.opacity,barOpacity,'identical transparency in both display methods');
+  const barOpacity=plot.style.opacity;model.value='front';model.dispatchEvent(new w.Event('change'));assert.ok(plot.classList.contains('sondeur-front-view'),'frontal wave used by the demo');assert.equal(plot.style.opacity,barOpacity,'identical transparency in both display methods');
   assert.deepEqual(connections,[true],'display change does not reconnect the hardware');
   assert(crest.some(([x,y])=>x===210&&Math.abs(y-210)<1e-8),'centre crest reflects the real 2.10 m sample');
   send([{depth:1.8,time:1021}]);await tick();
@@ -91,7 +92,7 @@ gate.reset();assert.equal(gate.confirm(echo(1000,1.1)),null);assert.equal(gate.c
   send([{depth:1.7,time:1030}]);await tick();
   assert.equal(get('sondeurDepthValue').textContent,'1,70','hidden graph still receives depth');
   assert.equal(bars.children.length,count,'hidden graph creates no columns');
-  get('sondeurToggle').click();assert.equal(plot.hidden,false,'short click resumes graph');
+  get('sondeurToggle').click();assert.equal(plot.hidden,false,'short click resumes graph');model.value='bars';model.dispatchEvent(new w.Event('change'));
   const resumedCount=bars.children.length;
   send([{depth:1.6,time:1040}]);await tick();assert.equal(bars.children.length,resumedCount+1);
   get('sondeurToggle').dispatchEvent(new w.MouseEvent('pointerdown',{button:0}));
@@ -100,7 +101,7 @@ gate.reset();assert.equal(gate.confirm(echo(1000,1.1)),null);assert.equal(gate.c
   assert.equal(connections.at(-1),false,'long press shuts down physical acquisition');
   assert.equal(plot.hidden,true);assert.equal(get('sondeurDepthValue').textContent,'');
   send([{depth:1.2,time:1050}]);await tick();assert.equal(get('sondeurDepthValue').textContent,'','late events cannot restart sonar');
-  get('sondeurToggle').click();assert.equal(connections.at(-1),true,'next click starts again');
+  get('sondeurToggle').click();assert.equal(connections.at(-1),true,'next click starts again');model.value='bars';model.dispatchEvent(new w.Event('change'));
   send([{depth:8,time:1060}]);await tick();
   assert.equal(bars.lastElementChild.style.minHeight,'3px','out-of-scale depths retain a visible minimum column');
   await new Promise(resolve=>w.setTimeout(resolve,1400));

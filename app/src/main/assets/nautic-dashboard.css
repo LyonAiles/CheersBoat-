@@ -803,8 +803,8 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
  #app .center #mapWrap .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in){float:right;clear:both}
  /* Indicate that an offline camera is present; its feed stays subdued.
     Active cameras and the portrait fading behaviour keep the user setting. */
- #app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable{opacity:.68!important}
- #app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable .camBody{opacity:.45}
+ #app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable{opacity:1!important}
+ #app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable .camBody{opacity:1}
 }
 
 /* Landscape: use the screen edges for the frames; text and controls within
@@ -903,7 +903,7 @@ html.nautic-flags-above #app.nautic-sav-reveal header .nautic-resource-help{posi
 #nauticWeatherSky:is([data-weather="clear"],[data-weather="few"]):is([data-trend="few"],[data-trend="partly"],[data-trend="cloudy"],[data-trend="snow"]) .sky-next{display:block}
 #nauticWeatherSky:is([data-weather="clear"],[data-weather="few"],[data-weather="partly"]):is([data-trend="rain"],[data-trend="heavy"],[data-trend="drizzle"],[data-trend="storm"],[data-trend="showers"]) .sky-next{display:block;filter:brightness(.72)}
 #app .nautic-camera-unavailable{opacity:.24!important}
-@media (orientation:landscape){#app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable{opacity:.72!important}}
+@media (orientation:landscape){#app :is(.right>.camCard,.gauges>#trematageCard).nautic-camera-unavailable{opacity:1!important}}
 
 /* One visual switch vocabulary for every native HTML checkbox, including
    dynamic dialogs. Keep the actual input, label, focus and checked events. */
@@ -1628,3 +1628,22 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 #dialog.nautic-logbook-layout .logbook-dictate[aria-pressed="true"]{color:#8e230d;background:#f2d5a566;box-shadow:inset 0 0 0 1px #9c452966}
 #dialog.nautic-logbook-layout .logbook-dictation-status{flex:1 1 100%;min-width:0;color:#6b3b20;font:italic .76em/1.2 Georgia,serif;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;max-height:2.4em}
 #dialog.nautic-logbook-layout .logbook-dictation-status:empty{display:none}
+
+/* A missing video is a readable, opaque control, never a faded feed. */
+#app .right>.camCard.nautic-camera-unavailable,#app .gauges>#trematageCard.nautic-camera-unavailable{opacity:1!important}
+#app .camCard.nautic-camera-unavailable .camBody{opacity:1!important;background:#102e3e!important}
+#app .right>.camCard h3,#app .gauges>#trematageCard h3{background:transparent!important}
+#app #dashboardPhone .dashboard-phone-contact{display:block;max-width:100%;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(9px,2.1vw,13px);line-height:1.15}
+#app #dashboardPhone .dashboard-phone-contact[hidden]{display:none}
+
+/* A tiny manuscript calendar expands directly over the paper. */
+#dialog.nautic-logbook-layout .logbook-calendar-button{align-self:center;min-height:32px;background:transparent;color:#654125;border:1px solid #9a794b66;border-radius:4px;box-shadow:none;font:italic .86em Georgia,serif;padding:3px 6px}
+#dialog.nautic-logbook-layout .logbook-calendar{position:absolute;z-index:6;left:8%;right:8%;top:12%;padding:12px;background:#ecd7ab;color:#5a3b25;border:3px solid #855b39;border-radius:8px;box-shadow:0 6px 20px #21170baa;max-height:76%;overflow:auto}
+#dialog.nautic-logbook-layout .logbook-calendar[hidden]{display:none}
+#dialog.nautic-logbook-layout .logbook-calendar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;text-transform:capitalize}
+#dialog.nautic-logbook-layout .logbook-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;align-items:center}
+#dialog.nautic-logbook-layout .logbook-calendar button{font:1em Georgia,serif;color:#563821;background:#cfba92;border:1px solid #a68b60;border-radius:4px;box-shadow:none;min-height:36px;margin:0;padding:2px;min-width:0}
+#dialog.nautic-logbook-layout .logbook-calendar button:disabled{opacity:.42}
+#dialog.nautic-logbook-layout .logbook-calendar button.logbook-calendar-marked{background:#fff0bf;color:#573011;box-shadow:0 0 5px #ffe4a3;font-weight:bold}
+#dialog.nautic-logbook-layout .logbook-calendar button.logbook-calendar-today{border:2px solid #96602d}
+#dialog.nautic-logbook-layout .logbook-calendar-close{display:block;width:100%;margin-top:8px!important}

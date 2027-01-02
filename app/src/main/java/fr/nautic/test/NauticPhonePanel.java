@@ -36,7 +36,7 @@ final class NauticPhonePanel extends LinearLayout {
   for(Map.Entry<Integer,Call> entry:service.snapshot().entrySet()){
    final int id=entry.getKey();Call c=entry.getValue();if(!NauticInCallService.live(c))continue;
    LinearLayout card=new LinearLayout(host);card.setOrientation(VERTICAL);card.setPadding(dp(12),dp(18),dp(12),dp(16));card.setBackground(NauticPhoneTheme.surface(host,NauticPhoneTheme.PANEL,0xff478aa0,24));LinearLayout.LayoutParams cardParams=new LayoutParams(-1,-2);cardParams.bottomMargin=dp(12);addView(card,cardParams);
-   String number=NauticInCallService.number(c);TextView status=NauticPhoneTheme.label(host,NauticInCallService.status(host,c),16,NauticInCallService.ringing(c)?0xff93ebc4:NauticPhoneTheme.CYAN);card.addView(status);
+   String number=NauticInCallService.correspondent(c);TextView status=NauticPhoneTheme.label(host,NauticInCallService.status(host,c),16,NauticInCallService.ringing(c)?0xff93ebc4:NauticPhoneTheme.CYAN);card.addView(status);
    if(!number.isEmpty()){TextView caller=text(number);caller.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);card.addView(caller);}
    if(c.getState()==Call.STATE_ACTIVE&&c.getDetails()!=null&&c.getDetails().getConnectTimeMillis()>0){
     Chronometer timer=new Chronometer(host);timer.setTextColor(NauticPhoneTheme.CYAN);timer.setTextSize(30);timer.setTypeface(android.graphics.Typeface.MONOSPACE);timer.setGravity(Gravity.CENTER);timer.setBase(SystemClock.elapsedRealtime()-Math.max(0,System.currentTimeMillis()-c.getDetails().getConnectTimeMillis()));timer.start();card.addView(timer);
