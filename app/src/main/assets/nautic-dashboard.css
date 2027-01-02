@@ -1660,3 +1660,8 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 #mapWrap #nauticCompassSource{max-width:90%;justify-self:center;align-self:end;text-align:center;line-height:1.15}
 #mapWrap #nauticCompassRose[data-quality="missing"] svg{display:none}
 #mapWrap #nauticCompassRose[data-quality="missing"] #nauticCompassSource{grid-row:2}
+
+/* Each independent scroller must preserve the horizontal gesture itself:
+   on WebView touch-action on an outer ancestor alone is insufficient. */
+#dialog.nautic-logbook-layout :is(.logbook-folio,.logbook-spread,.logbook-book-page,.logbook-day-summary,.logbook-parchment,.postcard-video-archive,.logbook-handwriting){touch-action:pan-y pinch-zoom}
+#dialog.nautic-logbook-layout .logbook-page-drag,#dialog.nautic-logbook-layout .logbook-page-drag *{user-select:none!important;-webkit-user-select:none!important}

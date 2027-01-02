@@ -130,19 +130,26 @@
  function release(){if(videoToken){try{native()?.postcardVideoAbort?.(videoToken);}catch(_){}videoToken=null;}}
  function close(){generation++;clearTimeout(pollTimer);controller?.abort();controller=null;release();if(panel)panel.hidden=true;if(overlay)overlay.hidden=true;}
  root.nauticCancelPostcardLive=close;
- function showJournal(container=null,{onBack}={}){
+ function showJournal(container=null,{onBack,paginate}={}){
   close();const doc=root.document;
   const markup='<div id="postcardVideoArchive" class="postcard-video-archive"></div><div class="dialogActions"><button id="postcardVideoNew" data-i18n>Nouvelle carte postale</button><button id="postcardVideoBack" data-i18n>Retour au journal</button></div>';
   if(container){container.innerHTML='<h3 data-i18n>Cartes postales</h3>'+markup;}else root.modal(text('Cartes postales MP4'),markup);
-  const list=doc.getElementById('postcardVideoArchive'),get=id=>doc.getElementById(id);let timer;
-  function refresh(){
-   if(!list.isConnected){clearTimeout(timer);return;}list.replaceChildren();
-   const state=videoState(),rows=videoList();if(state.status==='encoding'){const p=doc.createElement('p');p.textContent=text('Encodage MP4')+' · '+state.frames+'/'+state.total;list.append(p);timer=setTimeout(refresh,1000);}
+  const list=doc.getElementById('postcardVideoArchive'),get=id=>doc.getElementById(id);let timer,rows=[],state={},page=0;
+  // Only the cabin archive is book-like; leave the standalone gallery unchanged.
+  const paged=typeof paginate==='function',perPage=3;
+  function render(index){
+   page=Math.min(index,Math.max(0,Math.ceil(rows.length/perPage)-1));list.replaceChildren();
+   if(state.status==='encoding'){const p=doc.createElement('p');p.textContent=text('Encodage MP4')+' · '+state.frames+'/'+state.total;list.append(p);}
    if(!rows.length&&state.status!=='encoding'){const p=doc.createElement('p');p.textContent=text('Aucune carte postale enregistrée');list.append(p);}
-   for(const row of rows){const b=doc.createElement('button');b.type='button';b.className='postcard-video-row';const name=doc.createElement('strong');name.textContent='▶ '+row.name;const info=doc.createElement('small');info.textContent=new Date(row.date).toLocaleDateString()+' · '+row.km+' km · '+Math.round(row.seconds)+' s · '+(row.bytes/1000000).toFixed(1)+' Mo · '+text('Simulation');b.append(name,info);if(row.scenario){const note=doc.createElement('small');note.textContent=row.scenario;b.append(note);}b.onclick=()=>native()?.postcardVideoOpen?.(row.id);list.append(b);}
-  }refresh();
+   for(const row of paged?rows.slice(page*perPage,(page+1)*perPage):rows){const b=doc.createElement('button');b.type='button';b.className='postcard-video-row';const name=doc.createElement('strong');name.textContent='▶ '+row.name;const info=doc.createElement('small');info.textContent=new Date(row.date).toLocaleDateString()+' · '+row.km+' km · '+Math.round(row.seconds)+' s · '+(row.bytes/1000000).toFixed(1)+' Mo · '+text('Simulation');b.append(name,info);if(row.scenario){const note=doc.createElement('small');note.textContent=row.scenario;b.append(note);}b.onclick=()=>native()?.postcardVideoOpen?.(row.id);list.append(b);}
+  }
+  function refresh(){
+   if(!list.isConnected){clearTimeout(timer);return;}state=videoState();rows=videoList();render(page);
+   if(state.status==='encoding')timer=setTimeout(refresh,1000);
+  }
+  refresh();if(paged)paginate(list,()=>Math.max(1,Math.ceil(rows.length/perPage)),render);
   get('postcardVideoBack').onclick=()=>{clearTimeout(timer);if(container)onBack?.();else root.nauticOpenLogbook?.();};
-  get('postcardVideoNew').onclick=()=>{clearTimeout(timer);if(container)setup(container,()=>showJournal(container,{onBack}));else setup();};
+  get('postcardVideoNew').onclick=()=>{clearTimeout(timer);if(container)setup(container,()=>showJournal(container,{onBack,paginate}));else setup();};
  }
  let startRecording=null;
  function setup(container=null,onBack=null){

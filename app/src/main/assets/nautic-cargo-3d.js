@@ -22,7 +22,8 @@
   pousseur:{length:18,beam:8.2,high:'pousseur',low:'pousseur_lod',highCost:264,lowCost:180,range:[5,55,2,25]},
   croisiere:{length:110,beam:11.4,high:'croisiere',low:'croisiere_lod',highCost:1168,lowCost:268,range:[65,400,5,65]},
   secours:{length:9,beam:3.4,high:'secours',low:'secours_lod',highCost:236,lowCost:184,range:[3,100,1,30]},
-  bac:{length:65,beam:13,high:'bac',low:'bac_lod',highCost:244,lowCost:224,range:[10,150,3,35]}
+  bac:{length:65,beam:13,high:'bac',low:'bac_lod',highCost:244,lowCost:224,range:[10,150,3,35]},
+  cheers:{length:13.4,beam:4.3,high:'cheers',low:'cheers',highCost:13155,lowCost:13155,range:[13.4,13.4,4.3,4.3]}
  };
  // Exact bounds of the 15 bundled, tightly cropped profile PNGs. The
  // unknown-heading view must fit those bounds, not a generic 4:3 canvas.
@@ -62,6 +63,9 @@
  }
  // The local GPS vessel is a visual object, never an AIS report.
  function ownDescriptor(profile={}){
+  const name=String(profile.name||'').trim().toLowerCase();
+  // Personal model only; never replace the generic AIS pleasure craft.
+  if(name==='cheers'||(!name&&Number(profile.length)===13.4&&Number(profile.beam)===4.3))return {family:'cheers',length:13.4,beam:4.3,opacity:1};
   return descriptor({shipType:37,length:Number(profile.length)||undefined,beam:Number(profile.beam)||undefined},1);
  }
  function eligible(p){return !!(p?.cargo3D&&(p.raceSailboat||!p.ghost)&&dimensions(p.cargo3D));}
@@ -101,7 +105,9 @@
  function screenSpan(m,zoom,mpp,minSpan=22){return Math.max(minSpan,Math.min(220,Math.max(minSpan,m.length/Math.max(.00001,mpp))));}
  function raceMatrix(screen,m,span){
   const spec=MODELS[m.family||'cargo'],w=Math.max(1,screen.width),h=Math.max(1,screen.height),r=screen.angle*Math.PI/180,c=Math.cos(r),d=Math.sin(r),tilt=Math.max(28,Math.min(70,screen.pitch||0))*Math.PI/180;
-  const cp=Math.cos(tilt),sp=Math.sin(tilt),lengthScale=span/Math.max(.2,Math.hypot(d,c*cp))/spec.length;
+  const cp=Math.cos(tilt),sp=Math.sin(tilt),lengthScale=span/spec.length;
+  // Do not compensate for foreshortening: doing so enlarged beam and height
+  // as the camera looked down the bow or stern, at fixed zoom and pitch.
   const b=lengthScale*m.beam/MODELS[m.family||'cargo'].beam/(m.length/spec.length),v=lengthScale*Math.sqrt(m.beam/spec.beam/(m.length/spec.length));
   return [-c*b*2/w,d*b*cp*2/h,d*b*sp*.00001,0, 0,v*sp*2/h,-v*cp*.00001,0, d*lengthScale*2/w,c*lengthScale*cp*2/h,c*lengthScale*sp*.00001,0, screen.x*2/w-1,1-screen.y*2/h,-.98,1];
  }
@@ -291,7 +297,7 @@
   const tr=s=>root.NauticCatalog?.uiText(s)??s;
   root.modal(tr('Galerie des bateaux 3D'),'<div class="vessel-gallery"><select id="vesselGalleryType"></select><canvas id="vesselGalleryCanvas" aria-label="Bateau 3D"></canvas><img id="vesselGalleryFallback" alt="" hidden><small id="vesselGalleryDimensions"></small><div class="dialogActions"><button id="vesselGalleryPause" aria-pressed="true" data-i18n>Rotation automatique</button><button id="vesselGalleryBack" data-i18n>Retour</button></div></div>');
   const get=id=>doc.getElementById(id),select=get('vesselGalleryType'),canvas=get('vesselGalleryCanvas'),fallback=get('vesselGalleryFallback'),pause=get('vesselGalleryPause'),dialog=get('dialog');
-  const labels={cargo:'Cargo fluvial',passager:'Passagers',plaisance:'Plaisance',voilier:'Voilier',peche:'Pêche',militaire:'Militaire',remorqueur:'Remorqueur',service:'Service',drague:'Drague',catamaran:'Catamaran',citerne:'Citerne',pousseur:'Pousseur',croisiere:'Croisière',secours:'Secours',bac:'Bac'};
+  const labels={cargo:'Cargo fluvial',passager:'Passagers',plaisance:'Plaisance',voilier:'Voilier',peche:'Pêche',militaire:'Militaire',remorqueur:'Remorqueur',service:'Service',drague:'Drague',catamaran:'Catamaran',citerne:'Citerne',pousseur:'Pousseur',croisiere:'Croisière',secours:'Secours',bac:'Bac',cheers:'Cheers'};
   for(const key of Object.keys(MODELS)){const option=doc.createElement('option');option.value=key;option.textContent=tr(labels[key]);select.append(option);}
   let gl=null,s={gpu:new Map(),unavailable:new Set(),hidden:[]},view={angle:25,elevation:28,zoom:1},play=true,frame=0,last=null,closed=false,dirty=true;
   try{gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(gl)resources(s,gl);}catch(_){gl=null;}
@@ -304,7 +310,7 @@
    const g=gl&&(geometry(s,gl,spec.high)||geometry(s,gl,spec.low));
    canvas.hidden=!g;fallback.hidden=!!g;
    if(g&&dirty){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.055,.20,.27,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(s.program);gl.bindVertexArray(g.vao);gl.uniformMatrix4fv(s.uniforms.mvp,false,Float32Array.from(galleryMatrix(spec,view.angle,w,h,view.elevation,view.zoom)));gl.uniform3fv(s.uniforms.ais,[.17,.54,.67]);gl.uniform3f(s.uniforms.inverseScale,1,1,1);gl.uniform3fv(s.uniforms.sunDirection,[-.4,.85,.35]);gl.uniform1f(s.uniforms.sunIntensity,1);gl.uniform1f(s.uniforms.nightGlow,0);gl.uniform1f(s.uniforms.opacity,1);gl.drawArrays(gl.TRIANGLES,0,g.count);gl.bindVertexArray(null);}
-   else if(!g&&fallback.getAttribute('src')!=='models/'+key+'_profile.png')fallback.src='models/'+key+'_profile.png';
+   else if(!g){const image='models/'+(key==='cheers'?'plaisance':key)+'_profile.png';if(fallback.getAttribute('src')!==image)fallback.src=image;}
    dirty=false;frame=root.requestAnimationFrame(draw);
   };
   const setPlay=value=>{play=value;pause.setAttribute('aria-pressed',String(play));pause.classList.toggle('active',play);};

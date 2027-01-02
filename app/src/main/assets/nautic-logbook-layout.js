@@ -75,38 +75,74 @@
  // reveals older records; a right swipe returns to the more recent ones.
  // Vertical scrolling, text entry, and multi-touch are not page turns.
  function pageSwipe(panel,spread,count,render,{initial=0,onClose}={}){
-  let index=clamp(initial,0,Math.max(0,count-1)),gesture=null,swipeClick=null;
+  panel.logbookSwipeDispose?.();
+  const listeners=[];const on=(type,fn,opts)=>{panel.addEventListener(type,fn,opts);listeners.push([type,fn,opts]);};
+  const total=()=>Math.max(1,typeof count==='function'?count():count);
+  let index=clamp(initial,0,total()-1),gesture=null,swipeClick=null,multiTouch=false;
   const reset=()=>{gesture=null;spread.style.transform='';spread.classList.remove('logbook-page-drag');};
+  panel.logbookSwipeDispose=()=>{reset();for(const args of listeners)panel.removeEventListener(...args);};
   function turn(delta){
-   const next=clamp(index+delta,0,count-1);reset();if(next===index)return false;
+   const next=clamp(index+delta,0,total()-1);reset();if(next===index)return false;
    index=next;render(index);panel.dataset.page=String(index);
    if(!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)spread.animate?.([{transform:'translateX('+(delta>0?5:-5)+'%)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:210,easing:'ease-out'});
    return true;
   }
-  panel.dataset.page=String(index);render(index);
-  panel.addEventListener('click',e=>{if(!swipeClick||e.detail===0)return;const previous=swipeClick;swipeClick=null;if(Date.now()<=previous.until&&Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<=16){e.preventDefault();e.stopImmediatePropagation();}},true);
-  panel.addEventListener('pointerdown',e=>{
-   swipeClick=null;
-   if(gesture){if(e.pointerId!==gesture.id)reset();return;}
-   if(e.button!==0||e.isPrimary===false||e.target.closest?.('button,select,input,a,[contenteditable=true]'))return;
-   if(e.target.closest?.('textarea')===panel.ownerDocument.activeElement)return;
-   gesture={id:e.pointerId,x:e.clientX,y:e.clientY,horizontal:false};
-  });
-  panel.addEventListener('pointermove',e=>{
-   const g=gesture;if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
-   if(!g.horizontal){if(Math.max(Math.abs(dx),Math.abs(dy))<12)return;if(Math.abs(dy)>=Math.abs(dx)){reset();return;}g.horizontal=true;try{panel.setPointerCapture(e.pointerId);}catch(_){}spread.classList.add('logbook-page-drag');}
-   const edge=dx<0?index===count-1:index===0;
-   spread.style.transform='translateX('+clamp(dx*(edge?.06:.22),-70,70)+'px)';e.preventDefault();
-  });
-  panel.addEventListener('pointerup',e=>{
-   const g=gesture;if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
-   reset();
-   if(Math.abs(dx)>=Math.max(36,Math.min(70,(panel.clientWidth||390)*.12))&&Math.abs(dx)>Math.abs(dy)*1.5){
-    e.preventDefault();if(turn(dx<0?1:-1))swipeClick={x:e.clientX,y:e.clientY,until:Date.now()+700};
+  function start(target,id,x,y,source){
+   swipeClick=null;if(!spread.isConnected)return;
+   // Let taps activate controls and never steal a selection in an active editor.
+   // A finger can start a page turn on an inactive field or a video row.
+   if(target.closest?.('.logbook-calendar:not([hidden]),.logbook-clasp'))return;
+   const editor=target.closest?.('textarea,input,select,[contenteditable=true]');
+   if(editor&&editor===panel.ownerDocument.activeElement)return;
+   if(source==='pointer'&&target.closest?.('button,select,input,a,[contenteditable=true]'))return;
+   gesture={id,x,y,source,horizontal:false};
+  }
+  function move(id,x,y,source,e){
+   const g=gesture;if(!g||id!==g.id||source!==g.source)return;
+   const dx=x-g.x,dy=y-g.y;
+   if(!g.horizontal){if(Math.max(Math.abs(dx),Math.abs(dy))<9)return;if(Math.abs(dy)>=Math.abs(dx)){reset();return;}
+    g.horizontal=true;if(source==='pointer')try{panel.setPointerCapture(id);}catch(_){}spread.classList.add('logbook-page-drag');
    }
+   const edge=dx<0?index===total()-1:index===0;
+   spread.style.transform='translateX('+clamp(dx*(edge?.06:.22),-70,70)+'px)';
+   if(e.cancelable)e.preventDefault();
+  }
+  function end(id,x,y,source,e){
+   const g=gesture;if(!g||id!==g.id||source!==g.source)return;
+   const dx=x-g.x,dy=y-g.y;reset();
+   if(g.horizontal){
+    // Suppress a delayed compatibility click even at the first/last page.
+    if(e.cancelable)e.preventDefault();swipeClick={x,y,until:Date.now()+700};
+    if(Math.abs(dx)>=Math.max(30,Math.min(60,(panel.clientWidth||390)*.09))&&Math.abs(dx)>Math.abs(dy)*1.3)turn(dx<0?1:-1);
+   }
+  }
+  panel.dataset.page=String(index);render(index);
+  on('click',e=>{if(!swipeClick||e.detail===0)return;const previous=swipeClick;swipeClick=null;if(Date.now()<=previous.until&&Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<=24){e.preventDefault();e.stopImmediatePropagation();}},true);
+  // WebView can cancel pointer events as soon as a nested scrolling region
+  // starts handling a finger. Use actual touch events for fingers, pointer
+  // events for mouse/stylus; never process both for the same gesture.
+  on('touchstart',e=>{
+   if(e.touches.length!==1){multiTouch=true;reset();return;}
+   if(multiTouch)return;const t=e.touches[0];start(e.target,t.identifier,t.clientX,t.clientY,'touch');
+  },{passive:true,capture:true});
+  on('touchmove',e=>{
+   if(e.touches.length!==1){multiTouch=true;reset();return;}
+   if(multiTouch)return;const t=e.touches[0];move(t.identifier,t.clientX,t.clientY,'touch',e);
+  },{passive:false,capture:true});
+  on('touchend',e=>{
+   if(multiTouch){if(!e.touches.length)multiTouch=false;reset();return;}
+   const t=Array.from(e.changedTouches).find(t=>t.identifier===gesture?.id);if(t)end(t.identifier,t.clientX,t.clientY,'touch',e);
+  },{passive:false,capture:true});
+  on('touchcancel',()=>{multiTouch=false;if(gesture?.source==='touch')reset();},{passive:true,capture:true});
+  on('pointerdown',e=>{
+   if(e.pointerType==='touch')return;
+   if(gesture){if(e.pointerId!==gesture.id&&gesture.source==='pointer')reset();return;}
+   if(e.button!==0||e.isPrimary===false)return;start(e.target,e.pointerId,e.clientX,e.clientY,'pointer');
   });
-  for(const name of ['pointercancel','lostpointercapture'])panel.addEventListener(name,e=>{if(gesture?.id===e.pointerId)reset();});
-  panel.addEventListener('keydown',e=>{
+  on('pointermove',e=>{if(e.pointerType!=='touch')move(e.pointerId,e.clientX,e.clientY,'pointer',e);});
+  on('pointerup',e=>{if(e.pointerType!=='touch')end(e.pointerId,e.clientX,e.clientY,'pointer',e);});
+  for(const name of ['pointercancel','lostpointercapture'])panel.addEventListener(name,e=>{if(gesture?.source==='pointer'&&gesture.id===e.pointerId)reset();});
+  on('keydown',e=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose?.();return;}
    if(e.target.closest?.('textarea,input,select,[contenteditable=true]'))return;
    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();turn(e.key==='ArrowLeft'?1:-1);}
@@ -313,7 +349,7 @@
    paper.addEventListener('click',e=>{if(e.target===paper)closePanel();});
    if(id===4){
     paper.classList.add('logbook-postcards');
-    if(root.NauticPostcardLive?.showJournal)root.NauticPostcardLive.showJournal(paper,{onBack:closePanel});
+    if(root.NauticPostcardLive?.showJournal)root.NauticPostcardLive.showJournal(paper,{onBack:closePanel,paginate:(spread,count,render)=>pageSwipe(panel,spread,count,render,{onClose:closePanel})});
     else{title(paper,'Cartes postales');noData(paper);}
     return;
    }
@@ -349,8 +385,7 @@
     case 16:title(paper,'Mouillage');line(paper,'Vitesse GPS',finite(g.speed)?fmt(g.speed*3.6,1)+' km/h':'—');line(paper,'Précision GPS',finite(g.acc)?'± '+fmt(g.acc)+' m':'—');coords(paper);break;
    }
    }
-   if(previousDays.length){panel.tabIndex=0;pageSwipe(panel,paper,previousDays.length+1,renderInstrument,{onClose:closePanel});panel.focus({preventScroll:true});}
-   else renderInstrument(0);
+   panel.tabIndex=0;pageSwipe(panel,paper,previousDays.length+1,renderInstrument,{onClose:closePanel});panel.focus({preventScroll:true});
   }
   function paint(){
    stack(layout);const rect=stage.getBoundingClientRect(),order=layout.slice().sort((a,b)=>a.z-b.z);

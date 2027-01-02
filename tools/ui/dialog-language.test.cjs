@@ -153,7 +153,8 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  assert.ok(book.classList.contains('logbook-history-book'));assert.ok(get('dialog').classList.contains('logbook-history-open'));
  assert.equal(book.querySelector('.logbook-date-leaf'),null,'no visible navigation buttons');
  assert.equal(book.dataset.page,'0');
- function turnPage(el,from,to,y=160){dragEvent(el,'pointerdown',from,y);dragEvent(el,'pointermove',to,y);dragEvent(el,'pointerup',to,y);}
+ function touchEvent(el,type,x,y,id=1){const t={identifier:id,clientX:x,clientY:y,target:el};const e=new w.Event(type,{bubbles:true,cancelable:true});Object.defineProperties(e,{touches:{value:type==='touchend'||type==='touchcancel'?[]:[t]},changedTouches:{value:[t]}});el.dispatchEvent(e);return e;}
+ function turnPage(el,from,to,y=160){touchEvent(el,'touchstart',from,y);touchEvent(el,'touchmove',to,y);touchEvent(el,'touchend',to,y);}
  turnPage(book.querySelector('.logbook-book-page'),320,120);
  assert.equal(cancelled,abandonedToken);assert.equal(w.nauticLogbookDictated(JSON.stringify({token:abandonedToken,state:'result',text:'wrong day'})),false);delete w.NauticAndroid;
  assert.equal(book.dataset.page,'1');assert.equal(book.querySelector('textarea').value,'Note ancienne');
@@ -161,8 +162,8 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  turnPage(book,320,120);assert.equal(book.dataset.page,'2');assert.equal(book.querySelector('textarea').value,'Note précédente');
  turnPage(book,320,120);assert.equal(book.dataset.page,'2','no wraparound at oldest history');
  turnPage(book,120,320);assert.equal(book.dataset.page,'1');assert.equal(book.querySelector('textarea').value,'Note ancienne modifiée');
- dragEvent(book,'pointerdown',180,100);dragEvent(book,'pointermove',184,230);dragEvent(book,'pointerup',184,230);assert.equal(book.dataset.page,'1','vertical scroll must not turn a page');
- dragEvent(book,'pointerdown',320,160);dragEvent(book,'pointermove',120,160);dragEvent(book,'pointercancel',120,160);assert.equal(book.dataset.page,'1','cancelled gesture must not turn a page');
+ touchEvent(book,'touchstart',180,100);touchEvent(book,'touchmove',184,230);touchEvent(book,'touchend',184,230);assert.equal(book.dataset.page,'1','vertical scroll must not turn a page');
+ touchEvent(book,'touchstart',320,160);touchEvent(book,'touchmove',120,160);touchEvent(book,'touchcancel',120,160);assert.equal(book.dataset.page,'1','cancelled gesture must not turn a page');
  turnPage(book,120,320);assert.equal(book.dataset.page,'0');assert.equal(book.querySelector('textarea').value,'Test local');
 
  book.querySelector('.logbook-clasp').click();assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.equal(stage.querySelector('.logbook-open-book'),null);
@@ -211,13 +212,14 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  aisBook.querySelector('.logbook-clasp').click();delete w.nauticAISWatchSeed;
 
  // The parchment contains the existing MP4 archive and composer, not a separate fake menu.
- const opened=[];w.NauticAndroid={postcardVideoList:()=>JSON.stringify([{id:'pc-1',name:'Briare',date:1700000000000,km:10,seconds:48,bytes:1000000}]),postcardVideoOpen:id=>opened.push(id)};
+ const opened=[];w.NauticAndroid={postcardVideoList:()=>JSON.stringify(Array.from({length:7},(_,i)=>({id:'pc-'+(i+1),name:i===0?'Briare':'Carte '+(i+1),date:1700000000000,km:10,seconds:48,bytes:1000000}))),postcardVideoOpen:id=>opened.push(id)};
  load('nautic-postcard-live.js');
  keyboard(getItem(4),'Enter');assert.ok(get('dialog').classList.contains('nautic-logbook-layout'));
  assert.ok(stage.querySelector('.logbook-postcards #postcardVideoArchive').textContent.includes('Briare'));
  stage.querySelector('.postcard-video-row').click();assert.deepEqual(opened,['pc-1']);
+ const postcardFolio=stage.querySelector('.logbook-folio');turnPage(postcardFolio.querySelector('.postcard-video-row'),320,120);assert.ok(get('postcardVideoArchive').textContent.includes('Carte 4'));assert.equal(postcardFolio.dataset.page,'1');turnPage(postcardFolio,120,320);assert.ok(get('postcardVideoArchive').textContent.includes('Briare'));
  get('postcardVideoNew').click();assert.ok(stage.querySelector('.logbook-postcards #postcardScenarioText'));
- get('postcardScenarioBack').click();assert.ok(get('postcardVideoArchive').textContent.includes('Briare'));
+ get('postcardScenarioBack').click();assert.ok(get('postcardVideoArchive').textContent.includes('Briare'));turnPage(postcardFolio,320,120);assert.equal(postcardFolio.dataset.page,'1','returning to archive must not duplicate gesture handlers');
  get('postcardVideoBack').click();assert.equal(stage.querySelector('.logbook-folio'),null);
  delete w.NauticAndroid;
  const speechJava=fs.readFileSync('app/src/main/java/fr/nautic/test/LogbookSpeechController.java','utf8'),activity=fs.readFileSync('app/src/main/java/fr/nautic/test/MainActivity.java','utf8');

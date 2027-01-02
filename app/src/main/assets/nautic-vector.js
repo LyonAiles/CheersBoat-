@@ -1847,6 +1847,10 @@
  // Local GPS rendering is independent of AIS reception and position sharing.
  let own3DMap=null,own3DKey='',ownMooringVisual=null;
  const ownMooring=window.NauticAISMotion?.mooringMemory?.({limit:1,retention:Infinity,maxAge:30000});
+ function own3DProfile(){
+  let profile={};try{profile=JSON.parse(localStorage.getItem('nautic-community-profile')||'{}')||{};}catch(_){}
+  try{const settings=JSON.parse(localStorage.getItem('nautic-extensions')||'{}');return {...profile,name:settings?.boatName?.trim()||profile.name};}catch(_){return profile;}
+ }
  function syncOwn3D(boat,p,q){
   const cargo=window.NauticCargo3D,svg=$('mapBoatFallback');
   if(!cargo?.updateOwn||!svg)return;
@@ -1854,12 +1858,11 @@
   if(!window.NauticStartupDiagnostics?.isolated('models')&&active&&vector&&!boat.hidden&&!boat.dataset?.uncertain&&q&&(!window.nauticFlightPriority||window.nauticOrbitVisible)&&host.clientWidth&&host.clientHeight){
    const z=vector.getZoom(),pitch=vector.getPitch(),bearing=vector.getBearing();
    if(vector.getProjection?.()?.type!=='globe'||z>=6){
-    let profile={};try{profile=JSON.parse(localStorage.getItem('nautic-community-profile')||'{}')||{};}catch(_){}
-    const m=cargo.ownDescriptor(profile),r=host.getBoundingClientRect(),w=wrap.getBoundingClientRect(),x=q.x+w.left-r.left,y=q.y+w.top-r.top;
+    const m=cargo.ownDescriptor(own3DProfile()),r=host.getBoundingClientRect(),w=wrap.getBoundingClientRect(),x=q.x+w.left-r.left,y=q.y+w.top-r.top;
     const mpp=40075016*Math.max(.01,Math.cos(p.lat*Math.PI/180))/(512*2**z),span=cargo.screenSpan(m,z,mpp,48);
     const displayHeading=p.displayHeading??heading,angle=cargo.illustrationCourse({hullCourse:displayHeading})-bearing;
     if(x>=0&&y>=0&&x<=host.clientWidth&&y<=host.clientHeight){
-     key=[x,y,angle,pitch,z,host.clientWidth,host.clientHeight,p.lat,p.lon,m.length,m.beam].map(v=>Math.round(v*1e7)/1e7).join('|');
+     key=[x,y,angle,pitch,z,host.clientWidth,host.clientHeight,p.lat,p.lon,m.length,m.beam].map(v=>Math.round(v*1e7)/1e7).join('|')+'|'+m.family;
      candidate={p:{id:'local-gps-own-vessel',ownGps:true,lat:p.lat,lon:p.lon,hullCourse:Number.isFinite(displayHeading)?displayHeading:null,color:'#8ef6ff',cargo3D:m},svg,distance:0,span,screen:{x,y,width:host.clientWidth,height:host.clientHeight,angle,pitch}};
     }
    }
@@ -1879,8 +1882,7 @@
    if(!active||!vector||!validPoint(p))return null;
    const still=Number.isFinite(fix.speed)?fix.speed>=0&&fix.speed<=.7:typeof stationarySince!=='undefined'&&stationarySince>0&&Date.now()-stationarySince>=5000;
    if(!still||typeof speed==='undefined'||!Number.isFinite(speed)||speed>.3||!window.NauticCargo3D?.ownDescriptor)return null;
-   let profile={};try{profile=JSON.parse(localStorage.getItem('nautic-community-profile')||'{}')||{};}catch(_){}
-   const m=window.NauticCargo3D.ownDescriptor(profile),accuracy=Math.min(15,Math.max(3,Math.min(p.acc,latest.acc))+5);
+   const m=window.NauticCargo3D.ownDescriptor(own3DProfile()),accuracy=Math.min(15,Math.max(3,Math.min(p.acc,latest.acc))+5);
    const candidate=chartMooring(vector,p,{stationary:true,accuracy,beam:m.beam,length:m.length,referenceHeading:heading},'own');
    return candidate&&chartDistance(latest,candidate)<=Math.min(15,latest.acc+5)?candidate:null;
   },Date.now())||null;

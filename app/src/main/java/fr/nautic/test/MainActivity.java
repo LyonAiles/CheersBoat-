@@ -535,7 +535,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public String readNauticVesselGLB(String name){
    if(name==null)return "";
    switch(name){
-    case "cargo_fluvial":case "cargo_lod":
+    case "cheers":case "cargo_fluvial":case "cargo_lod":
     case "passager":case "passager_lod":case "plaisance":case "plaisance_lod":
     case "voilier":case "voilier_lod":case "peche":case "peche_lod":
     case "militaire":case "militaire_lod":case "remorqueur":case "remorqueur_lod":case "service":case "service_lod":case "drague":case "drague_lod":case "catamaran":case "catamaran_lod":case "citerne":case "citerne_lod":case "pousseur":case "pousseur_lod":case "croisiere":case "croisiere_lod":case "secours":case "secours_lod":case "bac":case "bac_lod":break;

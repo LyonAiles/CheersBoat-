@@ -140,12 +140,15 @@ for(const [family,spec] of Object.entries(C.MODELS)){
  for(const pitch of [0,45,70])for(const angle of [0,45,90,180]){
   const m=C.raceMatrix({width:430,height:600,x:215,y:300,pitch,angle},model,75);
   const projectedLength=Math.hypot(m[8]*430/2,m[9]*600/2)*spec.length;
-  assert.ok(Math.abs(projectedLength-75)<.01,'screen span independent of pitch and heading');
+  const tilt=Math.max(28,Math.min(70,pitch))*Math.PI/180,r=angle*Math.PI/180;
+  assert.ok(Math.abs(projectedLength-75*Math.hypot(Math.sin(r),Math.cos(r)*Math.cos(tilt)))<.01,'natural foreshortening without enlargement');
+  assert.ok(Math.abs(m[5]*600/2-75/spec.length*Math.sin(tilt))<.01,'constant vertical scale throughout orbit');
+  assert.ok(Math.abs(Math.hypot(m[0]*430/2,m[1]*600/2)-75/spec.length*Math.hypot(Math.cos(r),Math.sin(r)*Math.cos(tilt)))<.01,'beam not inflated at bow/stern');
  }
 }
 
 // Verify the exact dimensions of every real sprite, not just its SVG container.
-for(const family of Object.keys(C.MODELS)){
+for(const family of Object.keys(C.MODELS).filter(f=>f!=='cheers')){
  const png=require('node:fs').readFileSync('app/src/main/assets/models/'+family+'_profile.png');
  for(const size of [42,88,220]){
   const profile=C.profileSize(family,size);assert.equal(profile.viewWidth,png.readUInt32BE(16));assert.equal(profile.viewHeight,png.readUInt32BE(20));assert.equal(profile.width,size);assert.ok(Math.abs(profile.height-size*profile.viewHeight/profile.viewWidth)<=.5);
@@ -154,7 +157,10 @@ for(const family of Object.keys(C.MODELS)){
 
 // Own vessel remains drawn without sharing/radio targets, at rest and under load.
 const ownModel=C.ownDescriptor({length:13.4,beam:4.3});
-assert.deepEqual(ownModel,{family:'plaisance',length:13.4,beam:4.3,opacity:1});
+assert.deepEqual(ownModel,{family:'cheers',length:13.4,beam:4.3,opacity:1});
+assert.deepEqual(C.ownDescriptor({name:'Cheers'}),ownModel);
+assert.equal(C.ownDescriptor({name:'Autre bateau',length:13.4,beam:4.3}).family,'plaisance');
+assert.equal(C.descriptor({shipType:37,length:13.4,beam:4.3},1).family,'plaisance');
 assert.ok(C.eligible({cargo3D:C.ownDescriptor()}));
 const ownSvg={style:{opacity:''}},own={p:{...p,id:'local-gps-own-vessel',ownGps:true,hullCourse:null,cargo3D:ownModel},svg:ownSvg,distance:0,span:48};
 const crowded=Array.from({length:30},(_,i)=>({...candidate,p:{...p,id:'other-'+i},span:200,distance:i+1}));
