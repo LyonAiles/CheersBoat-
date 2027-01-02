@@ -135,7 +135,7 @@ console.log('PASS 1045 restores validated routing and cancels pending requests, 
  const source=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8'),M=require('../../app/src/main/assets/nautic-ais-motion.js');
  let now=Date.now(),bank={lat:48.85,lon:2.3,course:90};
  const env={window:{NauticAISMotion:M,NauticCargo3D:{ownDescriptor:()=>({beam:4,length:13})}},active:true,vector:{},stableFix:{...bank,acc:5},latest:{...bank,t:now,acc:5,speed:0},speed:0,heading:90,localStorage:{getItem:()=>null},validPoint:C.valid,chartMooring:()=>bank,chartDistance:C.distance,Date:{now:()=>now},ownMooring:M.mooringMemory({retention:Infinity,maxAge:30000}),ownMooringVisual:null};
- vm.createContext(env);vm.runInContext(source.slice(source.indexOf(' function refreshOwnMooring()'),source.indexOf(' function positionBoat()')),env);
+ vm.createContext(env);vm.runInContext(source.slice(source.indexOf(' function own3DProfile()'),source.indexOf(' function syncOwn3D('))+source.slice(source.indexOf(' function refreshOwnMooring()'),source.indexOf(' function positionBoat()')),env);
  assert.equal(env.window.nauticOwnMooring().lat,bank.lat);
  now+=1000;env.latest={...env.latest,lat:bank.lat+.001,acc:100,t:now};
  assert.equal(env.window.nauticOwnMooring().lat,bank.lat,'coarse jump cannot remove berth');
