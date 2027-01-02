@@ -103,7 +103,9 @@
   const flags=doc.getElementById('nauticLanguageFlags'),clock=doc.getElementById('clock');
   const slots=flagSlots(app.clientWidth||root.innerWidth,root.nauticDashboardInsets);
   const flagsAbove=!!slots;
-  if(clock&&clock.parentElement!==header)header.append(clock);
+  if(clock){if(clock.parentElement!==header)header.append(clock);clock.dataset.nauticHitStrict='true';clock.style.removeProperty('z-index');}
+  for(const button of header.querySelectorAll('#nauticHeaderControls button'))button.dataset.nauticHitStrict='true';
+  for(const button of flags?.querySelectorAll('button')||[])button.dataset.nauticHitStrict='true';
   if(flags&&!flagsAbove&&flags.parentElement!==header)header.append(flags);
   if(flags&&flagsAbove&&flags.parentElement!==app)app.append(flags);
   // One safe-area padding policy; read the actual viewport after the OS

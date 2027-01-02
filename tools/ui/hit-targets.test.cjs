@@ -18,5 +18,13 @@ try{
  let clicks=0;a.onclick=()=>clicks++;a.click();assert.equal(clicks,1,'no synthetic duplicate click');
  a.style.position='absolute';w.nauticHitTargets.refresh();assert.equal(a.style.position,'absolute','absolute controls keep their placement');
  b.disabled=true;w.nauticHitTargets.refresh();assert.equal(b.classList.contains('nautic-hit-target'),false);
+ // A static !important rule must never leave a pseudo anchored to the header.
+ const clock=w.document.createElement('button');clock.id='clock';w.document.body.append(clock);clock.getBoundingClientRect=()=>rect(90,10,64,30);
+ w.getComputedStyle=(el,pseudo)=>pseudo?{content:'none'}:el===clock?{position:'static',visibility:'visible'}:computed(el);
+ w.nauticHitTargets.refresh();assert.equal(clock.classList.contains('nautic-hit-target'),false);assert.equal(clock.style.position,'');
+ // Strict header actions opt out of all padding, while normal buttons keep it.
+ a.dataset.nauticHitStrict='true';w.nauticHitTargets.refresh();assert.equal(a.classList.contains('nautic-hit-target'),false);
+ assert.equal(a.style.getPropertyValue('--hit-right'),'');
+
  console.log('PASS: invisible native hit padding, shared gaps, no overlap, no duplicate clicks, unchanged dimensions/absolute placement');
 }finally{dom.window.close();}

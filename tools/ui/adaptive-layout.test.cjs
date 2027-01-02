@@ -58,6 +58,8 @@ d.documentElement.style.setProperty('--nautic-safe-top','28px');
 w.eval(fs.readFileSync(path,'utf8'));
 assert.equal(app.dataset.adaptiveMode,'stack');
 assert.equal(d.getElementById('clock').parentNode.tagName,'HEADER');
+assert.equal(d.getElementById('clock').dataset.nauticHitStrict,'true');
+assert.ok([...d.querySelectorAll('#nauticHeaderControls button')].every(b=>b.dataset.nauticHitStrict==='true'));
 assert.equal(d.getElementById('nauticLanguageFlags').parentNode.id,'app');
 assert.equal(app.style.getPropertyValue('--nautic-scale'),'1');
 assert.ok(app.style.getPropertyValue('--adaptive-upper').endsWith('px'));

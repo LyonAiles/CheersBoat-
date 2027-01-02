@@ -37,8 +37,8 @@ html #app.nautic-adaptive-layout header>#nauticLanguageFlags{
 }
 html #app.nautic-adaptive-layout header>#nauticLanguageFlags button{width:26px!important;height:22px!important;min-width:26px!important;min-height:22px!important;font-size:15px!important}
 html #app.nautic-adaptive-layout header>#clock{
- grid-area:clock!important;position:static!important;inset:auto!important;transform:none!important;box-sizing:border-box!important;
- width:100%!important;max-width:100%!important;min-width:0!important;height:30px!important;min-height:30px!important;
+ grid-area:clock!important;position:relative!important;inset:auto!important;transform:none!important;box-sizing:border-box!important;
+ width:var(--adaptive-clock)!important;max-width:var(--adaptive-clock)!important;min-width:0!important;height:30px!important;min-height:30px!important;
  margin:0!important;padding:1px 2px!important;font-size:clamp(15px,4.9vw,23px)!important;line-height:23px!important;letter-spacing:0!important;pointer-events:auto!important;
 }
 html #app.nautic-adaptive-layout header #nauticHeaderControls{
@@ -247,4 +247,16 @@ html #app.nautic-adaptive-layout[data-adaptive-rail] #mapWrap :is(#mapRecenter,#
 }
 html #app.nautic-adaptive-layout[data-adaptive-rail="vertical"] #mapWrap #mapRecenter{
  bottom:calc(22px + var(--adaptive-rail-stack) + var(--adaptive-rail-gap) + var(--adaptive-step))!important;
+}
+
+/* Each title action is bounded by its visible rectangle. Never allow the
+   invisible generic tap extender to become an ancestor-wide hit surface. */
+html #app.nautic-adaptive-layout header>#clock{
+ position:relative!important;isolation:isolate;overflow:hidden!important;z-index:1!important;justify-self:center!important;
+}
+html #app.nautic-adaptive-layout header #nauticHeaderControls{
+ position:relative!important;z-index:2!important;
+}
+html #app.nautic-adaptive-layout :is(header>#clock,#nauticHeaderControls button,#nauticLanguageFlags button)::before{
+ content:none!important;display:none!important;pointer-events:none!important;
 }

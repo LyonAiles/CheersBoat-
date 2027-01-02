@@ -29,12 +29,23 @@
   const rects=nodes.map((el,i)=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,nested:nodes.flatMap((other,j)=>i!==j&&el.contains(other)?[j]:[])};});
   const padded=regions(rects),active=new Set();
   nodes.forEach((el,i)=>{
-   if(!el.matches('button,[role="button"]'))return;
+   if(!el.matches('button,[role="button"]')||el.dataset.nauticHitStrict==='true')return;
    if(!el.classList.contains('nautic-hit-target')&&!['none','normal',''].includes(getComputedStyle(el,'::before').content))return;
    const r=rects[i],p=padded[i];
    const pads={top:Math.max(0,r.top-p.top),right:Math.max(0,p.right-r.right),bottom:Math.max(0,p.bottom-r.bottom),left:Math.max(0,r.left-p.left)};
    if(!Object.values(pads).some(v=>v>0))return;
-   if(['static',''].includes(getComputedStyle(el).position)){positions.set(el,{value:el.style.getPropertyValue('position'),priority:el.style.getPropertyPriority('position')});el.style.position='relative';}
+   if(['static',''].includes(getComputedStyle(el).position)){
+    const original={value:el.style.getPropertyValue('position'),priority:el.style.getPropertyPriority('position')};
+    el.style.position='relative';
+    // CSS !important can force static despite the inline change. An
+    // absolute pseudo-element would then cover a containing ancestor,
+    // not the button, and intercept every neighbouring control.
+    if(['static',''].includes(getComputedStyle(el).position)){
+     if(original.value)el.style.setProperty('position',original.value,original.priority);else el.style.removeProperty('position');
+     return;
+    }
+    positions.set(el,original);
+   }
    active.add(el);el.classList.add('nautic-hit-target');
    for(const [side,v]of Object.entries(pads))el.style.setProperty('--hit-'+side,v+'px');
   });
