@@ -189,7 +189,7 @@ let clock=Date.now(),shoreSearches=0;
 const origin={lat:47,lon:2},dock={...moorMotion.advance(origin,90,4),course:0};
 const ownBoat={hidden:true,dataset:{},style:{setProperty(k,v){this[k]=v}}},badge={dataset:{}};
 const pos=(x,acc=8)=>({...moorMotion.advance(origin,90,x),acc,t:clock,speed:0});
-const dockEngine={...engine,project:([lon,lat])=>({x:150+(lon-origin.lon)*75000,y:400+(lat-origin.lat)*100000})};
+const dockEngine={...engine,getCenter:()=>({lat:dock.lat,lng:dock.lon}),project:([lon,lat])=>({x:150+(lon-origin.lon)*75000,y:400+(lat-origin.lat)*100000})};
 const lockedCtx={...context,window:{...context.window,NauticAISMotion:moorMotion},Date:{now:()=>clock},vector:dockEngine,latest:pos(0),stableFix:pos(0),speed:0,heading:50,chartDistance:moorCore.distance,chartMooring:()=>{shoreSearches++;return dock;},mooringLabel:()=> '≈ Amarré',$:id=>id==='mapBoat'?ownBoat:id==='mapGps'?badge:fallback};
 vm.createContext(lockedCtx);vm.runInContext(ownCode+'\npositionBoat();',lockedCtx);
 assert.equal(ownBoat.dataset.moored,'true');assert.equal(shoreSearches,1);
