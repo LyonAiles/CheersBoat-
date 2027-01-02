@@ -28,7 +28,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  // The full-screen desk preserves arranged sizes but has no handles or numbering.
  load('nautic-logbook-layout.js');w.nauticOpenLogbook();await wait();
  let stage=get('nauticLogbookStage'),objects=[...stage.querySelectorAll('.logbook-object')];
- assert.ok(get('dialog').classList.contains('nautic-logbook-layout'));assert.equal(objects.length,16);
+ assert.ok(get('dialog').classList.contains('nautic-logbook-layout'));assert.equal(objects.length,16);assert.equal(stage.querySelector('.logbook-cabin-image').getAttribute('src'),'journal-cabin.webp');
  assert.equal(get('recordBtn'),null,'no accidental tool commands on the movable desk');
  assert.equal(new Set(objects.map(o=>o.dataset.number)).size,16);
  assert.equal(stage.querySelector('.logbook-resize-handle,.logbook-reserve'),null);
@@ -49,6 +49,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  assert.equal(stage.querySelector('.logbook-folio'),null,'drag must not open');
  const savedScale=Number(item.style.getPropertyValue('--logbook-scale'));
  w.nauticOpenLogbook();await wait();stage=get('nauticLogbookStage');measure();
+ assert.equal(stage.querySelectorAll('.logbook-cabin-image').length,1,'cabin image survives reopening');
  const recovered=getItem(2);assert.ok(recovered.classList.contains('logbook-piled'));
  assert.equal(Number(recovered.style.getPropertyValue('--logbook-scale')),savedScale,'no cumulative scaling after reopen');
  keyboard(recovered,'ArrowUp');assert.equal(layout()[1].pile,false);
@@ -61,16 +62,67 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  dragEvent(stage,'pointerup',160,50,2);dragEvent(stage,'pointerup',80,50);
  keyboard(recovered,'-');assert.deepEqual(layout()[1],before);
  for(const id of [3,12,14]){const fixed=getItem(id),before=layout()[id-1];assert.ok(fixed.classList.contains('logbook-fixed'));dragEvent(fixed,'pointerdown',100,50);dragEvent(fixed,'pointermove',180,190);dragEvent(fixed,'pointerup',180,190);keyboard(fixed,'ArrowLeft');assert.deepEqual(layout()[id-1],before);}
+ // The visible rather than transparent bounds reach both edges, including the lantern.
+ const lamp=getItem(11);
+ Object.defineProperties(lamp,{offsetWidth:{value:200},offsetHeight:{value:200}});
+ lamp.getBoundingClientRect=()=>({left:20,top:80,width:200,height:200});
+ dragEvent(lamp,'pointerdown',120,180);dragEvent(lamp,'pointermove',0,180);dragEvent(lamp,'pointerup',0,180);
+ assert.ok(Math.abs(parseFloat(lamp.style.left)-14.6)<.01,'leftmost visible lantern silhouette meets the edge');
+ assert.equal(get('dialog').style.getPropertyValue('--lamp-x'),lamp.style.left);
+ lamp.getBoundingClientRect=()=>({left:-41.6,top:80,width:200,height:200});
+ dragEvent(lamp,'pointerdown',58.4,180);dragEvent(lamp,'pointermove',400,180);dragEvent(lamp,'pointerup',400,180);
+ assert.ok(Math.abs(parseFloat(lamp.style.left)-85.4)<.01,'rightmost visible lantern silhouette meets the edge');
+ assert.equal(layout()[10].pile,false);
+ assert.equal(w.NauticLogbookLayout.pileZone(1,.95),false,'edge drops are not automatically stacked');
  const legacy=w.NauticLogbookLayout.restore(JSON.stringify([{id:1,x:.4,y:.5,z:1,pile:false}]))[0];
  assert.equal(legacy.y,.63);assert.equal(legacy.scale,1);
  keyboard(getItem(11),'Enter');assert.ok(get('dialog').classList.contains('logbook-lamp-on'));
+ w.localStorage.setItem('cheersboat-journal-notes-v1',JSON.stringify({'2001-02-03':'Note ancienne','2001-02-02':'Note précédente'}));
  keyboard(getItem(8),'Enter');const book=stage.querySelector('.logbook-open-book');assert.ok(book);assert.ok(getItem(8).classList.contains('logbook-book-hidden'));
  const entry=book.querySelector('textarea');entry.value='Test local';entry.dispatchEvent(new w.Event('input'));
+ assert.ok(book.classList.contains('logbook-history-book'));assert.ok(get('dialog').classList.contains('logbook-history-open'));
+ assert.equal(book.querySelector('.logbook-date-leaf'),null,'no visible navigation buttons');
+ assert.equal(book.dataset.page,'0');
+ function turnPage(el,from,to,y=160){dragEvent(el,'pointerdown',from,y);dragEvent(el,'pointermove',to,y);dragEvent(el,'pointerup',to,y);}
+ turnPage(book.querySelector('.logbook-book-page'),320,120);
+ assert.equal(book.dataset.page,'1');assert.equal(book.querySelector('textarea').value,'Note ancienne');
+ const older=book.querySelector('textarea');older.value='Note ancienne modifiée';older.dispatchEvent(new w.Event('input'));
+ turnPage(book,320,120);assert.equal(book.dataset.page,'2');assert.equal(book.querySelector('textarea').value,'Note précédente');
+ turnPage(book,320,120);assert.equal(book.dataset.page,'2','no wraparound at oldest history');
+ turnPage(book,120,320);assert.equal(book.dataset.page,'1');assert.equal(book.querySelector('textarea').value,'Note ancienne modifiée');
+ dragEvent(book,'pointerdown',180,100);dragEvent(book,'pointermove',184,230);dragEvent(book,'pointerup',184,230);assert.equal(book.dataset.page,'1','vertical scroll must not turn a page');
+ dragEvent(book,'pointerdown',320,160);dragEvent(book,'pointermove',120,160);dragEvent(book,'pointercancel',120,160);assert.equal(book.dataset.page,'1','cancelled gesture must not turn a page');
+ turnPage(book,120,320);assert.equal(book.dataset.page,'0');assert.equal(book.querySelector('textarea').value,'Test local');
+
  book.querySelector('.logbook-clasp').click();assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.equal(stage.querySelector('.logbook-open-book'),null);
  keyboard(getItem(8),'Enter');assert.equal(stage.querySelector('textarea').value,'Test local');
  get('dialog').dispatchEvent(new w.Event('close'));assert.equal(stage.querySelector('.logbook-open-book'),null);assert.ok(!getItem(8).classList.contains('logbook-book-hidden'));assert.ok(get('dialog').classList.contains('logbook-lamp-off'));
  keyboard(getItem(12),'Enter');assert.ok(stage.querySelector('.logbook-folio').textContent.includes('Veille de bord'));
- const css=fs.readFileSync(assets+'nautic-dashboard.css','utf8');assert.match(css,/html\.nautic-screen-insets #dialog\.nautic-logbook-layout\s*\{[^}]*max-height:none!important/);
+ // Route history spans every saved GPS point, with only the current spread mounted.
+ w.points=Array.from({length:45},(_,i)=>({t:1700000000000+i*1000,lat:47+i*.001,lon:2}));
+ keyboard(getItem(13),'Enter');const route=stage.querySelector('.logbook-history-book');
+ assert.ok(route);assert.ok(route.textContent.includes('Route inscrite'));assert.equal(route.dataset.page,'0');
+ const firstSpread=route.textContent;assert.ok(route.querySelectorAll('.logbook-line').length<45);
+ turnPage(route,320,120);assert.equal(route.dataset.page,'1');assert.notEqual(route.textContent,firstSpread);
+ turnPage(route,120,320);assert.equal(route.textContent,firstSpread);assert.equal(w.points.length,45);
+ route.querySelector('.logbook-clasp').click();assert.ok(!get('dialog').classList.contains('logbook-history-open'));
+ // AIS retains the existing ten-minute freshness rule, with no arbitrary 20-row cap.
+ w.nauticAISWatchSeed=()=>Array.from({length:40},(_,i)=>({name:'Vessel '+i,time:Date.now()-i*1000}));
+ keyboard(getItem(6),'Enter');const aisBook=stage.querySelector('.logbook-history-book');assert.ok(aisBook.textContent.includes('Vessel 0'));
+ turnPage(aisBook,320,120);turnPage(aisBook,320,120);assert.ok(aisBook.textContent.includes('Vessel 39'));
+ aisBook.querySelector('.logbook-clasp').click();delete w.nauticAISWatchSeed;
+
+ // The parchment contains the existing MP4 archive and composer, not a separate fake menu.
+ const opened=[];w.NauticAndroid={postcardVideoList:()=>JSON.stringify([{id:'pc-1',name:'Briare',date:1700000000000,km:10,seconds:48,bytes:1000000}]),postcardVideoOpen:id=>opened.push(id)};
+ load('nautic-postcard-live.js');
+ keyboard(getItem(4),'Enter');assert.ok(get('dialog').classList.contains('nautic-logbook-layout'));
+ assert.ok(stage.querySelector('.logbook-postcards #postcardVideoArchive').textContent.includes('Briare'));
+ stage.querySelector('.postcard-video-row').click();assert.deepEqual(opened,['pc-1']);
+ get('postcardVideoNew').click();assert.ok(stage.querySelector('.logbook-postcards #postcardScenarioText'));
+ get('postcardScenarioBack').click();assert.ok(get('postcardVideoArchive').textContent.includes('Briare'));
+ get('postcardVideoBack').click();assert.equal(stage.querySelector('.logbook-folio'),null);
+ delete w.NauticAndroid;
+ const css=fs.readFileSync(assets+'nautic-dashboard.css','utf8');assert.match(css,/logbook-history-book\{[^}]*inset:0;[^}]*background:#352319 url\('journal-history.webp'\) center\/100% 100%/);assert.match(css,/html\.nautic-screen-insets #dialog\.nautic-logbook-layout\s*\{[^}]*max-height:none!important/);
  assert.ok(!fs.readFileSync(assets+'style.css','utf8').includes('.logbook-object::after{content:attr(data-number)'));
 
  const dialled=[];w.nativeCall=(name,...args)=>{if(name==='directContactCall'){dialled.push(args);return true;}return false;};w.dialog.close=()=>w.dialog.removeAttribute('open');

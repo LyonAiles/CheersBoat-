@@ -54,6 +54,21 @@ Object.assign(ctx,{latest:{...actual,t:Date.now(),speed:0},stableFix:actual,targ
  assert.equal(ctx.resumeNavigationAtGps(),true);assert.equal(ctx.userMapRotation,0);assert.equal(mapMoves[0][1],19);assert.equal(ctx.navigationCloseZoom(),19);assert.equal(ctx.navigationRecenterZoom(1.55,true),19);assert.equal(ctx.navigationRecenterZoom(19,false),19);assert.equal(ctx.navigationRecenterZoom(19,true),11);assert.equal(ctx.navigationRecenterZoom(11,true),19);assert.ok(Math.abs(ctx.targetHeading-90)<2);assert.ok(Math.abs(ctx.heading-90)<2);assert.equal(ctx.window.nauticMapFreePan,false);assert.ok(events.includes('follow'));
  ctx.window.nauticAnimatedRecenter=()=>{throw Error('1045 must not animate');};ctx.window.nauticCancelCameraFlight=()=>events.push('cancel-flight');assert.equal(ctx.resumeNavigationAtGps(true),true);assert.ok(events.includes('cancel-flight'));assert.equal(mapMoves.length,2);assert.equal(mapMoves[1][1],19);
  ctx.stableFix=null;ctx.latest=null;assert.equal(ctx.resumeNavigationAtGps(),false);assert.equal(mapMoves.length,2,'no invented GPS position');assert.ok(events.includes('En attente du GPS'));
+ ctx.latest={...actual,t:Date.now(),acc:700};let coarseReturn;
+ ctx.window.nauticAnimatedRecenter=(p,z,globe)=>{coarseReturn={p,z,globe};return true;};
+ assert.equal(ctx.resumeNavigationAtGps(false,true),true);
+ assert.equal(coarseReturn.p.approximate,true);assert.equal(coarseReturn.p.lat,actual.lat);assert.equal(coarseReturn.globe,true);assert.ok(coarseReturn.z>=2&&coarseReturn.z<19);
+ assert.equal(ctx.stableFix,null);assert.equal(ctx.window.nauticMapFreePan,true);assert.equal(ctx.window.nauticCoarseGpsResume,true);
+ // A confirmed berth, not a coarse or drifting GPS fix, is the display-only
+ // target of 1045. Neither the GPS coordinate nor journal anchor is rewritten.
+ const berth={lat:actual.lat+.00012,lon:actual.lon,course:90},drift=ctx.latest;
+ ctx.window.nauticOwnMooring=()=>berth;ctx.window.nauticPositionBoat=()=>events.push('boat');
+ assert.equal(ctx.resumeNavigationAtGps(true),true);
+ assert.equal(mapMoves.at(-1)[0][0],berth.lat);
+ assert.equal(ctx.latest,drift);assert.equal(ctx.stableFix,null);assert.ok(events.includes('boat'));
+ delete ctx.window.nauticOwnMooring;
+ ctx.latest=null;ctx.window.nauticCoarseGpsResume=false;
+
 const ext=fs.readFileSync('app/src/main/assets/nautic-extensions.js','utf8'),actions=[],state={mapEngine:'none',lastMapEngine:'legacy',map:'osm',mapPitch:65},switches={works:false,alerts:false,shops:true};
 const env={state,MAX_VECTOR_PITCH:80,setChartPitch:p=>actions.push(['pitch',p]),navigationMapEngine:x=>x,layerDefs:{osm:{}},chosenLayer:null,persist:()=>actions.push('persist'),resumeNavigationAtGps:direct=>{assert.equal(direct,true);actions.push('gps');},window:{nauticShops:{setEnabled:value=>actions.push(['nautic-shops',value])},nauticEndMapInteraction:()=>actions.push('end'),nauticCancelChartExploration:()=>actions.push('cancel'),nauticSondeurMenu:x=>actions.push(['menu',x]),nauticChartSelection:x=>actions.push(x),nauticApplyNavigation:s=>actions.push(['chart',s.mapEngine]),NauticChartLayers:{enabled:k=>switches[k],set:(k,v)=>switches[k]=v}}};
 vm.createContext(env);vm.runInContext(ext.slice(ext.indexOf('window.nauticResumeNavigation='),ext.indexOf('function mapTransparency(')),env);
@@ -115,4 +130,18 @@ console.log('PASS 1045 restores validated routing and cancels pending requests, 
  assert.deepEqual(events,[['ais',true],'cancel','map',['gps',false,true]]);
  assert.match(ext,/nauticReturnFromRace\?\.\(true\)/);
  console.log('PASS empty race exits directly to GPS and retains selected chart');
+}
+{
+ const source=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8'),M=require('../../app/src/main/assets/nautic-ais-motion.js');
+ let now=Date.now(),bank={lat:48.85,lon:2.3,course:90};
+ const env={window:{NauticAISMotion:M,NauticCargo3D:{ownDescriptor:()=>({beam:4,length:13})}},active:true,vector:{},stableFix:{...bank,acc:5},latest:{...bank,t:now,acc:5,speed:0},speed:0,heading:90,localStorage:{getItem:()=>null},validPoint:C.valid,chartMooring:()=>bank,chartDistance:C.distance,Date:{now:()=>now},ownMooring:M.mooringMemory({retention:Infinity,maxAge:30000}),ownMooringVisual:null};
+ vm.createContext(env);vm.runInContext(source.slice(source.indexOf(' function refreshOwnMooring()'),source.indexOf(' function positionBoat()')),env);
+ assert.equal(env.window.nauticOwnMooring().lat,bank.lat);
+ now+=1000;env.latest={...env.latest,lat:bank.lat+.001,acc:100,t:now};
+ assert.equal(env.window.nauticOwnMooring().lat,bank.lat,'coarse jump cannot remove berth');
+ now+=60000;assert.equal(env.window.nauticOwnMooring().lat,bank.lat,'stale fix retains last estimated berth');
+ now+=1000;env.latest={...env.latest,lat:bank.lat+.0003,acc:5,t:now,speed:2};assert.equal(env.window.nauticOwnMooring().lat,bank.lat,'first displaced fix cannot release');
+ now+=1100;env.latest={...env.latest,lat:bank.lat+.00035,t:now};
+ assert.equal(env.window.nauticOwnMooring(),null,'confirmed departure releases berth');
+ console.log('PASS 1045 preserves the established berth through coarse and stale GPS until confirmed departure');
 }

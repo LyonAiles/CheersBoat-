@@ -16,22 +16,73 @@
  function apparentSize(p){return p.scale*(fixed.has(p.id)?1:1+.22*(p.y-p.depthY));}
  function store(layout){layout.slice().sort((a,b)=>a.z-b.z).forEach((p,i)=>{p.z=i+1;});try{root.localStorage.setItem(key,JSON.stringify(layout));}catch(_){}}
  function read(){try{return restore(root.localStorage.getItem(key));}catch(_){return defaults();}}
- function pileZone(x,y){return x>=.74&&y>=.87;}
+ // Only a drop onto the actual pile stacks an object; the frame edges remain free.
+ function pileZone(x,y){return ((x-.845)/.085)**2+((y-.94)/.045)**2<=1;}
+ // Visible silhouettes in each 250px atlas tile, rather than transparent square padding.
+ const silhouette=[[23,7,228,240],[26,6,193,246],[20,23,228,233],[12,21,236,234],[13,7,238,239],[15,17,236,233],[53,7,195,239],[14,9,238,241],[17,5,238,242],[28,6,216,232],[52,4,198,239],[29,5,200,236],[8,20,247,233],[14,9,233,237],[4,2,236,238],[8,29,240,239]];
+ function edgePosition(p,rect,width,height){
+  const [l,t,r,b]=fixed.has(p.id)?[0,0,250,250]:silhouette[p.id-1];
+  const edge=(v,lo,hi,size,total)=>total?clamp(v,Math.min(.49,Math.max(0,(.5-lo/250)*size/total)),1-Math.min(.49,Math.max(0,(hi/250-.5)*size/total))):clamp(v,0,1);
+  return {x:edge(p.x,l,r,width,rect.width),y:edge(p.y,t,b,height,rect.height)};
+ }
  function stack(layout){const piled=layout.filter(p=>p.pile&&!fixed.has(p.id)).sort((a,b)=>a.z-b.z);piled.forEach((v,i)=>{v.x=.865-Math.min(i,8)*.008;v.y=.94-Math.min(i,8)*.004;});return piled.length;}
  function readNotes(){try{const v=JSON.parse(root.localStorage.getItem(notesKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(_){return {};}}
  function dateKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
  const finite=Number.isFinite;
  const fmt=(n,d=0)=>finite(n)?n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
  const time=t=>finite(t)&&t>0?new Date(t).toLocaleString():'—';
+ // The first double-page contains the latest records. A left swipe
+ // reveals older records; a right swipe returns to the more recent ones.
+ // Vertical scrolling, text entry, and multi-touch are not page turns.
+ function pageSwipe(panel,spread,count,render,{initial=0,onClose}={}){
+  let index=clamp(initial,0,Math.max(0,count-1)),gesture=null;
+  const reset=()=>{gesture=null;spread.style.transform='';spread.classList.remove('logbook-page-drag');};
+  function turn(delta){
+   const next=clamp(index+delta,0,count-1);reset();if(next===index)return false;
+   index=next;render(index);panel.dataset.page=String(index);
+   if(!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)spread.animate?.([{transform:'translateX('+(delta>0?5:-5)+'%)',opacity:.45},{transform:'translateX(0)',opacity:1}],{duration:210,easing:'ease-out'});
+   return true;
+  }
+  panel.dataset.page=String(index);render(index);
+  panel.addEventListener('pointerdown',e=>{
+   if(gesture){if(e.pointerId!==gesture.id)reset();return;}
+   if(e.button!==0||e.isPrimary===false||e.target.closest?.('button,select,input,a,[contenteditable=true]'))return;
+   if(e.target.closest?.('textarea')===panel.ownerDocument.activeElement)return;
+   gesture={id:e.pointerId,x:e.clientX,y:e.clientY,horizontal:false};
+  });
+  panel.addEventListener('pointermove',e=>{
+   const g=gesture;if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
+   if(!g.horizontal){if(Math.max(Math.abs(dx),Math.abs(dy))<12)return;if(Math.abs(dy)>=Math.abs(dx)){reset();return;}g.horizontal=true;try{panel.setPointerCapture(e.pointerId);}catch(_){}spread.classList.add('logbook-page-drag');}
+   const edge=dx<0?index===count-1:index===0;
+   spread.style.transform='translateX('+clamp(dx*(edge?.06:.22),-70,70)+'px)';e.preventDefault();
+  });
+  panel.addEventListener('pointerup',e=>{
+   const g=gesture;if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
+   reset();
+   if(Math.abs(dx)>=Math.max(36,Math.min(70,(panel.clientWidth||390)*.12))&&Math.abs(dx)>Math.abs(dy)*1.5){
+    e.preventDefault();turn(dx<0?1:-1);
+   }
+  });
+  for(const name of ['pointercancel','lostpointercapture'])panel.addEventListener(name,e=>{if(gesture?.id===e.pointerId)reset();});
+  panel.addEventListener('keydown',e=>{
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose?.();return;}
+   if(e.target.closest?.('textarea,input,select,[contenteditable=true]'))return;
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();turn(e.key==='ArrowLeft'?1:-1);}
+  });
+  return turn;
+ }
  function mount(stage,{snapshot=()=>({})}={}){
   if(!stage)return;
   const layout=read(),doc=stage.ownerDocument,elements=new Map();
   let active=null,panel=null,panelId=null,lit=false;
   const dialog=stage.closest('dialog');
+  // Keep the locally packaged cabin as a real image, independent of the
+  // dialog's theme/background and of whichever folio is open.
+  const cabin=doc.createElement('img');cabin.className='logbook-cabin-image';cabin.alt='';cabin.setAttribute('aria-hidden','true');cabin.draggable=false;cabin.src='journal-cabin.webp';stage.prepend(cabin);
   function setLamp(on){lit=on;dialog?.classList.toggle('logbook-lamp-on',on);dialog?.classList.toggle('logbook-lamp-off',!on);}
   setLamp(false);
-  function closePanel(){if(!panel)return false;panel.remove();panel=null;panelId=null;const book=elements.get(8);book?.classList.remove('logbook-book-hidden');book?.removeAttribute('aria-hidden');if(book)book.tabIndex=0;return true;}
-  dialog?.addEventListener('close',()=>{closePanel();setLamp(false);},{once:true});
+  function closePanel(){if(!panel)return false;panel.remove();panel=null;panelId=null;dialog?.classList.remove('logbook-history-open');const book=elements.get(8);book?.classList.remove('logbook-book-hidden');book?.removeAttribute('aria-hidden');if(book)book.tabIndex=0;return true;}
+  dialog?.addEventListener('close',()=>{if(stage.isConnected){closePanel();setLamp(false);}},{once:true});
   function element(tag,text,cls,parent){const el=doc.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;if(parent)parent.append(el);return el;}
   function open(id,day=dateKey(new Date())){
    if(id===11){setLamp(!lit);return;}
@@ -46,38 +97,60 @@
    const noData=(p)=>element('p','—','',p);
    const gpsStamp=p=>date(p,'Position reçue : '+time(g.sourceTime||g.t));
    const coords=p=>{line(p,'Latitude',fmt(g.lat,5)+'°');line(p,'Longitude',fmt(g.lon,5)+'°');gpsStamp(p);};
-   if(id===8||id===9||id===10){
-    panel.classList.add('logbook-open-book');
-    const book=elements.get(8),placement=layout.find(p=>p.id===8),rect=stage.getBoundingClientRect();
-    const base=book.offsetWidth||Math.min((rect.width||390)*.23,(rect.height||850)*.17)*apparentSize(placement);
-    const width=Math.min((rect.width||390)*.91,base*1.78),height=Math.min((rect.height||850)*.65,base*.97);
-    // The opened cover occupies about twice the width, with the same height as the closed volume.
-    const leftPx=clamp(placement.x*(rect.width||390)-width/2,(rect.width||390)*.035,(rect.width||390)*.965-width);
-    const topPx=clamp(placement.y*(rect.height||850)-height/2,(rect.height||850)*.27,(rect.height||850)*.97-height);
-    Object.assign(panel.style,{left:leftPx+'px',top:topPx+'px',right:'auto',bottom:'auto',width:width+'px',height:height+'px'});
-    book.classList.add('logbook-book-hidden');book.setAttribute('aria-hidden','true');book.tabIndex=-1;
+   if([6,8,9,10,13].includes(id)){
+    // History is a real two-page book, independent of the desk object's
+    // size and position. Its local image stretches to all four screen edges.
+    panel.classList.add('logbook-open-book','logbook-history-book');
+    dialog?.classList.add('logbook-history-open');panel.tabIndex=0;
+    const book=elements.get(8);
+    if([8,9,10].includes(id)){book.classList.add('logbook-book-hidden');book.setAttribute('aria-hidden','true');book.tabIndex=-1;}
     const clasp=element('button',undefined,'logbook-clasp',panel);clasp.type='button';clasp.setAttribute('aria-label','Refermer le livre');clasp.onclick=()=>closePanel();
-    const left=element('div',undefined,'logbook-book-page',panel),right=element('div',undefined,'logbook-book-page',panel);
-    title(left,'Journal de bord');date(left,new Date(day+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}));
-    if(day===dateKey(new Date())){line(left,'Distance GPS',distance);line(left,'Points enregistrés',String(s.count??0));}
-    const notes=readNotes();title(right,'Encre du bord');
-    const entry=element('textarea',undefined,'logbook-handwriting',right);entry.setAttribute('aria-label','Note du '+day);entry.value=typeof notes[day]==='string'?notes[day]:'';
-    entry.addEventListener('input',()=>{try{const all=readNotes();all[day]=entry.value;root.localStorage.setItem(notesKey,JSON.stringify(all));entry.setCustomValidity('');}catch(_){entry.setCustomValidity('Enregistrement local indisponible');entry.reportValidity();}});
-    const days=Object.keys(notes).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k!==day&&notes[k]).sort().reverse();
-    if(days.length){const archive=element('div',undefined,'logbook-archive',left);for(const d of days){const b=element('button',new Date(d+'T12:00:00').toLocaleDateString(),'logbook-date-leaf',archive);b.type='button';b.onclick=()=>open(8,d);}}
-    if(day!==dateKey(new Date())){const b=element('button',new Date().toLocaleDateString(),'logbook-date-leaf',left);b.type='button';b.onclick=()=>open(8);}
-    if(id===9)entry.focus();
+    const spread=element('div',undefined,'logbook-spread',panel);
+    const pages=()=>{spread.replaceChildren();return [element('div',undefined,'logbook-book-page',spread),element('div',undefined,'logbook-book-page',spread)];};
+    if([8,9,10].includes(id)){
+     const today=dateKey(new Date()),notes=readNotes(),days=[...new Set([today,...Object.keys(notes).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&typeof notes[k]==='string'&&notes[k])])].sort().reverse();
+     pageSwipe(panel,spread,days.length,index=>{
+      const currentDay=days[index],all=readNotes(),[left,right]=pages();
+      title(left,'Journal de bord');date(left,new Date(currentDay+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}));
+      if(currentDay===today){line(left,'Distance GPS',distance);line(left,'Points enregistrés',String(s.count??0));}
+      title(right,'Encre du bord');
+      const entry=element('textarea',undefined,'logbook-handwriting',right);entry.setAttribute('aria-label','Note du '+currentDay);entry.value=typeof all[currentDay]==='string'?all[currentDay]:'';
+      entry.addEventListener('input',()=>{try{const saved=readNotes();saved[currentDay]=entry.value;root.localStorage.setItem(notesKey,JSON.stringify(saved));entry.setCustomValidity('');}catch(_){entry.setCustomValidity('Enregistrement local indisponible');entry.reportValidity();}});
+     },{initial:Math.max(0,days.indexOf(day)),onClose:closePanel});
+     if(id===9)spread.querySelector('textarea')?.focus();else panel.focus({preventScroll:true});
+    }else{
+     const isRoute=id===13,entries=isRoute?points.filter(p=>finite(p.t)&&finite(p.lat)&&finite(p.lon)).slice().sort((a,b)=>b.t-a.t):(Array.isArray(s.vessels)?s.vessels:[]).filter(v=>finite(v.time)).slice().sort((a,b)=>b.time-a.time);
+     // Render only the displayed spread: even a long recorded route creates
+     // a few DOM nodes, not thousands, and does not modify the archive.
+     const r=stage.getBoundingClientRect(),perPage=clamp(Math.floor(((r.height||700)*.82-55)/48),3,12),perSpread=perPage*2;
+     pageSwipe(panel,spread,Math.max(1,Math.ceil(entries.length/perSpread)),index=>{
+      const [left,right]=pages(),offset=index*perSpread;
+      title(left,isRoute?'Route inscrite':'Veille AIS');
+      if(isRoute)line(left,'Distance GPS',distance);
+      else if(!entries.length)element('p','Aucune position AIS récente reçue.','',left);
+      if(isRoute&&!entries.length)noData(left);
+      for(const [i,p]of entries.slice(offset,offset+perSpread).entries()){
+       const target=i<perPage?left:right;
+       if(isRoute)line(target,time(p.t),fmt(p.lat,4)+'°, '+fmt(p.lon,4)+'°');
+       else line(target,p.name||String(p.mmsi??'—'),time(p.time));
+      }
+     },{onClose:closePanel});panel.focus({preventScroll:true});
+    }
     return;
    }
    const paper=element('div',undefined,'logbook-parchment',panel);
    paper.addEventListener('click',e=>{if(e.target===paper)closePanel();});
+   if(id===4){
+    paper.classList.add('logbook-postcards');
+    if(root.NauticPostcardLive?.showJournal)root.NauticPostcardLive.showJournal(paper,{onBack:closePanel});
+    else{title(paper,'Cartes postales');noData(paper);}
+    return;
+   }
    switch(id){
     case 1:title(paper,'Cap GPS');line(paper,'Dernier cap',finite(s.heading)?fmt(s.heading)+'°':'—');gpsStamp(paper);break;
     case 2:title(paper,'Distances');line(paper,'Trajet enregistré',distance);line(paper,'Précision GPS',finite(g.acc)?'± '+fmt(g.acc)+' m':'—');gpsStamp(paper);break;
     case 3:title(paper,'Rose des vents');line(paper,'Direction du vent',finite(w.wind_direction_10m)?fmt(w.wind_direction_10m)+'°':'—');line(paper,'Vent',fmt(w.wind_speed_10m)+' km/h');line(paper,'Rafales',fmt(w.wind_gusts_10m)+' km/h');date(paper,'Météo reçue : '+time(s.weatherAt));break;
-    case 4:case 13:title(paper,id===4?'Derniers relevés':'Route inscrite');line(paper,'Distance GPS',distance);for(const p of points.slice().reverse()){line(paper,time(p.t),fmt(p.lat,4)+'°, '+fmt(p.lon,4)+'°');}if(!points.length)noData(paper);break;
     case 5:title(paper,'Point géographique');coords(paper);break;
-    case 6:{title(paper,'Veille AIS');const vessels=Array.isArray(s.vessels)?s.vessels:[];for(const v of vessels.slice(0,20)){line(paper,v.name||String(v.mmsi??'—'),time(v.time));}if(!vessels.length)element('p','Aucune position AIS récente reçue.','',paper);break;}
     case 7:title(paper,'Temps de navigation');line(paper,'Journal',s.recording?'Enregistrement actif':'En pause');if(s.recording&&finite(s.started)&&s.started>0)line(paper,'Départ',time(s.started));break;
     case 12:title(paper,'Veille de bord');line(paper,'Enregistrement',s.recording?'Actif':'En pause');gpsStamp(paper);date(paper,'AIS : '+(s.aisStatus||'—'));break;
     case 14:title(paper,'Baromètre');line(paper,'Pression au niveau de la mer',finite(w.pressure_msl)?fmt(w.pressure_msl,1)+' hPa':'—');line(paper,'Température',finite(w.temperature_2m)?fmt(w.temperature_2m,1)+' °C':'—');date(paper,'Modèle météo · '+time(s.weatherAt));break;
@@ -88,8 +161,7 @@
   function paint(){
    stack(layout);const rect=stage.getBoundingClientRect(),order=layout.slice().sort((a,b)=>a.z-b.z);
    for(const p of layout){const el=elements.get(p.id);if(!el)continue;el.style.setProperty('--logbook-scale',String(apparentSize(p)));
-    const halfX=rect.width?Math.min(.49,el.offsetWidth/(2*rect.width)):.1,halfY=rect.height?Math.min(.49,el.offsetHeight/(2*rect.height)):.1;
-    const x=clamp(p.x,halfX,1-halfX),y=clamp(p.y,halfY,1-halfY);el.style.left=100*x+'%';el.style.top=100*y+'%';if(p.id===11){dialog?.style.setProperty('--lamp-x',100*x+'%');dialog?.style.setProperty('--lamp-y',100*y+'%');}el.style.zIndex=String(2+order.findIndex(v=>v.id===p.id));el.classList.toggle('logbook-piled',p.pile);
+    const {x,y}=edgePosition(p,rect,el.offsetWidth,el.offsetHeight);el.style.left=100*x+'%';el.style.top=100*y+'%';if(p.id===11){dialog?.style.setProperty('--lamp-x',100*x+'%');dialog?.style.setProperty('--lamp-y',100*y+'%');}el.style.zIndex=String(2+order.findIndex(v=>v.id===p.id));el.classList.toggle('logbook-piled',p.pile);
    }
    if(active?.moved&&!fixed.has(active.p.id))active.el.style.zIndex='99';
   }
@@ -127,6 +199,6 @@
   stage.closeLogbookPanel=closePanel;
   paint();return layout;
  }
- const api={items,defaults,restore,pileZone,stack,apparentSize,mount};
+ const api={items,defaults,restore,pileZone,stack,apparentSize,edgePosition,mount};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NauticLogbookLayout=api;
 })(typeof window!=='undefined'?window:globalThis);

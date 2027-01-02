@@ -24,6 +24,14 @@ const finalRows=R.officialFleet({...tracker,boats:tracker.boats.map((b,i)=>i===0
 const oldResults=R.officialFleet({...tracker,boats:tracker.boats.map((b,i)=>i===0?{...b,finished:true,finishRank:1}:b)},tracker.race,now+30*86400000);
 assert.ok(oldResults.get('FIRSTLIGHT').finished);assert.equal(oldResults.get('FIRSTLIGHT').position,false);assert.equal(oldResults.has('WILDTHING100'),false);
 assert.equal(finalRows.get('FIRSTLIGHT').finished,true);assert.equal(finalRows.get('FIRSTLIGHT').finishRank,1);assert.equal(finalRows.get('FIRSTLIGHT').position,false);
+assert.equal(finalRows.get('FIRSTLIGHT').lastPosition,null,'undated standings do not supply boat coordinates');
+const datedFinal=R.officialFleet({...tracker,boats:[{...tracker.boats[0],finished:true,finishRank:1,positionAsOf:new Date(now-120000).toISOString()}]},tracker.race,now);
+assert.deepEqual(datedFinal.get('FIRSTLIGHT').lastPosition,{lat:-40,lon:149,time:now-120000});
+assert.equal(datedFinal.get('FIRSTLIGHT').position,false);
+const archived={...head[0],raceVisible:true,raceDated:true,raceArchived:true,estimatedRank:1};
+assert.deepEqual(R.headOfRace([archived]),[]);
+assert.equal(R.estimatedRanks([archived],now).size,0);
+
 const retained=R.officialFleet({...tracker,asOf:new Date(now+7*3600000).toISOString(),boats:[{...tracker.boats[0],positionAsOf:new Date(now).toISOString()}]},tracker.race,now+7*3600000);
 assert.equal(retained.get('FIRSTLIGHT').time,now);
 assert.equal(R.officialFleet(tracker,tracker.race,now+7*3600000).get('FIRSTLIGHT').time,officialRows.get('FIRSTLIGHT').time);

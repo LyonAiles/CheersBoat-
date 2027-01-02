@@ -123,16 +123,17 @@
  async function replay(images,show,{signal,pace=interval}={}){
   for(let i=0;i<images.length;i++){aborted(signal);const start=clock();await show(images[i],i);if(i<images.length-1)await wait(Math.max(0,pace-(clock()-start)),signal);}
  }
- let controller=null,videoToken=null,panel=null,button=null,overlay=null,generation=0,pollTimer=null;
+ let controller=null,videoToken=null,panel=null,overlay=null,generation=0,pollTimer=null;
  const native=()=>root.NauticAndroid;
  function videoState(){try{return JSON.parse(native()?.postcardVideoStatus?.()||'{}');}catch(_){return {};}}
  function videoList(){try{return JSON.parse(native()?.postcardVideoList?.()||'[]');}catch(_){return [];}}
  function release(){if(videoToken){try{native()?.postcardVideoAbort?.(videoToken);}catch(_){}videoToken=null;}}
- function close(){generation++;clearTimeout(pollTimer);controller?.abort();controller=null;release();if(panel)panel.hidden=true;if(button)button.hidden=false;if(overlay)overlay.hidden=true;}
+ function close(){generation++;clearTimeout(pollTimer);controller?.abort();controller=null;release();if(panel)panel.hidden=true;if(overlay)overlay.hidden=true;}
  root.nauticCancelPostcardLive=close;
- function showJournal(){
+ function showJournal(container=null,{onBack}={}){
   close();const doc=root.document;
-  root.modal(text('Cartes postales MP4'),'<div id="postcardVideoArchive" class="postcard-video-archive"></div><div class="dialogActions"><button id="postcardVideoNew" data-i18n>Nouvelle carte postale</button><button id="postcardVideoBack" data-i18n>Retour au journal</button></div>');
+  const markup='<div id="postcardVideoArchive" class="postcard-video-archive"></div><div class="dialogActions"><button id="postcardVideoNew" data-i18n>Nouvelle carte postale</button><button id="postcardVideoBack" data-i18n>Retour au journal</button></div>';
+  if(container){container.innerHTML='<h3 data-i18n>Cartes postales</h3>'+markup;}else root.modal(text('Cartes postales MP4'),markup);
   const list=doc.getElementById('postcardVideoArchive'),get=id=>doc.getElementById(id);let timer;
   function refresh(){
    if(!list.isConnected){clearTimeout(timer);return;}list.replaceChildren();
@@ -140,13 +141,14 @@
    if(!rows.length&&state.status!=='encoding'){const p=doc.createElement('p');p.textContent=text('Aucune carte postale enregistrée');list.append(p);}
    for(const row of rows){const b=doc.createElement('button');b.type='button';b.className='postcard-video-row';const name=doc.createElement('strong');name.textContent='▶ '+row.name;const info=doc.createElement('small');info.textContent=new Date(row.date).toLocaleDateString()+' · '+row.km+' km · '+Math.round(row.seconds)+' s · '+(row.bytes/1000000).toFixed(1)+' Mo · '+text('Simulation');b.append(name,info);if(row.scenario){const note=doc.createElement('small');note.textContent=row.scenario;b.append(note);}b.onclick=()=>native()?.postcardVideoOpen?.(row.id);list.append(b);}
   }refresh();
-  get('postcardVideoBack').onclick=()=>{clearTimeout(timer);root.nauticOpenLogbook?.();};
-  get('postcardVideoNew').onclick=()=>{clearTimeout(timer);doc.getElementById('dialog')?.close();button?.click();};
+  get('postcardVideoBack').onclick=()=>{clearTimeout(timer);if(container)onBack?.();else root.nauticOpenLogbook?.();};
+  get('postcardVideoNew').onclick=()=>{clearTimeout(timer);if(container)setup(container,()=>showJournal(container,{onBack}));else setup();};
  }
  let startRecording=null;
- function setup(){
+ function setup(container=null,onBack=null){
   const doc=root.document;
-  root.modal(text('Nouvelle carte postale'),'<div class="postcard-settings"><small>10 km · 20 photos · 21 images/s · MP4</small><label for="postcardScenarioStyle" data-i18n>Présentation des photos</label><select id="postcardScenarioStyle"><option value="varied" data-i18n>Variée</option><option value="small" data-i18n>Petites et discrètes</option><option value="large" data-i18n>Grandes et transparentes</option></select><label for="postcardScenarioText" data-i18n>Décris ton scénario</label><textarea id="postcardScenarioText" rows="4" maxlength="600" placeholder="Ex. à gauche, grandes, transparentes"></textarea><div class="dialogActions"><button id="postcardScenarioSpeak" data-i18n>Dicter</button><button id="postcardScenarioStart" data-i18n>Enregistrer la carte postale</button></div><small data-i18n>Le texte règle la taille, la position, la transparence et l’empilement.</small></div>');
+  const markup='<div class="postcard-settings"><small>10 km · 20 photos · 21 images/s · MP4</small><label for="postcardScenarioStyle" data-i18n>Présentation des photos</label><select id="postcardScenarioStyle"><option value="varied" data-i18n>Variée</option><option value="small" data-i18n>Petites et discrètes</option><option value="large" data-i18n>Grandes et transparentes</option></select><label for="postcardScenarioText" data-i18n>Décris ton scénario</label><textarea id="postcardScenarioText" rows="4" maxlength="600" placeholder="Ex. à gauche, grandes, transparentes"></textarea><div class="dialogActions"><button id="postcardScenarioSpeak" data-i18n>Dicter</button><button id="postcardScenarioStart" data-i18n>Enregistrer la carte postale</button></div><small data-i18n>Le texte règle la taille, la position, la transparence et l’empilement.</small></div>';
+  if(container){container.innerHTML='<h3 data-i18n>Nouvelle carte postale</h3>'+markup+'<button type="button" id="postcardScenarioBack" data-i18n>Retour aux cartes postales</button>';doc.getElementById('postcardScenarioBack').onclick=()=>onBack?.();}else root.modal(text('Nouvelle carte postale'),markup);
   const get=id=>doc.getElementById(id);
   get('postcardScenarioSpeak').onclick=()=>{if(native()?.postcardDictate)native().postcardDictate();else root.alert?.(text('Dictée indisponible'));};
   get('postcardScenarioStart').onclick=()=>{const settings=scenarioOptions(get('postcardScenarioStyle').value,get('postcardScenarioText').value);doc.getElementById('dialog')?.close();startRecording?.(settings);};
@@ -154,15 +156,14 @@
  root.nauticPostcardDictated=value=>{const el=root.document?.getElementById('postcardScenarioText');if(el&&value)el.value=(el.value+' '+value).trim().slice(0,600);};
  function install(){
   const doc=root.document,wrap=doc?.getElementById('mapWrap');if(!wrap)return;
-  button=doc.createElement('button');button.id='postcardLiveTest';button.type='button';button.textContent='▶';button.title=text('Essai carte principale');button.setAttribute('aria-label',button.title);
   panel=doc.createElement('div');panel.id='postcardLivePanel';panel.hidden=true;
   panel.innerHTML='<strong data-i18n>Simulation · carte principale</strong><small>10 km · 100 images/km · 21 images/s · MP4</small><span id="postcardLiveStatus" role="status"></span><div><button id="postcardLiveStop" data-i18n>Arrêter</button><button id="postcardLiveReplay" data-i18n hidden>Rejouer</button><button id="postcardLiveClose" data-i18n>Fermer</button></div>';
   panel.querySelectorAll('[data-i18n]').forEach(node=>{node.textContent=text(node.textContent);});
   overlay=doc.createElement('canvas');overlay.id='postcardLiveStory';overlay.hidden=true;overlay.setAttribute('aria-hidden','true');
-  const log=doc.getElementById('logCard');(log?.querySelector('h3')||log||wrap).append(button);wrap.append(panel,overlay);const $=id=>doc.getElementById(id),status=$('postcardLiveStatus'),stop=$('postcardLiveStop'),again=$('postcardLiveReplay');let savedId=null;
+  wrap.append(panel,overlay);const $=id=>doc.getElementById(id),status=$('postcardLiveStatus'),stop=$('postcardLiveStop'),again=$('postcardLiveReplay');let savedId=null;
   $('postcardLiveClose').onclick=close;stop.onclick=()=>controller?.abort();
-  button.onclick=e=>{e.stopPropagation();setup();};button.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.stopPropagation();e.preventDefault();button.click();}};startRecording=async(settings)=>{
-   close();const token=++generation;panel.hidden=false;button.hidden=true;again.hidden=true;stop.hidden=false;status.textContent=text('Préparation…');savedId=null;
+  startRecording=async(settings)=>{
+   close();const token=++generation;panel.hidden=false;again.hidden=true;stop.hidden=false;status.textContent=text('Préparation…');savedId=null;
    const route=longRoute(),lengthKm=10,totalFrames=1001+(settings.stack?42:0);let lastStory=null,error=null;
    if(!route||route.total<10000){status.textContent=text('Aucun trajet enregistré.');stop.hidden=true;return;}
    controller=new AbortController();

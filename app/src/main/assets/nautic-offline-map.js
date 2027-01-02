@@ -10,7 +10,7 @@
   const text=(id,source,minzoom,maxzoom,size)=>({id,type:'symbol',source,minzoom,maxzoom,layout:{'text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':size,'text-offset':[0,0.8],'text-anchor':'top'},paint:{'text-color':label,'text-halo-color':land,'text-halo-width':1}});
   return {version:8,name:'CheersBoat – Natural Earth 1:110m',glyphs:'cheersboat-glyph://local/{fontstack}/{range}.pbf',sources,layers:[
    {id:'background',metadata:{'nautic:water':true},type:'background',paint:{'background-color':water}},
-   {id:'local-land',type:'fill',source:'local-countries',paint:{'fill-color':land,'fill-outline-color':outline}},
+   {id:'local-land',metadata:{'nautic:light':true},type:'fill',source:'local-countries',paint:{'fill-color':land,'fill-outline-color':outline}},
    {id:'local-lakes',metadata:{'nautic:water':true},type:'fill',source:'local-lakes',paint:{'fill-color':water}},
    {id:'local-rivers',metadata:{'nautic:water':true},type:'line',source:'local-rivers',paint:{'line-color':water,'line-width':1.4}},
    {id:'local-city-points',type:'circle',source:'local-cities',minzoom:2,maxzoom:9,paint:{'circle-radius':2.2,'circle-color':label}},

@@ -31,7 +31,7 @@ clockButton.addEventListener('click',()=>{
 });
 clock();window.nauticEvery(clock,1000,true);window.addEventListener('nautic-language-change',clock);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)clock();});
-function modal(title,body){$('dialog').classList.remove('nautic-phone-dialog','nautic-ais-dialog','nautic-logbook-dialog','nautic-logbook-layout','logbook-lamp-off','logbook-lamp-on');$('dialog').querySelector('.dialogTop #aisLocalSettings')?.remove();$('dialog').querySelector('.dialogTop #favoriteCallSettings')?.remove();$('dialogTitle').textContent=title;$('dialogContent').innerHTML=body;$('dialog').showModal()}$('dialogClose').onclick=()=>{if($('dialog').classList.contains('nautic-logbook-layout'))$('nauticLogbookStage')?.closeLogbookPanel?.();$('dialog').close();};
+function modal(title,body){$('dialog').classList.remove('nautic-phone-dialog','nautic-ais-dialog','nautic-logbook-dialog','nautic-logbook-layout','logbook-history-open','logbook-lamp-off','logbook-lamp-on');$('dialog').querySelector('.dialogTop #aisLocalSettings')?.remove();$('dialog').querySelector('.dialogTop #favoriteCallSettings')?.remove();$('dialogTitle').textContent=title;$('dialogContent').innerHTML=body;$('dialog').showModal()}$('dialogClose').onclick=()=>{if($('dialog').classList.contains('nautic-logbook-layout'))$('nauticLogbookStage')?.closeLogbookPanel?.();$('dialog').close();};
 function field(label,id,value,type='text'){return `<label class="formLabel">${label}<input id="${id}" type="${type}" value="${String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')}"></label>`}
 function saveCfg(){
  const value=JSON.stringify(cfg),bridge=window.NauticAndroid;
@@ -358,10 +358,33 @@ function resumeNavigationAtGps(direct=false,globeReturn=false){
  const now=Date.now();
  userMapRotation=0;manualRotationUntil=0;rotationGesture=null;headingCandidate=null;
  const fresh=navigationFixValid(latest)&&Number.isFinite(latest.t)&&now-latest.t>=0&&now-latest.t<=30000&&Number.isFinite(latest.acc)&&latest.acc>=0&&latest.acc<=35;
- const p=navigationFixValid(stableFix)&&Number.isFinite(stableFix.acc)&&stableFix.acc>=0&&stableFix.acc<=35?stableFix:fresh?latest:null;
+ const coarse=navigationFixValid(latest)&&Number.isFinite(latest.t)&&now-latest.t>=0&&now-latest.t<=30000&&Number.isFinite(latest.acc)&&latest.acc>35;
+ const berth=window.nauticOwnMooring?.();
+ const p=coarse?{...latest,approximate:true}:navigationFixValid(stableFix)&&Number.isFinite(stableFix.acc)&&stableFix.acc>=0&&stableFix.acc<=35?stableFix:fresh?latest:null;
+ window.nauticCoarseGpsResume=!!coarse;
+ // An estimated berth is a display anchor only. It must not replace the
+ // raw GPS, the stable fix or the track used by navigation calculations.
+ if(berth&&navigationFixValid(berth)){
+  window.nauticMapFreePan=false;const zoom=navigationCloseZoom();
+  if(map){map.stop?.();map.setView([berth.lat,berth.lon],Math.max(map.getMinZoom?.()??0,Math.min(map.getMaxZoom?.()??22,zoom)),{animate:false});mapPositioned=true;}
+  if(direct||window.nauticAnimatedRecenter?.(berth,zoom,globeReturn)!==true){window.nauticResetVectorView?.(berth,zoom);window.nauticResumeMapFollow?.();}
+  window.nauticPositionBoat?.();window.nauticRecenterZoom?.(zoom);
+  if(!fresh)weatherReadout('mapGps','Dernier amarrage estimé · GPS non confirmé');
+  return true;
+ }
  if(!p){
   window.nauticResumeMapFollow?.();
   weatherReadout('mapGps','En attente du GPS');return false;
+ }
+ if(coarse){
+  // Locate the reported GPS uncertainty, not a fictional precise boat. Keep
+  // navigation/route/alerts on their existing reliable-fix policy.
+  const width=typeof document!=='undefined'?(document.getElementById('mapWrap')?.clientWidth||400):400;
+  const zoom=Math.max(2,Math.min(16,Math.floor(Math.log2(40075016*Math.max(.015,Math.cos(p.lat*Math.PI/180))*width/(512*4*p.acc)))));
+  window.nauticMapFreePan=true;
+  if(map){map.stop?.();map.setView([p.lat,p.lon],Math.max(map.getMinZoom?.()??0,Math.min(map.getMaxZoom?.()??22,zoom)),{animate:false});mapPositioned=true;}
+  if(direct||window.nauticAnimatedRecenter?.(p,zoom,globeReturn)!==true)window.nauticResetVectorView?.(p,zoom);
+  window.nauticPositionBoat?.();window.nauticRecenterZoom?.(zoom);weatherReadout('mapGps','GPS ±'+Math.round(p.acc)+' m');return true;
  }
  const moving=fresh&&Number.isFinite(speed)&&speed>0&&Number.isFinite(targetHeading);
  const course=moving?targetHeading:navigationEstimatedCourse(p,now);
@@ -401,7 +424,7 @@ function onPos(result){
  $('coords').textContent=p.lat.toFixed(5)+'° N\n'+p.lon.toFixed(5)+'° E';
  $('connection').textContent='GPS actif · précision ±'+Math.round(p.acc)+' m';
  weatherReadout('mapGps','GPS ±'+Math.round(p.acc)+' m');
- if(!stableFix){if(p.acc>35){$('speedValue').textContent='—';window.nauticSpeedGauge?.(null);return;}stableFix=p;gpsFollowTarget=p;smoothCenter={lat:p.lat,lon:p.lon};}
+ if(!stableFix){if(p.acc>35){$('speedValue').textContent='—';window.nauticSpeedGauge?.(null);window.nauticPositionBoat?.();return;}stableFix=p;gpsFollowTarget=p;smoothCenter={lat:p.lat,lon:p.lon};}
  const opt=motionConfig();
  const d=distanceM(stableFix,p);
  const uncertainty=Math.min(25,Math.max(opt.threshold,(p.acc+(stableFix.acc||p.acc))*.35));
@@ -444,6 +467,7 @@ function onPos(result){
   rotateMap();
  }
  prev=p;
+ if(valid&&window.nauticCoarseGpsResume&&!window.nauticFlightPriority&&!window.NauticRace?.active?.()){window.nauticCoarseGpsResume=false;resumeNavigationAtGps(true);}
  if(now-weatherAt>600000)loadWeather();
 }
 function startGps(){if(watchId!==null)return;if(!navigator.geolocation){$('connection').textContent='GPS non pris en charge';window.nauticStartupStage?.('gps','failed');return}$('connection').textContent='Recherche GPS…';window.nauticStartupStage?.('gps','search');watchId=navigator.geolocation.watchPosition(onPos,e=>{$('connection').textContent='GPS : '+e.message;window.nauticStartupStage?.('gps','failed')}, {enableHighAccuracy:true,maximumAge:1000,timeout:20000})}
@@ -546,7 +570,7 @@ function logbookDeskDialog(){
  window.NauticLogbookLayout?.mount($('nauticLogbookStage'),{snapshot:id=>({
   gps:typeof latest!=='undefined'?latest:null,heading:typeof heading!=='undefined'?heading:null,
   weather:typeof weather!=='undefined'?weather:null,weatherAt:typeof weatherAt!=='undefined'?weatherAt:0,
-  travel,count:points.length,points:points.slice(-8),recording,started:typeof started!=='undefined'?started:0,
+  travel,count:points.length,points:id===13?points.slice():[],recording,started:typeof started!=='undefined'?started:0,
   aisStatus:id===12?$('aisStatus')?.textContent:'',
   vessels:id===6?(window.nauticAISWatchSeed?.()||[]).filter(v=>Number.isFinite(v.time)&&Date.now()-v.time>=0&&Date.now()-v.time<=600000).sort((a,b)=>b.time-a.time):[]
  })});

@@ -169,6 +169,7 @@ recenter.onclick=()=>{
  window.nauticCloseAISPopups?.();
  if(window.nauticReturnFromRace?.(true))return;
  if(!map||!latest)return;
+ if(!Number.isFinite(latest.acc)||latest.acc>35){resumeNavigationAtGps(false,true);return;}
  // Read the displayed camera rather than the hidden legacy map. A distant
  // exploration always returns close to GPS, even if it is already zoomed in.
  const zoom=navigationRecenterZoom(window.nauticVectorZoom?.()??map.getZoom(),mapViewAtGps());
@@ -319,6 +320,7 @@ window.nauticResumeNavigation=()=>{
  if(!terrestrial)step(()=>setChartPitch(MAX_VECTOR_PITCH));
  resumeNavigationAtGps(true);
  if(current==='none'||window.nauticVectorStatus?.()?.failed||current==='legacy'&&!chosenLayer){if(state.mapEngine==='legacy'&&!layerDefs[state.map])state.map='osm';window.nauticApplyNavigation?.(state);}
+ step(()=>window.nauticPositionBoat?.());
  // Re-enable waterways without touching detailed safety settings.
  step(()=>{if(window.NauticChartLayers?.enabled('works')===false)window.NauticChartLayers.set('works',true);});
 };

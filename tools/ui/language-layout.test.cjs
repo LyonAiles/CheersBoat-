@@ -83,8 +83,7 @@ const dom=new JSDOM('<div id="app"><header><div class="brand"><i>CheersBoat</i><
  const dashboardCSS=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
  assert.match(dashboardCSS,/#app \.left\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important;grid-template-rows:repeat\(2/);
  assert.match(dashboardCSS,/@media\(orientation:portrait\) and \(min-width:720px\)\{[^}]*--nautic-upper-height:clamp\(64px,12vw,100px\)[^}]*\}\s*#app \.left\{grid-template-columns:repeat\(6/);
- assert.match(dashboardCSS,/#app \.left>#logCard h3:has\(#postcardLiveTest:not\(\[hidden\]\)\)\{padding-left:/);
- assert.doesNotMatch(dashboardCSS,/#app \.left>#logCard #postcardLiveTest\{position:static/);
+ assert.doesNotMatch(dashboardCSS,/#postcardLiveTest/,'temporary postcard test button retired');
  for(const width of [280,320,360,480,600,719,720,768,1024,1440]){
   const cols=width>=720?6:3;
   const height=cols===6?Math.max(64,Math.min(width*.12,100)):Math.max(48,Math.min(width*.16,64));

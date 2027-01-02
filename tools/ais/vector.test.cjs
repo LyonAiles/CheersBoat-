@@ -148,6 +148,14 @@ try{
  assert.ok(returned,'animated return completes');assert.ok(flightStages.slice(beforeReturn).some(p=>p.zoom===1.55&&p.pitch===0));assert.equal(flightCamera.zoom,16);assert.equal(flightCamera.pitch,65);assert.ok(Math.abs(flightCamera.center[0]-2.75)<.0001);
  delete projectionTest.window.nauticRefreshDayNightAtLocation;
 
+ // A renderer may never issue moveend after a style or projection change.
+ // The return watchdog lands once; a cancelled flight must remain cancelled.
+ let recovered=false;
+ const realEase=projectionTest.vector.easeTo;projectionTest.vector.easeTo=o=>{flightStages.push(o);};
+ assert.equal(projectionTest.flyChartTo({center:[2.76,47.6],zoom:18,pitch:65,bearing:12,padding:{top:0,bottom:0,left:0,right:0}},()=>recovered=true,false,false,false,true),true);
+ assert.equal(recovered,false);queued();assert.equal(recovered,true);assert.equal(flightCamera.zoom,18);assert.equal(flightCamera.center[0],2.76);
+ projectionTest.vector.easeTo=realEase;
+
 
 
  // Official finish marker: one map anchor, symbolic podium and expandable

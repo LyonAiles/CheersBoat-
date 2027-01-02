@@ -91,8 +91,10 @@ try{
  api.setTransparency(90);api.detach(localMap);
  assert.equal(localMap.getLayer('local-lakes').paint['fill-color'],'#a8cbdc');
 
- for(const imageId of ['nautic-raster-chart','nautic-satellite']){
+ for(const imageId of ['nautic-raster-chart','nautic-satellite','nautic-satellite-ign']){
   const imageLayers=[
+   {id:'forest',type:'fill',source:'vector','source-layer':'landcover',filter:['==',['get','class'],'wood'],paint:{'fill-color':'#304050'}},
+   {id:'residential',type:'fill',source:'vector','source-layer':'landuse',paint:{'fill-color':'#303030'}},
    {id:'land',type:'fill',source:'vector','source-layer':'landcover',paint:{'fill-color':'#304050'}},
    {id:'lake',type:'fill',source:'vector','source-layer':'water',filter:['==',['get','class'],'lake'],paint:{'fill-color':'#304050'}},
    {id:'stream',type:'line',source:'vector','source-layer':'waterway',paint:{'line-color':'#4689ab','line-width':2}},
@@ -110,9 +112,21 @@ try{
   assert.equal(raster.getLayer('river-label-line').paint['line-color'],C.KEY);
   assert.equal(JSON.stringify(raster.getLayer(lakeId).filter),JSON.stringify(['==',['get','class'],'lake']));
   assert.equal(raster.getLayer('land').paint['fill-color'],'#304050');assert.equal(raster.getLayer('lake').paint['fill-color'],'#304050');
+  api.setTransparency(30,'green');api.setTransparency(40,'light');
+  assert.equal(raster.getLayer('nautic-green-image-mask-forest').paint['fill-color'],C.groups.green.key);
+  assert.equal(raster.getLayer('nautic-light-image-mask-residential').paint['fill-color'],C.groups.light.key);
+  api.setSolarShadow(.35);assert.ok(w.document.querySelector('feColorMatrix[result="greenNightMask"]'));assert.ok(w.document.querySelector('feColorMatrix[result="lightNightMask"]'));api.setSolarShadow(0);
+  const stack=imageLayers.map(l=>l.id);
+  assert.ok(stack.indexOf(imageId)<stack.indexOf('nautic-light-image-mask-residential'));
+  assert.ok(stack.indexOf('nautic-light-image-mask-residential')<stack.indexOf('nautic-green-image-mask-forest'));
+  assert.ok(stack.indexOf('nautic-green-image-mask-forest')<stack.indexOf(lakeId));
+  api.setTransparency(0,'green');api.setTransparency(0,'light');
+
   api.setOverview(true);assert.ok(!raster.getLayer(lakeId));assert.equal(api.getTransparency(),90);api.setOverview(false);assert.ok(raster.getLayer(lakeId));
   api.setTransparency(0);assert.ok(!raster.getLayer(lakeId));assert.equal(raster.getLayer('river-label-line').paint['line-color'],'#46789a');api.setTransparency(90);api.detach(raster);assert.ok(!raster.getLayer(lakeId));
  }
+ const css=fs.readFileSync('app/src/main/assets/nautic-dashboard.css','utf8');
+ assert.match(css,/nautic-satellite-chart\.nautic-water-only \.maplibregl-canvas\{filter:url\(#nauticWaterColorKey\)\}/);
  console.log('PASS common slider on local ocean, lakes, rivers, global palette, raster charts and satellite; marks restored at 0%');
  const vm=require('node:vm'),source=fs.readFileSync('app/src/main/assets/nautic-vector.js','utf8');
  const phases=[],shades=[],flightCtx={window:{nauticFlightPriority:true,nauticWaterOnly:{setOverview:v=>phases.push(v),setSolarShadow:v=>shades.push(v)}},solarNightConfig:()=>({enabled:true,strength:.5})};

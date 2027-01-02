@@ -31,7 +31,7 @@
   return best&&best.offset<=100000?{...best,remaining:elapsed-best.progress+best.offset}:null;
  }
  function estimatedRanks(rows,now=Date.now()){
-  const ranked=rows.filter(r=>r.raceVisible!==false&&Number.isFinite(r.time)&&r.time>=courseStart&&now-r.time<=86400000).map(r=>({r,measure:raceProgress(r)})).filter(x=>x.measure);
+  const ranked=rows.filter(r=>r.raceVisible!==false&&!r.raceArchived&&Number.isFinite(r.time)&&r.time>=courseStart&&now-r.time<=86400000).map(r=>({r,measure:raceProgress(r)})).filter(x=>x.measure);
   ranked.sort((a,b)=>a.measure.remaining-b.measure.remaining||Number(b.r.raceDated)-Number(a.r.raceDated)||b.r.time-a.r.time||String(a.r.mmsi).localeCompare(String(b.r.mmsi)));
   return new Map(ranked.map(({r},i)=>[String(r.mmsi),i+1]));
  }
@@ -80,7 +80,7 @@
   return segments;
  }
  function racePrediction(r,M,now=Date.now(),lifetime=300){
-  if(!r?.raceDated||!Number.isFinite(r.time))return null;
+  if(!r?.raceDated||r.raceArchived||!Number.isFinite(r.time))return null;
   const age=(now-r.time)/1000;if(age<.5||age>lifetime)return null;
   let speed=r.speed,course=r.course;
   const prev=r.previous,dt=prev?(r.time-prev.time)/1000:0;
@@ -142,10 +142,13 @@
    const retired=b.retired===true||data.retired?.some?.(n=>normalize(n)===key),finished=!retired&&b.finished===true,finishRank=finished&&Number.isInteger(b.finishRank)&&b.finishRank>0&&b.finishRank<=1000?b.finishRank:null,position=recent&&dated&&!retired&&!finished&&Number.isFinite(b.lat)&&Number.isFinite(b.lon)&&b.lat>=-50&&b.lat<=-25&&b.lon>=140&&b.lon<=165;
    if(!recent&&!retired&&!finished)continue;
    const positionTime=b.positionAsOf!=null&&dated?reported:time;
-   records.set(key,{name:b.name,key,time:positionTime,rank,retired:!!retired,finished,finishRank,position,lat:position?b.lat:null,lon:position?b.lon:null,speed:Number.isFinite(b.speed)&&b.speed>=0&&b.speed<=60?b.speed*1.852:null,course:Number.isFinite(b.course)&&b.course>=0&&b.course<360?b.course:null});
+   // A final result is not a GPS fix. Keep a last position only when its
+   // own timestamp and coordinates were actually supplied by the tracker.
+   const lastPosition=finished&&Number.isFinite(reported)&&reported>=courseStart&&reported<=time&&Number.isFinite(b.lat)&&Number.isFinite(b.lon)&&b.lat>=-50&&b.lat<=-25&&b.lon>=140&&b.lon<=165?{lat:b.lat,lon:b.lon,time:reported}:null;
+   records.set(key,{name:b.name,key,time:positionTime,resultTime:time,rank,retired:!!retired,finished,finishRank,position,lastPosition,lat:position?b.lat:null,lon:position?b.lon:null,speed:Number.isFinite(b.speed)&&b.speed>=0&&b.speed<=60?b.speed*1.852:null,course:Number.isFinite(b.course)&&b.course>=0&&b.course<360?b.course:null});
   }for(const name of Array.isArray(data.retired)?data.retired:[]){if(typeof name!=='string'||!name.trim()||name.length>100)continue;const key=normalize(name);if(!records.has(key))records.set(key,{name,key,time,rank:null,retired:true,position:false,lat:null,lon:null,speed:null,course:null});}return records.size?records:null;
  }
- function headOfRace(entries){const live=entries.filter(r=>r.raceVisible&&!r.raceRetired&&raceProgress(r));const ranked=live.filter(r=>r.estimatedRank>0).sort((a,b)=>a.estimatedRank-b.estimatedRank);const ordered=ranked.length?ranked:live.slice().sort((a,b)=>raceProgress(a).remaining-raceProgress(b).remaining);if(!ordered.length)return [];const lead=ordered[0];return [lead,...ordered.slice(1,3).filter(p=>gapDistance(lead,p)<=45000)];}
+ function headOfRace(entries){const live=entries.filter(r=>r.raceVisible&&!r.raceArchived&&!r.raceRetired&&raceProgress(r));const ranked=live.filter(r=>r.estimatedRank>0).sort((a,b)=>a.estimatedRank-b.estimatedRank);const ordered=ranked.length?ranked:live.slice().sort((a,b)=>raceProgress(a).remaining-raceProgress(b).remaining);if(!ordered.length)return [];const lead=ordered[0];return [lead,...ordered.slice(1,3).filter(p=>gapDistance(lead,p)<=45000)];}
  const api={fleet,url,areaUrls,course,title,logo,catalogue,validateRace,raceProgress,estimatedRanks,read,appearance,racePrediction,reportCadence,predictionLifetime,trackSegments,retryDelay,directBatch,poll,backgroundPoll,day,newsBulletin,officialFleet,headOfRace};
  if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
  const doc=root.document;
@@ -174,12 +177,13 @@
     for(const [key,old] of official){
      const fresh=records.get(key);
      if(old.finished&&!fresh?.retired&&!fresh?.finished){records.set(key,{...old,rank:null});continue;}
-     if(!old.position||Date.now()-old.time>3*day||fresh?.retired||fresh?.finished)continue;
+     if(fresh?.finished){const previous=old.lastPosition||(old.position?{lat:old.lat,lon:old.lon,time:old.time}:null);if(previous&&previous.time<=fresh.resultTime&&(!fresh.lastPosition||previous.time>fresh.lastPosition.time))fresh.lastPosition=previous;continue;}
+     if(!old.position||Date.now()-old.time>3*day||fresh?.retired)continue;
      if(!fresh?.position)records.set(key,{...old,rank:fresh?.rank??null});
     }
     official=records;
     for(const [key,b] of official){if(!b.position)continue;const history=officialHistory.get(key)||[];if(!history.length||history.at(-1).time<b.time)history.push({lat:b.lat,lon:b.lon,time:b.time});officialHistory.set(key,history.filter(p=>Date.now()-p.time<=6*3600000).slice(-180));}
-    try{root.localStorage.setItem('cheersboat-race-official:'+race,JSON.stringify({...data,boats:[...official.values()].map(b=>({name:b.name,rank:b.rank,retired:b.retired,finished:b.finished,finishRank:b.finishRank,lat:b.position?b.lat:null,lon:b.position?b.lon:null,positionAsOf:new Date(b.time).toISOString(),speed:Number.isFinite(b.speed)?b.speed/1.852:null,course:b.course}))}));}catch(_){}notify();
+    try{root.localStorage.setItem('cheersboat-race-official:'+race,JSON.stringify({...data,boats:[...official.values()].map(b=>({name:b.name,rank:b.rank,retired:b.retired,finished:b.finished,finishRank:b.finishRank,lat:b.position?b.lat:b.lastPosition?.lat??null,lon:b.position?b.lon:b.lastPosition?.lon??null,positionAsOf:new Date(b.lastPosition?.time??b.time).toISOString(),speed:Number.isFinite(b.speed)?b.speed/1.852:null,course:b.course}))}));}catch(_){}notify();
    }speakLatest();
   }).catch(()=>{}).finally(()=>{clearTimeout(deadline);if(newsRequest===ctl){newsRequest=null;if(!fitted&&(official.size||rows.size||!request))fit();watchNews();}});
  }
@@ -189,7 +193,7 @@
   const archived=officialFleet(archivedSydneyResults,selectedId);
   if(archived)for(const [key,b] of archived)if(!official.has(key))official.set(key,b);
   try{const data=JSON.parse(root.localStorage.getItem('cheersboat-race-official:'+selectedId)||'null'),records=officialFleet(data,selectedId);
-   if(records){for(const [key,b] of records){const old=official.get(key);if(!old||!old.finished||b.finished||b.retired)official.set(key,b);}latestNews=data;}
+   if(records){for(const [key,b] of records){const old=official.get(key);if(!old||!old.finished||b.finished||b.retired)official.set(key,b);else if(b.position&&b.time<=old.resultTime&&(!old.lastPosition||b.time>old.lastPosition.time))old.lastPosition={lat:b.lat,lon:b.lon,time:b.time};}latestNews=data;}
   }catch(_){}
  }
  function finishPoint(){const [lon,lat]=course.at(-1);return {lat,lon};}
@@ -214,7 +218,14 @@
   const byKey=new Map(entries.map(r=>[normalize(r.name),r]));
   for(const b of official.values()){
    const previous=byKey.get(b.key),history=officialHistory.get(b.key)||[],fresh=now-b.time<=3*day;
-   if(b.retired||b.finished){if(previous)byKey.delete(b.key);continue;}
+   if(b.retired){if(previous)byKey.delete(b.key);continue;}
+   if(b.finished){
+    let last=b.lastPosition;
+    if(previous?.raceDated&&Number.isFinite(previous.time)&&previous.time>=courseStart&&previous.time<=b.resultTime&&Number.isFinite(previous.lat)&&Number.isFinite(previous.lon)&&(!last||previous.time>last.time))last={lat:previous.lat,lon:previous.lon,time:previous.time};
+    if(last){const id=previous?.mmsi||byName.get(b.key)?.id||'race-'+b.key;byKey.set(b.key,{...previous,...last,mmsi:id,name:b.name,course:null,heading:null,speed:null,previous:null,raceSailboat:true,raceDated:true,raceArchived:true,raceVisible:true,raceOpacity:.68,officialRank:b.finishRank});}
+    else if(previous)byKey.delete(b.key);
+    continue;
+   }
    if(!fresh)continue;
    if(b.position&&(!previous||!previous.raceDated||!previous.raceVisible||previous.time<b.time)){
     const id=previous?.mmsi||byName.get(b.key)?.id||'race-'+b.key;
@@ -278,7 +289,7 @@
  // Frame the fleet around its geographic midpoint, with the head favoured slightly.
  function fit(){
   if(!opened||newsRequest&&!official.size)return false;
-  let visible=materialize().filter(r=>r.raceVisible&&raceProgress(r));
+  let visible=materialize().filter(r=>r.raceVisible&&!r.raceArchived&&raceProgress(r));
   const arrivedCount=finishers().length;
   if(arrivedCount)visible=visible.filter(r=>r.raceDated&&Date.now()-r.time<=6*3600000);
   const head=headOfRace(visible),fallback=Date.now()>=courseStart?finishPoint():{lat:course[0][1],lon:course[0][0]};

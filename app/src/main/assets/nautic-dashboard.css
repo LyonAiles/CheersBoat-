@@ -1259,10 +1259,8 @@ html.nautic-flight-priority #mapWrap :is(.maplibregl-marker,.maplibregl-popup,.m
 }
 
 /* Temporary main-map postcard trial. */
-#postcardLiveTest{position:absolute;z-index:5;left:3px;top:50%;transform:translateY(-50%);width:clamp(44px,32%,64px);height:44px;padding:8px;border-radius:12px;background:transparent;color:#def6ff;font-size:18px;border:1px solid #8cc0d180;touch-action:manipulation}
-#app .left>#logCard h3:has(#postcardLiveTest){padding-left:clamp(44px,32%,64px);box-sizing:border-box;width:100%}
 #postcardLivePanel{position:absolute;z-index:474;left:8px;top:calc(var(--sondeur-toolbar-height,36px) + 10px);max-width:calc(100% - 88px);padding:9px;display:grid;gap:6px;color:white;background:#123d50ed;border-radius:10px;font-size:12px}
-#postcardLivePanel[hidden],#postcardLiveTest[hidden],#postcardLivePanel [hidden]{display:none!important}
+#postcardLivePanel[hidden],#postcardLivePanel [hidden]{display:none!important}
 #postcardLivePanel img{max-width:100%;max-height:42vh;object-fit:contain}
 #postcardLivePanel button{min-height:36px;margin:2px;color:white;background:#24637b;border:1px solid #87b9ca;border-radius:7px;padding:4px 8px}
 
@@ -1304,7 +1302,9 @@ html.nautic-flight-priority.nautic-orbit-visible #mapWrap .maplibregl-marker.nau
 #mapWrap #nauticSceneMaster[aria-pressed=true]{color:#d9ffe9!important;background:#26767e!important;border-color:#96ebcd!important}
 
 /* Satellite uses the real imagery rather than the translucent seabed filter. */
-#app.nautic-bg-seabed #nauticVectorMap.nautic-satellite-chart .maplibregl-canvas{opacity:1;filter:none}
+#app.nautic-bg-seabed #nauticVectorMap.nautic-satellite-chart .maplibregl-canvas{opacity:1}
+#app.nautic-bg-seabed #nauticVectorMap.nautic-satellite-chart:not(.nautic-water-only) .maplibregl-canvas{filter:none}
+#app.nautic-bg-seabed #nauticVectorMap.nautic-satellite-chart.nautic-water-only .maplibregl-canvas{filter:url(#nauticWaterColorKey)}
 #nauticSatelliteControls{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding-top:5px;border-top:1px solid #78afc2}
 #nauticSatelliteControls[hidden]{display:none!important}
 #nauticSatelliteControls>strong,#nauticSatelliteReset{grid-column:1/-1;font-size:11px}
@@ -1448,10 +1448,8 @@ html.nautic-startup #mapWrap.sondeur-deployed > #nauticStartupIntro{display:none
  #app .left>#fuelCard .fuelbar{height:3px!important}
  #app .left>#fuelCard .fuelrow{flex-direction:row;align-items:center;gap:2px;font-size:9px!important;line-height:1!important;white-space:nowrap;margin:0!important}
  #app .left>#fuelCard p{font-size:8px!important;line-height:1.04!important;letter-spacing:-.3px!important}
- #app .left>#logCard h3:has(#postcardLiveTest:not([hidden])){padding-left:clamp(36px,37%,52px)!important;gap:0!important}
  #app .left>#logCard .dashboard-log-caption{font-size:9px!important;line-height:1!important}
  #app .left>#logCard .dashboard-symbol-icon{font-size:20px!important}
- #app .left>#logCard #postcardLiveTest{width:clamp(34px,36%,46px);height:min(44px,90%);min-height:0;min-width:0}
 }
 @media(orientation:portrait) and (min-width:720px){
  #app{--nautic-upper-height:clamp(64px,12vw,100px)}
@@ -1484,6 +1482,7 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
  min-width:100vw!important;min-height:100dvh!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;
 }
 #dialog.nautic-logbook-layout #dialogContent{z-index:102}
+#dialog.nautic-logbook-layout .logbook-cabin-image{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;z-index:0;pointer-events:none;user-select:none;filter:none;opacity:1}
 #dialog.nautic-logbook-layout .logbook-stage{inset:0;pointer-events:none}
 #dialog.nautic-logbook-layout .logbook-stage.logbook-interacting{pointer-events:auto}
 #dialog.nautic-logbook-layout .logbook-object{width:calc(min(23vw,17dvh) * var(--logbook-scale,1));pointer-events:auto}
@@ -1515,3 +1514,43 @@ html #dialog.nautic-logbook-layout,html.nautic-screen-insets #dialog.nautic-logb
 #dialog.nautic-logbook-layout .logbook-book-hidden{visibility:hidden!important;pointer-events:none!important}
 #dialog.nautic-logbook-layout .logbook-clasp{position:absolute;right:-2.7%;top:46%;width:10%;height:13%;min-height:0;padding:0;border:1px solid #6d4d32;border-radius:4px 35% 35% 4px;box-shadow:2px 3px 4px #26180b88,inset 0 0 0 2px #a67c4d55;background:linear-gradient(130deg,#6e422b,#3e281b 50%,#775339);cursor:pointer}
 #dialog.nautic-logbook-layout .logbook-clasp::after{content:'';position:absolute;right:17%;top:29%;height:42%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 25%,#f0d7a1,#a37a3f 45%,#634322 80%);box-shadow:0 1px 3px #24170c}
+
+/* Preserve the cabin's paper and ink style for the actual postcard archive and composer. */
+#dialog.nautic-logbook-layout .logbook-postcards button,#dialog.nautic-logbook-layout .logbook-postcards input,#dialog.nautic-logbook-layout .logbook-postcards select,#dialog.nautic-logbook-layout .logbook-postcards textarea{
+ background:#f3e5c398!important;color:#50351d!important;border:1px solid #9a794b!important;font-family:Georgia,'Times New Roman',serif!important;box-shadow:inset 0 0 9px #8a643222;border-radius:4px;
+}
+#dialog.nautic-logbook-layout .logbook-postcards .postcard-video-row{background:#e8d1a5b0!important;color:#51351c!important;border-color:#a08151b0!important}
+#dialog.nautic-logbook-layout .logbook-postcards .postcard-settings{color:inherit;background:transparent}
+
+/* An imprecise received GPS fix remains visible without presenting a precise hull. */
+#mapWrap #mapBoat[data-uncertain="true"]{width:26px;height:26px;border:2px dashed #ffe3a1;border-radius:50%;background:#213d5075;box-shadow:0 0 0 3px #ffe3a138}
+#mapWrap #mapBoat[data-uncertain="true"]::before{content:'≈';display:grid;place-items:center;position:absolute;inset:0;color:#ffe3a1;font:700 18px/1 system-ui}
+#mapWrap #mapBoat[data-uncertain="true"] #mapBoatFallback{display:none!important}
+
+#mapWrap .nautic-race-finish-fleet{display:flex;align-items:flex-end;justify-content:center;gap:3px;margin:1px auto -3px;pointer-events:none}
+#mapWrap .nautic-race-finish-fleet img{width:clamp(23px,6vw,43px);height:clamp(23px,6vw,43px);object-fit:contain;filter:drop-shadow(0 1px 2px #092235)}
+
+#mapWrap .nautic-race-finish-caption{display:block;color:#b8d5dc;font-size:9px;text-align:center;margin-top:3px}
+
+/* A full-screen historical volume, using the supplied leather and paper.
+   The cover stays fixed while the contents slide horizontally. */
+#dialog.nautic-logbook-layout.logbook-history-open::after{opacity:0}
+#dialog.nautic-logbook-layout.logbook-history-open .logbook-object,
+#dialog.nautic-logbook-layout.logbook-history-open .dialogTop{visibility:hidden!important}
+#dialog.nautic-logbook-layout .logbook-history-book{
+ position:absolute;inset:0;width:100%;height:100%;display:block;padding:0;gap:0;box-shadow:none;filter:none;border:0;border-radius:0;overflow:hidden;
+ background:#352319 url('journal-history.webp') center/100% 100% no-repeat;
+ font-size:clamp(12px,3.55vw,19px);touch-action:pan-y;outline:none;
+}
+#dialog.nautic-logbook-layout .logbook-spread{
+ position:absolute;inset:7.8% 8.5% 7.5%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10%;touch-action:pan-y;
+}
+#dialog.nautic-logbook-layout .logbook-history-book .logbook-book-page{padding:0 1%;touch-action:pan-y;overscroll-behavior:contain}
+#dialog.nautic-logbook-layout .logbook-history-book .logbook-line{border-bottom:0}
+#dialog.nautic-logbook-layout .logbook-history-book .logbook-handwriting{touch-action:pan-y;line-height:1.55!important}
+#dialog.nautic-logbook-layout .logbook-history-book .logbook-page-drag{user-select:none;-webkit-user-select:none}
+#dialog.nautic-logbook-layout .logbook-history-book .logbook-clasp{
+ position:absolute;top:0;right:0;width:11%;height:8.5%;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;z-index:2;
+}
+#dialog.nautic-logbook-layout .logbook-history-book .logbook-clasp::after{content:none}
+@media(orientation:landscape){#dialog.nautic-logbook-layout .logbook-history-book{font-size:clamp(12px,3.4vh,18px)}}

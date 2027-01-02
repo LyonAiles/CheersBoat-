@@ -4,7 +4,8 @@
  const RGB=[139,187,233],KEY='#8bbbe9',SETTING='nautic-map-water-transparency',LEGACY='nautic-map-water-only',NS='http://www.w3.org/2000/svg';
  const groups={water:{rgb:RGB,key:KEY,setting:SETTING},green:{rgb:[197,220,174],key:'#c5dcae',setting:'nautic-map-green-transparency'},light:{rgb:[246,241,225],key:'#f6f1e1',setting:'nautic-map-light-transparency'}};
  const tableFor=(value,tolerance=1)=>Array.from({length:256},(_,i)=>Math.abs(i-value)<=tolerance?'1':'0').join(' ');
- const shadedWater=alpha=>RGB.map((v,i)=>Math.round(v*(1-alpha)+[6,21,44][i]*alpha));
+ const shadedGroup=(rgb,alpha)=>rgb.map((v,i)=>Math.round(v*(1-alpha)+[6,21,44][i]*alpha));
+ const shadedWater=alpha=>shadedGroup(RGB,alpha);
  function isWater(l){
   if(!l)return false;
   // Explicit local ocean/lake/river geometry is water even on a world overlay.
@@ -27,9 +28,16 @@
  }
  function groupFor(l){
   if(isWater(l))return 'water';
-  if(!l||/^nautic[-_]/i.test(l.id||''))return null;
+  if(!l)return null;
+  if(l.metadata?.['nautic:light']===true&&l.type==='fill')return 'light';
+  if(/^nautic[-_]/i.test(l.id||''))return null;
   const background=l.type==='background',land=l.type==='fill'&&['landcover','landuse','park'].includes(l['source-layer']);
   if(!background&&!land||l.paint?.[background?'background-pattern':'fill-pattern'])return null;
+  // Semantic land classes survive daytime, dark palettes and imagery. Never
+  // classify the colour of roads, hulls, labels or arbitrary photo pixels.
+  const semantic=(l.id+' '+(l['source-layer']||'')+' '+JSON.stringify(l.filter||[])).toLowerCase();
+  if(land&&/forest|wood|grass|meadow|park|garden|scrub|heath|orchard|vineyard|farmland|vegetation|wetland/.test(semantic))return 'green';
+  if(background||land&&/residential|industrial|commercial|retail|urban|sand|bare[_ -]?rock|quarry|cemetery/.test(semantic))return 'light';
   const c=parseColor(l.paint?.[background?'background-color':'fill-color']);if(!c)return null;
   const [r,g,b]=c;
   if(!background&&g>=r+3&&g>=b+4&&g>=80)return 'green';
@@ -81,9 +89,9 @@
  const doc=root.document;if(!doc)return;
  const clampPercent=value=>Math.max(0,Math.min(100,Math.round(Number(value)||0)));
  const getTransparency=(kind='water')=>{if(!groups[kind])return 0;const v=root.localStorage.getItem(groups[kind].setting);return v===null?(kind==='water'?(root.localStorage.getItem(LEGACY)==='true'?50:60):0):clampPercent(v);};
- let attached=null,host=null,saved=[],filter=null,matrices={},changing=false,solarAlpha=0,shadowMatrix=null,shadowChannels=[],overview=false;
+ let attached=null,host=null,saved=[],filter=null,matrices={},changing=false,solarAlpha=0,shadowMatrices={},shadowChannels={},overview=false;
  let paletteId=null,originalLayers=[],colorRows=[],customLayers=new Set(),customApplied=new Map(),imageMode=false,waterWasActive=false;
- const imageLayer=l=>l.id==='nautic-raster-chart'||l.id==='nautic-satellite';
+ const imageLayer=l=>['nautic-raster-chart','nautic-satellite','nautic-satellite-ign'].includes(l.id);
  const storageKey=id=>'nautic-map-palette-colors-'+id;
  function defaults(id){return id==='dark'?{'#0c0c0c':30}:{};}
  function values(id=paletteId){try{return {...defaults(id),...(JSON.parse(root.localStorage.getItem(storageKey(id))||'{}')||{})};}catch(_){return defaults(id);}}
@@ -108,7 +116,7 @@
  function makeFilter(){
   if(!filter){const svg=make('svg',{width:0,height:0,'aria-hidden':'true'},doc.body);Object.assign(svg.style,{position:'absolute',width:'0',height:'0',pointerEvents:'none'});
    filter=make('filter',{id:'nauticWaterColorKey',x:'0%',y:'0%',width:'100%',height:'100%','color-interpolation-filters':'sRGB'},make('defs',{},svg));}
-  filter.replaceChildren();matrices={};shadowMatrix=null;shadowChannels=[];let input='SourceGraphic';
+  filter.replaceChildren();matrices={};shadowMatrices={};shadowChannels={};let input='SourceGraphic';
   for(const [kind,g]of Object.entries(groups)){
    if(!saved.some(s=>s.kind===kind))continue;
    const transfer=make('feComponentTransfer',{in:'SourceGraphic',result:kind+'Channels'},filter);
@@ -118,11 +126,12 @@
   }
   // The globe's night veil is composited on the canvas before the colour key.
   // Match that reserved shade too, without selecting ordinary dark land.
-  if(saved.some(s=>s.kind==='water')&&solarAlpha>.015){
-   const transfer=make('feComponentTransfer',{in:'SourceGraphic',result:'waterNightChannels'},filter);
-   shadowChannels=['R','G','B'].map((channel,i)=>make('feFunc'+channel,{type:'discrete',tableValues:tableFor(shadedWater(solarAlpha)[i],3)},transfer));
-   shadowMatrix=make('feColorMatrix',{in:'waterNightChannels',type:'matrix',values:alphaValues(1-getTransparency('water')/100),result:'waterNightMask'},filter);
-   make('feComposite',{in:input,in2:'waterNightMask',operator:'out',result:'waterNightRemainder'},filter);
+  if(solarAlpha>.015)for(const [kind,g]of Object.entries(groups)){
+   if(!saved.some(s=>s.kind===kind))continue;
+   const transfer=make('feComponentTransfer',{in:'SourceGraphic',result:kind+'NightChannels'},filter);
+   shadowChannels[kind]=['R','G','B'].map((channel,i)=>make('feFunc'+channel,{type:'discrete',tableValues:tableFor(shadedGroup(g.rgb,solarAlpha)[i],3)},transfer));
+   shadowMatrices[kind]=make('feColorMatrix',{in:kind+'NightChannels',type:'matrix',values:alphaValues(1-getTransparency(kind)/100),result:kind+'NightMask'},filter);
+   make('feComposite',{in:input,in2:kind+'NightMask',operator:'out',result:kind+'NightRemainder'},filter);input=kind+'NightRemainder';
   }
   host?.classList.toggle('nautic-water-only',saved.length>0);
   const waterActive=saved.some(s=>s.kind==='water');
@@ -138,20 +147,22 @@
   changing=true;
   try{
    for(const k of kinds){
-    if(!getTransparency(k)||saved.some(s=>s.kind===k)||imageMode&&k!=='water')continue;
-    const layers=attached.getStyle()?.layers||[],rasterIndex=imageMode?layers.findIndex(imageLayer):-1;
-    const anchor=rasterIndex>=0?layers[rasterIndex+1]?.id:undefined;
+    if(!getTransparency(k)||saved.some(s=>s.kind===k))continue;
+    const layers=attached.getStyle()?.layers||[],rasterIndex=imageMode?layers.reduce((last,l,i)=>imageLayer(l)?i:last,-1):-1;
+    const priority={light:0,green:1,water:2},maskPrefix='nautic-'+k+'-image-mask-';
+    const afterImage=rasterIndex>=0?layers.slice(rasterIndex+1):[];
+    const anchor=afterImage.find(l=>{const match=l.id.match(/^nautic-(light|green|water)-image-mask-/);return !match||priority[match[1]]>priority[k];})?.id;
     for(const l of layers.filter(l=>(k==='water'||!customLayers.has(l.id))&&groupFor(l)===k)){
      // Raster imagery provides no water class. Reuse the underlying vector
      // geometries, over the image but below seamarks and navigation labels.
      // No extra tile source, colour guessing or photographic land masking.
      if(imageMode&&(l.type==='background'||!l.source||l.id.startsWith('nautic-world-')||l.layout?.visibility==='none'))continue;
      if(imageMode&&layers.indexOf(l)<rasterIndex){
-      const clone=JSON.parse(JSON.stringify(l));clone.id='nautic-water-image-mask-'+l.id;
+      const clone=JSON.parse(JSON.stringify(l));clone.id=maskPrefix+l.id;
       delete clone.metadata;
-      clone.paint={...clone.paint,[l.type+'-color']:KEY,[l.type+'-opacity']:1};
+      clone.paint={...clone.paint,[l.type+'-color']:groups[k].key,[l.type+'-opacity']:1};
       delete clone.paint[l.type+'-pattern'];delete clone.paint['line-gradient'];
-      if(l.type==='fill')clone.paint['fill-outline-color']=KEY;
+      if(l.type==='fill')clone.paint['fill-outline-color']=groups[k].key;
       attached.addLayer(clone,anchor);saved.push({kind:k,id:clone.id,maskLayer:true});continue;
      }
      const colorProp=l.type+'-color',opacityProp=l.type+'-opacity',extras=[];
@@ -176,16 +187,16 @@
   // never overwrite the reserved water key while the slider is active.
   updateWaterPaint(map,id,prop,value){
    if(map!==attached)return false;
-   const layer=originalLayers.find(l=>l.id===id);if(!isWater(layer)||prop!==layer.type+'-color')return false;
+   const layer=originalLayers.find(l=>l.id===id);if(!groupFor(layer)||prop!==layer.type+'-color')return false;
    layer.paint[prop]=value;
-   const entry=saved.find(item=>item.kind==='water'&&item.id===id&&item.colorProp===prop);
+   const entry=saved.find(item=>item.id===id&&item.colorProp===prop);
    if(!entry)return false;entry.color=value;return true;
   },
   // Retain an explicit isolation control for tests; normal camera movement
   // never invokes it, so the common water slider remains active.
   setOverview(value){value=!!value;if(!attached||overview===value)return;overview=value;if(value){if(saved.length)restore();restoreCustom();}else{repaintColors();apply();}},
-  setSolarShadow(alpha){const next=Math.round(Math.max(0,Math.min(.9,Number(alpha)||0))*100)/100;if(next===solarAlpha)return;const had=solarAlpha>.015;solarAlpha=next;if(!saved.some(s=>s.kind==='water'))return;if(had!==(next>.015)){makeFilter();return;}if(shadowChannels.length)shadowChannels.forEach((el,i)=>el.setAttribute('tableValues',tableFor(shadedWater(next)[i],3)));},
-  setTransparency(value,kind='water'){if(!groups[kind])return false;const percent=clampPercent(value);root.localStorage.setItem(groups[kind].setting,String(percent));if(!percent){if(saved.some(s=>s.kind===kind))restore(kind);return false;}if(!matrices[kind])return apply(kind);matrices[kind].setAttribute('values',alphaValues(1-percent/100));if(kind==='water')shadowMatrix?.setAttribute('values',alphaValues(1-percent/100));return true;},
+  setSolarShadow(alpha){const next=Math.round(Math.max(0,Math.min(.9,Number(alpha)||0))*100)/100;if(next===solarAlpha)return;const had=solarAlpha>.015;solarAlpha=next;if(!saved.length)return;if(had!==(next>.015)){makeFilter();return;}for(const [kind,channels]of Object.entries(shadowChannels))channels.forEach((el,i)=>el.setAttribute('tableValues',tableFor(shadedGroup(groups[kind].rgb,next)[i],3)));},
+  setTransparency(value,kind='water'){if(!groups[kind])return false;const percent=clampPercent(value);root.localStorage.setItem(groups[kind].setting,String(percent));if(!percent){if(saved.some(s=>s.kind===kind))restore(kind);return false;}if(!matrices[kind])return apply(kind);matrices[kind].setAttribute('values',alphaValues(1-percent/100));shadowMatrices[kind]?.setAttribute('values',alphaValues(1-percent/100));return true;},
   isOverview:()=>attached?overview:null,
   active:()=>saved.length>0
  };
