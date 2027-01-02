@@ -144,6 +144,8 @@
   if(!flags||!brand)return;
   if(doc.documentElement.classList.contains('nautic-flags-above')){
    if(flags.parentElement!==app)app.append(flags);
+  }else if(root.NauticAdaptiveLayout){
+   const header=brand.closest('header');if(header&&flags.parentElement!==header)header.append(flags);
   }else if(flags.parentElement!==brand){
    const italic=brand.querySelector('i');if(italic)italic.after(flags);else brand.prepend(flags);
   }

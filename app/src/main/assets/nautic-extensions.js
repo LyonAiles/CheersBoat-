@@ -190,10 +190,13 @@ function positionRaceReturn(){
  if(raceReturnFrame)return;
  raceReturnFrame=requestAnimationFrame(()=>{
   raceReturnFrame=0;const b=recenter.getBoundingClientRect(),w=mapWrap.getBoundingClientRect();
-  const visible=!window.nauticStartupChartHidden&&!window.nauticStartupPending&&!mapWrap.classList.contains('nautic-no-chart')&&b.width>0&&b.height>0&&b.bottom+38<=w.bottom&&getComputedStyle(recenter).visibility!=='hidden';
+  const adaptive=document.getElementById('app')?.classList.contains('nautic-adaptive-layout');
+  const visible=!window.nauticStartupChartHidden&&!window.nauticStartupPending&&!mapWrap.classList.contains('nautic-no-chart')&&b.width>0&&b.height>0&&(adaptive?b.bottom<=w.bottom+1:b.bottom+38<=w.bottom)&&getComputedStyle(recenter).visibility!=='hidden';
   if(!visible){raceReturn.hidden=true;return;}
-  raceReturn.style.left=Math.round(b.left-w.left-mapWrap.clientLeft+(b.width-32)/2)+'px';
-  raceReturn.style.top=Math.round(b.bottom-w.top-mapWrap.clientTop+6)+'px';
+  if(!adaptive){
+   raceReturn.style.left=Math.round(b.left-w.left-mapWrap.clientLeft+(b.width-32)/2)+'px';
+   raceReturn.style.top=Math.round(b.bottom-w.top-mapWrap.clientTop+6)+'px';
+  }
   raceReturn.hidden=false;
  });
 }
@@ -845,9 +848,9 @@ function applyAppearance(){
  if(a.buttons==='square')app.classList.add('nautic-btn-flat');
  if(a.buttons==='round')app.classList.add('nautic-btn-round');
  if(a.buttons==='outline')app.classList.add('nautic-btn-outline');
- if(a.layout==='manoeuvres')app.classList.add('nautic-layout-manoeuvres');
- if(a.layout==='custom')app.classList.add('nautic-layout-custom');
- if(Array.isArray(a.order)&&a.order.length){
+ if(!window.NauticAdaptiveLayout&&a.layout==='manoeuvres')app.classList.add('nautic-layout-manoeuvres');
+ if(!window.NauticAdaptiveLayout&&a.layout==='custom')app.classList.add('nautic-layout-custom');
+ if(!window.NauticAdaptiveLayout&&Array.isArray(a.order)&&a.order.length){
   for(const id of a.order){const el=get(id);if(el&&el.parentElement)el.parentElement.appendChild(el)}
  }
  window.nauticArrangeDashboard?.();
@@ -1161,6 +1164,7 @@ function settingsDialog(sounderSection=false){
   get(id).onchange=()=>persist();
  }
  for(const [id,key] of [['settingWaterTimer','waterTimer'],['settingChartLinked','chartLinked']])get(id).onchange=e=>{state.appearance[key]=e.target.checked;window.nauticWater?.configure(state.appearance);persist();};
+ if(window.NauticAdaptiveLayout){for(const id of ['settingButtonGap','settingCentralHeight','settingScale']){get(id).disabled=true;get(id+'Value').textContent=window.NauticCatalog?.uiText('Automatique')||'Automatique';get(id).title='Mise en page automatique';}get('settingLayout').disabled=true;get('settingArrange').disabled=true;}
  get('settingButtonGap').oninput=e=>{state.appearance.buttonGap=Number(e.target.value);get('settingButtonGapValue').textContent=e.target.value+' px';applyAppearance();};
  get('settingButtonGap').onchange=()=>persist();
  get('settingCentralHeight').oninput=e=>{

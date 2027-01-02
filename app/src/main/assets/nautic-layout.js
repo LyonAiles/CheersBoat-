@@ -25,6 +25,7 @@
  }
  function apply(value,buttonGap){
   const p=calculate(value,buttonGap),app=root.document?.getElementById('app');if(!app)return p;
+  if(root.NauticAdaptiveLayout){root.NauticAdaptiveLayout.schedule();return p;}
   app.classList.toggle('nautic-central-expanded',p.level>0);
   app.style.setProperty('--nautic-central-gap',p.gap+'px');
   for(const name of ['singleBase','doubleBase','lowerBase','single','double','lower']){

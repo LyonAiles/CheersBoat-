@@ -1,0 +1,151 @@
+/* One geometry policy for the dashboard. The legacy appearance rules remain
+   for dialogs and compatibility, but never allocate these tracks. */
+html #app.nautic-adaptive-layout{
+ box-sizing:border-box!important;width:100%!important;height:100dvh!important;
+ padding:calc(2px + var(--nautic-safe-top,0px)) calc(2px + var(--nautic-safe-right,0px)) calc(2px + var(--nautic-safe-bottom,0px)) calc(2px + var(--nautic-safe-left,0px))!important;
+ grid-template-columns:minmax(0,1fr)!important;grid-template-rows:var(--adaptive-header) minmax(0,1fr)!important;
+ gap:var(--adaptive-gap)!important;overflow:hidden!important;
+}
+html #app.nautic-adaptive-layout>footer{display:none!important}
+html #app.nautic-adaptive-layout header{
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto var(--adaptive-clock) auto!important;
+ grid-template-areas:"brand flags clock controls";grid-template-rows:minmax(0,1fr);
+ align-items:center!important;align-content:stretch!important;gap:2px!important;
+ height:100%!important;min-height:0!important;padding:2px 4px!important;margin:0!important;position:relative!important;overflow:hidden!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-header="double"] header{
+ grid-template-columns:minmax(0,1fr) var(--adaptive-clock) auto!important;
+ grid-template-rows:minmax(0,1fr) 24px;grid-template-areas:"brand clock controls" "flags flags flags";
+}
+html #app.nautic-adaptive-layout header .brand{
+ grid-area:brand!important;display:grid!important;grid-template-columns:14px minmax(0,1fr)!important;grid-template-rows:auto auto!important;
+ align-items:center!important;align-content:center!important;gap:1px 3px!important;
+ width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:0!important;overflow:hidden!important;
+}
+html #app.nautic-adaptive-layout header .brand #nauticAnchor{grid-row:1;grid-column:1;font-size:13px!important}
+html #app.nautic-adaptive-layout header .brand i{grid-row:1;grid-column:2;min-width:0;font-size:clamp(11px,3.8vw,16px)!important;line-height:1!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html #app.nautic-adaptive-layout header .brand #nauticVersion{
+ position:static!important;grid-row:2;grid-column:1 / 3;white-space:nowrap;line-height:9px!important;font-size:8px!important;margin:0!important;
+}
+html #app.nautic-adaptive-layout header .brand .nautic-resource-monitor{
+ position:static!important;grid-column:1 / 3!important;grid-row:3!important;inset:auto!important;margin:0!important;width:100%!important;max-width:100%!important;min-width:0!important;
+}
+html #app.nautic-adaptive-layout header .brand .nautic-resource-bar{margin:0!important}
+html #app.nautic-adaptive-layout header .brand .nautic-resource-warning{font-size:7px!important;height:8px!important;line-height:8px!important;overflow:hidden}
+html #app.nautic-adaptive-layout header>#nauticLanguageFlags{
+ grid-area:flags!important;position:static!important;inset:auto!important;display:flex!important;align-items:center;justify-content:flex-start;gap:2px!important;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;
+}
+html #app.nautic-adaptive-layout header>#nauticLanguageFlags button{width:26px!important;height:22px!important;min-width:26px!important;min-height:22px!important;font-size:15px!important}
+html #app.nautic-adaptive-layout header>#clock{
+ grid-area:clock!important;position:static!important;inset:auto!important;transform:none!important;box-sizing:border-box!important;
+ width:100%!important;max-width:100%!important;min-width:0!important;height:30px!important;min-height:30px!important;
+ margin:0!important;padding:1px 2px!important;font-size:clamp(15px,4.9vw,23px)!important;line-height:23px!important;letter-spacing:0!important;pointer-events:auto!important;
+}
+html #app.nautic-adaptive-layout header #nauticHeaderControls{
+ grid-area:controls!important;position:static!important;inset:auto!important;transform:none!important;
+ display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:var(--adaptive-gap)!important;height:auto!important;width:max-content!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important;
+}
+html #app.nautic-adaptive-layout header #nauticHeaderControls button{
+ box-sizing:border-box!important;flex:0 0 var(--adaptive-header-button)!important;
+ width:var(--adaptive-header-button)!important;min-width:var(--adaptive-header-button)!important;max-width:var(--adaptive-header-button)!important;
+ height:28px!important;min-height:28px!important;max-height:28px!important;margin:0!important;padding:1px!important;font-size:18px!important;
+}
+html #app.nautic-adaptive-layout header #connection{display:none!important}
+html #app.nautic-adaptive-layout .layout{
+ display:grid!important;gap:var(--adaptive-gap)!important;min-width:0!important;min-height:0!important;align-content:stretch!important;align-items:stretch!important;overflow:hidden!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-mode="stack"] .layout{
+ grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"upper" "navigation" "lower" "instruments" "cameras"!important;
+ grid-template-rows:var(--adaptive-upper) minmax(0,1fr) var(--adaptive-lower) var(--adaptive-instruments) var(--adaptive-cameras)!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-mode="side"] .layout{
+ grid-template-columns:var(--adaptive-left) minmax(0,1fr) var(--adaptive-right)!important;
+ grid-template-areas:"upper navigation cameras" "upper lower cameras" "upper instruments cameras"!important;
+ grid-template-rows:minmax(0,1fr) var(--adaptive-lower) var(--adaptive-instruments)!important;
+}
+html #app.nautic-adaptive-layout .center{display:contents!important}
+html #app.nautic-adaptive-layout .left{
+ grid-area:upper!important;display:grid!important;grid-template-columns:repeat(var(--adaptive-upper-cols),minmax(0,1fr))!important;
+ grid-template-rows:repeat(var(--adaptive-upper-rows),minmax(0,1fr))!important;
+ align-items:stretch!important;align-content:stretch!important;gap:var(--adaptive-gap)!important;height:100%!important;min-height:0!important;min-width:0!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-upper="scroll"] .left{grid-template-columns:repeat(6,minmax(75px,1fr))!important;overflow-x:auto!important;scrollbar-width:none}
+html #app.nautic-adaptive-layout .left>.card{max-height:none!important;min-height:0!important;min-width:0!important;height:100%!important;align-self:stretch!important;overflow:hidden!important;padding:2px!important}
+html #app.nautic-adaptive-layout .left>.dashboard-symbol .dashboard-symbol-icon{font-size:clamp(20px,5.5vw,32px)!important;line-height:1!important}
+html #app.nautic-adaptive-layout .left>#fuelCard{padding:2px 3px!important;gap:0!important}
+html #app.nautic-adaptive-layout .left>#fuelCard p{font-size:clamp(8px,2.1vw,11px)!important;line-height:1.04!important;letter-spacing:-.3px!important}
+html #app.nautic-adaptive-layout .left>#fuelCard .fuelrow{font-size:8px!important;line-height:1!important;white-space:nowrap}
+html #app.nautic-adaptive-layout .left>#fuelCard h3{font-size:12px!important;margin:0!important}
+html #app.nautic-adaptive-layout .left>#logCard .dashboard-log-caption{font-size:9px!important;line-height:1!important}
+html #app.nautic-adaptive-layout .left>#logCard .dashboard-symbol-icon{font-size:19px!important}
+html #app.nautic-adaptive-layout #mapWrap{
+ grid-area:navigation!important;height:100%!important;width:100%!important;min-height:0!important;min-width:0!important;align-self:stretch!important;overflow:hidden!important;margin:0!important;
+}
+html #app.nautic-adaptive-layout #nauticMapLowerToolbar{
+ grid-area:lower!important;grid-column:auto;grid-row:auto;height:100%!important;min-height:0!important;width:100%!important;gap:var(--adaptive-gap)!important;
+}
+html #app.nautic-adaptive-layout .gauges{
+ grid-area:instruments!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important;
+ gap:var(--adaptive-gap)!important;height:100%!important;min-height:0!important;align-items:stretch!important;
+}
+html #app.nautic-adaptive-layout .gauges>:is(.gauge,.camCard){width:100%!important;min-width:0!important;height:100%!important;min-height:0!important;overflow:hidden!important}
+html #app.nautic-adaptive-layout #speedCard .gaugeTop{font-size:clamp(14px,29cqh,25px)!important;line-height:1!important}
+html #app.nautic-adaptive-layout #weatherCard{gap:1px!important;padding:2px!important}
+html #app.nautic-adaptive-layout .right{
+ grid-area:cameras!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important;gap:var(--adaptive-gap)!important;height:100%!important;min-height:0!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-mode="side"] .right{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:repeat(3,minmax(0,1fr))!important}
+html #app.nautic-adaptive-layout .camCard h3{padding:2px 3px!important;min-height:14px!important;font-size:10px!important;line-height:1!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html #app.nautic-adaptive-layout #trematageState{padding:2px!important;font-size:9px!important;line-height:1!important}
+/* The two eight-slot bars stay horizontal on every screen. */
+html #app.nautic-adaptive-layout #mapWrap #nauticMapToolbar{padding:1px 2px!important;gap:2px!important;min-height:0!important;height:var(--adaptive-toolbar)!important;box-sizing:border-box!important}
+html #app.nautic-adaptive-layout #mapWrap #nauticMapToolbar .chart-toolbar-button{
+ width:var(--adaptive-toolbar-button)!important;height:var(--adaptive-toolbar-button)!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;aspect-ratio:auto!important;border-radius:6px!important;
+}
+html #app.nautic-adaptive-layout #mapWrap #nauticMapToolbar .chart-toolbar-caption{font-size:clamp(7px,1.8vw,9px)!important}
+html #app.nautic-adaptive-layout #mapWrap #nauticMapToolbar .chart-toolbar-slot{min-width:0;gap:0!important}
+/* Right rail: the two independent recenter controls occupy reserved slots.
+   The engine maintains its own original controls, events and attribution. */
+html #app.nautic-adaptive-layout #mapWrap :is(#mapRecenter,#mapRaceRecenter){
+ width:var(--adaptive-rail-button)!important;height:var(--adaptive-rail-button)!important;min-width:var(--adaptive-rail-button)!important;min-height:var(--adaptive-rail-button)!important;
+ max-width:var(--adaptive-rail-button)!important;max-height:var(--adaptive-rail-button)!important;
+ right:4px!important;left:auto!important;bottom:auto!important;top:calc(var(--adaptive-toolbar) + var(--adaptive-gap))!important;margin:0!important;padding:0!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-rail="vertical"] #mapWrap #mapRaceRecenter{top:calc(var(--adaptive-toolbar) + var(--adaptive-gap) + var(--adaptive-step))!important}
+html #app.nautic-adaptive-layout[data-adaptive-rail="horizontal"] #mapWrap #mapRaceRecenter{right:calc(4px + var(--adaptive-step))!important}
+html #app.nautic-adaptive-layout #mapWrap #nauticVectorMap .maplibregl-ctrl-bottom-right{inset:0!important;pointer-events:none}
+html #app.nautic-adaptive-layout #mapWrap #nauticVectorMap .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib{position:absolute!important;right:4px!important;bottom:4px!important;margin:0!important;max-width:calc(100% - 8px);pointer-events:auto}
+html #app.nautic-adaptive-layout #mapWrap :is(.leaflet-control-zoom,.maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in)){
+ display:grid!important;grid-template-columns:repeat(var(--adaptive-rail-cols),var(--adaptive-rail-button))!important;grid-auto-rows:var(--adaptive-rail-button)!important;
+ gap:var(--adaptive-gap)!important;width:max-content!important;height:auto!important;border:0!important;background:transparent!important;box-shadow:none!important;
+ margin:0 4px 34px 0!important;pointer-events:auto!important;
+}
+html #app.nautic-adaptive-layout #mapWrap #nauticVectorMap .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in){position:absolute!important;right:4px!important;bottom:34px!important;margin:0!important}
+html #app.nautic-adaptive-layout #mapWrap :is(.leaflet-control-zoom,.maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in))>:is(a,button){
+ box-sizing:border-box!important;width:var(--adaptive-rail-button)!important;height:var(--adaptive-rail-button)!important;min-width:var(--adaptive-rail-button)!important;min-height:var(--adaptive-rail-button)!important;max-width:var(--adaptive-rail-button)!important;max-height:var(--adaptive-rail-button)!important;border-radius:8px!important;padding:0!important;margin:0!important;line-height:1!important;
+}
+html #app.nautic-adaptive-layout #mapWrap.nautic-chart-toolbar #nauticMapReadouts{bottom:var(--adaptive-readout-bottom)!important;left:5px!important;max-width:calc(100% - var(--adaptive-rail-button) - 18px)!important;gap:2px!important;max-height:45%;overflow-y:auto;scrollbar-width:none}
+html #app.nautic-adaptive-layout #mapWrap #nauticMapReadouts :is(#mapGps,#aisTrafficStatus,#nauticPkStatus,#nauticTidalStatus,#nauticCoastalTide){font-size:10px!important;line-height:1.18!important;padding:2px 4px!important}
+html #app.nautic-adaptive-layout #mapWrap :is(#mapCameraQuality,#mapCameraAxis,#mapCameraMedallionToggle,#mapCameraCaptureMenu){
+ top:calc(var(--adaptive-toolbar) + var(--adaptive-gap))!important;right:auto!important;bottom:auto!important;
+ width:var(--adaptive-rail-button)!important;min-width:var(--adaptive-rail-button)!important;max-width:var(--adaptive-rail-button)!important;height:var(--adaptive-rail-button)!important;min-height:var(--adaptive-rail-button)!important;padding:0!important;
+}
+html #app.nautic-adaptive-layout #mapWrap #mapCameraQuality{left:4px!important}
+html #app.nautic-adaptive-layout #mapWrap #mapCameraAxis{left:calc(4px + var(--adaptive-step))!important}
+html #app.nautic-adaptive-layout #mapWrap #mapCameraMedallionToggle{left:calc(4px + 2 * var(--adaptive-step))!important}
+html #app.nautic-adaptive-layout #mapWrap #mapCameraCaptureMenu{left:calc(4px + 3 * var(--adaptive-step))!important}
+/* A user may deliberately expose the fourth instrument; fit the visible items
+   into one row rather than creating an implicit, overlapping second row. */
+html #app.nautic-adaptive-layout .gauges{grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important}
+html #app.nautic-adaptive-layout #mapWrap:is(.nautic-no-chart,.sondeur-deployed) :is(.leaflet-control-zoom,.maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in)){display:none!important}
+html #app.nautic-adaptive-layout #mapWrap.nautic-chart-toolbar #nauticMapReadouts{max-height:max(0px,min(45%,calc(100% - var(--adaptive-readout-bottom) - var(--adaptive-toolbar) - var(--adaptive-rail-button) - 8px)))}
+/* Short displays: all eight controls share one bottom rank, with the
+   recenter pair to the left of the engine-owned group. */
+html #app.nautic-adaptive-layout[data-adaptive-rail="combined"] #mapWrap :is(#mapRecenter,#mapRaceRecenter){
+ top:auto!important;bottom:30px!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-rail="combined"] #mapWrap #mapRecenter{right:calc(4px + 7 * var(--adaptive-step))!important}
+html #app.nautic-adaptive-layout[data-adaptive-rail="combined"] #mapWrap #mapRaceRecenter{right:calc(4px + 6 * var(--adaptive-step))!important}
+html #app.nautic-adaptive-layout #mapWrap #nauticVectorMap .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in){bottom:30px!important}
+html #app.nautic-adaptive-layout #mapWrap .leaflet-control-zoom{margin-bottom:30px!important}
+html #app.nautic-adaptive-layout #mapWrap #windWidget{top:clamp(calc(var(--adaptive-toolbar) + 2px),calc(66.6667% + 24px),calc(100% - var(--adaptive-readout-bottom) - 25px))!important;max-width:calc(100% - 2 * var(--adaptive-rail-button) - 12px)!important}
