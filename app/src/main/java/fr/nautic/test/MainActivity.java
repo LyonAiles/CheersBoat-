@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
  private DashboardCameras dashboardCameras;
  private final java.util.concurrent.ExecutorService dashboardCommands=java.util.concurrent.Executors.newSingleThreadExecutor();
  private final java.util.concurrent.atomic.AtomicBoolean trematageBusy=new java.util.concurrent.atomic.AtomicBoolean();
- private boolean dashboardVisible=false,mapManipulating=false;
+ private boolean dashboardVisible=false,mapManipulating=false,dashboardAnimationPriority=false;
  private RaceCommentary raceCommentary;
  private final NauticUpdates updates=new NauticUpdates(this);
  void dashboardClick(String id,boolean held){interactionSound(held?"hold":"click");js(held?"nauticDashboardHold":"nauticDashboardClick",id);}
@@ -109,8 +109,8 @@ public class MainActivity extends Activity {
   boolean above=false;
   androidx.core.view.DisplayCutoutCompat displayCutout=insets.getDisplayCutout();
   java.util.List<android.graphics.Rect> bounds=displayCutout==null?java.util.Collections.emptyList():displayCutout.getBoundingRects();
-  if(top>=height+2*margin&&width>left+right+batteryWidth+Math.round(40*density)){
-   int y=top>=Math.round(34*density)?margin:(top-height)/2,end=width-right-Math.round(40*density);
+  if(width>left+right+batteryWidth+Math.round(40*density)){
+   int y=margin,end=width-right-Math.round(40*density);
    boolean moved;
    do{
     moved=false;
@@ -657,7 +657,7 @@ public class MainActivity extends Activity {
   });}
   @JavascriptInterface public void captureSavFeedback(int number,String key,String description){runOnUiThread(()->beginSavFeedback(number,key,description));}
   @JavascriptInterface public void openNotes(){runOnUiThread(()->{dashboardVisible=false;if(dashboardCameras!=null){dashboardCameras.close();dashboardCameras=null;}notesPad.show(savSelectionActive);});}
-  @JavascriptInterface public void animationPriority(boolean active){runOnUiThread(()->{if(dashboardCameras!=null)dashboardCameras.priorityForAnimation(active);});}
+  @JavascriptInterface public void animationPriority(boolean active){runOnUiThread(()->{dashboardAnimationPriority=active;if(dashboardCameras!=null)dashboardCameras.priorityForAnimation(active);});}
   @JavascriptInterface public void mapInteraction(boolean active){runOnUiThread(()->{mapManipulating=active;if(dashboardCameras!=null)dashboardCameras.pauseForMap(active);});}
   @JavascriptInterface public void tidalWaterways(int request,double lat,double lon,boolean loire){
    if(!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
@@ -841,7 +841,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void commandSound(){interactionSound("click");}
   @JavascriptInterface public void gestureSound(String kind){interactionSound(kind);}
   @JavascriptInterface public void dashboardPreviews(String json){runOnUiThread(()->{
-   if(mapManipulating||!dashboardVisible||(notesPad!=null&&notesPad.isShowing())){OperationLog.deferred(MainActivity.this,json,mapManipulating?"MAP":!dashboardVisible?"PAUSE":"NOTES");return;}if(dashboardCameras==null)dashboardCameras=new DashboardCameras(MainActivity.this,dashboardLayer);dashboardCameras.update(json);
+   if(mapManipulating||!dashboardVisible||(notesPad!=null&&notesPad.isShowing())){OperationLog.deferred(MainActivity.this,json,mapManipulating?"MAP":!dashboardVisible?"PAUSE":"NOTES");return;}if(dashboardCameras==null){dashboardCameras=new DashboardCameras(MainActivity.this,dashboardLayer);dashboardCameras.priorityForAnimation(dashboardAnimationPriority);}dashboardCameras.update(json);
   });}
   @JavascriptInterface public void openRemoteTwin(){runOnUiThread(()->RemoteTwinSettings.open(MainActivity.this));}
   @JavascriptInterface public void previewAlertSound(String sound){CameraAlertSounds.play(MainActivity.this,"42",sound);}

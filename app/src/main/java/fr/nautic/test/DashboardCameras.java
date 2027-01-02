@@ -90,7 +90,7 @@ final class DashboardCameras {
  }
  void resume(){
   suspended=false;
-  mapPaused=false;animationPriority=false;animationPaused=false;
+  mapPaused=false;priorityForAnimation(false);
   retryAt.clear();
   for(Tile tile:tiles.values()){
    tile.garland.setPaused(false);
@@ -107,14 +107,24 @@ final class DashboardCameras {
   for(Tile tile:tiles.values())if(tile.alarm)return false;
   return true;
  }
+ final Map<View,Integer> animationVisibility=new IdentityHashMap<>();
+ void hideAnimationView(View view){if(view!=null){if(!animationVisibility.containsKey(view))animationVisibility.put(view,view.getVisibility());view.setVisibility(View.INVISIBLE);}}
+ void hideAnimationViews(){
+  // Visibility is independent of permission to pause decoders: recordings
+  // and surveillance keep their streams even though the UI disappears.
+  for(Tile tile:tiles.values())hideAnimationView(tile.frame);
+  for(TextView button:new TextView[]{qualityButton,medallionButton,axisButton,captureButton})hideAnimationView(button);
+ }
  void priorityForAnimation(boolean active){
   animationPriority=active;
-  if(active&&animationMayPause()){
-   if(!animationPaused){animationPaused=true;freezeSources();}
-   // The map-only test hides native map previews too, not the surveillance service.
-   for(Tile tile:tiles.values())if(isMapView(tile.id))tile.frame.setVisibility(View.INVISIBLE);
-   for(TextView button:new TextView[]{qualityButton,medallionButton,axisButton,captureButton})if(button!=null)button.setVisibility(View.INVISIBLE);
-  }else if(!active)animationPaused=false;
+  if(active){
+   hideAnimationViews();
+   if(animationMayPause()&&!animationPaused){animationPaused=true;freezeSources();}
+  }else{
+   animationPaused=false;
+   for(Map.Entry<View,Integer> entry:animationVisibility.entrySet())entry.getKey().setVisibility(entry.getKey() instanceof TextView&&!centralReady?View.INVISIBLE:entry.getValue());
+   animationVisibility.clear();
+  }
  }
  void pauseForMap(boolean paused){
   if(mapPaused==paused)return;mapPaused=paused;
@@ -493,7 +503,7 @@ final class DashboardCameras {
    for(int i=0;i<list.length();i++){
     JSONObject item=list.getJSONObject(i);String id=item.getString("id");if(!id.matches("cam[123]Body|trematagePreview|mapCameraPreview|mapCameraPort|mapCameraStarboard"))continue;
     visible.add(id);Tile tile=tiles.get(id);if(tile==null){tile=new Tile(id);tiles.put(id,tile);}
-    FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,(int)(item.getDouble("w")*scale)),Math.max(1,(int)(item.getDouble("h")*scale)));lp.leftMargin=(int)(item.getDouble("x")*scale);lp.topMargin=(int)(item.getDouble("y")*scale);tile.frame.setLayoutParams(lp);tile.frame.setVisibility(View.VISIBLE);tile.applyAlpha();
+    FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,(int)(item.getDouble("w")*scale)),Math.max(1,(int)(item.getDouble("h")*scale)));lp.leftMargin=(int)(item.getDouble("x")*scale);lp.topMargin=(int)(item.getDouble("y")*scale);tile.frame.setLayoutParams(lp);tile.frame.setVisibility(animationPriority?View.INVISIBLE:View.VISIBLE);tile.applyAlpha();
     boolean inMap=isMapView(id);
     if(inMap){tile.applyAlpha();tile.frame.bringToFront();}
     if(!inMap)tile.decorate(item);
@@ -578,7 +588,7 @@ final class DashboardCameras {
    Tile central=tiles.get("mapCameraPreview");
    Source centralSource=central==null?null:central.source;
    centralVideoReady(visible.contains("mapCameraPreview")&&centralSource!=null&&centralSource.rendered&&!centralSource.failed&&now-centralSource.lastFrame<9000);
-  }catch(Exception error){OperationLog.add(activity,46,"LAYOUT_ERR",error.getClass().getSimpleName());}
+  }catch(Exception error){OperationLog.add(activity,46,"LAYOUT_ERR",error.getClass().getSimpleName());}finally{if(animationPriority)hideAnimationViews();}
  }
  private void openCaptureMenu(){
   if(captureButton==null||!captureButton.isShown()||recording.active()||captureWait!=null||playback!=null)return;
@@ -864,7 +874,7 @@ final class DashboardCameras {
   layout.leftMargin=(int)(bounds.optDouble("x")*scale);
   layout.topMargin=(int)(bounds.optDouble("y")*scale);
   button.setLayoutParams(layout);
-  button.setVisibility(centralReady?View.VISIBLE:View.INVISIBLE);
+  button.setVisibility(centralReady&&!animationPriority?View.VISIBLE:View.INVISIBLE);
   button.bringToFront();
   return button;
  }

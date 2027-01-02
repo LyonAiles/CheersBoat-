@@ -524,7 +524,7 @@
  function previews(force=false){
   // Camera surfaces are already hidden by the startup cover. Do not query
   // Android, clone controls or compute layout until the chart is revealed.
-  if(window.nauticStartupCameraPending&&!alertViewPending)return;
+  if((window.nauticStartupCameraPending||window.nauticFlightPriority)&&!alertViewPending)return;
   const sonarSettings=$('sondeurSettings');
   const settingsOpen=sonarSettings&&!sonarSettings.hidden;
   mapCamera.style.visibility=settingsOpen?'hidden':'';

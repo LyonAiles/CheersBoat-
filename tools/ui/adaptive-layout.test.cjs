@@ -18,26 +18,37 @@ for(const [w,h] of screens)for(const flagsAbove of [false,true]){
   if(h>=568)assert.ok(p.mapHeight>=h*.47,'protected chart '+w+'x'+h);
  }
  if(p.railVertical){
-  const homeBottom=p.toolbar+p.gap+p.step+p.railButton;
-  const engineTop=p.mapHeight-22-6*p.railButton-5*p.gap;
-  assert.ok(homeBottom<=engineTop,'vertical rail overlap '+w+'x'+h);
+  const homeBottom=p.toolbar+p.railGap+p.step+p.railButton;
+  const engineTop=p.mapHeight-22-6*p.railButton-5*p.railGap;
+  assert.ok(homeBottom+p.railGap<=engineTop,'vertical rail overlap '+w+'x'+h);
+  assert.ok(p.mapHeight-22-p.railStack-p.railGap-2*p.railButton-p.railGap>=p.toolbar+p.railGap);
  }else{
   assert.ok(p.railCols>=2,'right columns');
-  assert.ok(p.railCols*p.railButton+(p.railCols-1)*p.gap+8<=p.mapWidth);
-  assert.ok(p.railCols*p.railButton+(p.railCols-1)*p.gap+8<=p.mapWidth);
+  assert.ok(p.railCols*p.railButton+(p.railCols-1)*p.railGap+8<=p.mapWidth);
+  assert.ok(p.railCols*p.railButton+(p.railCols-1)*p.railGap+8<=p.mapWidth);
  }
+ assert.ok(p.railGap>=6);
  assert.equal(p.toolbarButton+10,p.toolbar);
  assert.ok(8*p.toolbarButton+7*2+8<=p.mapWidth);
  // Layout independent of an arbitrary appearance slider value.
  assert.deepEqual(p,calculate(w,h,{flagsAbove,helpCount:3,buttonGap:24,centralHeight:100,scale:130}));
 }
-// Actual cutout, not a fictional full-width unsafe strip. 3+3 flags if
-// available; none overlap the notch or native battery rectangle.
-const inset={top:40,left:0,right:0,notchLeft:163,notchRight:197,notchBottom:34,batteryAbove:true,batteryLeft:258,batteryRight:326,batteryTop:3,batteryBottom:17};
-const slots=flagSlots(360,inset);assert.ok(slots);assert.equal(slots.xs.length,6);
-assert.equal(slots.xs.filter(x=>x+slots.size<=inset.notchLeft).length,3);
-for(const x of slots.xs){assert.ok(x+slots.size<=inset.notchLeft||x>=inset.notchRight);assert.ok(slots.y>=inset.batteryBottom||x+slots.size<=inset.batteryLeft||x>=inset.batteryRight);}
-assert.equal(flagSlots(360,{top:0}),null);
+// Native cutout geometry: French at right, remaining five at left, as high
+// as possible, outside the rounded corner, camera and battery.
+for(const [width,inset] of [
+ [360,{top:40,left:0,right:0,notchLeft:163,notchRight:197,notchBottom:34,batteryAbove:true,batteryLeft:258,batteryRight:326,batteryTop:3,batteryBottom:17}],
+ [320,{top:30,left:0,right:0,notchLeft:143,notchRight:177,notchBottom:30,batteryLeft:212,batteryRight:280,batteryTop:3,batteryBottom:17}],
+ [412,{top:35,left:0,right:0,notchLeft:188,notchRight:224,notchBottom:35,batteryLeft:301,batteryRight:369,batteryTop:3,batteryBottom:17}],
+ [393,{top:25,left:0,right:0,notchLeft:176,notchRight:217,notchBottom:25,batteryLeft:285,batteryRight:353,batteryTop:3,batteryBottom:17}]
+]){
+ const slots=flagSlots(width,inset);assert.ok(slots,JSON.stringify(inset));assert.equal(slots.rects.length,6);
+ assert.ok(slots.rects[0].x>=inset.notchRight);assert.ok(slots.rects[0].x+slots.size<inset.batteryLeft);
+ for(const r of slots.rects.slice(1)){assert.equal(r.y,2);assert.ok(r.x>=12&&r.x+r.size<inset.notchLeft);}
+ for(const r of slots.rects){assert.ok(r.y+r.size<=slots.top);assert.ok(r.y>=inset.batteryBottom||r.x+r.size<=inset.batteryLeft||r.x>=inset.batteryRight);}
+ assert.ok(slots.top<=inset.top+4);
+}
+assert.ok(flagSlots(360,{top:0}),'notchless devices also avoid an empty strip');
+assert.ok(flagSlots(360,{top:28}),'safe-height-only Android report retains usable top area');
 // Execute the real dashboard integration without a GPU. Geometry is
 // separately tested above; JSDOM cannot validate rendered rectangles.
 const dom=new JSDOM('<html><body><div id="app"><header><div class="brand"><i>CheersBoat</i><span id="nauticLanguageFlags"></span></div><div id="nauticHeaderControls"><button></button><button></button><button></button></div></header><div class="layout"><div id="mapWrap"></div></div></div><button id="clock">15:49</button></body></html>',{runScripts:'outside-only'});
@@ -47,7 +58,7 @@ d.documentElement.style.setProperty('--nautic-safe-top','28px');
 w.eval(fs.readFileSync(path,'utf8'));
 assert.equal(app.dataset.adaptiveMode,'stack');
 assert.equal(d.getElementById('clock').parentNode.tagName,'HEADER');
-assert.equal(d.getElementById('nauticLanguageFlags').parentNode.tagName,'HEADER');
+assert.equal(d.getElementById('nauticLanguageFlags').parentNode.id,'app');
 assert.equal(app.style.getPropertyValue('--nautic-scale'),'1');
 assert.ok(app.style.getPropertyValue('--adaptive-upper').endsWith('px'));
 assert.ok(app.classList.contains('nautic-adaptive-layout'));
@@ -58,5 +69,10 @@ const html=fs.readFileSync('app/src/main/assets/index.html','utf8');
 assert.match(html,/class="nautic-startup nautic-dashboard-unlaid"/);
 assert.match(html,/html\.nautic-dashboard-unlaid #app\{opacity:0!important;pointer-events:none!important\}/);
 assert.match(html,/DOMContentLoaded',\(\)=>requestAnimationFrame\(\(\)=>document.documentElement.classList.remove\('nautic-dashboard-unlaid'\)\)/);
+const css=fs.readFileSync('app/src/main/assets/nautic-adaptive-layout.css','utf8');
+assert.match(css,/\.nautic-flight-priority #app\.nautic-adaptive-layout :is\(\.right,#trematageCard\)/);
+const java=fs.readFileSync('app/src/main/java/fr/nautic/test/DashboardCameras.java','utf8');
+assert.match(java,/if\(active\)\{\s*hideAnimationViews\(\);\s*if\(animationMayPause/);
+assert.match(java,/centralReady&&!animationPriority\?View.VISIBLE/);
 dom.window.close();
 console.log('PASS 38 viewport / safe-area variants: disjoint layout tracks, map budget, rail allocation, preference independence, real header reparenting');

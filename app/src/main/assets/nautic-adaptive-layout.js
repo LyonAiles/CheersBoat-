@@ -7,31 +7,46 @@
  // Six flag touch targets, distributed around the physical cutout; battery
  // and privacy indicator are separate occupied rectangles. No guessed notch.
  function flagSlots(width,insets={}){
-  const {top=0,left=0,right=0,notchLeft=0,notchRight=0,notchBottom=0,batteryLeft=0,batteryRight=0,batteryTop=0,batteryBottom=0,batteryAbove=false}=insets;
-  if(top<20||notchRight<=notchLeft)return null;
-  const candidates=[];
-  for(let size=24;size>=18;size-=2)for(let y=Math.floor(top-size);y>=1;y--){
-   const l=[],r=[],end=width-right-3;
-   for(let x=left+3;x+size<=end;x+=size+2){
-    if(x<notchRight+3&&x+size>notchLeft-3&&y<notchBottom+2)continue;
-    if(batteryAbove&&y<batteryBottom+1&&y+size>batteryTop-1&&x+size>batteryLeft-2&&x<batteryRight+2)continue;
-    // The rightmost privacy marker is kept clear in the battery row.
-    if(batteryAbove&&y<batteryBottom+1&&x+size>width-right-30)continue;
-    if(x+size<=notchLeft-2)l.push(x);else if(x>=notchRight+2)r.push(x);
-   }
-   for(const count of [3,4,2,5,1])if(l.length>=count&&r.length>=6-count){
-    const xs=[...l.slice(0,count),...r.slice(0,6-count)];
-    candidates.push({size,y,xs,score:(count===3?100:count===2||count===4?50:0)+size*2+y/100});break;
+  const {top=0,left=0,right=0,notchLeft=0,notchRight=0,notchBottom=0,batteryLeft=0,batteryRight=0,batteryTop=0,batteryBottom=0}=insets;
+  // Android occasionally reports only the safe height, not the physical
+  // rectangle. In that case reserve a conservative central interval.
+  const actual=notchRight>notchLeft,half=top>0?Math.min(width*.22,Math.max(14,top*.75)):0;
+  const cutL=actual?notchLeft:Math.floor(width/2-half),cutR=actual?notchRight:Math.ceil(width/2+half);
+  const cutBottom=actual?notchBottom:top,corner=clamp(Math.ceil(top*.42),12,20),gap=2;
+  const leftStart=left+corner,rightEnd=width-right-corner;
+  const batteryValid=batteryRight>batteryLeft&&batteryBottom>batteryTop;
+  const clear=(x,y,n)=>!(y<cutBottom+1&&x<cutR+2&&x+n>cutL-2)&&
+   !(batteryValid&&x<batteryRight+2&&x+n>batteryLeft-2&&y<batteryBottom+1&&y+n>batteryTop-1);
+  // Fixed language order: French (index 0) on the right, all five
+  // others on the left. First try a single row at the highest safe y.
+  for(let fy=2;fy<=Math.max(top,batteryBottom)+2;fy++)for(let n=23;n>=16;n--){
+   const y=2,xs=Array.from({length:5},(_,i)=>leftStart+i*(n+gap));
+   if(xs.at(-1)+n>cutL-2||xs.some(x=>!clear(x,y,n)))continue;
+   // Prefer French just left of battery, not against the rounded edge.
+   const end=batteryValid&&batteryLeft>cutR?Math.min(rightEnd,batteryLeft-3):rightEnd;
+   {
+    const limit=end>=cutR+3+n?end:(fy<batteryBottom+1?end:rightEnd);
+    for(let x=Math.floor(limit-n);x>=cutR+3;x--)if(clear(x,fy,n)){
+     const rects=[{x,y:fy,size:n},...xs.map(x=>({x,y,size:n}))];
+     return {size:n,y,xs:rects.map(r=>r.x),rects,top:Math.max(top,cutBottom,batteryValid?batteryBottom:0,...rects.map(r=>r.y+r.size))+2};
+    }
    }
   }
-  return candidates.sort((a,b)=>b.score-a.score)[0]||null;
+  // Narrow/offset cutout: keep the French flag on the right, use up to
+  // two compact rows left of the cutout rather than losing all top space.
+  const n=18,rects=[],cols=Math.max(1,Math.floor((cutL-2-leftStart+gap)/(n+gap)));
+  for(let i=0;i<5;i++){const x=leftStart+(i%cols)*(n+gap),y=2+Math.floor(i/cols)*(n+gap);if(x+n>cutL-2||!clear(x,y,n))return null;rects.push({x,y,size:n});}
+  for(let y=2;y<=Math.max(top,batteryBottom)+n;y++)for(let x=Math.min(rightEnd-n,batteryValid&&y<batteryBottom+1?batteryLeft-n-3:rightEnd-n);x>=cutR+3;x--)if(clear(x,y,n)){
+   rects.unshift({x,y,size:n});return {size:n,y:2,xs:rects.map(r=>r.x),rects,top:Math.max(top,cutBottom,batteryValid?batteryBottom:0,...rects.map(r=>r.y+r.size))+2};
+  }
+  return null;
  }
  function calculate(width,height,{flagsAbove=false,helpCount=3}={}){
   const w=Math.max(1,Math.floor(width)),h=Math.max(1,Math.floor(height));
   const gap=clamp(Math.round(Math.min(w,h)*.006),2,4);
   const side=w>=540&&w>=h*1.12;
   const headerSingle=flagsAbove;
-  const header=headerSingle?30:50,body=Math.max(1,h-header-gap);
+  const header=headerSingle?36:56,body=Math.max(1,h-header-gap);
   const headerButton=clamp(Math.floor((w-142-gap*4)/Math.max(3,helpCount)),24,32);
   const clock=clamp(Math.round(w*.19),54,72);
   let upper=0,instruments=0,cameras=0,left=0,right=0,upperCols=0,upperRows=0,mapWidth=w,mapHeight=0,lower=clamp(Math.floor(w/15),20,26),scrollUpper=false;
@@ -67,14 +82,14 @@
   const toolbarButton=clamp(Math.floor((mapWidth-8-7*2)/8),24,36),toolbar=toolbarButton+10;
   // Right thumb always: shrink a single rail first. Only genuinely short
   // landscape windows use additional columns, still anchored to the right.
-  const railSpace=Math.max(1,mapHeight-toolbar-22-gap);
+  const railGap=Math.max(6,gap),railSpace=Math.max(1,mapHeight-toolbar-22-railGap);
   let railCols=1,railRows=6,railButton=28;
   for(const cols of [1,2,3,4,6]){
-   const rows=(cols===1?2:1)+Math.ceil(6/cols),size=Math.min(36,Math.floor((railSpace-(rows-1)*gap)/rows));
+   const rows=(cols===1?2:1)+Math.ceil(6/cols),size=Math.min(36,Math.floor((railSpace-(rows-1)*railGap)/rows));
    if(size>=24||cols===6){railCols=cols;railRows=Math.ceil(6/cols);railButton=clamp(size,16,36);break;}
   }
-  const step=railButton+gap,railVertical=railCols===1,railCombined=false;
-  return {w,h,gap,side,headerSingle,header,body,headerButton,clock,upper,instruments,cameras,left,right,upperCols,upperRows,mapWidth,mapHeight,lower,scrollUpper,toolbarButton,toolbar,railButton,step,railVertical,railCombined,railCols,railRows,readoutBottom:8};
+  const railStack=railRows*railButton+(railRows-1)*railGap,step=railButton+railGap,railVertical=railCols===1,railCombined=false;
+  return {w,h,gap,side,headerSingle,header,body,headerButton,clock,upper,instruments,cameras,left,right,upperCols,upperRows,mapWidth,mapHeight,lower,scrollUpper,toolbarButton,toolbar,railButton,railGap,railStack,step,railVertical,railCombined,railCols,railRows,readoutBottom:8};
 
  }
  const doc=root.document;
@@ -96,11 +111,13 @@
   const style=root.getComputedStyle(doc.documentElement);
   const safe=side=>Math.max(0,parseFloat(style.getPropertyValue('--nautic-safe-'+side))||0);
   const w=Math.max(1,(app.clientWidth||root.innerWidth)-safe('left')-safe('right')-4);
-  const h=Math.max(1,(app.clientHeight||root.innerHeight)-safe('top')-safe('bottom')-4);
+  const headerTop=slots?slots.top:Math.max(2,safe('top')+2);
+  const h=Math.max(1,(app.clientHeight||root.innerHeight)-headerTop-safe('bottom')-2);
   const p=calculate(w,h,{flagsAbove,helpCount:header.querySelectorAll('#nauticHeaderControls button:not([hidden])').length});
-  const signature=JSON.stringify([p,slots]);
+  const signature=JSON.stringify([p,slots,headerTop]);
+  app.style.setProperty('--adaptive-top',headerTop+'px');
   app.dataset.adaptiveFlags=slots?'notch':'header';
-  if(flags){[...flags.querySelectorAll('button')].forEach((b,i)=>{if(slots){b.style.setProperty('--flag-x',slots.xs[i]+'px');b.style.setProperty('--flag-y',slots.y+'px');b.style.setProperty('--flag-size',slots.size+'px');}});}
+  if(flags){[...flags.querySelectorAll('button')].forEach((b,i)=>{if(slots){const rect=slots.rects[i];if(rect){b.style.setProperty('--flag-x',rect.x+'px');b.style.setProperty('--flag-y',rect.y+'px');b.style.setProperty('--flag-size',rect.size+'px');}}});}
   if(signature===last)return;last=signature;
   for(const [selector,ids] of [['.right',['cam1Card','cam2Card','cam3Card']],['.gauges',['trematageCard','speedCard','headingCard','weatherCard']]]){
    const container=app.querySelector(selector);if(!container)continue;
@@ -112,7 +129,7 @@
   app.dataset.adaptiveHeader=p.headerSingle?'single':'double';
   app.dataset.adaptiveUpper=p.scrollUpper?'scroll':'grid';
   app.dataset.adaptiveRail=p.railVertical?'vertical':'right-grid';
-  for(const name of ['gap','header','headerButton','clock','upper','instruments','cameras','left','right','lower','toolbarButton','toolbar','railButton','step','readoutBottom']){
+  for(const name of ['gap','header','headerButton','clock','upper','instruments','cameras','left','right','lower','toolbarButton','toolbar','railButton','railGap','railStack','step','readoutBottom']){
    app.style.setProperty('--adaptive-'+name.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),p[name]+'px');
   }
   for(const name of ['upperCols','upperRows','railCols','railRows'])app.style.setProperty('--adaptive-'+name.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),String(p[name]));

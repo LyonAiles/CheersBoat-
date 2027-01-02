@@ -109,9 +109,9 @@ html #app.nautic-adaptive-layout #mapWrap #nauticMapToolbar .chart-toolbar-slot{
 html #app.nautic-adaptive-layout #mapWrap :is(#mapRecenter,#mapRaceRecenter){
  width:var(--adaptive-rail-button)!important;height:var(--adaptive-rail-button)!important;min-width:var(--adaptive-rail-button)!important;min-height:var(--adaptive-rail-button)!important;
  max-width:var(--adaptive-rail-button)!important;max-height:var(--adaptive-rail-button)!important;
- right:4px!important;left:auto!important;bottom:auto!important;top:calc(var(--adaptive-toolbar) + var(--adaptive-gap))!important;margin:0!important;padding:0!important;
+ right:4px!important;left:auto!important;bottom:auto!important;top:auto!important;margin:0!important;padding:0!important;
 }
-html #app.nautic-adaptive-layout[data-adaptive-rail="vertical"] #mapWrap #mapRaceRecenter{top:calc(var(--adaptive-toolbar) + var(--adaptive-gap) + var(--adaptive-step))!important}
+
 html #app.nautic-adaptive-layout[data-adaptive-rail="horizontal"] #mapWrap #mapRaceRecenter{right:calc(4px + var(--adaptive-step))!important}
 html #app.nautic-adaptive-layout #mapWrap #nauticVectorMap .maplibregl-ctrl-bottom-right{inset:0!important;pointer-events:none}
 html #app.nautic-adaptive-layout #mapWrap #nauticVectorMap .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib{position:absolute!important;right:4px!important;bottom:4px!important;margin:0!important;max-width:calc(100% - 8px);pointer-events:auto}
@@ -191,10 +191,60 @@ html #app.nautic-adaptive-layout .gauges>#trematageCard{
 /* All chart commands remain right aligned. Multi-column only if the
    available vertical rail physically cannot contain a single column. */
 html #app.nautic-adaptive-layout[data-adaptive-rail="right-grid"] #mapWrap #mapRaceRecenter{
- right:calc(4px + var(--adaptive-step))!important;top:calc(var(--adaptive-toolbar) + var(--adaptive-gap))!important;
+ right:calc(4px + var(--adaptive-step))!important;top:auto!important;
 }
 html #app.nautic-adaptive-layout #mapWrap #nauticVectorMap .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in){right:4px!important;bottom:22px!important}
 html #app.nautic-adaptive-layout #mapWrap .leaflet-control-zoom{margin-bottom:22px!important}
 html #app.nautic-adaptive-layout #mapWrap.nautic-chart-toolbar #nauticMapReadouts{
  max-width:max(90px,calc(100% - var(--adaptive-rail-cols) * var(--adaptive-step) - 14px))!important;
+}
+
+/* Authoritative notch geometry: flag strip begins at the physical top,
+   not below the entire safe-area band. Its children are positioned relative
+   to the full dashboard rather than a legacy header or fixed viewport. */
+html #app.nautic-adaptive-layout{
+ position:relative!important;
+ padding-top:var(--adaptive-top,calc(2px + var(--nautic-safe-top,0px)))!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-flags="notch"]>#nauticLanguageFlags{
+ position:absolute!important;inset:0 0 auto 0!important;height:var(--adaptive-top)!important;
+ width:100%!important;max-width:none!important;display:block!important;pointer-events:none!important;z-index:1000!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-flags="notch"]>#nauticLanguageFlags button{
+ position:absolute!important;pointer-events:auto!important;line-height:1!important;box-sizing:border-box!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-header="double"] header{
+ grid-template-areas:"flags flags flags" "brand clock controls";grid-template-rows:20px minmax(0,1fr)!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-header="double"] header>#nauticLanguageFlags button:first-child{order:6;margin-left:auto!important}
+html #app.nautic-adaptive-layout header>#clock{height:31px!important;min-height:31px!important;line-height:27px!important}
+html #app.nautic-adaptive-layout header #nauticHeaderControls button{height:29px!important;min-height:29px!important;max-height:29px!important}
+/* 6 CSS pixels is a hard lower bound, including in the engine's group. */
+html #app.nautic-adaptive-layout #mapWrap :is(.leaflet-control-zoom,.maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in)){gap:var(--adaptive-rail-gap)!important}
+html #app.nautic-adaptive-layout #mapWrap :is(#mapRecenter,#mapRaceRecenter){
+ top:auto!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-rail="vertical"] #mapWrap #mapRaceRecenter{
+ top:auto!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-rail="right-grid"] #mapWrap #mapRaceRecenter{
+ top:auto!important;
+}
+/* Do not release reserved slots during flights. Both native and HTML
+   replicas disappear; no map resize, no interruption of safety streams. */
+html.nautic-flight-priority #app.nautic-adaptive-layout :is(.right,#trematageCard),
+html.nautic-flight-priority #app.nautic-adaptive-layout :is(.right,#trematageCard) *{
+ visibility:hidden!important;pointer-events:none!important;
+}
+html.nautic-flight-priority #app.nautic-adaptive-layout #mapWrap :is(#mapCameraQuality,#mapCameraAxis,#mapCameraMedallionToggle,#mapCameraCaptureMenu){
+ visibility:hidden!important;display:none!important;pointer-events:none!important;
+}
+
+/* Keep the whole rail reachable from the lower right thumb zone. The
+   return pair uses the same step as the engine group, not a separate anchor. */
+html #app.nautic-adaptive-layout[data-adaptive-rail] #mapWrap :is(#mapRecenter,#mapRaceRecenter){
+ top:auto!important;bottom:calc(22px + var(--adaptive-rail-stack) + var(--adaptive-rail-gap))!important;
+}
+html #app.nautic-adaptive-layout[data-adaptive-rail="vertical"] #mapWrap #mapRecenter{
+ bottom:calc(22px + var(--adaptive-rail-stack) + var(--adaptive-rail-gap) + var(--adaptive-step))!important;
 }
